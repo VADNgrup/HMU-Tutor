@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from routes.user import router as UserRouter
 from routes.station import router as StationRouter
 from routes.patient_info import router as PatientInfoRouter
@@ -11,6 +12,14 @@ from auth.jwt_bearer import JWTBearer
 from config.config import initiate_database
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], # Change this to your frontend URL in production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 token_listener = JWTBearer()
 

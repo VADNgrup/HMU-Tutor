@@ -1,7 +1,6 @@
 from pydantic import BaseModel, EmailStr
 from fastapi.security import HTTPBasicCredentials
-from typing import Optional
-from beanie import PydanticObjectId
+from typing import Optional, Any
 
 class UserSignIn(HTTPBasicCredentials):
     class Config:
@@ -28,7 +27,7 @@ class UserCreate(BaseModel):
         }
 
 class UserData(BaseModel):
-    id: PydanticObjectId
+    id: Any
     name: str
     username: str
     email: EmailStr
@@ -41,6 +40,6 @@ class UserData(BaseModel):
                 "name": "Nguyen Van A",
                 "username": "OSCE_001",
                 "email": "HMU@gmail.com",
-                "role": "user"
+                "role": "user (không cần thiết gửi nếu từ trang user đăng ký)"
             }
         }
