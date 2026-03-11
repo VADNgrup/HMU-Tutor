@@ -1,7 +1,7 @@
 from typing import Optional, List, Any, Dict
 from ._mongo_base import MongoBaseHelper
-from .schemas import User
 from .db import mongo_db
+from database.schemas import User
 
 
 class UserHelper(MongoBaseHelper[User]):

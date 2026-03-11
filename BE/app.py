@@ -1,8 +1,7 @@
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from routes.auth import routers as auth_routers
-from routes.station import router as StationRouter
-from routes.patient_info import router as PatientInfoRouter
+from routes.ocse import routers as ocse_routers
 from routes.exam_session import router as ExamSessionRouter
 from routes.message import router as MessageRouter
 from routes.result import router as ResultRouter
@@ -35,9 +34,9 @@ async def read_root():
 
 
 for router in auth_routers: app.include_router(router, tags=["Auth"], prefix="/auth")
-#app.include_router(StationRouter, tags=["Station"], prefix="/station")
-app.include_router(PatientInfoRouter, tags=["Patient Info"], prefix="/patient-info")
+for router in ocse_routers: app.include_router(router, tags=["OCSE"], prefix="/ocse")
+
 app.include_router(ExamSessionRouter, tags=["Exam Session"], prefix="/session")
-#app.include_router(MessageRouter, tags=["Message"], prefix="/message")
+
 app.include_router(ResultRouter, tags=["Result"], prefix="/result")
 app.include_router(ExamWebSocketRouter, tags=["WebSocket Exam"], prefix="/ws/exam")

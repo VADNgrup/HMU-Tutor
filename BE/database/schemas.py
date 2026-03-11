@@ -48,3 +48,4 @@ class User(BaseDocument):
             ObjectId: str,
             datetime: lambda v: v.isoformat(),
         }
+

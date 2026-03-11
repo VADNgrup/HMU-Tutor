@@ -5,7 +5,7 @@ from passlib.context import CryptContext
 from auth.jwt_handler import sign_jwt
 from auth.jwt_bearer import JWTBearer
 from helpers import UserHelper
-from helpers.schemas import User as UserSchema
+from database.schemas import User as UserSchema
 from schemas.user import UserData, UserSignIn, UserCreate
 
 router = APIRouter()
@@ -48,7 +48,7 @@ def user_signup(user_data: UserCreate = Body(...)):
         username=user_data.username,
         password=hashed_password,
         email=user_data.email,
-        role="user"
+        role="user",
     )
 
     created_user = user_helper.create(new_user)
