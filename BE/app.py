@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from routes.user import router as UserRouter
+from routes.auth import routers as auth_routers
 from routes.station import router as StationRouter
 from routes.patient_info import router as PatientInfoRouter
 from routes.exam_session import router as ExamSessionRouter
@@ -34,7 +34,7 @@ async def read_root():
     return {"message": "HMU test"}
 
 
-app.include_router(UserRouter, tags=["User"], prefix="/user")
+for router in auth_routers: app.include_router(router, tags=["Auth"], prefix="/auth")
 #app.include_router(StationRouter, tags=["Station"], prefix="/station")
 app.include_router(PatientInfoRouter, tags=["Patient Info"], prefix="/patient-info")
 app.include_router(ExamSessionRouter, tags=["Exam Session"], prefix="/session")

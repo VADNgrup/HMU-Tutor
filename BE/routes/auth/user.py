@@ -9,7 +9,6 @@ from helpers.schemas import User as UserSchema
 from schemas.user import UserData, UserSignIn, UserCreate
 
 router = APIRouter()
-
 hash_helper = CryptContext(schemes=["bcrypt"], deprecated="auto")
 user_helper = UserHelper()
 

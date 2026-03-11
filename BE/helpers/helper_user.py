@@ -23,6 +23,7 @@ class UserHelper(MongoBaseHelper[User]):
         page: int = 1,
         page_size: int = 20,
         sort: List = None,
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Admin search: text search on name/username/email with optional role filter.
