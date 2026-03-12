@@ -1,6 +1,7 @@
 from typing import Optional, List
 from fastapi import Body, APIRouter, HTTPException, Depends, Query
 from passlib.context import CryptContext
+from pydantic import BaseModel
 import random
 
 from auth.jwt_handler import sign_jwt, decode_jwt
@@ -8,11 +9,13 @@ from auth.jwt_bearer import JWTBearer
 from helpers import UserHelper
 from database.schemas import User as UserSchema
 from schemas.user import UserData, UserSignIn, UserCreate
+from schemas.station_result import UserAnswerRequest
 from database.schemas_osce import GenerateStationV2Request
 from helpers.helper_ocse_session import OSCEHelper
 from service.ExamService.ExamSessionService import ExamSessionService
 from service.ExamService.ExamStationService import ExamStationService
 from models.exam_session import ExamSession
+from models.message import Message
 from models.osce_session import (
     GenerateSessionResponse, StationSummaryItem, PatientProfileResponse,
     CurrentStationResponse, PresentedFindingItem, QuestionItem,
@@ -126,7 +129,7 @@ async def get_current_station(session_id: PydanticObjectId):
         session = await OSCEHelper.get_session(session_id)
 
         if session.status == "COMPLETED":
-            raise HTTPException(status_code=400, detail="Session đã hoàn thành.")
+            return {"status": "COMPLETED", "session_id": str(session_id)}
 
         current_index = session.current_station
         current_station_id = session.stations[current_index]
@@ -164,6 +167,7 @@ async def get_current_station(session_id: PydanticObjectId):
 
         return CurrentStationResponse(
             session_id=str(session_id),
+            station_id=str(current_station_id),
             station_number=current_index + 1,
             station_status=exam_station_update.status,
             time_remaining=exam_station_update.remaining_time,
@@ -180,6 +184,41 @@ async def get_current_station(session_id: PydanticObjectId):
         import logging
         logging.getLogger(__name__).error(f"Error fetching current station: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ---- Submit current station and advance to next ----
+
+class SubmitStationRequest(BaseModel):
+    answers: Optional[List[UserAnswerRequest]] = None
+
+@router.post("/session/{session_id}/station/submit", dependencies=[Depends(JWTBearer())])
+async def submit_current_station(session_id: PydanticObjectId, body: SubmitStationRequest = Body(default=SubmitStationRequest())):
+    """Submit the current station, save results, advance session to next station."""
+    return await exam_session_service.submitCurrentStation(session_id, body.answers)
+
+
+# ---- Save a single chatbot message (interview / advice stations) ----
+
+class SaveMessageRequest(BaseModel):
+    station_id: str
+    sender: str          # "doctor" | "patient"
+    content: str
+    source: str          # "ocse-patient_interview" | "ocse-medical_advice"
+
+@router.post("/session/{session_id}/station/message", dependencies=[Depends(JWTBearer())])
+async def save_station_message(session_id: PydanticObjectId, body: SaveMessageRequest = Body(...)):
+    """Persist a single chat message for an interview / advice station."""
+    new_message = Message(
+        session_id=session_id,
+        station_id=PydanticObjectId(body.station_id),
+        sender=body.sender,
+        recipient="patient" if body.sender == "doctor" else "doctor",
+        messageType="chat",
+        content=body.content,
+        source=body.source,
+    )
+    saved = await db.add_message(new_message)
+    return {"id": str(saved.id), "timestamp": str(saved.timestamp)}
 
 
 

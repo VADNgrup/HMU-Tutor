@@ -199,7 +199,7 @@ class ExamSessionService:
                 station_type = station.type
 
                 #xử lý logic nộp kết quả
-                if station.type == "question_answer":
+                if station.type == "questions_answer":
                     await self.StationResultService.handle_question_answer(session_id, station_id_obj, station_type, answers)
 
                 else:

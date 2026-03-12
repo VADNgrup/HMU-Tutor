@@ -37,6 +37,6 @@ for router in auth_routers: app.include_router(router, tags=["Auth"], prefix="/a
 for router in ocse_routers: app.include_router(router, tags=["OCSE"], prefix="/ocse")
 
 app.include_router(ExamSessionRouter, tags=["Exam Session"], prefix="/session")
-
+app.include_router(MessageRouter, tags=["Messages"], prefix="/messages")
 app.include_router(ResultRouter, tags=["Result"], prefix="/result")
 app.include_router(ExamWebSocketRouter, tags=["WebSocket Exam"], prefix="/ws/exam")

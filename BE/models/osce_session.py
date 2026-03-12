@@ -43,6 +43,7 @@ class QuestionItem(BaseModel):
 
 class CurrentStationResponse(BaseModel):
     session_id: str
+    station_id: str  # The Station document ID (for message tracking)
     station_number: int
     station_status: str
     time_remaining: int
