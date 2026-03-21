@@ -3,5 +3,5 @@ from ._mongo_base import MongoBaseHelper
 
 __all__ = [
     "UserHelper",
-    "MongoBaseHelper",
+    "MongoBaseHelper"
 ]

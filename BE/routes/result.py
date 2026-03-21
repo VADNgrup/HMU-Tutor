@@ -4,11 +4,11 @@ from fastapi import APIRouter, Body
 from typing import List
 from beanie import PydanticObjectId
 
-from models.exam_result import ExamResult
-from models.station_result import StationResult
-from models.patient_info import PatientInfo
-from schemas.exam_result import ExamResultResponse
-from schemas.station_result import StationResultResponse
+from models.osce.exam_result import ExamResult
+from models.osce.station_result import StationResult
+from models.osce.patient_info import PatientInfo
+from schemas.osce.exam_result import ExamResultResponse
+from schemas.osce.station_result import StationResultResponse
 from database.database import retrieve_exam_list_result, retrieve_station_result, retrieve_exam_result
 
 router = APIRouter()

@@ -4,15 +4,18 @@ import logging
 import random
 from datetime import datetime
 
-from models.exam_session import ExamSession
+from models.osce.exam_session import ExamSession
 from fastapi import HTTPException
-from models.station import Station
-from models.exam_station import ExamStation
-from schemas.exam_session import ExamSessionCreate, ExamSessionResponse, ExamSessionUpdate, ExamSessionStartResponse
-from schemas.station_result import UserAnswerRequest, UserAnswer
-from service.ExamService.ExamStationService import ExamStationService
-from service.ExamService.StationResultService import StationResultService
+from models.osce.station import Station
+from models.osce.exam_station import ExamStation
+from schemas.osce.exam_session import ExamSessionCreate, ExamSessionResponse, ExamSessionUpdate, ExamSessionStartResponse
+from schemas.osce.station_result import UserAnswerRequest, UserAnswer
+from services.OSCE.ExamStationService import ExamStationService
+from services.OSCE.StationResultService import StationResultService
 from database import database as db
+
+from helpers.osce.helper_patientinfo import PatientHelper
+from helpers.osce.helper_station import StationHelper
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +106,8 @@ class ExamSessionService:
         except Exception as e:
             logger.error(f"Error starting exam session: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Server error")
+        
+    #async def get_patient_profile()
 
     async def getSession(self, session_id: PydanticObjectId):
         try:
@@ -212,31 +217,8 @@ class ExamSessionService:
                 
                 #xử lý nộp trạm cuối -> nộp cả bài thi
                 if next_index >= total:
-                    # cập nhật session hoàn thành
-                    await db.update_exam_session_data(
-                        session_id,
-                        {"status": "COMPLETED"}
-                    )
-                    
-                    station_results = await db.get_all_station_results(session_id)
-                    total_score = sum(result.score or 0 for result in station_results)
-                    stations = await db.get_stations_by_session_ids([session_id])
-                    session_start_time = stations[0].started_at
-
-                    # lưu kết quả cả bài thi
-                    await db.create_exam_result(
-                        session_id=session_id,
-                        user_id=session.user_id,
-                        start_at=session_start_time,
-                        end_at=datetime.utcnow(),
-                        total_score=total_score,
-                        overall_feedback=None
-                    )
-                    
-                    return {
-                        "status": "COMPLETED",
-                        "message": "Exam completed successfully"
-                    }
+                    session_submit_result = await self.submitExamSession(session_id)
+                    return session_submit_result
                 
                 #cập nhật trạng thái của trạm tiếp theo sang IN_PROGRESS do sẽ gửi luôn nd trạm tiếp theo 
                 await self.ExamStationService.check_and_update_exam_station(session_id, next_index)
@@ -263,7 +245,6 @@ class ExamSessionService:
             logger.error(f"Error submitting station: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Server error")
 
-    #tạm thời bỏ qua
     async def submitExamSession(self, session_id: PydanticObjectId):
         try:
             session = await db.retrieve_exam_session(session_id)
@@ -276,6 +257,25 @@ class ExamSessionService:
                     "status": "COMPLETED",
                     "message": "Exam already completed"
                 }
+            
+            current_exam_station = await self.ExamStationService.submit_exam_station(session_id, session.current_station)
+            if not current_exam_station:
+                raise HTTPException(404, detail="Error updating curret exam station")
+                    
+            station_results = await db.get_all_station_results(session_id)
+            total_score = sum(result.score or 0 for result in station_results)
+            stations = await db.get_stations_by_session_ids([session_id])
+            session_start_time = stations[0].started_at
+
+            # lưu kết quả cả bài thi
+            await db.create_exam_result(
+                session_id=session_id,
+                user_id=session.user_id,
+                start_at=session_start_time,
+                end_at=datetime.utcnow(),
+                total_score=total_score,
+                overall_feedback=None
+            )
             
             await db.update_exam_session_data(
                 session.id,

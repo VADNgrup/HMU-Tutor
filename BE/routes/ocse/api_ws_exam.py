@@ -5,9 +5,9 @@ from beanie import PydanticObjectId
 from auth.jwt_handler import decode_jwt
 
 from database.database import retrieve_station, add_message
-from models.message import Message
+from models.osce.message import Message
 
-from service.ExamService.agent_service import process_interview_streaming, process_qa
+from services.OSCE.agent_service import process_interview_streaming, process_qa
 
 router = APIRouter()
 

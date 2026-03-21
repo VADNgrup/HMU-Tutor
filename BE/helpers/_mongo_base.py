@@ -1,4 +1,5 @@
 from typing import TypeVar, Generic, List, Optional, Any, Dict, Type, Union
+from beanie import Document, PydanticObjectId
 from pydantic import BaseModel
 from pymongo.collection import Collection, ReturnDocument
 from pymongo.database import Database
@@ -7,7 +8,7 @@ from bson.errors import InvalidId
 import re
 import logging
 
-T = TypeVar("T", bound=BaseModel)
+T = TypeVar("T", bound=Document)
 
 logger = logging.getLogger(__name__)
 

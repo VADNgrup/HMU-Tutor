@@ -3,10 +3,10 @@ from typing import List, Optional
 from beanie import PydanticObjectId
 import logging
 
-from models.exam_session import ExamSession
+from models.osce.exam_session import ExamSession
 from fastapi import HTTPException
-from models.exam_station import ExamStation
-from schemas.exam_station import ExamStationResponse, ExamStationUpdate
+from models.osce.exam_station import ExamStation
+from schemas.osce.exam_station import ExamStationResponse, ExamStationUpdate
 from database import database as db
 
 logger = logging.getLogger(__name__)

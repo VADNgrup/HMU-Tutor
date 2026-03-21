@@ -1,6 +1,6 @@
 import asyncio
 from typing import AsyncGenerator, Tuple
-from schemas.station_result import UserAnswerRequest
+from schemas.osce.station_result import UserAnswerRequest
 from typing import List
 
 #=================== Agent interaction =================

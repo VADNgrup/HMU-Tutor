@@ -5,16 +5,16 @@ from pymongo import ReturnDocument
 from datetime import datetime, timezone
 
 from models.user import User
-from models.station import Station
-from schemas.station import StationUpdate
-from models.patient_info import PatientInfo
-from models.exam_session import ExamSession
-from models.exam_station import ExamStation
-from models.message import Message
-from models.station_result import StationResult
-from models.exam_result import ExamResult
-from models.station_result import StationResult, UserAnswer
-from models.exam_result import ExamResult
+from models.osce.station import Station
+from schemas.osce.station import StationUpdate
+from models.osce.patient_info import PatientInfo
+from models.osce.exam_session import ExamSession
+from models.osce.exam_station import ExamStation
+from models.osce.message import Message
+from models.osce.station_result import StationResult
+from models.osce.exam_result import ExamResult
+from models.osce.station_result import StationResult, UserAnswer
+from models.osce.exam_result import ExamResult
 
 # ================= USER =================
 

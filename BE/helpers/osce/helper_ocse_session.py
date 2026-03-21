@@ -1,10 +1,10 @@
 import random
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Union
 from beanie import PydanticObjectId
-from models.patient_info import PatientInfo
-from models.station import Station
-from models.exam_session import ExamSession
-from models.exam_station import ExamStation
+from models.osce.patient_info import PatientInfo
+from models.osce.station import Station
+from models.osce.exam_session import ExamSession
+from models.osce.exam_station import ExamStation
 from fastapi import HTTPException
 
 
@@ -72,3 +72,18 @@ class OSCEHelper:
             ExamStation.session_id == session_id,
             ExamStation.station_number == station_number
         )
+    
+    @staticmethod
+    async def create_exam_session(new_session: ExamSession) -> ExamSession:
+        return await new_session.create()
+
+    @staticmethod
+    async def update_exam_session(id: PydanticObjectId, data: dict) -> Union[bool, ExamSession]:
+        des_body = {k: v for k, v in data.items() if v is not None}
+        update_query = {"$set": des_body}
+        
+        session = await ExamSession.get(id)
+        if session:
+            await session.update(update_query)
+            return session
+        return False

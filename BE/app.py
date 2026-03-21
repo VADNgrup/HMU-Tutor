@@ -5,7 +5,7 @@ from routes.ocse import routers as ocse_routers
 from routes.exam_session import router as ExamSessionRouter
 from routes.message import router as MessageRouter
 from routes.result import router as ResultRouter
-from routes.ws_exam import router as ExamWebSocketRouter
+from routes.ocse.api_ws_exam import router as ExamWebSocketRouter
 
 from auth.jwt_bearer import JWTBearer
 from config.config import initiate_database

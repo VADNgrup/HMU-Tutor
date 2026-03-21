@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Body
 from typing import List
 
-from models.message import Message
-from schemas.message import MessageCreate, MessageResponse
+from models.osce.message import Message
+from schemas.osce.message import MessageCreate, MessageResponse
 
 from database.database import add_message, retrieve_chat_history
 

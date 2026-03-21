@@ -3,10 +3,10 @@ from beanie import PydanticObjectId
 from pydantic import BaseModel
 from typing import List, Optional
 
-from models.exam_session import ExamSession
-from schemas.exam_session import ExamSessionCreate, ExamSessionResponse, ExamSessionUpdate
-from service.ExamService.ExamSessionService import ExamSessionService
-from schemas.station_result import UserAnswerRequest
+from models.osce.exam_session import ExamSession
+from schemas.osce.exam_session import ExamSessionCreate, ExamSessionResponse, ExamSessionUpdate
+from services.OSCE.ExamSessionService import ExamSessionService
+from schemas.osce.station_result import UserAnswerRequest
 
 router = APIRouter()
 
