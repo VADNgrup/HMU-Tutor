@@ -10,8 +10,8 @@ from models.osce.station import Station
 from models.osce.exam_station import ExamStation
 from schemas.osce.exam_session import ExamSessionCreate, ExamSessionResponse, ExamSessionUpdate, ExamSessionStartResponse
 from schemas.osce.station_result import UserAnswerRequest, UserAnswer
-from services.OSCE.ExamStationService import ExamStationService
-from services.OSCE.StationResultService import StationResultService
+from service.OSCE.ExamStationService import ExamStationService
+from service.OSCE.StationResultService import StationResultService
 from database import database as db
 
 from helpers.osce.helper_patientinfo import PatientHelper

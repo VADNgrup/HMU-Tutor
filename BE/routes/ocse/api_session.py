@@ -8,12 +8,12 @@ from auth.jwt_handler import sign_jwt, decode_jwt
 from auth.jwt_bearer import JWTBearer
 from helpers import UserHelper
 from schemas.osce.schemas import User as UserSchema
-from schemas.user import UserData, UserSignIn, UserCreate
+from schemas.user.user import UserData, UserSignIn, UserCreate
 from schemas.osce.station_result import UserAnswerRequest
 from schemas.osce.schemas_osce import GenerateStationV2Request
 from helpers.osce.helper_ocse_session import OSCEHelper
-from services.OSCE.ExamSessionService import ExamSessionService
-from services.OSCE.ExamStationService import ExamStationService
+from service.OSCE.ExamSessionService import ExamSessionService
+from service.OSCE.ExamStationService import ExamStationService
 from models.osce.exam_session import ExamSession
 from models.osce.message import Message
 from schemas.osce.osce_session import (

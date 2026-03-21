@@ -1,22 +1,20 @@
 from typing import Optional, List, Any, Dict
-from helpers._mongo_base import MongoBaseHelper
-from .db import mongo_db
-from schemas.osce.schemas import User
+from .._mongo_base import BeanieBaseHelper
+from models.user.user import User
 
-
-class UserHelper(MongoBaseHelper[User]):
+class UserHelper(BeanieBaseHelper[User]):
     SEARCH_FIELDS = ["name", "username", "email"]
 
     def __init__(self):
-        super().__init__("Users", User, mongo_db)
+        super().__init__(User)
 
-    def get_by_username(self, username: str) -> Optional[User]:
-        return self.get_one({"username": username})
+    async def get_by_username(self, username: str) -> Optional[User]:
+        return await self.get_one({"username": username})
 
-    def get_by_email(self, email: str) -> Optional[User]:
-        return self.get_one({"email": email})
+    async def get_by_email(self, email: str) -> Optional[User]:
+        return await self.get_one({"email": email})
 
-    def search_users(
+    async def search_users(
         self,
         search_text: str = "",
         role: Optional[str] = None,
@@ -31,7 +29,7 @@ class UserHelper(MongoBaseHelper[User]):
         filter_dict: Dict[str, Any] = {}
         if role:
             filter_dict["role"] = role
-        return self.search(
+        return await self.search(
             search_text=search_text,
             search_fields=self.SEARCH_FIELDS,
             filter_dict=filter_dict,

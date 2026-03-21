@@ -1,7 +1,7 @@
 from schemas.osce.station_result import UserAnswerRequest, UserAnswer
 from database import database as db
 from typing import List, Optional
-from services.OSCE import agent_service
+from service.OSCE import agent_service
 
 from beanie import PydanticObjectId
 

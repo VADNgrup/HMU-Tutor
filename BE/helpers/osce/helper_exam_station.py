@@ -1,4 +1,4 @@
-from helpers.osce._beanie_base import BeanieBaseHelper
+from helpers._mongo_base import BeanieBaseHelper
 from models.osce.exam_station import ExamStation
 
 class ExamStationHelper(BeanieBaseHelper[ExamStation]):

@@ -5,7 +5,7 @@ from fastapi import HTTPException
 
 from models.osce.patient_info import PatientInfo
 from models.osce.station import Station
-from helpers.osce._beanie_base import BeanieBaseHelper
+from helpers._mongo_base import BeanieBaseHelper
 
 class PatientHelper(BeanieBaseHelper[PatientInfo]):
     def __init__(self):

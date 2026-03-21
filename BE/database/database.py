@@ -4,7 +4,7 @@ from datetime import datetime
 from pymongo import ReturnDocument
 from datetime import datetime, timezone
 
-from models.user import User
+from models.user.user import User
 from models.osce.station import Station
 from schemas.osce.station import StationUpdate
 from models.osce.patient_info import PatientInfo
