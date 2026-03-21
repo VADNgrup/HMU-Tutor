@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     model_config = ConfigDict(env_file=".env", extra="ignore")
     
     DATABASE_URL: Optional[str] = None
+    MONGO_URI: Optional[str] = None
+    
 
     # JWT
     secret_key: str = "secret"
@@ -22,8 +24,8 @@ class Settings(BaseSettings):
 
 
 async def initiate_database():
-    client = AsyncIOMotorClient(Settings().DATABASE_URL)
+    client = AsyncIOMotorClient(Settings().DATABASE_URL or Settings().MONGO_URI)
     await init_beanie(
        #database=client.get_default_database(), document_models=models.__all__
-       database=client["HMU-test"], document_models=models.__all__
+       database=client["HMU-Test"], document_models=models.__all__
     )

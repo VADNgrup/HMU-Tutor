@@ -6,6 +6,9 @@ from models.exam_session import ExamSession
 from models.exam_result import ExamResult
 from models.exam_station import ExamStation
 from models.station_result import StationResult
+from models.forum.post import Post
+from models.forum.comment import Comment
+from models.forum.interaction import Interaction
 
 __all__ = [
     User,
@@ -15,5 +18,8 @@ __all__ = [
     ExamSession,
     ExamResult,
     ExamStation,
-    StationResult
+    StationResult,
+    Post,
+    Comment,
+    Interaction,
 ]

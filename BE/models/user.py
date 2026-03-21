@@ -1,4 +1,4 @@
-from beanie import Document
+from beanie import Document, PydanticObjectId
 from fastapi.security import HTTPBasicCredentials
 from pydantic import BaseModel, EmailStr
 
@@ -14,6 +14,9 @@ class User(Document):
         name = "Users"
 
     class Config:
+        json_encoders = {
+            PydanticObjectId: str,
+        }
         json_schema_extra = {
             "example": {
                 "name": "Nguyen Van A",

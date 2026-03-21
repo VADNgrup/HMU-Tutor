@@ -1,139 +1,132 @@
 from typing import TypeVar, Generic, List, Optional, Any, Dict, Type, Union
+from beanie import Document, PydanticObjectId
 from pydantic import BaseModel
-from pymongo.collection import Collection, ReturnDocument
-from pymongo.database import Database
-from bson import ObjectId
-from bson.errors import InvalidId
 import re
-import logging
 
-T = TypeVar("T", bound=BaseModel)
+T = TypeVar("T", bound=Document)
 
-logger = logging.getLogger(__name__)
-
-
-class MongoBaseHelper(Generic[T]):
-    """
-    Generic helper for MongoDB CRUD operations using Pydantic models.
-    Follows the same pattern as CaStudy-BE's _mongo_base.py.
-    """
-
-    def __init__(self, collection_name: str, model_class: Type[T], db: Database):
-        self.collection_name = collection_name
-        self.collection: Collection = db[collection_name]
+class BeanieBaseHelper(Generic[T]):
+    def __init__(self, model_class: Type[T]):
         self.model_class = model_class
 
-    def _ensure_objectid(self, id: Any) -> Any:
-        if isinstance(id, str) and ObjectId.is_valid(id):
+    def _ensure_objectid(self, document_id: Any) -> Any:
+        if isinstance(document_id, str):
             try:
-                return ObjectId(id)
-            except InvalidId:
-                return id
-        return id
+                return PydanticObjectId(document_id)
+            except Exception:
+                return document_id
+        return document_id
 
-    def get_all(self, filter_query: Dict = None, skip: int = 0, limit: int = 100, sort: List = None) -> List[T]:
+    async def get_all(self, filter_query: Dict = None, skip: int = 0, limit: int = 100, sort: Any = None) -> List[T]:
         if filter_query is None:
             filter_query = {}
-        cursor = self.collection.find(filter_query).skip(skip).limit(limit)
+        
+        query = self.model_class.find(filter_query).skip(skip).limit(limit)
         if sort:
-            cursor = cursor.sort(sort)
-        return [self.model_class(**doc) for doc in cursor]
+            query = query.sort(sort)
+            
+        return await query.to_list()
 
-    def get_by_id(self, id: Any) -> Optional[T]:
-        id = self._ensure_objectid(id)
-        doc = self.collection.find_one({"_id": id})
-        if doc:
-            return self.model_class(**doc)
-        return None
+    async def get_by_id(self, document_id: Any) -> Optional[T]:
+        document_id = self._ensure_objectid(document_id)
+        return await self.model_class.get(document_id)
 
-    def get_one(self, filter_query: Dict) -> Optional[T]:
-        doc = self.collection.find_one(filter_query)
-        if doc:
-            return self.model_class(**doc)
-        return None
+    async def get_one(self, filter_query: Dict) -> Optional[T]:
+        return await self.model_class.find_one(filter_query)
 
-    def create(self, item: T) -> T:
-        data = item.model_dump(by_alias=True, exclude_none=True, mode='python')
-        result = self.collection.insert_one(data)
-        item.id = str(result.inserted_id)
-        return item
+    async def create(self, item: T) -> T:
+        return await item.insert()
 
-    def create_many(self, items: List[T]) -> List[Any]:
+    async def create_many(self, items: List[T]) -> List[PydanticObjectId]:
         if not items:
             return []
-        data_list = [item.model_dump(by_alias=True, exclude_none=True, mode='python') for item in items]
-        result = self.collection.insert_many(data_list)
+        result = await self.model_class.insert_many(items)
         return result.inserted_ids
 
-    def update(self, id: Any, update_data: Union[Dict, T]) -> Optional[T]:
-        id = self._ensure_objectid(id)
+    async def update(self, document_id: Any, update_data: Union[Dict, BaseModel]) -> Optional[T]:
+        document_id = self._ensure_objectid(document_id)
+        
+        doc = await self.model_class.get(document_id)
+        if not doc:
+            return None
+
         if isinstance(update_data, BaseModel):
-            update_dict = update_data.model_dump(exclude_unset=True, by_alias=True, mode='python')
+            update_dict = update_data.model_dump(exclude_unset=True, by_alias=True)
         else:
             update_dict = update_data
 
         update_dict.pop("_id", None)
+        update_dict.pop("id", None)
 
-        updated_doc = self.collection.find_one_and_update(
-            {"_id": id},
-            {"$set": update_dict},
-            return_document=ReturnDocument.AFTER
-        )
-        if updated_doc:
-            return self.model_class(**updated_doc)
-        return None
+        if update_dict:
+            await doc.update({"$set": update_dict})
+            
+        return doc
 
-    def delete(self, id: Any) -> bool:
-        id = self._ensure_objectid(id)
-        result = self.collection.delete_one({"_id": id})
+    async def delete(self, document_id: Any) -> bool:
+        document_id = self._ensure_objectid(document_id)
+        result = await self.model_class.find_one({"_id": document_id}).delete()
         return result.deleted_count > 0
 
-    def count(self, filter_query: Dict = None) -> int:
+    async def count(self, filter_query: Dict = None) -> int:
         if filter_query is None:
             filter_query = {}
-        return self.collection.count_documents(filter_query)
+        return await self.model_class.find(filter_query).count()
+    
+    # nếu chưa tồn tại thì thêm mới, nếu đã có thì update
+    async def upsert(self, filter_query: Dict, update_data: Union[Dict, BaseModel]) -> T:
+        if isinstance(update_data, BaseModel):
+            update_dict = update_data.model_dump(exclude_unset=True, by_alias=True)
+        else:
+            update_dict = update_data
 
-    def get_list_page(
+        update_dict.pop("_id", None)
+        update_dict.pop("id", None)
+
+        from pymongo import ReturnDocument
+        doc = await self.model_class.find_one(filter_query).upsert(
+            {"$set": update_dict}, 
+            on_insert=self.model_class(**update_dict), 
+            response_type="NEW_DOCUMENT"
+        )
+        return doc
+
+    async def get_list_page(
         self,
         filter_dict: Dict = None,
         page: int = 1,
         page_size: int = 20,
-        sort: List = None
+        sort: Any = None
     ) -> Dict[str, Any]:
         if filter_dict is None:
             filter_dict = {}
 
-        total_records = self.collection.count_documents(filter_dict)
+        query = self.model_class.find(filter_dict)
+        total_records = await query.count()
+        
         skip = max(page - 1, 0) * page_size
-
-        cursor = (
-            self.collection.find(filter_dict)
-            .skip(skip)
-            .limit(page_size)
-        )
+        query = query.skip(skip).limit(page_size)
+        
         if sort:
-            cursor = cursor.sort(sort)
-
-        data = [self.model_class(**doc) for doc in cursor]
+            query = query.sort(sort)
+            
+        data = await query.to_list()
 
         return {
             "total_records": total_records,
             "data": data,
         }
 
-    def search(
+    async def search(
         self,
         search_text: str,
         search_fields: List[str],
         filter_dict: Dict = None,
         page: int = 1,
         page_size: int = 20,
-        sort: List = None
+        sort: Any = None
     ) -> Dict[str, Any]:
-        """
-        Text search across multiple fields using regex.
-        Returns paginated results.
-        """
+       
         if filter_dict is None:
             filter_dict = {}
 
@@ -146,9 +139,10 @@ class MongoBaseHelper(Generic[T]):
             if or_conditions:
                 filter_dict = {**filter_dict, "$or": or_conditions}
 
-        return self.get_list_page(
+        return await self.get_list_page(
             filter_dict=filter_dict,
             page=page,
             page_size=page_size,
             sort=sort,
         )
+
