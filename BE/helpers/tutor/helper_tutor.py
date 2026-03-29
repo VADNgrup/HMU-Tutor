@@ -1,22 +1,12 @@
-import random
-from typing import List, Optional, Dict, Any
-from beanie import PydanticObjectId
-from models.tutor.chatbot_message import ChatbotMessage
-from models.tutor.chatbot_session import ChatbotSession
-from fastapi import HTTPException
-from datetime import datetime
+import pymongo
+from typing import Dict, Any
 
-class TutorHelper:
-    @staticmethod
-    async def get_recent_context(session_id: str):
-        return []
+from helpers._mongo_base import BeanieBaseHelper
+from models.tutor.chatbot_message import ChatbotMessage
+
+
+class TutorHelper(BeanieBaseHelper[ChatbotMessage]):
+    def __init__(self):
+        super().__init__(ChatbotMessage)
+
     
-    @staticmethod
-    async def save_message(session_id: str, role: str, content: str, attachments: list = None):
-        new_msg = {
-            "session_id": session_id,
-            "role": role,
-            "content": content,
-            "attachments": attachments,
-            "times": datetime.utcnow()
-        }

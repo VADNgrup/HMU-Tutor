@@ -21,4 +21,4 @@ class Comment(Document):
         }
 
     class Settings:
-        name = "Comments"
+        name = "Forum_Comments"

@@ -1,14 +1,13 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime
 
 class ChatbotMessageCreate(BaseModel):
-    session_id: str
-    #*
+    student_id: str
     role: str 
     content: str
     attachments: Optional[List[str]] = None
-    created_at: datetime
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
     # class Config:
     #     json_schema_extra = {

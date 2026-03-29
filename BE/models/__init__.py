@@ -9,6 +9,7 @@ from models.osce.message import Message
 from models.forum.post import Post
 from models.forum.comment import Comment
 from models.forum.interaction import Interaction
+from models.tutor.chatbot_message import ChatbotMessage
 
 __all__ = [
     User,
@@ -22,4 +23,5 @@ __all__ = [
     Post,
     Comment,
     Interaction,
+    ChatbotMessage,
 ]

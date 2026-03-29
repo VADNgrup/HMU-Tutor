@@ -24,4 +24,4 @@ class Post(Document):
         }
     
     class Settings:
-        name = "Posts"
+        name = "Forum_Posts"

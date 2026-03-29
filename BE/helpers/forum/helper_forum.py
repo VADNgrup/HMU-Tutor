@@ -62,6 +62,51 @@ class ForumHelper:
         }
 
     @staticmethod
+    async def handle_save(user_id: str, target_type: str, target_id: str) -> Dict:
+        """
+        Toggle save cho bài viết:
+        - Nếu đã lưu -> gỡ lưu.
+        - Nếu chưa lưu -> thêm bản ghi SAVE.
+        Không thay đổi vote count; chỉ ghi/ghi đè Interaction SAVE.
+        """
+        interaction_helper = InteractionHelper()
+
+        if target_type != "post":
+            raise HTTPException(status_code=400, detail="Chỉ hỗ trợ lưu bài viết")
+
+        target_helper = PostHelper()
+
+        target_obj = await target_helper.get_by_id(target_id)
+        if not target_obj:
+            raise HTTPException(status_code=404, detail=f"{target_type.capitalize()} not found")
+
+        existing = await interaction_helper.get_user_interaction(
+            user_id=user_id,
+            target_type=target_type,
+            target_id=target_id,
+            action=InteractionType.SAVE,
+        )
+
+        if existing:
+            await interaction_helper.delete(existing.id)
+            current_state = "unsaved"
+        else:
+            new_save = Interaction(
+                user_id=user_id,
+                target_type=target_type,
+                target_id=target_id,
+                interaction_type=InteractionType.SAVE,
+                created_at=datetime.utcnow(),
+            )
+            await interaction_helper.create(new_save)
+            current_state = "saved"
+
+        return {
+            "target_id": target_id,
+            "current_state": current_state,
+        }
+
+    @staticmethod
     async def create_comment_and_update_post(post_id: str, comment_data: dict) -> Comment:
         post_helper = PostHelper()
         comment_helper = CommentHelper()

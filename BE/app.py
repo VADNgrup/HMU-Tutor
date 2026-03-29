@@ -3,15 +3,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from routes.auth import routers as auth_routers
 from routes.ocse import routers as ocse_routers
 from routes.forum import routers as forum_routers
+from routes.tutor.ws_tutor import router as tutor_routers
 from routes.ocse.message import router as MessageRouter
 from routes.ocse.result import router as ResultRouter
 from routes.ocse.api_ws_exam import router as ExamWebSocketRouter
-
-
 from auth.jwt_bearer import JWTBearer
-from config.config import initiate_database
+from core.lifespan import manage_lifespan
 
-app = FastAPI()
+
+app = FastAPI(lifespan=manage_lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -22,13 +22,6 @@ app.add_middleware(
 )
 
 token_listener = JWTBearer()
-
-
-@app.on_event("startup")
-async def start_database():
-    await initiate_database()
-
-
 @app.get("/", tags=["Root"])
 async def read_root():
     return {"message": "HMU test"}
@@ -37,6 +30,7 @@ async def read_root():
 for router in auth_routers: app.include_router(router, tags=["Auth"], prefix="/auth")
 for router in ocse_routers: app.include_router(router, tags=["OCSE"], prefix="/ocse")
 for router in forum_routers: app.include_router(router, tags=["Forum"], prefix="/forum")
+app.include_router(tutor_routers, tags=["Tutor"], prefix="/ws/tutor")
 
 app.include_router(MessageRouter, tags=["Messages"], prefix="/messages")
 app.include_router(ResultRouter, tags=["Result"], prefix="/result")
