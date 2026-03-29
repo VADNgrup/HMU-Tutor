@@ -18,4 +18,4 @@ class ExamStation(Document):
     time_limit: Optional[int] = None  
 
     class Settings:
-        name = "Exam_stations"
+        name = "OSCE_Exam_stations"

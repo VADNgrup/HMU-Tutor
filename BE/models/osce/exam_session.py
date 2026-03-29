@@ -14,5 +14,5 @@ class ExamSession(Document):
     #patients_snapshot: Dict[str, Any] = {}
 
     class Settings:
-        name = "Exam_sessions"
+        name = "OSCE_Exam_sessions"
         

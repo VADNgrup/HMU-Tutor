@@ -12,6 +12,6 @@ class ExamResult(Document):
     stations_summary: Optional[dict] = None
     
     class Settings:
-        name = "Exam_results"
+        name = "OSCE_Exam_results"
         
     

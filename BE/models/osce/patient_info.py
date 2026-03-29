@@ -14,5 +14,5 @@ class PatientInfo(Document):
     stationIds: Optional[List[PydanticObjectId]] = []
 
     class Settings:
-        name = "Patient_infos"
+        name = "OSCE_Patient_infos"
 

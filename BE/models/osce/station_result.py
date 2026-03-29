@@ -17,4 +17,4 @@ class StationResult(Document):
     evaluation: Optional[str] = None
 
     class Settings:
-        name = "Station_results"
+        name = "OSCE_Station_results"
