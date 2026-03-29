@@ -8,10 +8,13 @@ class StationHelper(BeanieBaseHelper[Station]):
     def __init__(self):
         super().__init__(Station)
 
-    async def get_stations_by_patient_info(self, patient_info_id: PydanticObjectId) -> List[Station]:
-        return await Station.find(Station.patient_info_id == patient_info_id).to_list()
+    async def get_stations_by_ids(self, stationIds: List[PydanticObjectId]) -> List[Station]:
+        if not stationIds:
+            return []
+        stations = await Station.find({"_id": {"$in": stationIds}}).to_list()
+        return stations
 
-    async def get_stations_by_list_patientid(self, patient_info_id: PydanticObjectId) -> List[Station]:
+    async def get_stations_by_patientid(self, patient_info_id: PydanticObjectId) -> List[Station]:
         stations = await Station.find({"patient_info_id": patient_info_id}).to_list()
         return stations
 

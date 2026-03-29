@@ -7,9 +7,10 @@ from models.osce.exam_session import ExamSession
 from fastapi import HTTPException
 from models.osce.exam_station import ExamStation
 from schemas.osce.exam_station import ExamStationResponse, ExamStationUpdate
-from database import database as db
+from helpers.osce.helper_exam_station import ExamStationHelper
 
 logger = logging.getLogger(__name__)
+exam_station_helper = ExamStationHelper()
 
 class ExamStationService:
     async def create_initial_exam_stations(self, session_id: PydanticObjectId, user_id: str, stations_id: List[PydanticObjectId], stations_time: List[int]) -> None:
@@ -26,19 +27,26 @@ class ExamStationService:
                     time_limit=time_limit
                 )
             )
-        await db.create_exam_stations(exam_stations)
+        await exam_station_helper.create_many(exam_stations)
 
     
     async def get_exam_station(self, session_id: PydanticObjectId, station_number: int) -> Optional[ExamStationResponse]:
-        return await db.retrieve_exam_station(session_id, station_number)
+        return await exam_station_helper.get_one({
+            "session_id": session_id, 
+            "station_number": station_number
+        })
     
     async def check_and_update_exam_station(self, session_id: PydanticObjectId, station_number: int):
-        exam_station = await db.retrieve_exam_station(session_id, station_number)
+        exam_station = await exam_station_helper.get_one({
+            "session_id": session_id, 
+            "station_number": station_number
+        })
+
         if not exam_station:
             raise HTTPException(404, "Exam station not found")
 
         if exam_station.status == "NOT_STARTED":
-            await db.update_exam_station(
+            await exam_station_helper.update_exam_station(
                     session_id,
                     station_number,
                     {
@@ -56,7 +64,7 @@ class ExamStationService:
         if exam_station.status == "IN_PROGRESS":
             remaining_time = self.calculate_remaining_time(exam_station)
             if remaining_time <= 0:
-                await db.update_exam_station(
+                await exam_station_helper.update_exam_station(
                     session_id,
                     station_number,
                     {
@@ -83,8 +91,10 @@ class ExamStationService:
         )
         
     async def submit_exam_station(self, session_id: PydanticObjectId, station_number: int):
-
-        exam_station = await db.retrieve_exam_station(session_id, station_number)
+        exam_station = await exam_station_helper.get_one({
+            "session_id": session_id, 
+            "station_number": station_number
+        })
 
         if not exam_station:
             raise HTTPException(404, "Exam station not found")
@@ -99,7 +109,7 @@ class ExamStationService:
         remaining_time = self.calculate_remaining_time(exam_station)
 
         if remaining_time <= 0:
-            updated = await db.update_exam_station(
+            updated = await exam_station_helper.update_exam_station(
                 session_id,
                 station_number,
                 {
@@ -108,7 +118,7 @@ class ExamStationService:
                 }
             )
         else:
-            updated = await db.update_exam_station(
+            updated = await exam_station_helper.update_exam_station(
                 session_id,
                 station_number,
                 {

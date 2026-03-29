@@ -12,7 +12,7 @@ class QuestionSchema(BaseModel):
     rubrics: List[RubricSchema]
 
 class PresentedFindingSchema(BaseModel):
-    section_id: str
+    #section_id: str
     type: str
     title: str
     content: str

@@ -10,9 +10,8 @@ class ExamSession(Document):
     started_time: Optional[datetime] = None
     finished_at: Optional[datetime] = None
 
-    patients_snapshot: Dict[str, Any] = {}
-
-    #expected_time: Optional[datetime] = None
+    patient_id: PydanticObjectId
+    #patients_snapshot: Dict[str, Any] = {}
 
     class Settings:
         name = "Exam_sessions"

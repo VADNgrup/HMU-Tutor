@@ -1,7 +1,6 @@
 from beanie import Document, PydanticObjectId
 from typing import List, Optional
 from datetime import datetime
-from pydantic import BaseModel
 
 class ExamResult(Document):
     session_id: Optional[PydanticObjectId] = None

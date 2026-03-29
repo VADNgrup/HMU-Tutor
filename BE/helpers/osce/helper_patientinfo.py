@@ -38,8 +38,16 @@ class PatientHelper(BeanieBaseHelper[PatientInfo]):
             elif age_range.lower() == "elderly":
                 query["age"] = {"$gt": 60}
 
+        patient_group = request_data.get("patientGroup")
+        if patient_group and patient_group.lower() != "random":
+            query["patient_group"] = patient_group
+
+        language = request_data.get("language")
+        if language and language.lower() != "random":
+            query["language"] = language
+
         patients = await PatientInfo.find(query).to_list()
-        
+
         if not patients:
             raise HTTPException(status_code=404, detail="No matching profile found for the custom configuration.")
         

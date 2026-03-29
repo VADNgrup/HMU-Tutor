@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 class ExamResultCreate(BaseModel):
+    session_id: PydanticObjectId
     user_id: PydanticObjectId 
     start_at: Optional[datetime] = None
     end_at: Optional[datetime] = None

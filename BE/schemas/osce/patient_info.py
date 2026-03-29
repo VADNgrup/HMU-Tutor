@@ -17,6 +17,8 @@ class PatientInfoUpdate(BaseModel):
     name: Optional[str] = None
     age: Optional[int] = None
     gender: Optional[str] = None
+    patient_group: Optional[str] = None
+    language: Optional[str] = None
     avt_url: Optional[str] = None
     voice_id: Optional[str] = None
     description: Optional[str] = None

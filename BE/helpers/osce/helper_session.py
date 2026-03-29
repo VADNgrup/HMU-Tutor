@@ -6,3 +6,5 @@ class SessionHelper(BeanieBaseHelper[ExamSession]):
         super().__init__(ExamSession)
 
     
+
+    

@@ -4,11 +4,14 @@ import asyncio
 from beanie import PydanticObjectId
 from auth.jwt_handler import decode_jwt
 
-from database.database import retrieve_station, add_message
+from helpers.osce.helper_station import StationHelper
+from helpers.osce.helper_message import MessageHelper
 from models.osce.message import Message
 
-from service.OSCE.agent_service import process_interview_streaming, process_qa
+from service.OSCE.AgentService.agent_service import process_interview_streaming, process_qa
 
+messageHelper = MessageHelper()
+stationHelper = StationHelper()
 router = APIRouter()
 
 @router.websocket("/{session_id}/{station_id}")
@@ -27,7 +30,7 @@ async def exam_websocket_endpoint(websocket: WebSocket, session_id: str, station
         return
     
     try:
-        station = await retrieve_station(PydanticObjectId(station_id))
+        station = await stationHelper.get_by_id(PydanticObjectId(station_id))
         if not station:
             await websocket.send_json({"error": "Không tìm thấy trạm thi"})
             await websocket.close(code=1008)
@@ -52,7 +55,13 @@ async def exam_websocket_endpoint(websocket: WebSocket, session_id: str, station
                 # Gọi Service để lấy câu của User và Dialog-gen luồng trả lời của AI
                 user_text, ai_reply_stream = await process_interview_streaming(msg_format, content)
                 
-                asyncio.create_task(add_message(Message(
+                # asyncio.create_task(add_message(Message(
+                #     session_id=PydanticObjectId(session_id),
+                #     station_id=PydanticObjectId(station_id),
+                #     sender=session_id, recipient="agent", messageType=msg_format, content=user_text
+                # )))
+
+                asyncio.create_task(messageHelper.create(Message(
                     session_id=PydanticObjectId(session_id),
                     station_id=PydanticObjectId(station_id),
                     sender=session_id, recipient="agent", messageType=msg_format, content=user_text
@@ -70,7 +79,7 @@ async def exam_websocket_endpoint(websocket: WebSocket, session_id: str, station
                 
                 await websocket.send_json({"event": "agent_response_end"})
 
-                asyncio.create_task(add_message(Message(
+                asyncio.create_task(messageHelper.create(Message(
                     session_id=PydanticObjectId(session_id),
                     station_id=PydanticObjectId(station_id),
                     sender="agent", recipient=session_id, messageType="text", content=full_ai_reply
@@ -79,7 +88,7 @@ async def exam_websocket_endpoint(websocket: WebSocket, session_id: str, station
             elif station_type == "question_answer":
                 user_text = await process_qa(msg_format, content)
                 
-                asyncio.create_task(add_message(Message(
+                asyncio.create_task(messageHelper.create(Message(
                     session_id=PydanticObjectId(session_id),
                     station_id=PydanticObjectId(station_id),
                     sender=session_id, 

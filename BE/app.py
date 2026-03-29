@@ -4,7 +4,7 @@ from routes.auth import routers as auth_routers
 from routes.ocse import routers as ocse_routers
 from routes.forum import routers as forum_routers
 from routes.ocse.message import router as MessageRouter
-from routes.ocse.result import router as ResultRouter
+from routes.ocse.api_result import router as ResultRouter
 from routes.ocse.api_ws_exam import router as ExamWebSocketRouter
 
 
@@ -39,5 +39,5 @@ for router in ocse_routers: app.include_router(router, tags=["OCSE"], prefix="/o
 for router in forum_routers: app.include_router(router, tags=["Forum"], prefix="/forum")
 
 app.include_router(MessageRouter, tags=["Messages"], prefix="/messages")
-app.include_router(ResultRouter, tags=["Result"], prefix="/result")
+#app.include_router(ResultRouter, tags=["Result"], prefix="/result")
 app.include_router(ExamWebSocketRouter, tags=["WebSocket Exam"], prefix="/ws/exam")

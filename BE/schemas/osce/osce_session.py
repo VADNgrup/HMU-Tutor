@@ -5,6 +5,15 @@ from beanie import PydanticObjectId
 
 # ---- Response models for generate-v2 ----
 
+class GenerateStationV2Request(BaseModel):
+    mode: str = Field(..., description="'bank' or 'ai'")
+    type: str = Field(..., description="'random' or 'custom'")
+    # Custom fields
+    patientGroup: Optional[str] = None
+    gender: Optional[str] = None
+    ageRange: Optional[str] = None
+    language: Optional[str] = 'vi'
+
 class StationSummaryItem(BaseModel):
     """Brief info about a station, returned in the session creation response."""
     station_id: str
@@ -45,10 +54,10 @@ class CurrentStationResponse(BaseModel):
     session_id: str
     station_id: str  # The Station document ID (for message tracking)
     station_number: int
-    station_status: str
-    time_remaining: int
     station_type: str  # questions_answer | patient_interview | medical_advice
     station_name: Optional[str] = None
     presented_findings: Optional[List[PresentedFindingItem]] = None
     questions: Optional[List[QuestionItem]] = None
-    patient_info: Optional[PatientProfileResponse] = None
+    station_status: str
+    time_remaining: int
+    #patient_info: Optional[PatientProfileResponse] = None

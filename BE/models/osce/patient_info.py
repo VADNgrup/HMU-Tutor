@@ -6,6 +6,8 @@ class PatientInfo(Document):
     name: str
     age: int
     gender: str
+    patient_group: str
+    language: str
     avt_url: str
     voice_id: str
     description: str
