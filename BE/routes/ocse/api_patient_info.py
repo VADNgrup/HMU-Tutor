@@ -54,6 +54,10 @@ async def delete_patient_info(id: PydanticObjectId):
         
     return {"detail": "Thông tin bệnh nhân đã được xóa"}
 
+@router.patch("/patients/{id}/station-order", dependencies=[Depends(JWTBearer())])
+async def update_stations_orrder(patient_id: PydanticObjectId, new_order: List[PydanticObjectId]):
+    updated_patient = await patient_helper.update_stations_order(patient_id, new_order)
+    return updated_patient
     
 
 #======= Station by patient info =======

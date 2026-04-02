@@ -1,5 +1,5 @@
 import random
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Counter, Dict, List, Optional, Union
 from beanie import PydanticObjectId
 from fastapi import HTTPException
 
@@ -79,5 +79,28 @@ class PatientHelper(BeanieBaseHelper[PatientInfo]):
         return await PatientInfo.aggregate([
             {"$sample": {"size": limit}}
         ]).to_list()
+    
 
+    async def update_stations_order(self, patient_id: PydanticObjectId, new_order: List[PydanticObjectId]) -> PatientInfo:
+        patient = await self.get_by_id(patient_id)
+        if not patient:
+            raise HTTPException(status_code=404, detail="Patient not found")
+
+        old_order = patient.stationIds or []
+
+        #Đảm bảo số trạm k đổi
+        if len(new_order) != len(old_order):
+            raise HTTPException(status_code=400, detail=f"New order must have {len(old_order)} station ids")
+
+        new_order_set = set(new_order)
+
+        #Đảm bảo k có trạm lặp
+        if len(new_order) != len(new_order_set):
+            raise HTTPException(status_code=400, detail="Duplicate station ids detected")
+
+        if new_order_set != set(old_order):
+            raise HTTPException(status_code=400, detail="New order must use the exact same station ids")
+
+        await patient.set({"stationIds": new_order})
+        return patient
     
