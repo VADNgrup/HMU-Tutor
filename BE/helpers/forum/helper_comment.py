@@ -14,7 +14,7 @@ class CommentHelper(BeanieBaseHelper[Comment]):
             filter_dict={"post_id": post_id},
             page=page,
             page_size=page_size,
-            sort=[("votes_count", pymongo.DESCENDING)]
+            sort=[("created_at", pymongo.DESCENDING)]
         )
 
     async def increment_counter(self, comment_id: str, field: str, amount: int = 1):

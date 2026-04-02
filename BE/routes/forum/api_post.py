@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query, Body, Depends
 from typing import List, Optional
+import inspect
 
 from schemas.forum.post import PostCreate, PostUpdate
 from auth.jwt_bearer import JWTBearer # Giả định bạn có hàm lấy token
@@ -14,7 +15,7 @@ def get_current_user_id(token: str = Depends(JWTBearer())) -> str:
     payload = decode_jwt(token)
     return payload.get("user_id")
 
-@router.get("")
+@router.get("/")
 async def get_all_posts(
     sort: Optional[str] = Query("hot", regex="^(hot|new|top)$"),
     search: Optional[str] = Query(None, min_length=2),
@@ -53,11 +54,17 @@ async def pin_post(post_id: str, user_id: str = Depends(get_current_user_id)):
 
 @router.post("/{post_id}/upvote")
 async def upvote_post(post_id: str, user_id: str = Depends(get_current_user_id)):
-    return await post_service.vote_post(user_id, post_id, InteractionType.UPVOTE)
+    result = await post_service.vote_post(user_id, post_id, InteractionType.UPVOTE)
+    if inspect.iscoroutine(result):
+        result = await result
+    return result
 
 @router.post("/{post_id}/downvote")
 async def downvote_post(post_id: str, user_id: str = Depends(get_current_user_id)):
-    return await post_service.vote_post(user_id, post_id, InteractionType.DOWNVOTE)
+    result = await post_service.vote_post(user_id, post_id, InteractionType.DOWNVOTE)
+    if inspect.iscoroutine(result):
+        result = await result
+    return result
 
 @router.post("/{post_id}/share")
 async def share_post(post_id: str, user_id: str = Depends(get_current_user_id)):

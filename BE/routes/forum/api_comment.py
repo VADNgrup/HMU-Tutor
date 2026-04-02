@@ -19,7 +19,7 @@ def get_current_user_id(token: str = Depends(JWTBearer())) -> str:
 async def get_comment_in_post(
     post_id: str,
     page: int = Query(1, ge=1),
-    page_size: int = Query(5, ge=1)
+    page_size: int = Query(5, ge=1, le=50)
     ):
     return await comment_service.get_comments_by_post(post_id, page, page_size)
 

@@ -42,3 +42,17 @@ class PostHelper(BeanieBaseHelper[Post]):
     async def increment_counter(self, post_id: str, field: str, amount: int = 1):
         _id = self._ensure_objectid(post_id)
         await Post.find_one({"_id": _id}).update({"$inc": {field: amount}})
+
+    async def get_hot_tags(self, days: int, limit: int = 10) -> list[str]:
+        from datetime import datetime, timedelta
+        date_from = datetime.utcnow() - timedelta(days=days)
+        pipeline = [
+            {"$match": {"created_at": {"$gte": date_from}}},
+            {"$unwind": "$tags"},
+            {"$group": {"_id": "$tags", "count": {"$sum": {"$add": ["$votes_count", 1]}}}},
+            {"$sort": {"count": -1}},
+            {"$limit": limit}
+        ]
+        results = await Post.aggregate(pipeline).to_list()
+        return [r["_id"] for r in results if r["_id"]]
+
