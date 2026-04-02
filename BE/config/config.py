@@ -37,8 +37,8 @@ class Settings(BaseSettings):
 async def initiate_database():
     client = AsyncIOMotorClient(Settings().DATABASE_URL or Settings().MONGO_URI)
     await init_beanie(
-       database=client.get_default_database(), document_models=models.__all__
-       #database=client[Settings().DB_NAME], document_models=models.__all__
+       #database=client.get_default_database(), document_models=models.__all__
+       database=client[Settings().DB_NAME], document_models=models.__all__
     )
     
 

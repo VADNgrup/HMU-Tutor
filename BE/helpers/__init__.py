@@ -4,6 +4,7 @@ from .forum.helper_comment import CommentHelper
 from .forum.helper_post import PostHelper
 from .forum.helper_forum import ForumHelper
 from .forum.helper_interaction import InteractionHelper
+from .tutor.helper_tutor import TutorHelper
 
 __all__ = [
     "UserHelper",
@@ -11,5 +12,6 @@ __all__ = [
     "CommentHelper",
     "PostHelper",
     "ForumHelper",
-    "InteractionHelper"
+    "InteractionHelper",
+    "TutorHelper"
 ]

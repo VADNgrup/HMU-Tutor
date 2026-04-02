@@ -1,5 +1,4 @@
-from pydantic import BaseModel
-from database.schemas import BaseDocument
+from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime
 from bson import ObjectId
@@ -11,11 +10,11 @@ class Role(str, Enum):
     TUTOR = "tutor"
 
 class ChatbotMessage(Document):
-    session_id: str
+    student_id: str
     role: Role
     content: str
     attachments: Optional[List[str]] = None
-    created_at: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Config:
         populate_by_name = True
@@ -26,4 +25,7 @@ class ChatbotMessage(Document):
         }
     
     class Settings:
-        name = "ChatbotMessages"
+        name = "Tutor_ChatbotMessages"
+        index = [
+            [("student_id", 1), ("created_at", -1)]
+        ]

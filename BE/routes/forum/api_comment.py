@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query, Body, Depends
 from typing import List, Optional
+from core.dependencies import get_vote_throttler, get_post_create_throttler, get_comment_throttler, get_current_user_id
 
 # Giả định schema comment
 from schemas.forum.comment import CommentCreate, CommentUpdate 
@@ -19,15 +20,16 @@ def get_current_user_id(token: str = Depends(JWTBearer())) -> str:
 async def get_comment_in_post(
     post_id: str,
     page: int = Query(1, ge=1),
-    page_size: int = Query(5, ge=1, le=50)
+    page_size: int = Query(5, ge=1),
+    user_id: str = Depends(get_current_user_id)
     ):
-    return await comment_service.get_comments_by_post(post_id, page, page_size)
+    return await comment_service.get_comments_by_post(post_id, page, page_size, user_id)
 
 @router.post("/post/{post_id}/comment/")
 async def create_new_comment(
     post_id: str,
     comment_data: CommentCreate = Body(...),
-    user_id: str = Depends(get_current_user_id)
+    user_id: str = Depends(get_comment_throttler)
     ):
     return await comment_service.create_comment(user_id, post_id, comment_data)
 
@@ -44,13 +46,12 @@ async def delete_comment(comment_id: str, user_id: str = Depends(get_current_use
     return await comment_service.delete_comment(user_id, comment_id)
 
 @router.post("/comment/{comment_id}/upvote")
-async def upvote_comment(comment_id: str, user_id: str = Depends(get_current_user_id)):
+async def upvote_comment(comment_id: str, user_id: str = Depends(get_vote_throttler)):
     return await comment_service.vote_comment(user_id, comment_id, InteractionType.UPVOTE)
 
 @router.post("/comment/{comment_id}/downvote")
-async def downvote_comment(comment_id: str, user_id: str = Depends(get_current_user_id)):
+async def downvote_comment(comment_id: str, user_id: str = Depends(get_vote_throttler)):
     return await comment_service.vote_comment(user_id, comment_id, InteractionType.DOWNVOTE)
-
 
 
 

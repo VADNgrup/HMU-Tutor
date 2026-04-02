@@ -9,7 +9,6 @@ class InteractionType(str, Enum):
     UPVOTE = "upvote"
     DOWNVOTE = "downvote"
     SAVE = "save"
-    SHARE = "share"
 
 class Interaction(Document):
     user_id: str
@@ -19,4 +18,4 @@ class Interaction(Document):
     created_at: datetime  
 
     class Settings:
-        name = "Interactions"
+        name = "Forum_Interactions"
