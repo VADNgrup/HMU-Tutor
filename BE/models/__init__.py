@@ -10,6 +10,9 @@ from models.forum.post import Post
 from models.forum.comment import Comment
 from models.forum.interaction import Interaction
 from models.tutor.chatbot_message import ChatbotMessage
+from models.notebook.note import NotebookNote
+from models.notebook.file import NotebookFile
+from models.notebook.file_chunk import NotebookFileChunk
 
 __all__ = [
     User,
@@ -24,4 +27,7 @@ __all__ = [
     Comment,
     Interaction,
     ChatbotMessage,
+    NotebookNote,
+    NotebookFile,
+    NotebookFileChunk,
 ]
