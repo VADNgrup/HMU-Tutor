@@ -14,8 +14,9 @@ class PostService:
     def __init__(self):
         self.post_helper = PostHelper()
         self.forum_helper = ForumHelper()
+        self.interaction_helper = InteractionHelper()
     
-    async def get_posts(self, sort: str, search: str, tag: str, page: int, page_size: int):
+    async def get_posts(self, sort: str, search: str, tag: str, page: int, page_size: int, user_id: Optional[str] = None):
         results = await self.post_helper.get_posts_with_filters(
             sort_type=sort,
             search_text=search,
@@ -56,7 +57,7 @@ class PostService:
         ]
         return result
 
-    async def get_post_detail(self, post_id: str, user_id: Optional[str]):
+    async def get_post_detail(self, post_id: str, user_id: Optional[str] = None):
         post = await self.post_helper.get_by_id(post_id)
         if not post:
             raise HTTPException(status_code=404, detail="Bài viết không tồn tại")
@@ -124,14 +125,15 @@ class PostService:
             user_id=user_id,
             target_type="post",
             target_id=post_id,
+            vote_action=vote_type,
         )
     
     async def pin_post(self, user_id: str, post_id:str):
-        await self.get_post_detail(post_id)
+        await self.get_post_detail(post_id, user_id)
         return await self.post_helper.update(post_id, {"is_pinned": True})
     
     async def share_post(self, user_id: str, post_id: str):
-        post = await self.get_post_detail(post_id)
+        post = await self.get_post_detail(post_id, user_id)
         return {
             "detail": "Share link generated",
             "post_id": str(post.get("_id", post_id))
