@@ -201,3 +201,35 @@ class NotebookService:
         stream = BytesIO(decompressed)
         headers = {'Content-Disposition': f'attachment; filename="{file_doc.file_name}"'}
         return StreamingResponse(stream, media_type=file_doc.mime_type or 'application/octet-stream', headers=headers)
+
+    async def preview_file(self, user_id: str, file_id: str):
+        file_doc = await self.file_helper.get_by_id(file_id)
+        if not file_doc:
+            raise HTTPException(status_code=404, detail='File not found')
+
+        note = await self.note_helper.get_by_id(file_doc.note_id)
+        if not note:
+            raise HTTPException(status_code=404, detail='Parent note not found')
+
+        shared = note.shared_with or []
+        if note.owner_id != user_id and user_id not in shared and not note.is_public:
+            raise HTTPException(status_code=403, detail='No permission to preview file')
+
+        mime_type = (file_doc.mime_type or '').lower()
+        if not (mime_type.startswith('image/') or mime_type == 'application/pdf'):
+            raise HTTPException(status_code=400, detail='Preview only supports images and PDF')
+
+        chunks = await self.chunk_helper.list_by_file(file_id)
+        if not chunks:
+            raise HTTPException(status_code=404, detail='File chunks not found')
+
+        merged = b''.join(chunk.payload for chunk in chunks)
+        try:
+            decompressed = zlib.decompress(merged)
+        except Exception:
+            raise HTTPException(status_code=500, detail='Could not decode file payload')
+
+        from io import BytesIO
+        stream = BytesIO(decompressed)
+        headers = {'Content-Disposition': f'inline; filename="{file_doc.file_name}"'}
+        return StreamingResponse(stream, media_type=file_doc.mime_type or 'application/octet-stream', headers=headers)

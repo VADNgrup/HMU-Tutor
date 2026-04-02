@@ -79,3 +79,8 @@ async def delete_file(file_id: str, user_id: str = Depends(get_current_user_id))
 @router.get('/files/{file_id}/download')
 async def download_file(file_id: str, user_id: str = Depends(get_current_user_id)):
     return await notebook_service.download_file(user_id=user_id, file_id=file_id)
+
+
+@router.get('/files/{file_id}/preview')
+async def preview_file(file_id: str, user_id: str = Depends(get_current_user_id)):
+    return await notebook_service.preview_file(user_id=user_id, file_id=file_id)
