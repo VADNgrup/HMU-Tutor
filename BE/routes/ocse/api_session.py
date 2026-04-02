@@ -34,7 +34,7 @@ async def get_current_station(session_id: PydanticObjectId, exam_session_service
 # ---- Submit current station and advance to next ----
 
 @router.post("/session/{session_id}/station/submit", dependencies=[Depends(JWTBearer())])
-async def submit_current_station(session_id: PydanticObjectId, answers: Optional[List[UserAnswerRequest]] = None):
+async def submit_current_station(session_id: PydanticObjectId, answers: Optional[List[UserAnswerRequest]] = Body(default=None)):
     """Submit the current station, save results, advance session to next station."""
     return await exam_session_service.submitCurrentStation(session_id, answers)
 

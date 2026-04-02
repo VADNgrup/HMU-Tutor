@@ -7,6 +7,8 @@ class PatientInfoCreate(BaseModel):
     name: str
     age: int
     gender: str
+    patient_group: str
+    language: str
     avt_url: str
     voice_id: str
     description: str
@@ -36,6 +38,8 @@ class PatientInfoDetailResponse(BaseModel):
     name: Optional[str] = None
     age: Optional[int] = None
     gender: Optional[str] = None
+    patient_group: Optional[str] = None
+    language: Optional[str] = None
     avt_url: Optional[str] = None
     voice_id: Optional[str] = None
     description: Optional[str] = None

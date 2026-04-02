@@ -61,10 +61,14 @@ class ExamSessionService:
             if not profile.stationIds:
                 raise HTTPException(status_code=404, detail="Bệnh nhân này chưa được gán bất kỳ Station nào.")
 
-            stations = await self.StationHelper.get_stations_by_ids(profile.stationIds)
+            #Đảm bảo các trạm đúng thứ tự như trong patient_info
+            unordered_stations = await self.StationHelper.get_stations_by_ids(profile.stationIds)
+            if not unordered_stations:
+                raise HTTPException(status_code=404, detail="Không tìm thấy Station nào cho bệnh nhân này")
+            
+            station_map = {s.id: s for s in unordered_stations}
+            stations = [station_map[_id] for _id in profile.stationIds if _id in station_map]
 
-            if not stations:
-                raise HTTPException(status_code=404, detail="Không tìm thấy Station nào cho bệnh nhân này.")
 
             stations_ids = [s.id for s in stations]
             stations_times = [s.time for s in stations]
