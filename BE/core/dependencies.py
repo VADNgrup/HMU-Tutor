@@ -1,4 +1,5 @@
-from fastapi import Depends, HTTPException, status, Cookie
+from fastapi import Depends, HTTPException, status, Cookie, Security
+from fastapi.security import APIKeyCookie
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from models.auth.user import User, UserRole
@@ -6,8 +7,10 @@ from models.auth.token import RefreshToken
 from sqlalchemy import select
 from datetime import datetime, timezone
 
+cookie_scheme = APIKeyCookie(name="session_id", auto_error=False)
+
 async def get_current_user(
-    session_id: str = Cookie(None, alias="session_id"),
+    session_id: str = Security(cookie_scheme),
     db: AsyncSession = Depends(get_db)
 ) -> User:
     if not session_id:

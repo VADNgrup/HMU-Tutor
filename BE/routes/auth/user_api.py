@@ -26,6 +26,7 @@ async def list_users(
 async def one_user(
     user_id: str,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))
 ):
     return await get_user(db, user_id)
 
