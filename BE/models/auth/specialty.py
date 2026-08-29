@@ -8,7 +8,7 @@ class Specialty(Base):
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
-    faculty: Mapped[str] = mapped_column(String(255), nullable=False)  
+    major_specialty: Mapped[str] = mapped_column(String(255), nullable=False)  
     
     # Relationships
     users = relationship("User", back_populates="specialty")

@@ -4,8 +4,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from models.auth.user import User, UserRole
 from models.auth.token import RefreshToken
+from models.class_.class_member import ClassMember, ClassRole
 from sqlalchemy import select
 from datetime import datetime, timezone
+from uuid import UUID
 
 cookie_scheme = APIKeyCookie(name="session_id", auto_error=False)
 
@@ -42,4 +44,36 @@ def require_role(required_role: UserRole):
         if current_user.role != required_role and current_user.role != UserRole.SYSTEM_ADMIN:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
         return current_user
+    return role_checker
+
+async def get_current_user_in_class(
+    class_id: UUID, 
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+) -> ClassMember:
+    result = await db.execute(
+        select(ClassMember).where(
+            ClassMember.class_id == class_id,
+            ClassMember.user_id == current_user.id
+        )
+    )
+    member = result.scalar_one_or_none()
+
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, 
+            detail="User is not a member of this class"
+        )
+    return member
+
+def require_class_role(required_role: ClassRole):
+    async def role_checker(current_user: User = Depends(get_current_user), member: ClassMember = Depends(get_current_user_in_class)):
+        if current_user.role == UserRole.SYSTEM_ADMIN:
+            return member
+        if member.class_role != required_role:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, 
+                detail=f"Requires class role: {required_role}"
+            )
+        return member
     return role_checker

@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from core.config import settings
 from routes.auth.auth_api import router as auth_router
 from routes.auth.user_api import router as user_router
+from routes.class_.class_api import router as class_router
+from routes.class_.class_member import router as class_member_router
 
 app = FastAPI()
 
@@ -17,6 +19,8 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(user_router)
+app.include_router(class_router)
+app.include_router(class_member_router)
 
 @app.get("/", tags=["Root"])
 async def read_root():

@@ -1,4 +1,3 @@
-# app/models/auth/class.py
 from sqlalchemy import String, Boolean, DateTime, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.database import Base
