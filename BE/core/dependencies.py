@@ -8,6 +8,7 @@ from models.class_.class_member import ClassMember, ClassRole
 from sqlalchemy import select
 from datetime import datetime, timezone
 from uuid import UUID
+from typing import Union
 
 cookie_scheme = APIKeyCookie(name="session_id", auto_error=False)
 
@@ -46,11 +47,14 @@ def require_role(required_role: UserRole):
         return current_user
     return role_checker
 
-async def get_current_user_in_class(
-    class_id: UUID, 
+async def require_class_access(
+    class_id: UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
-) -> ClassMember:
+) -> Union[User, ClassMember]:
+    if current_user.role == UserRole.SYSTEM_ADMIN:
+        return current_user
+    
     result = await db.execute(
         select(ClassMember).where(
             ClassMember.class_id == class_id,
@@ -65,15 +69,3 @@ async def get_current_user_in_class(
             detail="User is not a member of this class"
         )
     return member
-
-def require_class_role(required_role: ClassRole):
-    async def role_checker(current_user: User = Depends(get_current_user), member: ClassMember = Depends(get_current_user_in_class)):
-        if current_user.role == UserRole.SYSTEM_ADMIN:
-            return member
-        if member.class_role != required_role:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN, 
-                detail=f"Requires class role: {required_role}"
-            )
-        return member
-    return role_checker

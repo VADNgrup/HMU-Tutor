@@ -4,7 +4,7 @@ from typing import List, Optional
 from uuid import UUID
 
 from core.database import get_db
-from core.dependencies import get_current_user, require_role, get_current_user_in_class
+from core.dependencies import get_current_user, require_role, require_class_access
 from models.auth.user import User, UserRole
 from models.class_.class_member import ClassMember
 from schemas.class_.class_ import ClassCreate, ClassUpdate, ClassResponse, ClassListResponse
@@ -101,7 +101,7 @@ async def get_class_roster(
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: ClassMember = Depends(get_current_user_in_class) 
+    member_access: ClassMember = Depends(require_class_access) 
 ):
     roster, total = await class_member_service.get_class_roster(db, class_id, offset, limit)
     return {"members": roster, "total": total, "offset": offset, "limit": limit}

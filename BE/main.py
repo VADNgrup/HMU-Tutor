@@ -5,6 +5,8 @@ from routes.auth.auth_api import router as auth_router
 from routes.auth.user_api import router as user_router
 from routes.class_.class_api import router as class_router
 from routes.class_.class_member import router as class_member_router
+from routes.learning.profile_api import router as profile_router
+from routes.learning.path_api import router as path_router 
 
 app = FastAPI()
 
@@ -21,6 +23,8 @@ app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(class_router)
 app.include_router(class_member_router)
+app.include_router(profile_router)
+app.include_router(path_router)
 
 @app.get("/", tags=["Root"])
 async def read_root():

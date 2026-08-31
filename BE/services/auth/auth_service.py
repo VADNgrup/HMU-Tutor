@@ -6,6 +6,7 @@ from models.auth.user import User, UserRole
 from models.auth.token import RefreshToken
 from core.config import settings
 from core.security import generate_session_token, get_session_expiry
+from services.learning.profile_service import auto_create_profile
 
 async def process_sso_callback(db: AsyncSession, code: str) -> tuple[User, str]:
     async with httpx.AsyncClient() as client:
@@ -39,6 +40,8 @@ async def process_sso_callback(db: AsyncSession, code: str) -> tuple[User, str]:
         db.add(user)
         await db.commit()
         await db.refresh(user)
+
+        await auto_create_profile(user.id, db)
 
     session_token = generate_session_token()
     new_token = RefreshToken(

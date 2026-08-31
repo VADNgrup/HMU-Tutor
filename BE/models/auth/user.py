@@ -28,3 +28,4 @@ class User(Base):
     refresh_tokens = relationship("RefreshToken", back_populates="user", cascade="all, delete-orphan")
     specialty = relationship("Specialty", back_populates="users")
     class_memberships = relationship("ClassMember", back_populates="user", cascade="all, delete-orphan")
+    learning_profile = relationship("LearningProfile", back_populates="user")
