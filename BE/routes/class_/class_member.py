@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 from uuid import UUID
@@ -12,6 +12,7 @@ from schemas.class_.class_member import (
     ClassMemberAssign, ClassMemberResponse, ClassMemberListResponse, ClassRole
 )
 from services.class_ import class_member_service
+from utils.excel_parser import ExcelParser
 
 router = APIRouter(prefix="/api/v1/classes/{class_id}/members", tags=["Member Management"])
 
@@ -27,14 +28,9 @@ async def add_member(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User is already a member of this class")
     return new_member
 
-@router.post("/bulk", response_model=List[ClassMemberResponse], status_code=status.HTTP_201_CREATED)
-async def bulk_add_members(
-    class_id: UUID,
-    members_in: ClassMemberBulkCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))
-):
-    return await class_member_service.bulk_add_members(db, class_id, members_in.user_ids, members_in.class_role)
+@router.post("/bulk-upload")
+async def bulk_add_members():
+    pass
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_member(

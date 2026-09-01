@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
 from uuid import UUID
@@ -10,6 +10,7 @@ from models.class_.class_member import ClassMember
 from schemas.class_.class_ import ClassCreate, ClassUpdate, ClassResponse, ClassListResponse
 from schemas.class_.class_member import ClassMemberListResponse
 from services.class_ import class_service, class_member_service
+from utils.excel_parser import ExcelParser
 
 router = APIRouter(prefix="/api/v1/classes", tags=["Class Configuration & Retrieval"])
 
@@ -23,13 +24,23 @@ async def create_class(
 ):
     return await class_service.create_class(db, class_in)
 
-@router.post("/bulk", response_model=List[ClassResponse], status_code=status.HTTP_201_CREATED)
-async def bulk_create_classes(
-    classes_in: List[ClassCreate],
+@router.post("/bulk-upload")
+async def bulk_upload_classes(
+    file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))
 ):
-    return await class_service.bulk_create_classes(db, classes_in)
+    if not file.filename.endswith(('.xlsx', '.xls')):
+        raise HTTPException(status_code=400, detail="Required Excel File")
+    
+    try:
+        contents = await file.read()
+        classes_data = ExcelParser.parse_classes_excel(contents)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Error reading file: {str(e)}")
+    
+    result = await class_service.bulk_create_classes(db, classes_data)
+    return result
 
 @router.patch("/{class_id}", response_model=ClassResponse)
 async def update_class(

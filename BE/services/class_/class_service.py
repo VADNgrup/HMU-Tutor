@@ -3,7 +3,7 @@ from sqlalchemy import select, func, and_
 from sqlalchemy.orm import selectinload
 from uuid import uuid4, UUID
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 
 from models.class_.class_ import Class
 from models.class_.class_member import ClassMember
@@ -17,16 +17,34 @@ async def create_class(db: AsyncSession, class_in: ClassCreate) -> Class:
     await db.refresh(new_class)
     return new_class
 
-async def bulk_create_classes(db: AsyncSession, classes_in: List[ClassCreate]) -> List[Class]:
-    created_classes = []
-    for class_in in classes_in:
-        new_class = Class(id=uuid4(), **class_in.model_dump())
-        db.add(new_class)
-        created_classes.append(new_class)
+async def bulk_create_classes(db: AsyncSession, classes_in: List[Dict[str, Any]]) -> Dict[str, Any]:
+    results = {"success": 0, "failed": 0, "errors": [], "created_class_ids": []}
+    for idx, data in enumerate(classes_in, start=1):
+        try:
+            existing = await db.execute(select(Class).where(Class.name == data["name"], Class.academic_year == data["academic_year"]))
+            if existing.scalar_one_or_none():
+                results["errors"].append(f"Row {idx}: Class '{data['name']}' year {data['academic_year']} already exist")
+                results["failed"] += 1
+                continue
+            
+            new_class = Class(
+                id=str(uuid4()),
+                name=data["name"],
+                academic_year=data["academic_year"],
+                is_active=True
+            )
+            db.add(new_class)
+            await db.flush()
+            
+            results["success"] += 1
+            results["created_class_ids"].append(new_class.id)
+            
+        except Exception as e:
+            results["failed"] += 1
+            results["errors"].append(f"Row {idx}: {str(e)}")
+
     await db.commit()
-    for c in created_classes:
-        await db.refresh(c)
-    return created_classes
+    return results
 
 async def update_class(db: AsyncSession, class_id: UUID, class_in: ClassUpdate) -> Optional[Class]:
     result = await db.execute(

@@ -1,10 +1,11 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
-from uuid import UUID
-from typing import List, Optional
+from uuid import UUID, uuid4
+from typing import List, Optional, Dict, Any
 
 from models.class_.class_member import ClassMember
 from models.auth.user import User
+from models.class_.class_ import Class
 from schemas.class_.class_member import ClassRole, ClassMemberResponse
 
 async def add_member(
@@ -32,18 +33,8 @@ async def add_member(
     await db.refresh(new_member)
     return new_member
 
-async def bulk_add_members(
-    db: AsyncSession, 
-    class_id: UUID, 
-    user_ids: List[UUID], 
-    class_role: ClassRole = ClassRole.RESIDENT
-) -> List[ClassMember]:
-    added_members = []
-    for user_id in user_ids:
-        member = await add_member(db, class_id, user_id, class_role)
-        if member:
-            added_members.append(member)
-    return added_members
+async def bulk_add_class_members():
+    pass
 
 async def remove_member(db: AsyncSession, class_id: UUID, user_id: UUID) -> bool:
     result = await db.execute(
