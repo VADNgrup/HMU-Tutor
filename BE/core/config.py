@@ -4,6 +4,7 @@ from typing import Optional
 class Settings(BaseSettings):
     # ===== Database =====
     DATABASE_URL: str
+    DATABASE_NAME: Optional[str] = None
     
     # ===== Security =====
     SECRET_KEY: str  

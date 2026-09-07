@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
-from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from core.dependencies import get_current_user, require_role
-from models.auth.user import User, UserRole
+from models import User, UserRole
 from services.auth.user_service import get_users, get_user, update_user, bulk_create_users
 from schemas.auth.user import UserResponse, UserUpdate
 from utils.excel_parser import ExcelParser
@@ -17,7 +16,7 @@ async def get_me(current_user: User = Depends(get_current_user)):
 async def list_users(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, le=100),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_db),
     current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))
 ):
     return await get_users(db, skip, limit)
@@ -25,7 +24,7 @@ async def list_users(
 @router.get("/{user_id}", response_model=UserResponse)
 async def one_user(
     user_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_db),
     current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))
 ):
     return await get_user(db, user_id)
@@ -34,7 +33,7 @@ async def one_user(
 async def update_user_route(
     user_id: str,
     update_data: UserUpdate,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_db),
     current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))
 ):
     user = await update_user(db, user_id, update_data)
@@ -46,7 +45,7 @@ async def update_user_route(
 async def upload_users(
     file: UploadFile = File(...),
     current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN)),
-    db: AsyncSession = Depends(get_db)
+    db=Depends(get_db)
 ):
     if not file.filename.endswith(('.xlsx', '.xls')):
         raise HTTPException(status_code=400, detail="Required Excel file")

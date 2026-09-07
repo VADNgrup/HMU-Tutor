@@ -1,6 +1,5 @@
 from pydantic import BaseModel, field_validator
-from uuid import UUID
-from typing import Optional
+from core.objectid import validate_object_id
 
 class SpecialtyResponse(BaseModel):
     id: str
@@ -13,8 +12,8 @@ class SpecialtyResponse(BaseModel):
     
     @field_validator('id', mode='before')
     @classmethod
-    def convert_uuid_to_str(cls, v):
-        if isinstance(v, UUID):
+    def convert_id_to_str(cls, v):
+        if v is not None:
             return str(v)
         return v
 
@@ -25,8 +24,4 @@ class UserSpecialtyAssign(BaseModel):
     @field_validator('user_id', 'specialty_id')
     @classmethod
     def validate_uuids(cls, v: str) -> str:
-        try:
-            UUID(v)
-        except ValueError:
-            raise ValueError('Invalid UUID format')
-        return v
+        return validate_object_id(v)

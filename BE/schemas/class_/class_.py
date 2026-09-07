@@ -1,6 +1,5 @@
 from pydantic import BaseModel, field_validator
 from typing import Optional
-from uuid import UUID
 from datetime import datetime
 
 class ClassCreate(BaseModel):
@@ -25,8 +24,8 @@ class ClassResponse(BaseModel):
     
     @field_validator('id', mode='before')
     @classmethod
-    def convert_uuid_to_str(cls, v):
-        if isinstance(v, UUID):
+    def convert_id_to_str(cls, v):
+        if v is not None:
             return str(v)
         return v
 

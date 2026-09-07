@@ -1,8 +1,7 @@
 from pydantic import BaseModel, field_validator
-from models.auth.user import UserRole
+from models import UserRole
 from typing import Optional
 from datetime import datetime
-from uuid import UUID
 
 class UserResponse(BaseModel):
     id: str
@@ -17,8 +16,8 @@ class UserResponse(BaseModel):
 
     @field_validator('id', mode='before')
     @classmethod
-    def convert_uuid_to_str(cls, v):
-        if isinstance(v, UUID):
+    def convert_id_to_str(cls, v):
+        if v is not None:
             return str(v)
         return v
 

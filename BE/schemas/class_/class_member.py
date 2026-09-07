@@ -1,22 +1,17 @@
 from pydantic import BaseModel, field_validator
 from typing import Optional
 from datetime import datetime
-from uuid import UUID
-from models.class_.class_member import ClassRole
+from core.objectid import validate_object_id
+from models import ClassRole
 
 class ClassMemberCreate(BaseModel):
     user_id: str
     class_role: ClassRole = ClassRole.RESIDENT
 
-    field_validator('user_id')
+    @field_validator('user_id')
     @classmethod
     def validate_user_id(cls, v: str) -> str:
-        # Validate UUID format
-        try:
-            UUID(v)
-        except ValueError:
-            raise ValueError('Invalid user_id format. Must be a valid UUID')
-        return v
+        return validate_object_id(v)
 
 class ClassMemberBulkCreate(BaseModel):
     user_ids: list[str]
@@ -31,10 +26,7 @@ class ClassMemberBulkCreate(BaseModel):
             raise ValueError('Cannot add more than 100 members at once')
 
         for uid in v:
-            try:
-                UUID(uid)
-            except ValueError:
-                raise ValueError(f'Invalid user_id format: {uid}. Must be a valid UUID')
+            validate_object_id(uid)
         
         if len(v) != len(set(v)):
             raise ValueError('Duplicate user_ids found')
@@ -57,8 +49,8 @@ class ClassMemberResponse(BaseModel):
     
     @field_validator('user_id', 'class_id', mode='before')
     @classmethod
-    def convert_uuid_to_str(cls, v):
-        if isinstance(v, UUID):
+    def convert_id_to_str(cls, v):
+        if v is not None:
             return str(v)
         return v
 

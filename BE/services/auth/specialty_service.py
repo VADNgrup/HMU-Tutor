@@ -1,39 +1,40 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from uuid import UUID
-from typing import Optional, List
+from datetime import datetime, timezone
+from typing import List, Optional
 
-from models.auth.user import User
-from models.auth.specialty import Specialty
+from core.objectid import parse_object_id
+from models import Specialty, User
 
-async def get_specialty(db: AsyncSession, specialty_id: UUID) -> Optional[Specialty]:
-    result = await db.execute(select(Specialty).where(Specialty.id == specialty_id))
-    return result.scalar_one_or_none()
 
-async def get_all_specialties(db: AsyncSession) -> List[Specialty]:
-    result = await db.execute(
-        select(Specialty).order_by(Specialty.major_specialty, Specialty.name)
-    )
-    return result.scalars().all()
+async def get_specialty(db, specialty_id: str) -> Optional[Specialty]:
+    oid = parse_object_id(specialty_id)
+    if oid is None:
+        return None
+    return await Specialty.get(oid)
+
+
+async def get_all_specialties(db) -> List[Specialty]:
+    return await Specialty.find_all().sort("major_specialty", "name").to_list()
 
 
 async def assign_specialty_to_user(
-    db: AsyncSession, 
-    user_id: UUID, 
-    specialty_id: UUID
-) -> Optional[User]:
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
-    
+    db,
+    user_id: str,
+    specialty_id: str,
+) -> Optional[Specialty]:
+    user_oid = parse_object_id(user_id)
+    if user_oid is None:
+        return None
+
+    user = await User.get(user_oid)
     if not user:
         return None
-    
+
     specialty = await get_specialty(db, specialty_id)
     if not specialty:
         return None
-    
-    user.specialty_id = specialty_id
-    await db.commit()
-    await db.refresh(user)
-    
-    return user
+
+    user.specialty_code = specialty.code
+    user.updated_at = datetime.now(timezone.utc)
+    await user.save()
+
+    return specialty
