@@ -7,8 +7,8 @@
 - Người lượng giá : quan sát người học trong suốt quá trình tương tác mà không ngắt lời, sau đó đánh giá, đưa ra nhận xét phản hồi và cùng người học lập kế hoạch hành động.
 - Người bệnh : Bệnh nhân thực tế tại các bối cảnh điều trị nội trú, ngoại trú, phòng cấp cứu, nhà thuốc hoặc cơ sở chăm sóc ban đầu. Bệnh nhân được chọn thường là ca bệnh mới đối với người học hoặc bệnh nhân có phác đồ điều trị mới / thay đổi diễn biến lâm sàng.
 
-### Quy trình thực hiện CBD
-Một quy tình CBD thường trải qua 5 bước
+### Quy trình thực hiện Mini-Cex
+Một quy tình Mini-CEX thường trải qua 5 bước
 
 #### Bước 1: Chuẩn bị và thiết lập kì vọng
 - Người lượng giá và học viên thống nhất trước về mục tiêu của buổi đánh giá và mức kỳ vọng.
@@ -28,7 +28,7 @@ Một quy tình CBD thường trải qua 5 bước
 - Xây dựng kế hoạch hành động : Cả hai cùng thống nhất các biện pháp cụ thể để rèn luyện khắc phục thiếu sót và hẹn lịch đánh giá lại ở các ca tiếp theo.
 
 #### Bước 5: Ghi chép hồ sơ và Lưu trữ minh chứng
-- Người lượng giá hoàn thiện biểu mẫu đánh giá DOPS dựa trên các tiêu chí năng lực.
+- Người lượng giá hoàn thiện biểu mẫu đánh giá Mini-CEX dựa trên các tiêu chí năng lực.
 - Học viên viết bài tự suy ngẫm về trải nghiệm thực hành và sau đó lưu toàn bộ hồ sơ này vào danh mục năng lực cá nhân.
 
 
