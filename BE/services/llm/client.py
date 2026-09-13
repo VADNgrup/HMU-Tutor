@@ -1,0 +1,127 @@
+from services.llm.config import LLMConfig
+from services.llm.provider import LLMProvider
+from services.llm.types import LLMRequest, LLMResponse, LLMStreamEvent, StructuredResult, MessageRole, ResponseFormat, ResponseFormatType, LLMMessage
+from services.llm.structured_output import StructuredOutputParser
+from services.llm.errors import LLMCapabilityError, StructuredOutputError
+from collections.abc import AsyncIterator
+from typing import TypeVar
+from pydantic import BaseModel
+import asyncio
+
+T = TypeVar("T", bound=BaseModel)
+
+class LLMClient:
+    def __init__(self, provider: LLMProvider, config: LLMConfig, parser: StructuredOutputParser):
+        self._provider = provider
+        self._config = config
+        self._parser = parser
+        self._semaphore = asyncio.Semaphore(config.max_concurrency)
+
+    async def chat(self, request: LLMRequest) -> LLMResponse:
+        prepared = self._apply_defaults(request)
+        async with self._semaphore:
+            return await self._provider.generate(prepared)
+
+    async def stream(self, request: LLMRequest) -> AsyncIterator[LLMStreamEvent]:
+        if not self._config.capabilities.supports_streaming:
+            raise LLMCapabilityError("The configured model does not support streaming")
+        prepared = self._apply_defaults(request)
+        async with self._semaphore:
+            async for event in self._provider.stream(prepared):
+                yield event
+
+    async def generate_structured(self, request: LLMRequest, output_schema: type[T]) -> StructuredResult[T]:
+        current_request = self._prepare_structured_request(
+            request,
+            output_schema,
+        )
+        last_error: StructuredOutputError | None = None
+        for attempt in range (1, 3):
+            response = await self.chat(current_request)
+            try:
+                value = self._parser.parse(
+                    response.content,
+                    output_schema,
+                )
+                return StructuredResult(
+                    value=value,
+                    raw_content=response.content,
+                    attempts=attempt,
+                    repaired=attempt > 1,
+                    usage=response.usage,
+                )
+            except StructuredOutputError as e:
+                last_error = e
+                if attempt == 2:
+                    break
+                correction = self._parser.correction_message(
+                    output_schema,
+                    response.content,
+                    e,
+                )
+                current_request = current_request.model_copy(deep=True)
+                current_request.messages.extend([
+                    LLMMessage(
+                        role=MessageRole.ASSISTANT,
+                        content=response.content,
+                    ),
+                    LLMMessage(
+                        role=MessageRole.USER,
+                        content=correction,
+                    ),
+                ])
+
+        raise StructuredOutputError(
+            str(last_error or "Structured output failed"),
+            raw_content=last_error.raw_content if last_error else "",
+            attempts=2,
+        )
+
+    def _apply_defaults(self, request: LLMRequest) -> LLMRequest:
+        return request.model_copy(
+            update={
+                "temperature": (
+                    request.temperature
+                    if request.temperature is not None
+                    else self._config.default_temperature
+                ),
+                "max_tokens": (
+                    request.max_tokens
+                    if request.max_tokens is not None
+                    else self._config.default_max_tokens
+                ),
+            },
+            deep=True,
+        )
+
+    def _prepare_structured_request(self, request: LLMRequest, schema: type[BaseModel]) -> LLMRequest:
+        prepared = request.model_copy(deep=True)
+
+        if self._config.capabilities.supports_json_schema:
+            prepared.response_format = ResponseFormat(
+                type=ResponseFormatType.JSON_SCHEMA,
+                name=schema.__name__,
+                schema=schema.model_json_schema(),
+            )
+        elif self._config.capabilities.supports_json_object:
+            prepared.response_format = ResponseFormat(
+                type=ResponseFormatType.JSON_OBJECT,
+            )
+        else:
+            prepared.messages.append(
+                LLMMessage(
+                    role=MessageRole.USER,
+                    content=(
+                        "Trả về duy nhất JSON hợp lệ theo schema sau:\n"
+                        f"{schema.model_json_schema()}"
+                    ),
+                )
+            )
+
+        return prepared
+
+    async def health_check(self) -> bool:
+        return await self._provider.health_check()
+
+    async def close(self) -> None:
+        await self._provider.close()
