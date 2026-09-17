@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 @dataclass
 class Attachment:
     id: str = ""
-    type: str
+    type: str = ""
     url: str = ""
     filename: str = ""
     mimetype: str = ""
