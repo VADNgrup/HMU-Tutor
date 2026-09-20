@@ -5,10 +5,22 @@ from models.token import RefreshToken
 
 from models.tutor.learning_profile import LearningPathStep, LearningProfile, LearningProfileStatus, StepStatus
 
+from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
+from models.clinical.assessment_result import ClinicalAssessmentResult
+from models.clinical.assessment_rubric import ClinicalAssessmentRubric
+from models.clinical.assessment_session import ClinicalAssessmentSession
+from models.clinical.medical_record import ClinicalMedicalRecord
+
+
 __all__ = [
     User,
     Class,
     Specialty,
     RefreshToken,
-    LearningProfile
+    LearningProfile,
+    ClinicalAssessmentInteraction,
+    ClinicalMedicalRecord,
+    ClinicalAssessmentSession,
+    ClinicalAssessmentRubric,
+    ClinicalAssessmentResult,
 ]

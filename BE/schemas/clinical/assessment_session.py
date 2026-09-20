@@ -1,0 +1,116 @@
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from core.objectid import validate_object_id
+from models.clinical.enums import AssessmentMode, AssessmentPhase, AssessmentType, SessionStatus
+
+# ---------------------------------------------------------------------
+# Embedded payloads
+# ---------------------------------------------------------------------
+
+class CAContextPayload(BaseModel):
+    clinical_setting: str | None = None
+    rotation_name: str | None = None
+    focus_areas: list[str] = Field(default_factory=list)
+    expected_duration_minutes: int | None = Field(default=None, ge=1)
+
+# ---------------------------------------------------------------------
+# Requests
+# ---------------------------------------------------------------------
+
+class CASessionCreateRequest(BaseModel):
+    assessment_type: AssessmentType
+    assessment_mode: AssessmentMode = AssessmentMode.AI_SIMULATION
+    learner_id: str
+    assessor_id: str | None = None
+    class_id: str | None = None
+    medical_record_id: str
+    rubric_id: str
+    assessment_context: CAContextPayload | None = None
+
+    @field_validator(
+        "learner_id",
+        "assessor_id",
+        "class_id",
+        "medical_record_id",
+        "rubric_id",
+    )
+    @classmethod
+    def validate_object_ids(cls, value):
+        if value is None:
+            return value
+        return validate_object_id(value)
+
+class CASessionCancelRequest(BaseModel):
+    reason: str = Field(min_length=1)
+    expected_version: int = Field(ge=1)
+
+
+# ---------------------------------------------------------------------
+# Responses
+# ---------------------------------------------------------------------
+
+class CASessionSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    code: str
+    assessment_type: AssessmentType
+    assessment_mode: AssessmentMode
+    learner_id: str
+    assessor_id: str | None = None
+    class_id: str | None = None
+    status: SessionStatus
+    phase: AssessmentPhase
+    step: str | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    created_at: datetime
+
+    @field_validator(
+        "id",
+        "learner_id",
+        "assessor_id",
+        "class_id",
+        mode="before",
+    )
+    @classmethod
+    def convert_object_ids_to_str(cls, value):
+        return str(value) if value is not None else value
+
+class CASessionDetailResponse(CASessionSummaryResponse):
+    medical_record_id: str
+    medical_record_version: str
+    rubric_id: str
+    rubric_version: str
+    assessment_context: CAContextPayload | None = None
+    cancelled_at: datetime | None = None
+    cancellation_reason: str | None = None
+    created_by: str
+    updated_at: datetime
+    version: int
+
+    @field_validator(
+        "medical_record_id",
+        "rubric_id",
+        "created_by",
+        mode="before",
+    )
+    @classmethod
+    def convert_detail_object_ids_to_str(cls, value):
+        return str(value) if value is not None else value
+
+class CASessionAllowedActionsResponse(BaseModel):
+    session_id: str
+    phase: AssessmentPhase
+    step: str | None = None
+    allowed_actions: list[str] = Field(default_factory=list)
+
+    @field_validator("session_id", mode="before")
+    @classmethod
+    def convert_session_id_to_str(cls, value):
+        return str(value) if value is not None else value
+
+class CASessionListResponse(BaseModel):
+    items: list[CASessionSummaryResponse]
+    total: int = Field(ge=0)
+    offset: int = Field(ge=0)
+    limit: int = Field(ge=1)

@@ -1,0 +1,45 @@
+from pydantic import BaseModel, Field
+from typing import Annotated
+from beanie import Indexed, Document, PydanticObjectId
+from datetime import datetime, timezone
+from models.clinical.enums import InteractionType, AssessmentType
+
+class PerformanceLevel(BaseModel):
+    level: int                         # Mức 1–4
+    label: str                         # Không đạt/Ranh giới/Đạt/Xuất sắc
+    descriptor: str                    # Mô tả hành vi
+    score_value: float                 # Điểm quy đổi
+
+
+class EvidenceRequirement(BaseModel):  # new
+    evidence_type: InteractionType     # Loại tương tác cần quan sát
+    description: str                   # Bằng chứng mong đợi
+    required: bool = True              # Có bắt buộc không
+
+
+class AssessmentCriterion(BaseModel):
+    criterion_code: str                # Mã tiêu chí
+    name: str                          # Tên tiêu chí
+    description: str                   # Mô tả chung
+    weight: float                      # Trọng số
+    is_required: bool = True           # Tiêu chí bắt buộc #new
+    is_global: bool = False            # Đánh giá tổng thể #new
+    assessable_in_text: bool = True    # Có chấm được qua text không #new
+    evidence_requirements: list[EvidenceRequirement] = Field(default_factory=list) #new
+    levels: list[PerformanceLevel] = Field(default_factory=list)
+
+
+class ClinicalAssessmentRubric(Document):
+    code: Annotated[str, Indexed(unique=True)]  # Mã bộ rubric
+    name: str                                   # Tên bộ rubric
+    assessment_type: AssessmentType             # Mini-CEX/CBD/DOPS
+    description: str                            # Mô tả
+    version: str                                # Phiên bản
+    is_active: bool = True                      # Đang áp dụng
+    criterias: list[AssessmentCriterion] = Field(default_factory=list)
+    created_by: PydanticObjectId | None = None  # Người tạo #new
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime | None = None
+
+    class Settings:
+        name = "clinical_assessment_rubrics"
