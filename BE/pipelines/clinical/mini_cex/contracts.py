@@ -60,3 +60,26 @@ class CaseSummaryView(BaseModel):
     differential_diagnoses: list[str] = Field(default_factory=list)
     red_flags: list[str] = Field(default_factory=list)
     management_principles: list[str] = Field(default_factory=list)
+
+class InteractionTranscriptItem(BaseModel):
+    sequence_number: int
+    phase: AssessmentPhase
+    source_type: InteractionActor
+    interaction_type: InteractionType
+    content: str
+
+class ClinicalLookupStatus(str, Enum):
+    MATCHED = "matched"
+    NOT_FOUND = "not_found"
+    AMBIGUOUS = "ambiguous"
+    
+class ClinicalLookupType(str, Enum):
+    PHYSICAL_EXAM = "physical_exam"
+    INVESTIGATION = "investigation"
+
+class ClinicalLookupOutput(BaseModel):
+    status: ClinicalLookupStatus
+    content: str
+    requested_term: str
+    result_type: ClinicalLookupType
+    matched_term: str | None = None

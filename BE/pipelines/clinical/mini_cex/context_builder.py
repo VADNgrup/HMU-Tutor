@@ -3,7 +3,15 @@ from services.llm.types import LLMMessage, MessageRole
 from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
 from models.clinical.enums import AssessmentPhase, InteractionActor, InteractionType
 from models.clinical.medical_record import ClinicalMedicalRecord
-from .contracts import CaseSummaryView, ClinicalCourseView, InvestigationView, PatientCaseView, PhysicalExaminationView, VitalSignsView
+from .contracts import (
+    CaseSummaryView, 
+    ClinicalCourseView, 
+    InvestigationView, 
+    PatientCaseView, 
+    PhysicalExaminationView, 
+    VitalSignsView,
+    InteractionTranscriptItem,
+)
 
 class MiniCEXContextBuilder:
 
@@ -64,6 +72,25 @@ class MiniCEXContextBuilder:
             selected.append(LLMMessage(role=role, content=interaction.content))
 
         return cls._tail(selected, max_messages)
+
+    @classmethod
+    def build_encounter_transcript(
+        cls,
+        interactions: Iterable[ClinicalAssessmentInteraction],
+    ) -> list[InteractionTranscriptItem]:
+        """Transcript có cấu trúc để assessor/evaluator dùng làm evidence."""
+
+        return [
+            InteractionTranscriptItem(
+                sequence_number=item.sequence_number,
+                phase=item.phase,
+                source_type=item.source_type,
+                interaction_type=item.interaction_type,
+                content=item.content,
+            )
+            for item in cls._ordered(interactions)
+            if item.phase == AssessmentPhase.CLINICAL_ENCOUNTER
+        ]
 
     def _ordered(interactions: Iterable[ClinicalAssessmentInteraction]) -> list[ClinicalAssessmentInteraction]:
         return sorted(interactions, key=lambda item: item.sequence_number)
