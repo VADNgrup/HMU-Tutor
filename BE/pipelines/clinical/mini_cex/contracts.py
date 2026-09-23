@@ -1,0 +1,62 @@
+from datetime import datetime
+from enum import Enum
+from pydantic import BaseModel, Field
+from models.clinical.enums import AssessmentPhase, InteractionActor, InteractionType
+
+class PatientCaseView(BaseModel):
+    display_name: str
+    age: int
+    sex: str
+    occupation: str | None = None
+    general_description: str | None = None
+    time_admission: datetime | None = None
+    chief_complaint: str
+    present_illness: str
+    past_medical_history: str | None = None
+    medication_history: str | None = None
+    allergy_history: str | None = None
+    family_history: str | None = None
+    social_history: str | None = None
+    subjective_symptoms: list[str] = Field(default_factory=list)
+    constitutional_symptoms: list[str] = Field(default_factory=list)
+    concerns: list[str] = Field(default_factory=list)
+    expectations: list[str] = Field(default_factory=list)
+
+class VitalSignsView(BaseModel):
+    pulse: float | None = None
+    blood_pressure: str | None = None
+    respiratory_rate: float | None = None
+    temperature: float | None = None
+    spo2: float | None = None
+    oxygen_context: str | None = None
+
+class PhysicalExaminationView(BaseModel):
+    system: str
+    examination: str
+    finding: str
+    critical: bool = False
+
+class InvestigationView(BaseModel):
+    name: str
+    result: str
+    interpretation: str | None = None
+    available_on_request: bool = True
+
+class ClinicalCourseView(BaseModel):
+    timestamp: datetime
+    clinical_finding: str
+    investigations: list[InvestigationView] = Field(default_factory=list)
+    treatment: str | None = None
+    outcome: str | None = None
+
+class SyndromeView(BaseModel):
+    name: str
+    symptoms: list[str] = Field(default_factory=list)
+
+class CaseSummaryView(BaseModel):
+    summary_text: str
+    syndromes: list[SyndromeView] = Field(default_factory=list)
+    key_findings: list[str] = Field(default_factory=list)
+    differential_diagnoses: list[str] = Field(default_factory=list)
+    red_flags: list[str] = Field(default_factory=list)
+    management_principles: list[str] = Field(default_factory=list)

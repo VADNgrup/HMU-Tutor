@@ -1,0 +1,74 @@
+from collections.abc import Iterable
+from services.llm.types import LLMMessage, MessageRole
+from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
+from models.clinical.enums import AssessmentPhase, InteractionActor, InteractionType
+from models.clinical.medical_record import ClinicalMedicalRecord
+from .contracts import CaseSummaryView, ClinicalCourseView, InvestigationView, PatientCaseView, PhysicalExaminationView, VitalSignsView
+
+class MiniCEXContextBuilder:
+
+    _ASSESSOR_LEARNER_TYPES = {
+        InteractionType.CASE_PRESENTATION,
+        InteractionType.REASONING_ANSWER,
+    }
+
+    @staticmethod
+    def build_patient_case(record: ClinicalMedicalRecord) -> PatientCaseView:
+        patient = record.patient_info
+        hpi = record.hpi
+        examination = record.clinical_examination
+
+        return PatientCaseView(
+            display_name=patient.display_name,
+            age=patient.age,
+            sex=patient.sex,
+            occupation=patient.occupation,
+            general_description=patient.general_description,
+            time_admission=patient.time_admission,
+            chief_complaint=hpi.chief_complaint,
+            present_illness=hpi.present_illness,
+            past_medical_history=hpi.past_medical_history,
+            medication_history=hpi.medication_history,
+            allergy_history=hpi.allergy_history,
+            family_history=hpi.family_history,
+            social_history=hpi.social_history,
+            subjective_symptoms=examination.subjective_symptoms,
+            constitutional_symptoms=examination.constitutional_symptoms,
+            concerns=hpi.concerns,
+            expectations=hpi.expectations,
+        )
+
+    @classmethod
+    def build_patient_history(
+        cls,
+        interactions: Iterable[ClinicalAssessmentInteraction],
+        *,
+        max_messages: int = 20,
+    ) -> list[LLMMessage]:
+
+        selected: list[LLMMessage] = []
+        for interaction in cls._ordered(interactions):
+            if (
+                interaction.phase != AssessmentPhase.CLINICAL_ENCOUNTER
+                or interaction.interaction_type != InteractionType.MESSAGE
+            ):
+                continue
+
+            if interaction.source_type == InteractionActor.LEARNER:
+                role = MessageRole.USER
+            elif interaction.source_type == InteractionActor.AI_PATIENT:
+                role = MessageRole.ASSISTANT
+            else:
+                continue
+
+            selected.append(LLMMessage(role=role, content=interaction.content))
+
+        return cls._tail(selected, max_messages)
+
+    def _ordered(interactions: Iterable[ClinicalAssessmentInteraction]) -> list[ClinicalAssessmentInteraction]:
+        return sorted(interactions, key=lambda item: item.sequence_number)
+
+    def _tail(messages: list[LLMMessage], limit: int) -> list[LLMMessage]:
+        if limit < 1:
+            raise ValueError("max_messages must be greater than zero")
+        return messages[-limit:]
