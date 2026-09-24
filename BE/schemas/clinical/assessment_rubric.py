@@ -14,6 +14,7 @@ class PerformanceLevelPayload(BaseModel):
 
 
 class EvidenceRequirementPayload(BaseModel):
+    requirement_code: str = Field(min_length=1)
     evidence_type: InteractionType
     description: str = Field(min_length=1)
     required: bool = True
@@ -26,6 +27,8 @@ class AssessmentCriterionPayload(BaseModel):
     is_required: bool = True
     is_global: bool = False
     assessable_in_text: bool = True
+    question_addressable: bool = False
+    focus_areas: list[str] = Field(default_factory=list)
     evidence_requirements: list[EvidenceRequirementPayload] = Field(
         default_factory=list
     )
@@ -36,6 +39,13 @@ class AssessmentCriterionPayload(BaseModel):
         levels = [item.level for item in self.levels]
         if len(levels) != len(set(levels)):
             raise ValueError("Performance levels must be unique within a criterion")
+        requirement_codes = [
+            item.requirement_code for item in self.evidence_requirements
+        ]
+        if len(requirement_codes) != len(set(requirement_codes)):
+            raise ValueError(
+                "Evidence requirement codes must be unique within a criterion"
+            )
         return self
 
 # ---------------------------------------------------------------------

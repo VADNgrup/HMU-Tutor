@@ -11,6 +11,7 @@ from .contracts import (
     PhysicalExaminationView, 
     VitalSignsView,
     InteractionTranscriptItem,
+    AssessorCaseView,
 )
 
 class MiniCEXContextBuilder:
@@ -53,7 +54,6 @@ class MiniCEXContextBuilder:
         *,
         max_messages: int = 20,
     ) -> list[LLMMessage]:
-
         selected: list[LLMMessage] = []
         for interaction in cls._ordered(interactions):
             if (
@@ -78,8 +78,6 @@ class MiniCEXContextBuilder:
         cls,
         interactions: Iterable[ClinicalAssessmentInteraction],
     ) -> list[InteractionTranscriptItem]:
-        """Transcript có cấu trúc để assessor/evaluator dùng làm evidence."""
-
         return [
             InteractionTranscriptItem(
                 sequence_number=item.sequence_number,
@@ -87,11 +85,94 @@ class MiniCEXContextBuilder:
                 source_type=item.source_type,
                 interaction_type=item.interaction_type,
                 content=item.content,
+                criterion_codes=item.criterion_codes,
             )
             for item in cls._ordered(interactions)
             if item.phase == AssessmentPhase.CLINICAL_ENCOUNTER
         ]
 
+    @classmethod
+    def build_assessor_case(cls, record: ClinicalMedicalRecord) -> AssessorCaseView:
+        objective = record.clinical_examination.objective_finding
+
+        return AssessorCaseView(
+            code=record.code,
+            title=record.title,
+            specialty=record.specialty,
+            difficulty_level=record.difficulty_level,
+            version=record.version,
+            patient=cls.build_patient_case(record),
+            vital_signs=(
+                VitalSignsView.model_validate(objective.vital_signs.model_dump())
+                if objective.vital_signs
+                else None
+            ),
+            physical_examinations=[
+                PhysicalExaminationView.model_validate(item.model_dump())
+                for item in objective.physical_examination
+            ],
+            investigations=[
+                InvestigationView.model_validate(item.model_dump())
+                for item in objective.investigations
+            ],
+            diagnoses=list(record.diagnosis),
+            prognosis=record.prognosis,
+            clinical_course=[
+                ClinicalCourseView.model_validate(item.model_dump())
+                for item in record.clinical_course
+            ],
+            case_summary=(
+                CaseSummaryView.model_validate(record.case_summary.model_dump())
+                if record.case_summary
+                else None
+            ),
+        )
+
+    @classmethod
+    def build_assessor_history(
+        cls,
+        interactions: Iterable[ClinicalAssessmentInteraction],
+        *,
+        max_messages: int = 20,
+    ) -> list[LLMMessage]:
+        selected: list[LLMMessage] = []
+        for interaction in cls._ordered(interactions):
+            if interaction.phase != AssessmentPhase.CASE_PRESENTATION:
+                continue
+
+            if (interaction.source_type == InteractionActor.LEARNER and interaction.interaction_type in cls._ASSESSOR_LEARNER_TYPES):
+                role = MessageRole.USER
+            elif interaction.source_type == InteractionActor.AI_ASSESSOR:
+                role = MessageRole.ASSISTANT
+            else:
+                continue
+
+            selected.append(LLMMessage(role=role, content=interaction.content))
+
+        return cls._tail(selected, max_messages)
+
+    @classmethod
+    def build_assessor_transcript(
+        cls,
+        interactions: Iterable[ClinicalAssessmentInteraction],
+    ) -> list[InteractionTranscriptItem]:
+        supported_phases = {
+            AssessmentPhase.CLINICAL_ENCOUNTER,
+            AssessmentPhase.CASE_PRESENTATION,
+        }
+        return [
+            InteractionTranscriptItem(
+                sequence_number=item.sequence_number,
+                phase=item.phase,
+                source_type=item.source_type,
+                interaction_type=item.interaction_type,
+                content=item.content,
+                criterion_codes=item.criterion_codes,
+            )
+            for item in cls._ordered(interactions)
+            if item.phase in supported_phases
+        ]
+    
     def _ordered(interactions: Iterable[ClinicalAssessmentInteraction]) -> list[ClinicalAssessmentInteraction]:
         return sorted(interactions, key=lambda item: item.sequence_number)
 

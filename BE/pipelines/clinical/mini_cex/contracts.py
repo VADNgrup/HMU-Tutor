@@ -67,6 +67,7 @@ class InteractionTranscriptItem(BaseModel):
     source_type: InteractionActor
     interaction_type: InteractionType
     content: str
+    criterion_codes: list[str] = Field(default_factory=list)
 
 class ClinicalLookupStatus(str, Enum):
     MATCHED = "matched"
@@ -83,3 +84,58 @@ class ClinicalLookupOutput(BaseModel):
     requested_term: str
     result_type: ClinicalLookupType
     matched_term: str | None = None
+
+class AssessorCaseView(BaseModel):
+    code: str
+    title: str
+    specialty: str
+    difficulty_level: str
+    version: str
+    patient: PatientCaseView
+    vital_signs: VitalSignsView | None = None
+    physical_examinations: list[PhysicalExaminationView] = Field(default_factory=list)
+    investigations: list[InvestigationView] = Field(default_factory=list)
+    diagnoses: list[str] = Field(default_factory=list)
+    prognosis: str | None = None
+    clinical_course: list[ClinicalCourseView] = Field(default_factory=list)
+    case_summary: CaseSummaryView | None = None
+
+class CoverageStatus(str, Enum):
+    NONE = "NONE"
+    PARTIAL = "PARTIAL"
+    SUFFICIENT = "SUFFICIENT"
+
+class MissingRequirement(BaseModel):
+    requirement_code: str
+    description: str
+    required: bool = True
+
+class CriterionEvidence(BaseModel):
+    criterion_code: str
+    sequence_numbers: list[int] = Field(default_factory=list)
+    evidence_summary: str = ""
+    coverage: CoverageStatus = CoverageStatus.NONE
+    missing_requirements: list[MissingRequirement] = Field(default_factory=list)
+
+class ReasoningAnalysis(BaseModel):
+    evidences: list[CriterionEvidence] = Field(default_factory=list)
+    critical_issue_detected: bool = False
+    critical_issue: str | None = None
+    critical_criterion_code: str | None = None
+
+class AssessorQuestionTarget(BaseModel):
+    criterion_code: str
+    criterion_name: str
+    requirement_code: str | None = None
+    gap_description: str
+    evidence_summary: str
+    reason: str
+    critical_issue: str | None = None
+
+class AssessorQuestionDecision(BaseModel):
+    should_ask: bool
+    target: AssessorQuestionTarget | None = None
+    reason: str
+    normal_limit: int = 0
+    hard_limit: int = 0
+    questions_asked: int = 0

@@ -6,7 +6,7 @@ from pipelines import BasePipeline, PipelineResult, PipelineState, run_step, str
 from services.llm.client import LLMClient
 from services.llm.types import LLMMessage, MessageRole, LLMRequest
 from .contracts import PatientCaseView
-from .prompts import PATIENT_SYSTEM_PROMPT, START_ENCOUNTER_INSTRUCTION
+from .prompts.vi.patient_encounter import PATIENT_SYSTEM_PROMPT, START_ENCOUNTER_INSTRUCTION
 
 class PatientEncounterPipeline(BasePipeline):
     name = "mini_cex_patient_encounter"

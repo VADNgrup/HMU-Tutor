@@ -12,6 +12,7 @@ class PerformanceLevel(BaseModel):
 
 
 class EvidenceRequirement(BaseModel):  # new
+    requirement_code: str               # Mã yêu cầu bằng chứng ổn định
     evidence_type: InteractionType     # Loại tương tác cần quan sát
     description: str                   # Bằng chứng mong đợi
     required: bool = True              # Có bắt buộc không
@@ -25,6 +26,8 @@ class AssessmentCriterion(BaseModel):
     is_required: bool = True           # Tiêu chí bắt buộc #new
     is_global: bool = False            # Đánh giá tổng thể #new
     assessable_in_text: bool = True    # Có chấm được qua text không #new
+    question_addressable: bool = False # Có được hỏi trực tiếp để bổ sung bằng chứng không
+    focus_areas: list[str] = Field(default_factory=list)
     evidence_requirements: list[EvidenceRequirement] = Field(default_factory=list) #new
     levels: list[PerformanceLevel] = Field(default_factory=list)
 
