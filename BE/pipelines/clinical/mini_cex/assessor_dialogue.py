@@ -11,7 +11,7 @@ from .contracts import (
     AssessorCaseView, CoverageStatus, CriterionEvidence,
     InteractionTranscriptItem, MissingRequirement, ReasoningAnalysis,
 )
-from .prompts import ASSESSOR_ANALYSIS_PROMPT, ASSESSOR_COMPLETE_MESSAGE, ASSESSOR_QUESTION_PROMPT
+from .prompts.vi.assessor_dialogue import ASSESSOR_ANALYSIS_PROMPT, ASSESSOR_COMPLETE_MESSAGE, ASSESSOR_QUESTION_PROMPT
 from .question_policy import select_question_target
 
 logger = logging.getLogger(__name__)

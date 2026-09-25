@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
-from pydantic import BaseModel, Field
-from models.clinical.enums import AssessmentPhase, InteractionActor, InteractionType
+from pydantic import BaseModel, Field, field_validator, model_validator
+from models.clinical.enums import AssessmentPhase, InteractionActor, InteractionType, CriterionScoreStatus
 
 class PatientCaseView(BaseModel):
     display_name: str
@@ -139,3 +139,52 @@ class AssessorQuestionDecision(BaseModel):
     normal_limit: int = 0
     hard_limit: int = 0
     questions_asked: int = 0
+
+class CriterionEvaluationOutput(BaseModel):
+    criterion_code: str
+    status: CriterionScoreStatus
+    level: int | None = None
+    comment: str | None = None
+    evidence_sequence_numbers: list[int] = Field(default_factory=list)
+
+    @field_validator("criterion_code")
+    @classmethod
+    def validate_criterion_code(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("criterion_code must not be empty")
+        return value
+
+    @model_validator(mode="after")
+    def validate_level(self):
+        if self.status == CriterionScoreStatus.ASSESSED and self.level is None:
+            raise ValueError("Assessed criterion requires level")
+
+        if self.status == CriterionScoreStatus.ASSESSED:
+            if not self.comment or not self.comment.strip():
+                raise ValueError("Assessed criterion requires a comment")
+            if not self.evidence_sequence_numbers:
+                raise ValueError("Assessed criterion requires evidence")
+        elif self.level is not None:
+            raise ValueError("Unassessed criterion must not include level")
+
+        return self
+
+class HiddenEvaluationOutput(BaseModel):
+    evaluations: list[CriterionEvaluationOutput] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_unique_criteria(self):
+        codes = [item.criterion_code for item in self.evaluations]
+        if len(codes) != len(set(codes)):
+            raise ValueError("Evaluation contains duplicate criterion codes")
+        return self
+
+class GeneratedFeedback(BaseModel):
+    overall_comment: str = Field(min_length=1)
+    strengths: list[str] = Field(default_factory=list)
+    areas_for_improvement: list[str] = Field(default_factory=list)
+
+class FeedbackActionPlanOutput(BaseModel):
+    feedback: GeneratedFeedback
+    action_plan: str = Field(min_length=1)
