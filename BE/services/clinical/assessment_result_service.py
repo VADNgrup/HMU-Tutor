@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from beanie import PydanticObjectId
 from pymongo import ReturnDocument
+from core.objectid import parse_object_id
 from models.clinical.assessment_result import AssessmentFeedback, ClinicalAssessmentResult, LearnerReflection, LearnerSelfAssessment, TeacherReview
 from models.clinical.assessment_session import ClinicalAssessmentSession
 from models.clinical.enums import ResultStatus
@@ -10,6 +11,12 @@ from services.clinical.scoring_service import ScoringResult
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+def require_object_id(value: str) -> PydanticObjectId:
+    object_id = parse_object_id(value)
+    if object_id is None:
+        raise AssessmentValidationError("Invalid ObjectId")
+    return object_id
 
 async def get_or_create_result(
     session: ClinicalAssessmentSession,
@@ -43,6 +50,28 @@ async def get_result(result_id: PydanticObjectId) -> ClinicalAssessmentResult:
     if result is None:
         raise AssessmentResultNotFoundError(f"Assessment result {result_id} not found")
     return result
+
+async def get_result_by_session_id(session_id: str) -> ClinicalAssessmentResult:
+    parsed_session_id = require_object_id(session_id)
+    result = await ClinicalAssessmentResult.find_one(
+        ClinicalAssessmentResult.session_id == parsed_session_id
+    )
+    if result is None:
+        raise AssessmentResultNotFoundError("Assessment result not found")
+    return result
+
+async def replace_action_plan(
+    *, result_id: PydanticObjectId, expected_version: int, action_plan: str,
+) -> ClinicalAssessmentResult:
+    normalized = action_plan.strip()
+    if not normalized:
+        raise AssessmentValidationError("Action plan must not be empty")
+    return await _atomic_update(
+        result_id=result_id,
+        expected_version=expected_version,
+        required_statuses=[ResultStatus.DRAFT],
+        fields={"action_plan": normalized},
+    )
 
 async def save_scoring_result(
     *,

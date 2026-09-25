@@ -75,9 +75,7 @@ async def list_interactions(
     limit: int = 100,
 ) -> list[ClinicalAssessmentInteraction]:
     if offset < 0 or limit < 1 or limit > 100:
-        raise AssessmentValidationError(
-            "Offset must be non-negative and limit must be between 1 and 100"
-        )
+        raise AssessmentValidationError("Offset must be non-negative and limit must be between 1 and 100")
 
     parsed_session_id = require_object_id(session_id)
 
@@ -90,14 +88,18 @@ async def list_interactions(
         .to_list()
     )
 
+async def count_interactions(*, session_id: str) -> int:
+    parsed_session_id = require_object_id(session_id)
+    return await ClinicalAssessmentInteraction.find(
+        ClinicalAssessmentInteraction.session_id == parsed_session_id
+    ).count()
+
 async def mark_as_evidence(
     *,
     interaction_id: PydanticObjectId,
     criterion_codes: list[str],
 ) -> ClinicalAssessmentInteraction:
-    interaction = await ClinicalAssessmentInteraction.get(
-        interaction_id
-    )
+    interaction = await ClinicalAssessmentInteraction.get(interaction_id)
 
     if interaction is None:
         raise AssessmentValidationError("Evidence interaction not found")

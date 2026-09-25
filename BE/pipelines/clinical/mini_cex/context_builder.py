@@ -152,11 +152,11 @@ class MiniCEXContextBuilder:
         return cls._tail(selected, max_messages)
 
     @classmethod
-    def build_assessor_transcript(
+    def build_assessment_transcript(
         cls,
         interactions: Iterable[ClinicalAssessmentInteraction],
     ) -> list[InteractionTranscriptItem]:
-        supported_phases = {
+        phases = {
             AssessmentPhase.CLINICAL_ENCOUNTER,
             AssessmentPhase.CASE_PRESENTATION,
         }
@@ -167,10 +167,9 @@ class MiniCEXContextBuilder:
                 source_type=item.source_type,
                 interaction_type=item.interaction_type,
                 content=item.content,
-                criterion_codes=item.criterion_codes,
             )
             for item in cls._ordered(interactions)
-            if item.phase in supported_phases
+            if item.phase in phases
         ]
     
     def _ordered(interactions: Iterable[ClinicalAssessmentInteraction]) -> list[ClinicalAssessmentInteraction]:

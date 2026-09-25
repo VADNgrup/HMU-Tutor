@@ -7,7 +7,7 @@ from pipelines import BasePipeline, PipelineResult, PipelineState, run_step
 from services.llm.client import LLMClient
 from services.llm.types import LLMMessage, LLMRequest, MessageRole
 from .contracts import AssessorCaseView, HiddenEvaluationOutput, InteractionTranscriptItem
-from .prompts.vi.hiden_evaluation import HIDDEN_EVALUATION_SYSTEM_PROMPT
+from .prompts.vi.hidden_evaluation import HIDDEN_EVALUATION_SYSTEM_PROMPT
 
 class HiddenEvaluationPipeline(BasePipeline):
     name = "mini_cex_hidden_evaluation"

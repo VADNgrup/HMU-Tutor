@@ -9,6 +9,11 @@ from routes.class_.class_api import router as class_router
 from routes.class_.class_member import router as class_member_router
 from routes.learning.profile_api import router as profile_router
 from routes.learning.path_api import router as path_router 
+from routes.clinical.assessment_session_api import router as assessment_session_router
+from routes.clinical.mini_cex_api import router as mini_cex_router
+from routes.clinical.execution_api import router as execution_router
+from runtime.dependencies import shutdown_execution_runtime
+from services.llm.dependencies import close_llm_client
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -16,6 +21,8 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        await shutdown_execution_runtime()
+        await close_llm_client()
         await close_db()
 
 app = FastAPI(lifespan=lifespan)
@@ -35,6 +42,9 @@ app.include_router(class_router)
 app.include_router(class_member_router)
 app.include_router(profile_router)
 app.include_router(path_router)
+app.include_router(assessment_session_router)
+app.include_router(mini_cex_router)
+app.include_router(execution_router)
 
 @app.get("/", tags=["Root"])
 async def read_root():

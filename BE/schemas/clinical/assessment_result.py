@@ -12,6 +12,7 @@ class LearnerSelfAssessmentRequest(BaseModel):
     missed_points: str | None = None
     would_change: str | None = None
     expected_version: int = Field(ge=1)
+    session_expected_version: int = Field(ge=1)
 
     @model_validator(mode="after")
     def validate_content(self):
@@ -30,6 +31,7 @@ class LearnerReflectionRequest(BaseModel):
     performed_well: str | None = None
     needs_improvement: str | None = None
     expected_version: int = Field(ge=1)
+    session_expected_version: int = Field(ge=1)
 
     @model_validator(mode="after")
     def validate_content(self):
@@ -42,16 +44,14 @@ class LearnerReflectionRequest(BaseModel):
             raise ValueError("Reflection must include at least one response")
         return self
 
-
 class TeacherReviewRequest(BaseModel):
     comment: str | None = None
     expected_version: int = Field(ge=1)
-
+    session_expected_version: int = Field(ge=1)
 
 class SatisfactionSubmitRequest(BaseModel):
     score: int = Field(ge=1, le=10)
     expected_version: int = Field(ge=1)
-
 
 # ---------------------------------------------------------------------
 # Embedded responses
@@ -59,7 +59,6 @@ class SatisfactionSubmitRequest(BaseModel):
 
 class CriterionScorePublicResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     criterion_code: str
     criterion_name: str
     weight: float
@@ -67,7 +66,6 @@ class CriterionScorePublicResponse(BaseModel):
     level: int | None = None
     score: float | None = None
     comment: str | None = None
-
 
 class CriterionScoreReviewResponse(CriterionScorePublicResponse):
     interaction_ids: list[str] = Field(default_factory=list)
@@ -79,10 +77,8 @@ class CriterionScoreReviewResponse(CriterionScorePublicResponse):
             return []
         return [str(value) for value in values]
 
-
 class LearnerSelfAssessmentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     performed_well: str | None = None
     needs_improvement: str | None = None
     missed_points: str | None = None
@@ -92,7 +88,6 @@ class LearnerSelfAssessmentResponse(BaseModel):
 
 class LearnerReflectionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     lessons_learned: str | None = None
     performed_well: str | None = None
     needs_improvement: str | None = None
@@ -108,7 +103,6 @@ class CAFeedbackResponse(BaseModel):
 
 class TeacherReviewResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     reviewer_id: str
     comment: str | None = None
     reviewed_at: datetime
@@ -125,14 +119,11 @@ class TeacherReviewResponse(BaseModel):
 
 class CAResultLearnerResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     id: str
     session_id: str
     assessment_type: AssessmentType
     status: ResultStatus
-    criterion_scores: list[CriterionScorePublicResponse] = Field(
-        default_factory=list
-    )
+    criterion_scores: list[CriterionScorePublicResponse] = Field(default_factory=list)
     final_score: float | None = None
     learner_self_assessment: LearnerSelfAssessmentResponse | None = None
     feedback: CAFeedbackResponse | None = None
@@ -155,9 +146,7 @@ class CAResultTeacherResponse(CAResultLearnerResponse):
     medical_record_version: str
     rubric_id: str
     rubric_version: str
-    criterion_scores: list[CriterionScoreReviewResponse] = Field(
-        default_factory=list
-    )
+    criterion_scores: list[CriterionScoreReviewResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
     version: int

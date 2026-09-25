@@ -3,7 +3,7 @@ from models.clinical.assessment_session import ClinicalAssessmentSession
 from models.clinical.enums import AssessmentType, InteractionActor, InteractionType, SessionStatus
 from services.clinical import assessment_interaction_service, assessment_session_service
 from services.clinical.errors import AssessmentPermissionError, AssessmentValidationError, InvalidAssessmentStateError
-from services.clinical.mini_cex_policy import MiniCEXAction, TransitionSpec, get_allowed_actions, get_transition
+from services.clinical.mini_cex_policy import MiniCEXAction, TransitionSpec, get_allowed_actions, get_transition, TRANSITIONS
 
 @dataclass(frozen=True)
 class WorkflowReservation:
@@ -13,6 +13,58 @@ class WorkflowReservation:
     learner_interaction_id: str | None = None
 
 class MiniCEXWorkflowService:
+
+    async def complete_reserved(
+        self,
+        *,
+        session_id: str,
+        action: MiniCEXAction,
+        reserved_version: int,
+    ) -> ClinicalAssessmentSession:
+        session = await assessment_session_service.get_session(session_id)
+        transition = next(
+            (
+                item for item in TRANSITIONS.values()
+                if item.action == action and item.processing_step == session.step
+            ),
+            None,
+        )
+        if transition is None:
+            raise InvalidAssessmentStateError("Reserved Mini-CEX transition not found")
+        return await assessment_session_service.complete_transition(
+            session_id=session_id,
+            expected_version=reserved_version,
+            processing_step=transition.processing_step,
+            target_phase=transition.target.phase,
+            target_step=transition.target.step,
+            target_status=transition.target.status,
+            mark_started=action == MiniCEXAction.START_ENCOUNTER,
+        )
+
+    async def fail_reserved(
+        self,
+        *,
+        session_id: str,
+        action: MiniCEXAction,
+        reserved_version: int,
+    ) -> None:
+        session = await assessment_session_service.get_session(session_id)
+        transition = next(
+            (
+                item for item in TRANSITIONS.values()
+                if item.action == action and item.processing_step == session.step
+            ),
+            None,
+        )
+        if transition is None:
+            return
+        await assessment_session_service.restore_transition(
+            session_id=session_id,
+            expected_version=reserved_version,
+            processing_step=transition.processing_step,
+            source_phase=transition.source.phase,
+            source_step=transition.source.step,
+        )
 
     async def get_allowed_actions(
         self,

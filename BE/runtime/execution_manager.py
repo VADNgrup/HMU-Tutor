@@ -41,10 +41,8 @@ class ExecutionManager:
         history_limit: int = 500,
     ) -> None:
         self._history_limit = history_limit
-
         self._executions: dict[str, Execution] = {}
         self._idempotency_index: dict[str, str] = {}
-
         self._lock = asyncio.Lock()
 
     async def start(
@@ -94,6 +92,11 @@ class ExecutionManager:
         async with self._lock:
             return self._executions.get(execution_id)
 
+    async def get_by_idempotency_key(self, key: str) -> Execution | None:
+            async with self._lock:
+                execution_id = self._idempotency_index.get(key)
+                return self._executions.get(execution_id) if execution_id else None
+    
     async def get_snapshot(self, execution_id: str) -> ExecutionSnapshot:
         execution = await self.get(execution_id)
 
@@ -128,6 +131,17 @@ class ExecutionManager:
 
         execution.task.cancel()
         return True
+
+    async def shutdown(self) -> None:
+            async with self._lock:
+                tasks = [
+                    item.task for item in self._executions.values()
+                    if item.task is not None and not item.task.done()
+                ]
+            for task in tasks:
+                task.cancel()
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
 
     async def prune_completed(
         self,
@@ -223,3 +237,4 @@ class ExecutionManager:
                 metadata={"status": status},
             )
             await stream.close()
+            
