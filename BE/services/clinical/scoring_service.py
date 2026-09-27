@@ -64,6 +64,21 @@ def score_assessment(
         level = evaluation.level
         score: float | None = None
 
+        if (
+            not criterion.assessable_in_text
+            and evaluation.status != CriterionScoreStatus.NOT_ASSESSABLE
+        ):
+            raise AssessmentValidationError(
+                f"Criterion {criterion.criterion_code} must be NOT_ASSESSABLE"
+            )
+        if (
+            criterion.assessable_in_text
+            and evaluation.status == CriterionScoreStatus.NOT_ASSESSABLE
+        ):
+            raise AssessmentValidationError(
+                f"Criterion {criterion.criterion_code} cannot be NOT_ASSESSABLE"
+            )
+
         if evaluation.status == CriterionScoreStatus.ASSESSED:
             if level is None:
                 raise AssessmentValidationError(

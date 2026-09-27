@@ -131,6 +131,7 @@ class ClinicalAssessmentCapability:
                 source_type=InteractionActor(output["actor"]),
                 interaction_type=InteractionType(output["interaction_type"]),
                 content=output["content"],
+                criterion_codes=output.get("criterion_codes", []),
             )
             return
 

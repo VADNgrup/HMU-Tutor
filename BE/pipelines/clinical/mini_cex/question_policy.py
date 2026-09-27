@@ -52,11 +52,13 @@ def select_question_target(
     )
     if critical:
         criterion, evidence = critical
-        gap = _select_gap(criterion, evidence)
-        reason = "critical_issue_requires_clarification"
-        return result(True, reason, _build_target(
-            criterion, evidence, gap, reason, analysis.critical_issue
-        ))
+        asked = times_asked_by_criterion.get(criterion.criterion_code, 0)
+        if asked < attempts_per_criterion + 1:
+            gap = _select_gap(criterion, evidence)
+            reason = "critical_issue_requires_clarification"
+            return result(True, reason, _build_target(
+                criterion, evidence, gap, reason, analysis.critical_issue
+            ))
 
     if questions_asked >= normal_limit:
         return result(False, "normal_question_budget_reached")

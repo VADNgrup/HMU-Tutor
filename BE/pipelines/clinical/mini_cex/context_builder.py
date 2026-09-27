@@ -167,9 +167,42 @@ class MiniCEXContextBuilder:
                 source_type=item.source_type,
                 interaction_type=item.interaction_type,
                 content=item.content,
+                criterion_codes=item.criterion_codes,
             )
             for item in cls._ordered(interactions)
             if item.phase in phases
+        ]
+
+    @classmethod
+    def build_criterion_evaluation_transcript(
+        cls,
+        transcript: Iterable[InteractionTranscriptItem],
+        *,
+        is_global: bool,
+    ) -> list[InteractionTranscriptItem]:
+        ordered = sorted(transcript, key=lambda item: item.sequence_number)
+        if not is_global:
+            return [
+                item for item in ordered
+                if item.source_type == InteractionActor.LEARNER
+            ]
+
+        selected_sequences: set[int] = set()
+        for index, item in enumerate(ordered):
+            if item.source_type != InteractionActor.LEARNER:
+                continue
+            selected_sequences.add(item.sequence_number)
+            if index > 0:
+                previous = ordered[index - 1]
+                if previous.source_type in {
+                    InteractionActor.AI_PATIENT,
+                    InteractionActor.AI_ASSESSOR,
+                }:
+                    selected_sequences.add(previous.sequence_number)
+
+        return [
+            item for item in ordered
+            if item.sequence_number in selected_sequences
         ]
     
     def _ordered(interactions: Iterable[ClinicalAssessmentInteraction]) -> list[ClinicalAssessmentInteraction]:

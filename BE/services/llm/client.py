@@ -1,9 +1,9 @@
 from services.llm.config import LLMConfig
 from services.llm.provider import LLMProvider
-from services.llm.types import LLMRequest, LLMResponse, LLMStreamEvent, StructuredResult, MessageRole, ResponseFormat, ResponseFormatType, LLMMessage
+from services.llm.types import LLMRequest, LLMResponse, LLMStreamEvent, StructuredResult, MessageRole, ResponseFormat, ResponseFormatType, LLMMessage, TokenUsage
 from services.llm.structured_output import StructuredOutputParser
 from services.llm.errors import LLMCapabilityError, StructuredOutputError
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import TypeVar
 from pydantic import BaseModel
 import asyncio
@@ -30,29 +30,49 @@ class LLMClient:
             async for event in self._provider.stream(prepared):
                 yield event
 
-    async def generate_structured(self, request: LLMRequest, output_schema: type[T]) -> StructuredResult[T]:
+    async def generate_structured(
+        self,
+        request: LLMRequest,
+        output_schema: type[T],
+        *,
+        validator: Callable[[T], T] | None = None,
+        max_attempts: int = 2,
+    ) -> StructuredResult[T]:
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be greater than zero")
+
         current_request = self._prepare_structured_request(
             request,
             output_schema,
         )
-        last_error: StructuredOutputError | None = None
-        for attempt in range (1, 3):
+        last_error: StructuredOutputError | ValueError | None = None
+        last_content = ""
+        total_usage = TokenUsage()
+        for attempt in range(1, max_attempts + 1):
             response = await self.chat(current_request)
+            last_content = response.content
+            total_usage = TokenUsage(
+                prompt_tokens=total_usage.prompt_tokens + response.usage.prompt_tokens,
+                completion_tokens=total_usage.completion_tokens + response.usage.completion_tokens,
+                total_tokens=total_usage.total_tokens + response.usage.total_tokens,
+            )
             try:
                 value = self._parser.parse(
                     response.content,
                     output_schema,
                 )
+                if validator is not None:
+                    value = validator(value)
                 return StructuredResult(
                     value=value,
                     raw_content=response.content,
                     attempts=attempt,
                     repaired=attempt > 1,
-                    usage=response.usage,
+                    usage=total_usage,
                 )
-            except StructuredOutputError as e:
+            except (StructuredOutputError, ValueError) as e:
                 last_error = e
-                if attempt == 2:
+                if attempt == max_attempts:
                     break
                 correction = self._parser.correction_message(
                     output_schema,
@@ -73,8 +93,8 @@ class LLMClient:
 
         raise StructuredOutputError(
             str(last_error or "Structured output failed"),
-            raw_content=last_error.raw_content if last_error else "",
-            attempts=2,
+            raw_content=(last_error.raw_content if isinstance(last_error, StructuredOutputError) else last_content),
+            attempts=max_attempts,
         )
 
     def _apply_defaults(self, request: LLMRequest) -> LLMRequest:
