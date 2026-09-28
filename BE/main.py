@@ -12,6 +12,8 @@ from routes.learning.path_api import router as path_router
 from routes.clinical.assessment_session_api import router as assessment_session_router
 from routes.clinical.mini_cex_api import router as mini_cex_router
 from routes.clinical.execution_api import router as execution_router
+from routes.clinical.medical_record_api import router as medical_record_router
+from routes.clinical.assessment_rubric_api import router as assessment_rubric_router
 from runtime.dependencies import shutdown_execution_runtime
 from services.llm.dependencies import close_llm_client
 
@@ -45,6 +47,8 @@ app.include_router(path_router)
 app.include_router(assessment_session_router)
 app.include_router(mini_cex_router)
 app.include_router(execution_router)
+app.include_router(medical_record_router)
+app.include_router(assessment_rubric_router)
 
 @app.get("/", tags=["Root"])
 async def read_root():

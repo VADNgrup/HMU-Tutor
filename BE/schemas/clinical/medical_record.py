@@ -124,6 +124,12 @@ class MRContent(BaseModel):
 # Requests
 # ---------------------------------------------------------------------
 
+class MRStatusUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_active: bool = Field(strict=True)
+
+
 class MRCreateRequest(MRContent):
     code: str
     version: str

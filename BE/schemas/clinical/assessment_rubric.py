@@ -74,6 +74,12 @@ class CARubricContent(BaseModel):
 # Requests
 # ---------------------------------------------------------------------
 
+class CARubricStatusUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_active: bool = Field(strict=True)
+
+
 class CARubricCreateRequest(CARubricContent):
     code: str = Field(min_length=1)
     version: str = Field(min_length=1)

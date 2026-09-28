@@ -2,6 +2,8 @@ from fastapi import HTTPException, status
 from models.user import User, UserRole
 from services.clinical.errors import (
     AssessmentNotFoundError,
+    MedicalRecordNotFoundError,
+    AssessmentRubricNotFoundError,
     AssessmentPermissionError,
     AssessmentResultNotFoundError,
     AssessmentValidationError,
@@ -10,7 +12,6 @@ from services.clinical.errors import (
     InvalidAssessmentStateError,
 )
 
-
 def actor_type(user: User) -> str:
     if user.role in {UserRole.RESIDENT, UserRole.STUDENT}:
         return "LEARNER"
@@ -18,9 +19,8 @@ def actor_type(user: User) -> str:
         return "TEACHER"
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unsupported role")
 
-
 def clinical_http_error(error: ClinicalAssessmentError) -> HTTPException:
-    if isinstance(error, (AssessmentNotFoundError, AssessmentResultNotFoundError)):
+    if isinstance(error, (AssessmentNotFoundError, AssessmentResultNotFoundError, MedicalRecordNotFoundError, AssessmentRubricNotFoundError)):
         code = status.HTTP_404_NOT_FOUND
     elif isinstance(error, AssessmentPermissionError):
         code = status.HTTP_403_FORBIDDEN

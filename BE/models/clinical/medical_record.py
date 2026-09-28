@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
-from typing import Annotated
-from beanie import Indexed, Document, PydanticObjectId
+from beanie import Document, PydanticObjectId
+from pymongo import IndexModel
 from datetime import datetime, timezone
 
 class PatientInfo(BaseModel):
@@ -72,7 +72,9 @@ class CaseSummary(BaseModel):
     management_principles: list[str] = Field(default_factory=list)  # Các nguyên tắc xử trí.
 
 class ClinicalMedicalRecord(Document):
-    code: Annotated[str, Indexed(unique=True)]
+    code: str
+    bank_revision: int = 0
+    is_used: bool = False
     title: str
     specialty: str                                      # Chuyên khoa chính.
     difficulty_level: str
@@ -91,3 +93,4 @@ class ClinicalMedicalRecord(Document):
 
     class Settings:
         name = "clinical_medical_records"
+        indexes = [IndexModel([("code", 1), ("version", 1)], unique=True)]

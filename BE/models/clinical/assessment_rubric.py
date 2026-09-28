@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
-from typing import Annotated
-from beanie import Indexed, Document, PydanticObjectId
+from beanie import Document, PydanticObjectId
+from pymongo import IndexModel
 from datetime import datetime, timezone
 from models.clinical.enums import InteractionType, AssessmentType
 
@@ -33,7 +33,9 @@ class AssessmentCriterion(BaseModel):
 
 
 class ClinicalAssessmentRubric(Document):
-    code: Annotated[str, Indexed(unique=True)]  # Mã bộ rubric
+    code: str
+    bank_revision: int = 0
+    is_used: bool = False
     name: str                                   # Tên bộ rubric
     assessment_type: AssessmentType             # Mini-CEX/CBD/DOPS
     description: str                            # Mô tả
@@ -46,3 +48,4 @@ class ClinicalAssessmentRubric(Document):
 
     class Settings:
         name = "clinical_assessment_rubrics"
+        indexes = [IndexModel([("code", 1), ("version", 1)], unique=True)]

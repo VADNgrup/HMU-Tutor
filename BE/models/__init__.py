@@ -10,7 +10,7 @@ from models.clinical.assessment_result import ClinicalAssessmentResult, Assessme
 from models.clinical.assessment_rubric import ClinicalAssessmentRubric, AssessmentCriterion
 from models.clinical.assessment_session import ClinicalAssessmentSession
 from models.clinical.medical_record import ClinicalMedicalRecord
-from models.clinical.enums import InteractionActor, InteractionType, CriterionScoreStatus, AssessmentPhase
+from models.clinical.enums import InteractionActor, InteractionType, CriterionScoreStatus, AssessmentPhase, AssessmentType
 
 
 __all__ = [

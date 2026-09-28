@@ -82,6 +82,20 @@ async def create_session(
         step="READY",
         created_by=created_by_id,
     )
+    for document in (medical_record, rubric):
+        claimed = await document.get_motor_collection().update_one(
+            {
+                "_id": document.id,
+                "is_active": True,
+                "$or": [
+                    {"bank_revision": document.bank_revision},
+                    *([{"bank_revision": {"$exists": False}}] if document.bank_revision == 0 else []),
+                ],
+            },
+            {"$set": {"is_used": True}, "$inc": {"bank_revision": 1}},
+        )
+        if claimed.matched_count == 0:
+            raise AssessmentVersionConflictError("Case or rubric changed while creating session")
     await session.insert()
     return session
 
