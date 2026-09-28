@@ -80,5 +80,8 @@ class FeedbackActionPlanPipeline(BasePipeline):
                 ),
             ],
             temperature=0.2,
+            max_input_tokens=4000,
+            max_tokens=1024,
+            timeout_seconds=120,
             metadata={"session_id": context.session_id, "pipeline": self.name},
         )

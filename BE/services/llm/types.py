@@ -40,7 +40,9 @@ class LLMRequest(BaseModel):
     tools: list[ToolDefinition] = Field(default_factory=list)
     tool_choice: str | dict[str, Any] | None = None
     temperature: float | None = None
-    max_tokens: int | None = None
+    max_tokens: int | None = Field(default=None, ge=1)
+    max_input_tokens: int | None = Field(default=None, ge=1)
+    timeout_seconds: float | None = Field(default=None, gt=0)
     stop: list[str] = Field(default_factory=list)
     response_format: ResponseFormat | None = None
     request_id: str | None = None

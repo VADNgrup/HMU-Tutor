@@ -2,11 +2,13 @@ from services.llm.config import LLMConfig
 from services.llm.provider import LLMProvider
 from services.llm.types import LLMRequest, LLMResponse, LLMStreamEvent, StructuredResult, MessageRole, ResponseFormat, ResponseFormatType, LLMMessage, TokenUsage
 from services.llm.structured_output import StructuredOutputParser
-from services.llm.errors import LLMCapabilityError, StructuredOutputError
+from services.llm.errors import LLMCapabilityError, LLMInputTooLargeError, StructuredOutputError
 from collections.abc import AsyncIterator, Callable
 from typing import TypeVar
 from pydantic import BaseModel
 import asyncio
+import json
+import math
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -19,6 +21,7 @@ class LLMClient:
 
     async def chat(self, request: LLMRequest) -> LLMResponse:
         prepared = self._apply_defaults(request)
+        self._validate_input_budget(prepared)
         async with self._semaphore:
             return await self._provider.generate(prepared)
 
@@ -26,6 +29,7 @@ class LLMClient:
         if not self._config.capabilities.supports_streaming:
             raise LLMCapabilityError("The configured model does not support streaming")
         prepared = self._apply_defaults(request)
+        self._validate_input_budget(prepared)
         async with self._semaphore:
             async for event in self._provider.stream(prepared):
                 yield event
@@ -127,6 +131,16 @@ class LLMClient:
             prepared.response_format = ResponseFormat(
                 type=ResponseFormatType.JSON_OBJECT,
             )
+            prepared.messages.append(
+                LLMMessage(
+                    role=MessageRole.USER,
+                    content=(
+                        "Trả về duy nhất một JSON object hợp lệ theo JSON Schema sau:\n"
+                        f"{json.dumps(schema.model_json_schema(), ensure_ascii=False)}\n"
+                        "Không dùng markdown fence và không thêm giải thích ngoài JSON."
+                    ),
+                )
+            )
         else:
             prepared.messages.append(
                 LLMMessage(
@@ -139,6 +153,36 @@ class LLMClient:
             )
 
         return prepared
+
+    def _validate_input_budget(self, request: LLMRequest) -> None:
+        if request.max_input_tokens is None:
+            return
+
+        serialized = json.dumps(
+            {
+                "messages": [
+                    message.model_dump(mode="json", exclude_none=True)
+                    for message in request.messages
+                ],
+                "tools": [
+                    tool.model_dump(mode="json", exclude_none=True)
+                    for tool in request.tools
+                ],
+                "response_format": (
+                    request.response_format.model_dump(
+                        mode="json",
+                        by_alias=True,
+                        exclude_none=True,
+                    )
+                    if request.response_format
+                    else None
+                ),
+            },
+            ensure_ascii=False,
+        )
+        estimated_tokens = math.ceil(len(serialized.encode("utf-8")) / 4)
+        if estimated_tokens > request.max_input_tokens:
+            raise LLMInputTooLargeError(estimated_tokens=estimated_tokens, max_input_tokens=request.max_input_tokens)
 
     async def health_check(self) -> bool:
         return await self._provider.health_check()

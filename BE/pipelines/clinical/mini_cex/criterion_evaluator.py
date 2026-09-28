@@ -181,6 +181,9 @@ class CriterionEvaluator:
                 ),
             ],
             temperature=0,
+            max_input_tokens=4500,
+            max_tokens=512,
+            timeout_seconds=120,
             metadata={
                 "session_id": session_id,
                 "pipeline": "mini_cex_hidden_evaluation",

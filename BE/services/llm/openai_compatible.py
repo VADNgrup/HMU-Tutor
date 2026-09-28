@@ -165,6 +165,9 @@ class OpenAICompatibleProvider(LLMProvider):
         if request.max_tokens is not None:
             payload["max_tokens"] = request.max_tokens
 
+        if request.timeout_seconds is not None:
+            payload["timeout"] = request.timeout_seconds
+
         if request.stop:
             payload["stop"] = request.stop
 

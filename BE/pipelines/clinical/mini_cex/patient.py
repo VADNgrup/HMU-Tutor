@@ -22,7 +22,12 @@ class PatientEncounterPipeline(BasePipeline):
         async def generate_response():
             return await stream_llm_text(
                 llm=self._llm,
-                request=LLMRequest(messages=self._build_messages(context)),
+                request=LLMRequest(
+                    messages=self._build_messages(context),
+                    max_input_tokens=3000,
+                    max_tokens=256,
+                    timeout_seconds=60,
+                ),
                 stream=stream,
                 source=self.name,
                 step=self._GENERATE_STEP,

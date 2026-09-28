@@ -150,6 +150,9 @@ class AssessorDialoguePipeline(BasePipeline):
                 )
             ],
             temperature=0,
+            max_input_tokens=5000,
+            max_tokens=768,
+            timeout_seconds=120,
         )
 
     def _question_request(self, context: UnifiedContext, target_data: str) -> LLMRequest:
@@ -169,6 +172,9 @@ class AssessorDialoguePipeline(BasePipeline):
                 *history,
             ],
             temperature=0.2,
+            max_input_tokens=1800,
+            max_tokens=192,
+            timeout_seconds=45,
         )
 
     def _sanitize_analysis(self, analysis: ReasoningAnalysis) -> ReasoningAnalysis:
