@@ -7,7 +7,6 @@ from models import (
     ClinicalMedicalRecord
 )
 from pipelines.clinical.mini_cex import (
-    AssessorDialoguePipeline,
     FeedbackActionPlanPipeline,
     HiddenEvaluationPipeline,
     InvestigationPipeline,
@@ -65,7 +64,14 @@ class ClinicalAssessmentCapability:
         if record is None or rubric is None:
             raise RuntimeError("Pinned clinical case or rubric no longer exists")
         
-        interactions = await assessment_interaction_service.list_interactions(session_id=context.session_id, limit=100)
+        interactions = []
+        while True:
+            page = await assessment_interaction_service.list_interactions(
+                session_id=context.session_id, offset=len(interactions), limit=100
+            )
+            interactions.extend(page)
+            if len(page) < 100:
+                break
         case = MiniCEXContextBuilder.build_assessor_case(record)
 
         if action in {MiniCEXAction.START_ENCOUNTER, MiniCEXAction.PATIENT_MESSAGE}:
@@ -78,16 +84,7 @@ class ClinicalAssessmentCapability:
         elif action == MiniCEXAction.REQUEST_INVESTIGATION:
             pipeline = InvestigationPipeline(case.investigations)
 
-        elif action in {MiniCEXAction.SUBMIT_CASE_PRESENTATION, MiniCEXAction.SUBMIT_REASONING_ANSWER}:
-            context.conversation_history = MiniCEXContextBuilder.build_assessor_history(interactions)
-            pipeline = AssessorDialoguePipeline(
-                self._llm,
-                case,
-                rubric.criterias,
-                MiniCEXContextBuilder.build_assessment_transcript(interactions),
-            )
-
-        elif action == MiniCEXAction.FINISH_REASONING:
+        elif action == MiniCEXAction.SUBMIT_CASE_PRESENTATION:
             pipeline = HiddenEvaluationPipeline(
                 self._llm,
                 case,
@@ -117,17 +114,11 @@ class ClinicalAssessmentCapability:
             MiniCEXAction.PATIENT_MESSAGE,
             MiniCEXAction.PHYSICAL_EXAM,
             MiniCEXAction.REQUEST_INVESTIGATION,
-            MiniCEXAction.SUBMIT_CASE_PRESENTATION,
-            MiniCEXAction.SUBMIT_REASONING_ANSWER,
         }:
             output = result.public_output
             await assessment_interaction_service.append_interaction(
                 session_id=session.id,
-                phase=(
-                    AssessmentPhase.CASE_PRESENTATION
-                    if action in {MiniCEXAction.SUBMIT_CASE_PRESENTATION, MiniCEXAction.SUBMIT_REASONING_ANSWER}
-                    else AssessmentPhase.CLINICAL_ENCOUNTER
-                ),
+                phase=AssessmentPhase.CLINICAL_ENCOUNTER,
                 source_type=InteractionActor(output["actor"]),
                 interaction_type=InteractionType(output["interaction_type"]),
                 content=output["content"],
@@ -136,13 +127,15 @@ class ClinicalAssessmentCapability:
             return
 
         result_document = await assessment_result_service.get_or_create_result(session)
-        if action == MiniCEXAction.FINISH_REASONING:
+        if action == MiniCEXAction.SUBMIT_CASE_PRESENTATION:
             drafts = [CriterionEvaluationDraft(**item) for item in result.private_output["evaluations"]]
             scoring = score_assessment(
                 criteria=list(rubric.criterias),
                 evaluations=drafts,
                 interaction_ids_by_sequence={
-                    item.sequence_number: PydanticObjectId(item.id) for item in interactions
+                    item.sequence_number: PydanticObjectId(item.id)
+                    for item in interactions
+                    if item.source_type == InteractionActor.LEARNER
                 },
             )
             await assessment_result_service.save_scoring_result(

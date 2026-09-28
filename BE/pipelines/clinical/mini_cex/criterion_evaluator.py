@@ -3,7 +3,6 @@ from collections.abc import Sequence
 
 from models import AssessmentCriterion, CriterionScoreStatus, InteractionActor
 from services.llm.client import LLMClient
-from services.llm.errors import StructuredOutputError
 from services.llm.types import LLMMessage, LLMRequest, MessageRole
 
 from .contracts import (
@@ -64,28 +63,20 @@ class CriterionEvaluator:
                 reason="no_learner_evidence_available",
             )
 
-        try:
-            generated = await self._llm.generate_structured(
-                self._build_request(
-                    criterion=criterion,
-                    transcript=transcript,
-                    session_id=session_id,
-                ),
-                SingleCriterionEvaluationOutput,
-                validator=lambda output: self._validate(
-                    criterion=criterion,
-                    output=output,
-                    transcript=transcript,
-                ),
-                max_attempts=self._max_attempts,
-            )
-        except StructuredOutputError as error:
-            return self._not_observed_fallback(
+        generated = await self._llm.generate_structured(
+            self._build_request(
                 criterion=criterion,
-                attempts=error.attempts,
-                reason="invalid_structured_evaluation",
-                error=error,
-            )
+                transcript=transcript,
+                session_id=session_id,
+            ),
+            SingleCriterionEvaluationOutput,
+            validator=lambda output: self._validate(
+                criterion=criterion,
+                output=output,
+                transcript=transcript,
+            ),
+            max_attempts=self._max_attempts,
+        )
 
         return (
             CriterionEvaluationOutput(
@@ -106,7 +97,6 @@ class CriterionEvaluator:
         criterion: AssessmentCriterion,
         attempts: int,
         reason: str,
-        error: StructuredOutputError | None = None,
     ) -> tuple[CriterionEvaluationOutput, dict]:
         metadata = {
             "attempts": attempts,
@@ -115,9 +105,6 @@ class CriterionEvaluator:
             "fallback_reason": reason,
             "usage": None,
         }
-        if error is not None:
-            metadata["error_type"] = type(error).__name__
-            metadata["error"] = str(error)
 
         return (
             CriterionEvaluationOutput(
@@ -135,6 +122,11 @@ class CriterionEvaluator:
         session_id: str,
     ) -> LLMRequest:
         payload = {
+            "patient_history": self._case.patient.model_dump(mode="json", exclude_none=True),
+            "vital_signs": (
+                self._case.vital_signs.model_dump(mode="json", exclude_none=True)
+                if self._case.vital_signs else None
+            ),
             "case_summary": (
                 self._case.case_summary.model_dump(mode="json", exclude_none=True)
                 if self._case.case_summary

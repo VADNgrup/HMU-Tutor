@@ -10,8 +10,6 @@ class MiniCEXAction(str, Enum):
     FINISH_ENCOUNTER = "FINISH_ENCOUNTER"
 
     SUBMIT_CASE_PRESENTATION = "SUBMIT_CASE_PRESENTATION"
-    SUBMIT_REASONING_ANSWER = "SUBMIT_REASONING_ANSWER"
-    FINISH_REASONING = "FINISH_REASONING"
 
     SUBMIT_SELF_ASSESSMENT = "SUBMIT_SELF_ASSESSMENT"
     GENERATE_FEEDBACK = "GENERATE_FEEDBACK"
@@ -130,44 +128,6 @@ _register(
             SessionStatus.IN_PROGRESS,
             AssessmentPhase.CASE_PRESENTATION,
             "AWAITING_PRESENTATION",
-        ),
-        processing_step="PROCESSING_PRESENTATION",
-        target=WorkflowState(
-            SessionStatus.IN_PROGRESS,
-            AssessmentPhase.CASE_PRESENTATION,
-            "ASSESSOR_QUESTIONING",
-        ),
-        requires_execution=True,
-        allowed_actor_types=LEARNER,
-    )
-)
-
-_register(
-    TransitionSpec(
-        action=MiniCEXAction.SUBMIT_REASONING_ANSWER,
-        source=WorkflowState(
-            SessionStatus.IN_PROGRESS,
-            AssessmentPhase.CASE_PRESENTATION,
-            "ASSESSOR_QUESTIONING",
-        ),
-        processing_step="PROCESSING_REASONING_ANSWER",
-        target=WorkflowState(
-            SessionStatus.IN_PROGRESS,
-            AssessmentPhase.CASE_PRESENTATION,
-            "ASSESSOR_QUESTIONING",
-        ),
-        requires_execution=True,
-        allowed_actor_types=LEARNER,
-    )
-)
-
-_register(
-    TransitionSpec(
-        action=MiniCEXAction.FINISH_REASONING,
-        source=WorkflowState(
-            SessionStatus.IN_PROGRESS,
-            AssessmentPhase.CASE_PRESENTATION,
-            "ASSESSOR_QUESTIONING",
         ),
         processing_step="EVALUATION_PROCESSING",
         target=WorkflowState(

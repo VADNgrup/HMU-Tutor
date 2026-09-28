@@ -25,12 +25,12 @@ class FinishEncounterRequest(MiniCEXCommandRequest):
     pass
 
 class CasePresentationRequest(MiniCEXCommandRequest):
-    content: str = Field(min_length=1, max_length=10000)
+    content: str = Field(
+        min_length=1, max_length=10000,
+        description="Tóm tắt ca, chẩn đoán phân biệt, biện luận và kế hoạch xử trí/theo dõi.",
+    )
 
-class ReasoningAnswerRequest(MiniCEXCommandRequest):
-    content: str = Field(min_length=1, max_length=10000)
-
-class FinishReasoningRequest(MiniCEXCommandRequest):
+class GenerateFeedbackRequest(MiniCEXCommandRequest):
     pass
 
 class ActionPlanDecisionRequest(MiniCEXCommandRequest):

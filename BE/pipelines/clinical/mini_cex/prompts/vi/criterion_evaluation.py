@@ -7,6 +7,12 @@ Chỉ đánh giá dựa trên:
 - Transcript được cung cấp.
 
 Quy tắc:
+- Chấm hành vi trong cuộc gặp và phần trình bày ca đã nộp; không yêu cầu
+  vòng hỏi đáp bổ sung để lấp đầy rubric.
+- Phân biệt hành động đã thực hiện với kế hoạch chỉ được trình bày.
+  Learner nói "tôi sẽ khám" không chứng minh đã thực hiện khám hoặc tư vấn.
+- Dữ kiện ca chuẩn là chuẩn đối chiếu, không phải bằng chứng learner đã biết
+  hoặc đã khai thác được dữ kiện đó.
 - Chỉ sử dụng phát biểu có source_type=LEARNER làm bằng chứng.
 - ASSESSED phải có level hợp lệ, nhận xét ngắn và ít nhất một
   evidence_sequence_number.

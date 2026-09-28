@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from core.context import UnifiedContext
 from core.dependencies import get_current_user
@@ -17,11 +17,10 @@ from schemas.clinical.mini_cex import (
     ActionPlanDecisionRequest,
     CasePresentationRequest,
     FinishEncounterRequest,
-    FinishReasoningRequest,
+    GenerateFeedbackRequest,
     InvestigationRequest,
     PatientMessageRequest,
     PhysicalExamRequest,
-    ReasoningAnswerRequest,
     StartEncounterRequest,
 )
 from schemas.runtime.runtime import ExecutionResponse
@@ -101,18 +100,17 @@ async def case_presentation(session_id: str, request: CasePresentationRequest, u
     return await _start_execution(session_id, MiniCEXAction.SUBMIT_CASE_PRESENTATION, request, user, orchestrator, request.content)
 
 
-@router.post("/reasoning-answer", response_model=ExecutionResponse, status_code=202)
-async def reasoning_answer(session_id: str, request: ReasoningAnswerRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
-    return await _start_execution(session_id, MiniCEXAction.SUBMIT_REASONING_ANSWER, request, user, orchestrator, request.content)
-
-
-@router.post("/finish-reasoning", response_model=ExecutionResponse, status_code=202)
-async def finish_reasoning(session_id: str, request: FinishReasoningRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
-    return await _start_execution(session_id, MiniCEXAction.FINISH_REASONING, request, user, orchestrator)
+@router.post("/reasoning-answer", deprecated=True, status_code=410)
+@router.post("/finish-reasoning", deprecated=True, status_code=410)
+async def retired_questioning(session_id: str, user: User = Depends(get_current_user)):
+    raise HTTPException(
+        status_code=410,
+        detail="Mini-CEX questioning has been retired. Submit /case-presentation to start evaluation.",
+    )
 
 
 @router.post("/generate-feedback", response_model=ExecutionResponse, status_code=202)
-async def generate_feedback(session_id: str, request: FinishReasoningRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
+async def generate_feedback(session_id: str, request: GenerateFeedbackRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
     return await _start_execution(session_id, MiniCEXAction.GENERATE_FEEDBACK, request, user, orchestrator)
 
 

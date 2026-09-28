@@ -16,11 +16,6 @@ from .contracts import (
 
 class MiniCEXContextBuilder:
 
-    _ASSESSOR_LEARNER_TYPES = {
-        InteractionType.CASE_PRESENTATION,
-        InteractionType.REASONING_ANSWER,
-    }
-
     @staticmethod
     def build_patient_case(record: ClinicalMedicalRecord) -> PatientCaseView:
         patient = record.patient_info
@@ -129,29 +124,6 @@ class MiniCEXContextBuilder:
         )
 
     @classmethod
-    def build_assessor_history(
-        cls,
-        interactions: Iterable[ClinicalAssessmentInteraction],
-        *,
-        max_messages: int = 20,
-    ) -> list[LLMMessage]:
-        selected: list[LLMMessage] = []
-        for interaction in cls._ordered(interactions):
-            if interaction.phase != AssessmentPhase.CASE_PRESENTATION:
-                continue
-
-            if (interaction.source_type == InteractionActor.LEARNER and interaction.interaction_type in cls._ASSESSOR_LEARNER_TYPES):
-                role = MessageRole.USER
-            elif interaction.source_type == InteractionActor.AI_ASSESSOR:
-                role = MessageRole.ASSISTANT
-            else:
-                continue
-
-            selected.append(LLMMessage(role=role, content=interaction.content))
-
-        return cls._tail(selected, max_messages)
-
-    @classmethod
     def build_assessment_transcript(
         cls,
         interactions: Iterable[ClinicalAssessmentInteraction],
@@ -181,12 +153,6 @@ class MiniCEXContextBuilder:
         is_global: bool,
     ) -> list[InteractionTranscriptItem]:
         ordered = sorted(transcript, key=lambda item: item.sequence_number)
-        if not is_global:
-            return [
-                item for item in ordered
-                if item.source_type == InteractionActor.LEARNER
-            ]
-
         selected_sequences: set[int] = set()
         for index, item in enumerate(ordered):
             if item.source_type != InteractionActor.LEARNER:
@@ -197,8 +163,13 @@ class MiniCEXContextBuilder:
                 if previous.source_type in {
                     InteractionActor.AI_PATIENT,
                     InteractionActor.AI_ASSESSOR,
+                    InteractionActor.SYSTEM,
                 }:
                     selected_sequences.add(previous.sequence_number)
+            if index + 1 < len(ordered):
+                following = ordered[index + 1]
+                if following.source_type != InteractionActor.LEARNER:
+                    selected_sequences.add(following.sequence_number)
 
         return [
             item for item in ordered

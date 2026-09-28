@@ -227,8 +227,6 @@ class MiniCEXWorkflowService:
                 InteractionType.CLINICAL_ACTION,
             MiniCEXAction.SUBMIT_CASE_PRESENTATION:
                 InteractionType.CASE_PRESENTATION,
-            MiniCEXAction.SUBMIT_REASONING_ANSWER:
-                InteractionType.REASONING_ANSWER,
         }
 
         interaction_type = mapping.get(action)
