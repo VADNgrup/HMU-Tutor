@@ -36,7 +36,6 @@ router = APIRouter(
 )
 workflow = MiniCEXWorkflowService()
 
-
 async def _start_execution(session_id, action, request, user, orchestrator, content=None):
     reservation = None
     idempotency_key = f"{user.id}:{session_id}:{action.value}:{request.client_request_id}"
@@ -74,45 +73,29 @@ async def _start_execution(session_id, action, request, user, orchestrator, cont
             await workflow.fail(reservation)
         raise
 
-
 @router.post("/start", response_model=ExecutionResponse, status_code=202)
 async def start(session_id: str, request: StartEncounterRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
     return await _start_execution(session_id, MiniCEXAction.START_ENCOUNTER, request, user, orchestrator)
-
 
 @router.post("/patient-message", response_model=ExecutionResponse, status_code=202)
 async def patient_message(session_id: str, request: PatientMessageRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
     return await _start_execution(session_id, MiniCEXAction.PATIENT_MESSAGE, request, user, orchestrator, request.content)
 
-
 @router.post("/physical-exam", response_model=ExecutionResponse, status_code=202)
 async def physical_exam(session_id: str, request: PhysicalExamRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
     return await _start_execution(session_id, MiniCEXAction.PHYSICAL_EXAM, request, user, orchestrator, request.examination)
-
 
 @router.post("/investigation", response_model=ExecutionResponse, status_code=202)
 async def investigation(session_id: str, request: InvestigationRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
     return await _start_execution(session_id, MiniCEXAction.REQUEST_INVESTIGATION, request, user, orchestrator, request.investigation_name)
 
-
 @router.post("/case-presentation", response_model=ExecutionResponse, status_code=202)
 async def case_presentation(session_id: str, request: CasePresentationRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
     return await _start_execution(session_id, MiniCEXAction.SUBMIT_CASE_PRESENTATION, request, user, orchestrator, request.content)
 
-
-@router.post("/reasoning-answer", deprecated=True, status_code=410)
-@router.post("/finish-reasoning", deprecated=True, status_code=410)
-async def retired_questioning(session_id: str, user: User = Depends(get_current_user)):
-    raise HTTPException(
-        status_code=410,
-        detail="Mini-CEX questioning has been retired. Submit /case-presentation to start evaluation.",
-    )
-
-
 @router.post("/generate-feedback", response_model=ExecutionResponse, status_code=202)
 async def generate_feedback(session_id: str, request: GenerateFeedbackRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
     return await _start_execution(session_id, MiniCEXAction.GENERATE_FEEDBACK, request, user, orchestrator)
-
 
 async def _reserve_sync(session_id, action, user, expected_version):
     return await workflow.reserve(
@@ -123,7 +106,6 @@ async def _reserve_sync(session_id, action, user, expected_version):
         expected_version=expected_version,
     )
 
-
 @router.post("/finish-encounter", response_model=CASessionDetailResponse)
 async def finish_encounter(session_id: str, request: FinishEncounterRequest, user: User = Depends(get_current_user)):
     try:
@@ -131,7 +113,6 @@ async def finish_encounter(session_id: str, request: FinishEncounterRequest, use
         return await workflow.complete(reservation)
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
-
 
 @router.post("/self-assessment", response_model=CAResultStatusResponse)
 async def self_assessment(session_id: str, request: LearnerSelfAssessmentRequest, user: User = Depends(get_current_user)):
@@ -146,7 +127,6 @@ async def self_assessment(session_id: str, request: LearnerSelfAssessmentRequest
         if reservation:
             await workflow.fail(reservation)
         raise clinical_http_error(error) from error
-
 
 @router.post("/action-plan", response_model=CASessionDetailResponse)
 async def action_plan(session_id: str, request: ActionPlanDecisionRequest, user: User = Depends(get_current_user)):
@@ -166,7 +146,6 @@ async def action_plan(session_id: str, request: ActionPlanDecisionRequest, user:
             await workflow.fail(reservation)
         raise clinical_http_error(error) from error
 
-
 @router.post("/reflection", response_model=CAResultStatusResponse)
 async def reflection(session_id: str, request: LearnerReflectionRequest, user: User = Depends(get_current_user)):
     reservation = None
@@ -180,7 +159,6 @@ async def reflection(session_id: str, request: LearnerReflectionRequest, user: U
         if reservation:
             await workflow.fail(reservation)
         raise clinical_http_error(error) from error
-
 
 @router.post("/teacher-review", response_model=CAResultStatusResponse)
 async def teacher_review(session_id: str, request: TeacherReviewRequest, user: User = Depends(get_current_user)):

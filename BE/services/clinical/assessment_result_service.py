@@ -84,7 +84,10 @@ async def save_scoring_result(
         expected_version=expected_version,
         required_statuses=[ResultStatus.DRAFT],
         fields={
-            "criterion_scores": scoring.criterion_scores,
+            "criterion_scores": [
+                {**item.model_dump(mode="python"), "interaction_ids": list(item.interaction_ids)}
+                for item in scoring.criterion_scores
+            ],
             "final_score": scoring.final_score,
         },
     )

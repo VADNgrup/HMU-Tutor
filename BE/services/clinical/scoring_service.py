@@ -1,10 +1,8 @@
 from dataclasses import dataclass, field
 from beanie import PydanticObjectId
-from models.clinical.assessment_result import CriterionScore
-from models.clinical.assessment_rubric import AssessmentCriterion
-from models.clinical.enums import CriterionScoreStatus
+from models import CriterionScore, AssessmentCriterion, CriterionScoreStatus, InteractionActor
 from services.clinical.errors import AssessmentValidationError
-
+from pipelines.clinical.evaluation.contracts import EvaluationInput, EvaluationOutput
 
 @dataclass(frozen=True)
 class CriterionEvaluationDraft:
@@ -20,6 +18,37 @@ class CriterionEvaluationDraft:
 class ScoringResult:
     criterion_scores: list[CriterionScore]
     final_score: float | None
+
+def score_evaluation(*, snapshot: EvaluationInput, evaluations: list[dict], interactions):
+    output = EvaluationOutput.model_validate({"evaluations": evaluations})
+    evidence = {item.evidence_id: item for item in snapshot.evidence}
+    originals = {str(item.id): item for item in interactions}
+    ids_by_sequence = {}
+    drafts = []
+    for result in output.evaluations:
+        sequences = []
+        for evidence_id in result.evidence_ids:
+            item = evidence.get(evidence_id)
+            if item is None or not item.citable or item.source_type != InteractionActor.LEARNER:
+                raise ValueError("Scoring requires learner evidence from the snapshot")
+            original = originals.get(item.source_id)
+            if (
+                original is None or str(original.session_id) != snapshot.session_id
+                or item.metadata.get("session_id") != snapshot.session_id
+                or original.source_type != InteractionActor.LEARNER
+                or original.sequence_number != item.metadata.get("sequence_number")
+                or original.content != item.content
+            ):
+                raise ValueError("Evidence does not match the loaded session interaction")
+            sequences.append(original.sequence_number)
+            ids_by_sequence[original.sequence_number] = PydanticObjectId(original.id)
+        drafts.append(CriterionEvaluationDraft(
+            criterion_code=result.criterion_code, status=result.status, level=result.level,
+            comment=result.comment, evidence_sequence_numbers=sequences,
+        ))
+    return score_assessment(
+        criteria=snapshot.criteria, evaluations=drafts, interaction_ids_by_sequence=ids_by_sequence,
+    )
 
 def score_assessment(
     *,

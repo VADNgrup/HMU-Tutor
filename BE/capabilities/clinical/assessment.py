@@ -1,4 +1,3 @@
-from beanie import PydanticObjectId
 from core.context import UnifiedContext
 from core.stream_bus import StreamBus
 from models import (
@@ -8,7 +7,7 @@ from models import (
 )
 from pipelines.clinical.mini_cex import (
     FeedbackActionPlanPipeline,
-    HiddenEvaluationPipeline,
+    MiniCEXEvaluationPipeline,
     InvestigationPipeline,
     MiniCEXContextBuilder,
     PatientEncounterPipeline,
@@ -22,7 +21,8 @@ from services.clinical import (
 )
 from services.clinical.mini_cex_policy import MiniCEXAction
 from services.clinical.mini_cex_workflow_service import MiniCEXWorkflowService
-from services.clinical.scoring_service import CriterionEvaluationDraft, score_assessment
+from services.clinical.scoring_service import score_evaluation
+from pipelines.clinical.mini_cex.evaluation_context import build_evaluation_input
 from services.llm.client import LLMClient
 
 class ClinicalAssessmentCapability:
@@ -73,6 +73,7 @@ class ClinicalAssessmentCapability:
             if len(page) < 100:
                 break
         case = MiniCEXContextBuilder.build_assessor_case(record)
+        snapshot = None
 
         if action in {MiniCEXAction.START_ENCOUNTER, MiniCEXAction.PATIENT_MESSAGE}:
             context.conversation_history = MiniCEXContextBuilder.build_patient_history(interactions)
@@ -85,12 +86,10 @@ class ClinicalAssessmentCapability:
             pipeline = InvestigationPipeline(case.investigations)
 
         elif action == MiniCEXAction.SUBMIT_CASE_PRESENTATION:
-            pipeline = HiddenEvaluationPipeline(
-                self._llm,
-                case,
-                rubric.criterias,
-                MiniCEXContextBuilder.build_assessment_transcript(interactions),
+            snapshot = build_evaluation_input(
+                session=session, rubric=rubric, record=record, interactions=interactions,
             )
+            pipeline = MiniCEXEvaluationPipeline(self._llm, snapshot)
         elif action == MiniCEXAction.GENERATE_FEEDBACK:
 
             result_document = await assessment_result_service.get_result_by_session_id(context.session_id)
@@ -105,10 +104,10 @@ class ClinicalAssessmentCapability:
             raise ValueError(f"Unsupported executable action: {action.value}")
 
         result = await pipeline.run(context, stream)
-        await self._persist(action, session, rubric, interactions, result)
+        await self._persist(action, session, rubric, interactions, result, snapshot=snapshot)
         return result
 
-    async def _persist(self, action, session, rubric, interactions, result: PipelineResult) -> None:
+    async def _persist(self, action, session, rubric, interactions, result: PipelineResult, *, snapshot=None) -> None:
         if action in {
             MiniCEXAction.START_ENCOUNTER,
             MiniCEXAction.PATIENT_MESSAGE,
@@ -126,24 +125,20 @@ class ClinicalAssessmentCapability:
             )
             return
 
-        result_document = await assessment_result_service.get_or_create_result(session)
         if action == MiniCEXAction.SUBMIT_CASE_PRESENTATION:
-            drafts = [CriterionEvaluationDraft(**item) for item in result.private_output["evaluations"]]
-            scoring = score_assessment(
-                criteria=list(rubric.criterias),
-                evaluations=drafts,
-                interaction_ids_by_sequence={
-                    item.sequence_number: PydanticObjectId(item.id)
-                    for item in interactions
-                    if item.source_type == InteractionActor.LEARNER
-                },
+            if snapshot is None or snapshot.session_id != str(session.id):
+                raise ValueError("Scoring snapshot is missing or belongs to another session")
+            scoring = score_evaluation(
+                snapshot=snapshot, evaluations=result.private_output["evaluations"], interactions=interactions,
             )
+            result_document = await assessment_result_service.get_or_create_result(session)
             await assessment_result_service.save_scoring_result(
                 result_id=result_document.id,
                 expected_version=result_document.version,
                 scoring=scoring,
             )
         elif action == MiniCEXAction.GENERATE_FEEDBACK:
+            result_document = await assessment_result_service.get_or_create_result(session)
             feedback_data = result.public_output["feedback"]
             await assessment_result_service.save_feedback_and_action_plan(
                 result_id=result_document.id,

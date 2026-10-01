@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
-from pydantic import BaseModel, Field, field_validator, model_validator
-from models.clinical.enums import AssessmentPhase, InteractionActor, InteractionType, CriterionScoreStatus
+from pydantic import BaseModel, Field
+from models.clinical.enums import AssessmentPhase, InteractionActor, InteractionType
 
 class PatientCaseView(BaseModel):
     display_name: str
@@ -99,35 +99,6 @@ class AssessorCaseView(BaseModel):
     prognosis: str | None = None
     clinical_course: list[ClinicalCourseView] = Field(default_factory=list)
     case_summary: CaseSummaryView | None = None
-
-class SingleCriterionEvaluationOutput(BaseModel):
-    status: CriterionScoreStatus
-    level: int | None = None
-    comment: str | None = None
-    evidence_sequence_numbers: list[int] = Field(default_factory=list)
-
-    @model_validator(mode="after")
-    def validate_shape(self):
-        if self.status == CriterionScoreStatus.ASSESSED:
-            if self.level is None:
-                raise ValueError("ASSESSED requires level")
-            if not self.comment or not self.comment.strip():
-                raise ValueError("ASSESSED requires comment")
-            if not self.evidence_sequence_numbers:
-                raise ValueError("ASSESSED requires evidence")
-        else:
-            if self.level is not None:
-                raise ValueError("Unassessed criterion must not include level")
-            if self.evidence_sequence_numbers:
-                raise ValueError("Unassessed criterion must not include evidence")
-
-        return self
-
-class CriterionEvaluationOutput(SingleCriterionEvaluationOutput):
-    criterion_code: str
-
-class HiddenEvaluationOutput(BaseModel):
-    evaluations: list[CriterionEvaluationOutput] = Field(min_length=1)
 
 class GeneratedFeedback(BaseModel):
     overall_comment: str = Field(min_length=1)

@@ -1,233 +1,56 @@
 import json
-from collections.abc import Sequence
-
-from models import AssessmentCriterion, CriterionScoreStatus, InteractionActor
+import logging
+import time
+from pipelines.clinical.evaluation.contracts import CriterionInput, CriterionDecision
+from pipelines.clinical.evaluation.system_evaluation import DecisionValidator
 from services.llm.client import LLMClient
 from services.llm.types import LLMMessage, LLMRequest, MessageRole
-
-from .contracts import (
-    AssessorCaseView,
-    CriterionEvaluationOutput,
-    InteractionTranscriptItem,
-    SingleCriterionEvaluationOutput,
-)
+from .evaluation_context import MAX_ATTEMPTS, MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS, TIMEOUT_SECONDS
 from .prompts.vi.criterion_evaluation import CRITERION_EVALUATION_SYSTEM_PROMPT
 
-
-class CriterionEvaluationError(ValueError):
-    pass
-
+logger = logging.getLogger(__name__)
 
 class CriterionEvaluator:
-    def __init__(
-        self,
-        *,
-        llm: LLMClient,
-        assessor_case: AssessorCaseView,
-        max_attempts: int = 3,
-    ) -> None:
-        if max_attempts < 1:
-            raise ValueError("max_attempts must be greater than zero")
+    def __init__(self, llm: LLMClient, *, session_id: str) -> None:
         self._llm = llm
-        self._case = assessor_case
-        self._max_attempts = max_attempts
+        self._session_id = session_id
 
-    async def evaluate(
-        self,
-        *,
-        criterion: AssessmentCriterion,
-        transcript: Sequence[InteractionTranscriptItem],
-        session_id: str,
-    ) -> tuple[CriterionEvaluationOutput, dict]:
-        if not criterion.assessable_in_text:
-            return (
-                CriterionEvaluationOutput(
-                    criterion_code=criterion.criterion_code,
-                    status=CriterionScoreStatus.NOT_ASSESSABLE,
-                ),
-                {
-                    "attempts": 0,
-                    "repaired": False,
-                    "fallback": False,
-                    "usage": None,
-                },
-            )
-
-        if not any(
-            item.source_type == InteractionActor.LEARNER
-            for item in transcript
-        ):
-            return self._not_observed_fallback(
-                criterion=criterion,
-                attempts=0,
-                reason="no_learner_evidence_available",
-            )
-
+    async def evaluate(self, packet: CriterionInput, validator: DecisionValidator) -> CriterionDecision:
+        started = time.perf_counter()
         generated = await self._llm.generate_structured(
-            self._build_request(
-                criterion=criterion,
-                transcript=transcript,
-                session_id=session_id,
-            ),
-            SingleCriterionEvaluationOutput,
-            validator=lambda output: self._validate(
-                criterion=criterion,
-                output=output,
-                transcript=transcript,
-            ),
-            max_attempts=self._max_attempts,
+            self._build_request(packet), CriterionDecision,
+            validator=validator, max_attempts=MAX_ATTEMPTS,
         )
-
-        return (
-            CriterionEvaluationOutput(
-                criterion_code=criterion.criterion_code,
-                **generated.value.model_dump(),
-            ),
-            {
-                "attempts": generated.attempts,
-                "repaired": generated.repaired,
-                "fallback": False,
-                "usage": generated.usage.model_dump(),
-            },
+        logger.info(
+            "Mini-CEX session=%s criterion=%s seconds=%.2f attempts=%s prompt_tokens=%s completion_tokens=%s",
+            self._session_id, packet.criterion.criterion_code, time.perf_counter() - started,
+            generated.attempts, generated.usage.prompt_tokens, generated.usage.completion_tokens,
         )
+        return generated.value
 
-    @staticmethod
-    def _not_observed_fallback(
-        *,
-        criterion: AssessmentCriterion,
-        attempts: int,
-        reason: str,
-    ) -> tuple[CriterionEvaluationOutput, dict]:
-        metadata = {
-            "attempts": attempts,
-            "repaired": attempts > 1,
-            "fallback": True,
-            "fallback_reason": reason,
-            "usage": None,
-        }
-
-        return (
-            CriterionEvaluationOutput(
-                criterion_code=criterion.criterion_code,
-                status=CriterionScoreStatus.NOT_OBSERVED,
-            ),
-            metadata,
-        )
-
-    def _build_request(
-        self,
-        *,
-        criterion: AssessmentCriterion,
-        transcript: Sequence[InteractionTranscriptItem],
-        session_id: str,
-    ) -> LLMRequest:
+    def _build_request(self, packet: CriterionInput) -> LLMRequest:
+        criterion = packet.criterion
         payload = {
-            "patient_history": self._case.patient.model_dump(mode="json", exclude_none=True),
-            "vital_signs": (
-                self._case.vital_signs.model_dump(mode="json", exclude_none=True)
-                if self._case.vital_signs else None
-            ),
-            "case_summary": (
-                self._case.case_summary.model_dump(mode="json", exclude_none=True)
-                if self._case.case_summary
-                else None
-            ),
-            "expected_diagnoses": self._case.diagnoses,
-            "physical_examinations": [
-                item.model_dump(mode="json")
-                for item in self._case.physical_examinations
-            ],
-            "investigations": [
-                item.model_dump(mode="json")
-                for item in self._case.investigations
-            ],
             "criterion": {
-                "name": criterion.name,
-                "description": criterion.description,
-                "evidence_requirements": [
-                    item.model_dump(mode="json")
-                    for item in criterion.evidence_requirements
-                ],
-                "levels": [
-                    {
-                        "level": item.level,
-                        "label": item.label,
-                        "descriptor": item.descriptor,
-                    }
-                    for item in criterion.levels
-                ],
+                "name": criterion.name, "description": criterion.description,
+                "evidence_requirements": [item.model_dump(mode="json") for item in criterion.evidence_requirements],
+                "levels": [item.model_dump(exclude={"score_value"}) for item in criterion.levels],
             },
-            "learner_transcript": [
-                item.model_dump(mode="json") for item in transcript
+            "reference_data": packet.reference_data,
+            "rule_findings": packet.rule_findings,
+            "evidence": [
+                {"id": item.evidence_id, "actor": item.source_type, "content": item.content,
+                 "phase": item.metadata.get("phase"), "type": item.metadata.get("interaction_type")}
+                for item in packet.evidence
             ],
+            "allowed_evidence_ids": [item.evidence_id for item in packet.evidence if item.citable],
         }
         return LLMRequest(
             messages=[
-                LLMMessage(
-                    role=MessageRole.SYSTEM,
-                    content=CRITERION_EVALUATION_SYSTEM_PROMPT,
-                ),
-                LLMMessage(
-                    role=MessageRole.USER,
-                    content=json.dumps(payload, ensure_ascii=False),
-                ),
+                LLMMessage(role=MessageRole.SYSTEM, content=CRITERION_EVALUATION_SYSTEM_PROMPT),
+                LLMMessage(role=MessageRole.USER, content=json.dumps(payload, ensure_ascii=False, separators=(",", ":"))),
             ],
-            temperature=0,
-            max_input_tokens=4500,
-            max_tokens=512,
-            timeout_seconds=120,
-            metadata={
-                "session_id": session_id,
-                "pipeline": "mini_cex_hidden_evaluation",
-                "criterion_code": criterion.criterion_code,
-            },
+            temperature=0, max_input_tokens=MAX_INPUT_TOKENS,
+            max_tokens=MAX_OUTPUT_TOKENS, timeout_seconds=TIMEOUT_SECONDS,
+            metadata={"session_id": self._session_id, "criterion_code": criterion.criterion_code, "pipeline": "mini_cex_evaluation"},
         )
-
-    def _validate(
-        self,
-        *,
-        criterion: AssessmentCriterion,
-        output: SingleCriterionEvaluationOutput,
-        transcript: Sequence[InteractionTranscriptItem],
-    ) -> SingleCriterionEvaluationOutput:
-        evidence = list(dict.fromkeys(output.evidence_sequence_numbers))
-        learner_sequences = {
-            item.sequence_number
-            for item in transcript
-            if item.source_type == InteractionActor.LEARNER
-        }
-        invalid_evidence = set(evidence) - learner_sequences
-        if invalid_evidence:
-            raise CriterionEvaluationError(
-                "Evidence sequence does not belong to learner output: "
-                f"{sorted(invalid_evidence)}"
-            )
-
-        if output.status == CriterionScoreStatus.NOT_ASSESSABLE:
-            raise CriterionEvaluationError(
-                "A text-assessable criterion cannot be NOT_ASSESSABLE"
-            )
-        if output.status == CriterionScoreStatus.ASSESSED:
-            valid_levels = {item.level for item in criterion.levels}
-            if output.level not in valid_levels:
-                raise CriterionEvaluationError(
-                    f"Invalid level {output.level}; allowed levels: "
-                    f"{sorted(valid_levels)}"
-                )
-            if not output.comment or not output.comment.strip():
-                raise CriterionEvaluationError("ASSESSED requires comment")
-            if not evidence:
-                raise CriterionEvaluationError(
-                    "ASSESSED requires at least one learner evidence"
-                )
-        elif output.status == CriterionScoreStatus.NOT_OBSERVED:
-            if output.level is not None:
-                raise CriterionEvaluationError(
-                    "NOT_OBSERVED must not include level"
-                )
-            if evidence:
-                raise CriterionEvaluationError(
-                    "NOT_OBSERVED must not include evidence"
-                )
-
-        return output.model_copy(update={"evidence_sequence_numbers": evidence})
