@@ -36,54 +36,62 @@ Một quy tình Mini-CEX thường trải qua 5 bước
 
 ```mermaid
 stateDiagram-v2
-    [*] --> ChuanBi : Mở phiên Mini-CEX mới
+    [*] --> ThucHienThuThuat : Tạo phiên Mini-CEX
 
-    state "Chuẩn bị và thiết lập kỳ vọng" as ChuanBi {
-        [*] --> ThietLap
-        state "Thiết lập chuẩn kỳ vọng" as ThietLap
-        state "Đang chuẩn bị chọn ca bệnh" as ChonCa
-        ThietLap --> ChonCa : Ghi nhận chuẩn kỳ vọng
-        ChonCa --> [*] : Chọn ca xong
+    state "Thực hiện thủ thuật" as ThucHienThuThuat {
+        [*] --> ThietLapChuanKyVong
+        state "Thiết lập<br/>chuẩn kỳ vọng" as ThietLapChuanKyVong
+
+        ThietLapChuanKyVong --> ThietLapChuanKyVong2 : Ghi nhận chuẩn kỳ vọng
+        state "Thiết lập<br/>chuẩn kỳ vọng" as ThietLapChuanKyVong2
     }
 
-    ChuanBi --> GapLamSang : Mở phiên quan sát
+    ThucHienThuThuat --> CuocGapLamSang : Bắt đầu phiên
 
-    state "Thực hiện cuộc gặp lâm sàng" as GapLamSang {
-        [*] --> DangThucHien
-        state "Đang thực hiện nhiệm vụ lâm sàng" as DangThucHien
-        state "Chấm ẩn" as ChamAn
-        DangThucHien --> ChamAn : Thực hiện xong nhiệm vụ
-        ChamAn --> [*] : Hoàn thành chấm
+    state "Thực hiện cuộc gặp lâm sàng" as CuocGapLamSang {
+        [*] --> DangKhamBenh
+        state "Đang khám bệnh" as DangKhamBenh
+        DangKhamBenh --> DangKhamBenh : Hỏi bệnh / Khám thực thể / Yêu cầu cận lâm sàng
     }
 
-    GapLamSang --> ChoTrinhBay : Hoàn thành quan sát
-    state "Chờ trình bày và biện luận" as ChoTrinhBay
-    ChoTrinhBay --> PhanHoi : Mở phiên phản hồi
+    CuocGapLamSang --> TrinhBayBienLuan : Kết thúc cuộc gặp
 
-    state "Phản hồi & kế hoạch hành động" as PhanHoi {
-        [*] --> ChoTuNhanXet
-        state "Chờ hoàn thành tự nhận xét" as ChoTuNhanXet
-        state "Chờ sinh phản hồi nhận xét" as ChoSinhPhanHoi
-        state "Chờ thảo luận Kế hoạch" as ChoThaoLuanKH
-        ChoTuNhanXet --> ChoSinhPhanHoi : Hoàn thành tự nhận xét
-        ChoSinhPhanHoi --> ChoThaoLuanKH : Hoàn thành phản hồi
-        ChoThaoLuanKH --> ChoThaoLuanKH : Chưa hoàn thành KH
-        ChoThaoLuanKH --> [*] : Hoàn thành KH
+    state "Trình bày, biện luận" as TrinhBayBienLuan {
+        [*] --> ChoTrinhBayCaBenh
+        state "Chờ trình bày<br/>ca bệnh" as ChoTrinhBayCaBenh
     }
 
-    PhanHoi --> KetQua : Hoàn thiện tương tác
+    TrinhBayBienLuan --> ChamDiemTuc : Nộp trình bày
 
-    state "Kết quả & tự suy ngẫm" as KetQua {
-        [*] --> ChoForm
-        state "Chờ hoàn thiện form Mini-CEX" as ChoForm
-        state "Chờ hoàn thiện bài Tự suy ngẫm" as ChoTuSuyNgam
-        ChoForm --> ChoTuSuyNgam : Xong form
-        ChoTuSuyNgam --> [*] : Nộp Tự suy ngẫm
+    state "Chờ chấm kiến thức<br/>lâm sàng (chấm ẩn)" as ChamDiemTuc
+
+    ChamDiemTuc --> PhanHoiKeHoach : Hoàn thành chấm ẩn
+
+    state "Phản hồi xây dựng & Kế hoạch hành động" as PhanHoiKeHoach {
+        [*] --> ChoTuDanhGia
+        state "Chờ học viên<br/>Tự đánh giá" as ChoTuDanhGia
+
+        ChoTuDanhGia --> DangSinhPhanHoi : Nộp Tự đánh giá
+        state "Đang sinh phản hồi<br/>và dự thảo kế hoạch" as DangSinhPhanHoi
+
+        DangSinhPhanHoi --> DangSinhPhanHoi2 : Sinh phản hồi và<br/>dự thảo kế hoạch
+        state "Đang sinh phản hồi<br/>và dự thảo kế hoạch" as DangSinhPhanHoi2
     }
 
-    KetQua --> DangLuu : Hoàn thiện Tự suy ngẫm
-    state "Đăng lưu hồ sơ cá nhân" as DangLuu
-    DangLuu --> [*] : Lưu xong
+    PhanHoiKeHoach --> GhiChepKetQua : Xác nhận/Chỉnh sửa<br/>kế hoạch
+
+    state "Ghi chép hồ sơ & Lưu trữ minh chứng" as GhiChepKetQua {
+        [*] --> ChoHocVienNopBai
+        state "Chờ học viên nộp bài<br/>Tự suy ngẫm" as ChoHocVienNopBai
+
+        ChoHocVienNopBai --> ChoGiangVienNhanXet : Nộp Tự suy ngẫm
+        state "Chờ giảng viên<br/>nhận xét" as ChoGiangVienNhanXet
+
+        ChoGiangVienNhanXet --> HoanThienKetQua : Giảng viên nhận xét<br/>và chốt kết quả
+        state "Hoàn thiện kết quả<br/>và hồ sơ" as HoanThienKetQua
+    }
+
+    GhiChepKetQua --> [*]
 ```
 
 ## References
