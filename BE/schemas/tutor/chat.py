@@ -1,29 +1,51 @@
 from datetime import datetime
 from typing import Any
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from core.objectid import validate_object_id
-from models.tutor.chat_conversation import ConversationStatus
-from models.tutor.chat_message import (
-    Citation,
-    MessageRole,
-    MessageStatus,
-    MessageType,
-    ToolExecution,
-)
+from models import ConversationStatus, Citation, MessageRole, MessageStatus, MessageType, ToolExecution
 from services.llm.types import TokenUsage
 
-class ChatConversationCreateRequest(BaseModel):
+class _ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+class ChatConversationCreateRequest(_ChatRequest):
     title: str | None = Field(default=None, min_length=1, max_length=160)
 
-class ChatConversationUpdateRequest(BaseModel):
-    status: ConversationStatus
+    @field_validator("title")
+    @classmethod
+    def normalize_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("Conversation title must not be blank")
+        return value
 
-class ChatTurnRequest(BaseModel):
+class ChatConversationUpdateRequest(ChatConversationCreateRequest):
+    status: ConversationStatus | None = None
+
+    @model_validator(mode="after")
+    def validate_update(self):
+        if self.title is None and self.status is None:
+            raise ValueError("Provide a title or status to update")
+        if self.status == ConversationStatus.DELETED:
+            raise ValueError("Use the delete operation to delete a conversation")
+        return self
+
+class _ChatIdempotentRequest(_ChatRequest):
+    client_message_id: str = Field(min_length=1, max_length=128)
+
+    @field_validator("client_message_id")
+    @classmethod
+    def normalize_client_id(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Client message ID must not be blank")
+        return value
+
+class ChatTurnRequest(_ChatIdempotentRequest):
     content: str = Field(min_length=1, max_length=20000)
     message_type: MessageType = MessageType.TEXT
-    client_message_id: str | None = Field(default=None, min_length=1, max_length=128)
-    parent_message_id: str | None = None
-    generation: int = Field(default=0, ge=0)
 
     @field_validator("content")
     @classmethod
@@ -32,21 +54,26 @@ class ChatTurnRequest(BaseModel):
             raise ValueError("Message content must not be blank")
         return value
 
-    @field_validator("parent_message_id")
+class ChatRegenerateRequest(_ChatIdempotentRequest):
+    assistant_message_id: str
+
+    @field_validator("assistant_message_id")
     @classmethod
-    def validate_parent_message_id(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
+    def validate_target(cls, value: str) -> str:
         return validate_object_id(value)
+
 
 class ChatConversationSummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
     user_id: str
+    title: str
     status: ConversationStatus
     conversation_summary: str | None = None
     summary_through_seq: int = Field(ge=0)
+    summary_generation: int | None = Field(default=None, ge=0)
+    summary_updated_at: datetime | None = None
     message_count: int = Field(ge=0)
     generation: int = Field(ge=0)
     last_message_preview: str | None = None
@@ -66,7 +93,7 @@ class ChatConversationListResponse(BaseModel):
     limit: int = Field(ge=1)
 
 class ChatCitationResponse(Citation):
-    pass
+    model_config = ConfigDict(from_attributes=True)
 
 class ChatToolExecutionResponse(ToolExecution):
     pass
@@ -78,12 +105,15 @@ class ChatMessageResponse(BaseModel):
     conversation_id: str
     user_id: str
     generation: int = Field(ge=0)
-    sequence: int = Field(ge=0)
+    sequence: int = Field(ge=1)
     role: MessageRole
     message_type: MessageType
     status: MessageStatus
     content: str
     parent_message_id: str | None = None
+    replaces_message_id: str | None = None
+    is_superseded: bool = False
+    execution_id: str | None = None
     client_message_id: str | None = None
     citations: list[ChatCitationResponse] = Field(default_factory=list)
     tool_executions: list[ChatToolExecutionResponse] = Field(default_factory=list)
@@ -106,11 +136,12 @@ class ChatMessageListResponse(BaseModel):
     total: int = Field(ge=0)
     offset: int = Field(ge=0)
     limit: int = Field(ge=1)
-    next_sequence: int | None = Field(default=None, ge=0)
+    next_sequence: int | None = Field(default=None, ge=1)
 
 class ChatTurnAcceptedResponse(BaseModel):
     conversation_id: str
     execution_id: str
     user_message_id: str
     assistant_message_id: str
+    generation: int = Field(default=0, ge=0)
     status: MessageStatus = MessageStatus.PENDING

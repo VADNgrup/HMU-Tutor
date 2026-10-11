@@ -2,7 +2,7 @@ from capabilities.clinical import ClinicalAssessmentCapability
 from runtime.execution_manager import ExecutionManager
 from runtime.orchestrator import ExecutionOrchestrator
 from services.llm.dependencies import get_llm_client
-from services.tutor.capability import TutorChatCapability
+from capabilities.tutor.capability import TutorChatCapability
 
 _manager = ExecutionManager()
 _orchestrator: ExecutionOrchestrator | None = None

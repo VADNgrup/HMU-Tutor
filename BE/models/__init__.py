@@ -5,7 +5,7 @@ from models.token import RefreshToken
 
 from models.tutor.learning_profile import LearningPathStep, LearningProfile, LearningProfileStatus, StepStatus
 from models.tutor.chat_conversation import TutorChatbotConversation, ConversationStatus
-from models.tutor.chat_message import TutorChatbotMessage, MessageRole, MessageType, MessageStatus, Citation, ToolExecution
+from models.tutor.chat_message import TutorChatbotMessage, MessageRole, MessageType, MessageStatus, Citation, ToolExecution, ToolExecutionStatus
 from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
 from models.clinical.assessment_result import ClinicalAssessmentResult, AssessmentFeedback, CriterionScore
 from models.clinical.assessment_rubric import ClinicalAssessmentRubric, AssessmentCriterion
