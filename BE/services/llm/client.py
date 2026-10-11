@@ -19,6 +19,18 @@ class LLMClient:
         self._parser = parser
         self._semaphore = asyncio.Semaphore(config.max_concurrency)
 
+    @property
+    def capabilities(self):
+        return self._config.capabilities
+
+    @property
+    def context_window(self) -> int:
+        return self._config.context_window
+
+    @property
+    def default_max_tokens(self) -> int:
+        return self._config.default_max_tokens
+    
     async def chat(self, request: LLMRequest) -> LLMResponse:
         prepared = self._apply_defaults(request)
         self._validate_input_budget(prepared)

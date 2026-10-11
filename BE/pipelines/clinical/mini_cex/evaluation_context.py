@@ -5,9 +5,9 @@ from .context_builder import MiniCEXContextBuilder
 
 POLICY_VERSION = "mini-cex-v1"
 MAX_INPUT_TOKENS = 4500
-MAX_OUTPUT_TOKENS = 384
+MAX_OUTPUT_TOKENS = 192
 TIMEOUT_SECONDS = 360
-MAX_ATTEMPTS = 2
+MAX_ATTEMPTS = 1
 
 @dataclass(frozen=True)
 class CriterionPolicy:

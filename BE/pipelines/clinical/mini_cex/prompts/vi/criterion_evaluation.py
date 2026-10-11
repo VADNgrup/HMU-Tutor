@@ -5,7 +5,7 @@ Bạn chấm một tiêu chí Mini-CEX theo level được cung cấp. Trả JSO
 - Chỉ trích dẫn ID trong allowed_evidence_ids. AI/system chỉ giúp hiểu bối cảnh.
 - Phân biệt yêu cầu khám trong mô phỏng, lời kể, dự định và thao tác thực tế.
   Yêu cầu khám không chứng minh thao tác thành thạo. AI tự kể không chứng minh learner chủ động hỏi.
-- ASSESSED cần level hợp lệ, comment ngắn 1–3 câu và evidence_ids.
+- ASSESSED cần level hợp lệ, comment ngắn 1 câu và evidence_ids.
 - Làm sai/thiếu khi đã có cơ hội thể hiện vẫn chọn level phù hợp, không né bằng NOT_OBSERVED.
 - NOT_OBSERVED chỉ khi không đủ dữ liệu kết luận: level=null, evidence_ids=[].
 - Không trả NOT_ASSESSABLE; backend quyết định khả năng quan sát.

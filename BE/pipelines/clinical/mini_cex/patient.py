@@ -26,7 +26,7 @@ class PatientEncounterPipeline(BasePipeline):
                     messages=self._build_messages(context),
                     max_input_tokens=3000,
                     max_tokens=256,
-                    timeout_seconds=60,
+                    timeout_seconds=90,
                 ),
                 stream=stream,
                 source=self.name,

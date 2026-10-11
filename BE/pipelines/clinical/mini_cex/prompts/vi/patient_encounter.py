@@ -18,6 +18,6 @@ Dữ liệu người bệnh:
 """
 
 START_ENCOUNTER_INSTRUCTION = """
-Bắt đầu buổi khám. Hãy chào bác sĩ và trình bày ngắn gọn lý do đến khám,
+Bắt đầu buổi khám. Hãy chào bác sĩ và trình bày ngắn gọn lý do đến khám bằng duy nhất 1 câu,
 không tự kể toàn bộ bệnh sử.
 """
