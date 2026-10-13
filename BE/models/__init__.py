@@ -12,6 +12,9 @@ from models.clinical.assessment_rubric import ClinicalAssessmentRubric, Assessme
 from models.clinical.assessment_session import ClinicalAssessmentSession
 from models.clinical.medical_record import ClinicalMedicalRecord
 from models.clinical.enums import InteractionActor, InteractionType, CriterionScoreStatus, AssessmentPhase, AssessmentType 
+from models.theory_test.question import TheoryQuestion, QuestionType
+from models.theory_test.test import TheoryTest, TestItem
+from models.theory_test.session import TheoryTestSession
 
 
 __all__ = [
@@ -27,4 +30,7 @@ __all__ = [
     ClinicalAssessmentSession,
     ClinicalAssessmentRubric,
     ClinicalAssessmentResult,
+    TheoryQuestion,
+    TheoryTest,
+    TheoryTestSession,
 ]
