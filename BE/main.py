@@ -15,6 +15,7 @@ from routes.clinical.mini_cex_api import router as mini_cex_router
 from routes.clinical.execution_api import router as execution_router
 from routes.clinical.medical_record_api import router as medical_record_router
 from routes.clinical.assessment_rubric_api import router as assessment_rubric_router
+from routes.clinical.guideline_api import router as guideline_router
 from runtime.dependencies import shutdown_execution_runtime
 from services.llm.dependencies import close_llm_client
 from routes.theory_test.bank_api import router as theory_bank_router
@@ -57,6 +58,7 @@ app.include_router(mini_cex_router)
 app.include_router(execution_router)
 app.include_router(medical_record_router)
 app.include_router(assessment_rubric_router)
+app.include_router(guideline_router)
 app.include_router(theory_bank_router)
 app.include_router(theory_test_router)
 

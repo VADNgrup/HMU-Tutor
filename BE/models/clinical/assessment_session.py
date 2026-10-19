@@ -3,6 +3,7 @@ from typing import Annotated
 from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
 from models.clinical.enums import AssessmentType, AssessmentPhase, AssessmentMode, SessionStatus
+from models.clinical.guideline import GuidelineRef
 
 class AssessmentContext(BaseModel):
     clinical_setting: str | None = None # Nơi thực hiện: ngoại trú, nội trú, cấp cứu hoặc mô phỏng.
@@ -21,6 +22,7 @@ class ClinicalAssessmentSession(Document):
     medical_record_version: str
     rubric_id: PydanticObjectId
     rubric_version: str
+    guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     assessment_context: AssessmentContext | None = None
     status: SessionStatus = SessionStatus.DRAFT
     phase: AssessmentPhase = AssessmentPhase.PREPARATION

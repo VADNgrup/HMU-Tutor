@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field
 from beanie import Document, PydanticObjectId
 from pymongo import IndexModel
 from datetime import datetime, timezone
+from models.clinical.guideline import GuidelineRef
 
 class PatientInfo(BaseModel):
     display_name: str                    # Tên giả định/đã ẩn danh
@@ -73,6 +74,7 @@ class CaseSummary(BaseModel):
 
 class ClinicalMedicalRecord(Document):
     code: str
+    guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     bank_revision: int = 0
     is_used: bool = False
     title: str

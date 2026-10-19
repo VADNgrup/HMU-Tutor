@@ -3,6 +3,7 @@ from typing import Annotated
 from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
 from models.clinical.enums import CriterionScoreStatus, AssessmentType, ResultStatus
+from models.clinical.guideline import GuidelineRef
 
 class CriterionScore(BaseModel):
     criterion_code: str
@@ -46,6 +47,7 @@ class ClinicalAssessmentResult(Document):
     medical_record_version: str
     rubric_id: PydanticObjectId
     rubric_version: str
+    guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     status: ResultStatus = ResultStatus.DRAFT
     criterion_scores: list[CriterionScore] = Field(default_factory=list)
     final_score: float | None = None
