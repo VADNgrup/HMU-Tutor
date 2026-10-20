@@ -36,6 +36,7 @@ async def get_or_create_result(
         assessment_type=session.assessment_type,
         medical_record_id=session.medical_record_id,
         medical_record_version=session.medical_record_version,
+        guideline_refs=[ref.model_copy(deep=True) for ref in session.guideline_refs],
         rubric_id=session.rubric_id,
         rubric_version=session.rubric_version,
         created_at=now,

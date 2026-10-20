@@ -24,6 +24,7 @@ from services.clinical.mini_cex_workflow_service import MiniCEXWorkflowService
 from services.clinical.scoring_service import score_evaluation
 from pipelines.clinical.mini_cex.evaluation_context import build_evaluation_input
 from services.llm.client import LLMClient
+from pipelines.clinical.mini_cex.clinical_lookup import build_lookup_facts, build_case_actions, load_guideline_catalog
 
 class MiniCEXCapability:
     name = "mini_cex"
@@ -82,14 +83,19 @@ class MiniCEXCapability:
             pipeline = PatientEncounterPipeline(self._llm, case.patient)
 
         elif action == MiniCEXAction.PHYSICAL_EXAM:
-            pipeline = PhysicalExamPipeline(case.physical_examinations)
+            pipeline = PhysicalExamPipeline(self._llm, session.guideline_refs,
+                                            build_lookup_facts(record.clinical_examination.objective_finding),
+                                            build_case_actions(record.clinical_examination.objective_finding))
 
         elif action == MiniCEXAction.REQUEST_INVESTIGATION:
-            pipeline = InvestigationPipeline(case.investigations)
+            pipeline = InvestigationPipeline(self._llm, session.guideline_refs,
+                                             build_lookup_facts(record.clinical_examination.objective_finding),
+                                            build_case_actions(record.clinical_examination.objective_finding))
 
         elif action == MiniCEXAction.SUBMIT_CASE_PRESENTATION:
             snapshot = build_evaluation_input(
                 session=session, rubric=rubric, record=record, interactions=interactions,
+                guideline_catalog=await load_guideline_catalog(session.guideline_refs),
             )
             pipeline = MiniCEXEvaluationPipeline(self._llm, snapshot)
         elif action == MiniCEXAction.GENERATE_FEEDBACK:
@@ -106,6 +112,8 @@ class MiniCEXCapability:
             raise ValueError(f"Unsupported executable action: {action.value}")
 
         result = await pipeline.run(context, stream)
+        if "lookup" in result.private_output:
+            result.private_output["request_interaction_id"] = context.metadata.get("request_interaction_id")
         await self._persist(action, session, rubric, interactions, result, snapshot=snapshot)
         return result
 
@@ -124,6 +132,7 @@ class MiniCEXCapability:
                 interaction_type=InteractionType(output["interaction_type"]),
                 content=output["content"],
                 criterion_codes=output.get("criterion_codes", []),
+                metadata=result.private_output if "lookup" in result.private_output else None,
             )
             return
 

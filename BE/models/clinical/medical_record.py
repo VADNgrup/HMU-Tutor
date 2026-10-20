@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from beanie import Document, PydanticObjectId
 from pymongo import IndexModel
 from datetime import datetime, timezone
@@ -23,21 +23,30 @@ class HPI(BaseModel):                    # History of Patient Illness (Bệnh s�
     concerns: list[str] = Field(default_factory=list) # Những điều bệnh nhân đang lo lắng # Dùng để đánh giá khả năng khai thác ICE và giao tiếp.
     expectations: list[str] = Field(default_factory=list) # Mong muốn của bệnh nhân đối với lần khám hoặc điều trị.
 
-class VitalSigns(BaseModel):             # Sinh hiệu
-    pulse: float | None = None           # Mạch, lần/phút
-    blood_pressure: str | None = None    # Huyết áp
-    respiratory_rate: float | None = None  # Nhịp thở
-    temperature: float | None = None     # Nhiệt độ
-    spo2: float | None = None            # SpO2
-    oxygen_context: str | None = None    # Khí phòng hoặc FiO2
+class VitalSignMeasurement(BaseModel):
+    action_code: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    value: float | str
+    unit: str | None = None
+    context: str | None = None
+    qualifiers: dict[str, str] = Field(default_factory=dict)
+    critical: bool = False
+
+class VitalSigns(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    measurements: list[VitalSignMeasurement] = Field(default_factory=list)
 
 class PhysicalExamination(BaseModel):    # Khám thực thể
+    action_code: str | None = Field(default=None, min_length=1)
+    qualifiers: dict[str, str] = Field(default_factory=dict)
     system: str                          # Hệ cơ quan
     examination: str                     # Thao tác khám
     finding: str                         # Kết quả được trả về
     critical: bool = False               # Phát hiện quan trọng
 
 class Investigation(BaseModel):          # Cận lâm sàng
+    action_code: str | None = Field(default=None, min_length=1)
+    qualifiers: dict[str, str] = Field(default_factory=dict)
     name: str                            # Tên xét nghiệm/cận lâm sàng
     result: str                          # Kết quả
     interpretation: str | None = None    # Diễn giải dành cho assessor

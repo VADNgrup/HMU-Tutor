@@ -68,12 +68,12 @@ async def create_session(
             f"{uuid4().hex[:12].upper()}"
         ),
         assessment_type=request.assessment_type,
-        assessment_mode=request.assessment_mode,
         learner_id=learner_id,
         assessor_id=assessor_id,
         class_id=class_id,
         medical_record_id=medical_record.id,
         medical_record_version=medical_record.version,
+        guideline_refs=[ref.model_copy(deep=True) for ref in medical_record.guideline_refs],
         rubric_id=rubric.id,
         rubric_version=rubric.version,
         assessment_context=context,

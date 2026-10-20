@@ -30,6 +30,7 @@ async def append_interaction(
     source_user_id: str | PydanticObjectId | None = None,
     is_evidence: bool = False,
     criterion_codes: list[str] | None = None,
+    metadata: dict | None = None,
 ) -> ClinicalAssessmentInteraction:
     parsed_session_id = (
         session_id
@@ -61,6 +62,7 @@ async def append_interaction(
         source_user_id=parsed_source_user_id,
         interaction_type=interaction_type,
         content=normalized_content,
+        metadata=metadata or {},
         is_evidence=is_evidence,
         criterion_codes=sorted(set(criterion_codes or [])),
     )

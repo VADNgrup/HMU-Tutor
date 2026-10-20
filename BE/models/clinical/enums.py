@@ -5,11 +5,6 @@ class AssessmentType(str, Enum):
     CBD = "CBD"
     DOPS = "DOPS"
 
-class AssessmentMode(str, Enum):
-    AI_SIMULATION = "AI_SIMULATION"  # AI đóng vai bệnh nhân và assessor
-    HUMAN = "HUMAN"                  # Giảng viên trực tiếp lượng giá
-    HYBRID = "HYBRID"                # AI hỗ trợ, giảng viên giám sát
-
 class SessionStatus(str, Enum):
     DRAFT = "DRAFT"                  # Phiên mới tạo, chưa sẵn sàng
     IN_PROGRESS = "IN_PROGRESS"      # Đang thực hiện lượng giá

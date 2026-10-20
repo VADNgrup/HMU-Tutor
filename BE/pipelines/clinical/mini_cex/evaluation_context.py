@@ -1,9 +1,11 @@
 from dataclasses import dataclass
+from copy import deepcopy
 from models import AssessmentPhase, AssessmentType, InteractionActor, InteractionType as T, AssessmentCriterion
 from pipelines.clinical.evaluation.contracts import EvaluationEvidence, EvaluationInput, CriterionInput
 from .context_builder import MiniCEXContextBuilder
+from .clinical_lookup import build_lookup_facts
 
-POLICY_VERSION = "mini-cex-v1"
+POLICY_VERSION = "mini-cex-v3-guideline-case-base"
 MAX_INPUT_TOKENS = 4500
 MAX_OUTPUT_TOKENS = 192
 TIMEOUT_SECONDS = 360
@@ -30,7 +32,7 @@ def require_policy(code: str) -> CriterionPolicy:
         raise ValueError(f"Mini-CEX criterion has no assessment policy: {code}")
     return POLICIES[code]
 
-def build_evaluation_input(*, session, rubric, record, interactions) -> EvaluationInput:
+def build_evaluation_input(*, session, rubric, record, interactions, guideline_catalog=None) -> EvaluationInput:
     if session.assessment_type != AssessmentType.MINI_CEX or rubric.assessment_type != AssessmentType.MINI_CEX:
         raise ValueError("Mini-CEX assessment requires Mini-CEX session and rubric")
     if (
@@ -65,17 +67,34 @@ def build_evaluation_input(*, session, rubric, record, interactions) -> Evaluati
         evidence_id=f"e{item.sequence_number}", source_id=str(item.id),
         source_type=item.source_type.value, content=item.content,
         citable=item.source_type == InteractionActor.LEARNER,
-        metadata={"session_id": str(session.id), "sequence_number": item.sequence_number,
+        metadata={**({key: deepcopy(value) for key, value in (getattr(item, "metadata", {}) or {}).items()
+                     if key in {"lookup", "request_interaction_id", "guideline_refs", "parser_version"}}
+                    if item.source_type == InteractionActor.SYSTEM else {}),
+                  "session_id": str(session.id), "sequence_number": item.sequence_number,
                   "phase": item.phase.value, "interaction_type": item.interaction_type.value},
     ) for item in selected]
 
     case = MiniCEXContextBuilder.build_assessor_case(record).model_dump(mode="json", exclude_none=True)
+    if guideline_catalog is None and getattr(session, "guideline_refs", []):
+        raise ValueError("Pinned guideline catalog is required for the grading base")
+    facts = build_lookup_facts(record.clinical_examination.objective_finding) if hasattr(record, "clinical_examination") else []
+    base_actions = []
+    for code, definition in (guideline_catalog or {}).items():
+        matches = [fact for fact in facts if fact.action_code == code and fact.type == definition.type
+                   and set(fact.qualifiers) == set(definition.qualifiers)
+                   and all(value in definition.qualifiers[key] for key, value in fact.qualifiers.items())]
+        if matches:
+            base_actions.append({"action_code": code, "type": definition.type, "name": definition.name,
+                                 "scopes": [{"qualifiers": fact.qualifiers, "fact_ids": [fact.fact_id]} for fact in matches]})
     return EvaluationInput(
         session_id=str(session.id), assessment_type=session.assessment_type,
         rubric_id=str(rubric.id), rubric_version=rubric.version,
         input_revision=f"{session.version}:{current.id}", policy_version=POLICY_VERSION,
         criteria=rubric.criterias, evidence=evidence,
-        reference_data={"medical_record_id": str(record.id), "medical_record_version": record.version, "case": case},
+        reference_data={"medical_record_id": str(record.id), "medical_record_version": record.version,
+                        "guideline_refs": [ref.model_dump(mode="json") for ref in getattr(session, "guideline_refs", [])],
+                        "base_actions": base_actions,
+                        "case": case},
     )
 
 async def prepare_criterion(snapshot: EvaluationInput, criterion: AssessmentCriterion) -> CriterionInput:
@@ -85,8 +104,43 @@ async def prepare_criterion(snapshot: EvaluationInput, criterion: AssessmentCrit
         if item.citable and item.metadata["interaction_type"] in policy.interaction_types:
             selected.add(index)
             for neighbor in (index - 1, index + 1):
-                if 0 <= neighbor < len(snapshot.evidence) and not snapshot.evidence[neighbor].citable:
+                if (0 <= neighbor < len(snapshot.evidence) and not snapshot.evidence[neighbor].citable
+                    and snapshot.evidence[neighbor].source_type != InteractionActor.SYSTEM):
                     selected.add(neighbor)
+
+    requests = {item.source_id: item for index, item in enumerate(snapshot.evidence)
+                if index in selected and item.citable}
+    lookup_outcomes = []
+    linked_requests = set()
+    for index, item in enumerate(snapshot.evidence):
+        if item.source_type != InteractionActor.SYSTEM:
+            continue
+        request = requests.get(item.metadata.get("request_interaction_id"))
+        if request is None or request.metadata["sequence_number"] >= item.metadata["sequence_number"]:
+            continue
+        actions = (item.metadata.get("lookup") or {}).get("actions")
+        if not isinstance(actions, list):
+            continue
+        if item.metadata.get("guideline_refs") != snapshot.reference_data.get("guideline_refs"):
+            continue
+        selected.add(index)
+        linked_requests.add(request.source_id)
+        for action in actions:
+            if not isinstance(action, dict):
+                continue
+            if criterion.criterion_code == "MINICEX-EXAM" and action.get("type") not in {"PHYSICAL_EXAM", "VITAL_SIGN"}:
+                continue
+            verified = (action.get("intent") == "REQUEST" and action.get("status") == "EXECUTED"
+                        and bool(action.get("fact_ids")) and bool(action.get("result"))
+                        and bool(action.get("source_text")) and action["source_text"] in request.content)
+            lookup_outcomes.append({
+                "request_evidence_id": request.evidence_id, "outcome_evidence_id": item.evidence_id,
+                **{key: deepcopy(action.get(key)) for key in
+                   ("action_code", "type", "intent", "qualifiers", "source_text", "status", "fact_ids", "result", "in_guideline")},
+                "execution_verified": verified,
+                "parser_version": item.metadata.get("parser_version"),
+                "guideline_refs": item.metadata.get("guideline_refs"),
+            })
 
     evidence = [item for index, item in enumerate(snapshot.evidence) if index in selected]
     case = snapshot.reference_data["case"]
@@ -102,6 +156,16 @@ async def prepare_criterion(snapshot: EvaluationInput, criterion: AssessmentCrit
         "physical_skill_directly_observed": False,
         "selected_evidence_count": len(evidence),
         "snapshot_evidence_count": len(snapshot.evidence),
+        "clinical_lookup_outcomes": lookup_outcomes,
+        "base_actions": [item for item in snapshot.reference_data.get("base_actions", [])
+                         if criterion.criterion_code != "MINICEX-EXAM"
+                         or item["type"] in {"PHYSICAL_EXAM", "VITAL_SIGN"}],
+        "lookup_limitations": [
+            {"request_evidence_id": item.evidence_id, "reason": "Missing linked lookup metadata; execution cannot be verified"}
+            for item in requests.values()
+            if item.metadata["interaction_type"] in {T.PHYSICAL_EXAM, T.CLINICAL_ACTION}
+            and item.source_id not in linked_requests
+        ],
         "learner_actions": [
             {"evidence_id": item.evidence_id, "type": item.metadata["interaction_type"]}
             for item in evidence if item.citable

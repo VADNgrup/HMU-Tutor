@@ -1,7 +1,7 @@
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from core.objectid import validate_object_id
-from models.clinical.enums import AssessmentMode, AssessmentPhase, AssessmentType, SessionStatus
+from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
 
 # ---------------------------------------------------------------------
 # Embedded payloads
@@ -19,7 +19,6 @@ class CAContextPayload(BaseModel):
 
 class CASessionCreateRequest(BaseModel):
     assessment_type: AssessmentType
-    assessment_mode: AssessmentMode = AssessmentMode.AI_SIMULATION
     learner_id: str
     assessor_id: str | None = None
     class_id: str | None = None
@@ -54,7 +53,6 @@ class CASessionSummaryResponse(BaseModel):
     id: str
     code: str
     assessment_type: AssessmentType
-    assessment_mode: AssessmentMode
     learner_id: str
     assessor_id: str | None = None
     class_id: str | None = None

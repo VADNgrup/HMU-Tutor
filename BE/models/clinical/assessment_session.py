@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 from typing import Annotated
 from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
-from models.clinical.enums import AssessmentType, AssessmentPhase, AssessmentMode, SessionStatus
+from models.clinical.enums import AssessmentType, AssessmentPhase, SessionStatus
 from models.clinical.guideline import GuidelineRef
 
 class AssessmentContext(BaseModel):
@@ -14,7 +14,6 @@ class AssessmentContext(BaseModel):
 class ClinicalAssessmentSession(Document):
     code: Annotated[str, Indexed(unique=True)]
     assessment_type: AssessmentType
-    assessment_mode: AssessmentMode = AssessmentMode.AI_SIMULATION
     learner_id: PydanticObjectId
     assessor_id: PydanticObjectId | None = None
     class_id: PydanticObjectId | None = None

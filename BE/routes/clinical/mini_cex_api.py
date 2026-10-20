@@ -57,7 +57,10 @@ async def _start_execution(session_id, action, request, user, orchestrator, cont
             user_message=content or "",
             active_capability="clinical_assessment",
             action=action.value,
-            metadata={"reserved_version": reservation.reserved_version},
+            metadata={
+                "reserved_version": reservation.reserved_version,
+                "request_interaction_id": reservation.learner_interaction_id,
+            },
         )
         execution = await orchestrator.start(
             context=context,

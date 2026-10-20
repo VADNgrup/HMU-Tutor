@@ -8,6 +8,8 @@ from pydantic import (
 )
 
 from core.objectid import validate_object_id
+from models.clinical.guideline import GuidelineRef
+from models.clinical.medical_record import VitalSigns
 
 # ---------------------------------------------------------------------
 # Embedded payloads
@@ -34,16 +36,13 @@ class HPIPayload(BaseModel):
     concerns: list[str] = Field(default_factory=list)
     expectations: list[str] = Field(default_factory=list)
 
-class VitalSignsPayload(BaseModel):
-    pulse: float | None = Field(default=None, ge=0, le=300)
-    blood_pressure: str | None = None
-    respiratory_rate: float | None = Field(default=None, ge=0, le=100)
-    temperature: float | None = Field(default=None, ge=20, le=50)
-    spo2: float | None = Field(default=None, ge=0, le=100)
-    oxygen_context: str | None = None
+class VitalSignsPayload(VitalSigns):
+    pass
 
 
 class PhysicalExaminationPayload(BaseModel):
+    action_code: str | None = Field(default=None, min_length=1)
+    qualifiers: dict[str, str] = Field(default_factory=dict)
     system: str
     examination: str
     finding: str
@@ -51,6 +50,8 @@ class PhysicalExaminationPayload(BaseModel):
 
 
 class InvestigationPayload(BaseModel):
+    action_code: str | None = Field(default=None, min_length=1)
+    qualifiers: dict[str, str] = Field(default_factory=dict)
     name: str
     result: str
     interpretation: str | None = None
@@ -97,6 +98,7 @@ class CaseSummaryPayload(BaseModel):
 # ---------------------------------------------------------------------
 
 class MRContent(BaseModel):
+    guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     title: str
     specialty: str
     difficulty_level: str

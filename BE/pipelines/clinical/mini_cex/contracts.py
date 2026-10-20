@@ -2,6 +2,7 @@ from datetime import datetime
 from enum import Enum
 from pydantic import BaseModel, Field
 from models.clinical.enums import AssessmentPhase, InteractionActor, InteractionType
+from models.clinical.medical_record import VitalSigns
 
 class PatientCaseView(BaseModel):
     display_name: str
@@ -22,21 +23,21 @@ class PatientCaseView(BaseModel):
     concerns: list[str] = Field(default_factory=list)
     expectations: list[str] = Field(default_factory=list)
 
-class VitalSignsView(BaseModel):
-    pulse: float | None = None
-    blood_pressure: str | None = None
-    respiratory_rate: float | None = None
-    temperature: float | None = None
-    spo2: float | None = None
-    oxygen_context: str | None = None
+class VitalSignsView(VitalSigns):
+    pass
+
 
 class PhysicalExaminationView(BaseModel):
+    action_code: str | None = None
+    qualifiers: dict[str, str] = Field(default_factory=dict)
     system: str
     examination: str
     finding: str
     critical: bool = False
 
 class InvestigationView(BaseModel):
+    action_code: str | None = None
+    qualifiers: dict[str, str] = Field(default_factory=dict)
     name: str
     result: str
     interpretation: str | None = None
