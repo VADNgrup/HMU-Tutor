@@ -42,7 +42,18 @@ async def sso_callback(
         )
         return res
 
-    return {"message": "Login successful", "user_id": str(user.id)}
+    from fastapi.responses import RedirectResponse
+    default_redirect_url = settings.ALLOWED_ORIGINS.split(",")[0] + "/dashboard"
+    res = RedirectResponse(url=default_redirect_url)
+    res.set_cookie(
+        key=settings.SESSION_COOKIE_NAME,
+        value=session_token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        max_age=settings.SESSION_EXPIRE_HOURS * 60 * 60
+    )
+    return res
 
 @router.post("/logout")
 async def logout(
