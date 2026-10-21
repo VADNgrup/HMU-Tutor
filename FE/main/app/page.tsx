@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Lock } from "lucide-react";
@@ -8,16 +8,29 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import { getGoogleOAuthUrl } from "@/services/auth";
+import { useAuth } from "@/context/AuthContext";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { user, loading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
 
+  useEffect(() => {
+    if (!loading && user) {
+      router.push("/dashboard");
+    }
+  }, [user, loading, router]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     router.push("/dashboard");
+  };
+
+  const handleGoogleLogin = () => {
+    window.location.href = getGoogleOAuthUrl();
   };
 
   return (
@@ -175,7 +188,8 @@ export default function LoginPage() {
           <Button
             type="button"
             variant="outline"
-            className="h-11 w-full rounded-lg border-slate-200 text-sm font-medium text-slate-800 shadow-none hover:bg-slate-50"
+            onClick={handleGoogleLogin}
+            className="h-11 w-full rounded-lg border-slate-200 text-sm font-medium text-slate-800 shadow-none hover:bg-slate-50 cursor-pointer"
           >
             <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
               <path

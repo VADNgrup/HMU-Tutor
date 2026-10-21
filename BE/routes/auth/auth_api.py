@@ -12,6 +12,7 @@ router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 async def sso_callback(
     response: Response,
     code: str = Query(..., description="Google OAuth2 code"),
+    redirect_to: str | None = Query(None, description="Frontend redirect URL"),
     db=Depends(get_db)
 ):
     try:
@@ -28,6 +29,19 @@ async def sso_callback(
         samesite="lax",
         max_age=settings.SESSION_EXPIRE_HOURS * 60 * 60
     )
+    if redirect_to:
+        from fastapi.responses import RedirectResponse
+        res = RedirectResponse(url=redirect_to)
+        res.set_cookie(
+            key=settings.SESSION_COOKIE_NAME,
+            value=session_token,
+            httponly=True,
+            secure=False,
+            samesite="lax",
+            max_age=settings.SESSION_EXPIRE_HOURS * 60 * 60
+        )
+        return res
+
     return {"message": "Login successful", "user_id": str(user.id)}
 
 @router.post("/logout")
