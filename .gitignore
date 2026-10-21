@@ -417,6 +417,41 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
+# macOS & OS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+
+# Node.js & Frontend dependencies/builds
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Next.js
+.next/
+**/.next/
+out/
+**/out/
+build/
+**/build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment variables
+.env
+.env*.local
+!.env.example
+
+# Backend ignore rules
 *z_notes/
 *tests/
 *demo/
+
