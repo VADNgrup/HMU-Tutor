@@ -1,0 +1,38 @@
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Annotated
+from beanie import Document, Indexed
+from pydantic import BaseModel, Field
+
+class QuestionType(str, Enum):
+    MCQ = "MCQ"     # Multi Choice Question
+    SA = "SA"       # Short answer
+
+class MCQOption(BaseModel):
+    key: str = Field(min_length=1, max_length=20)
+    text: str = Field(min_length=1, max_length=2000)
+
+class MCQContent(BaseModel):
+    options: list[MCQOption] = Field(min_length=2, max_length=10)
+    correct_key: str
+
+class SAContent(BaseModel):
+    reference_answer: str | None = Field(default=None, max_length=10000)
+
+class QuestionContent(BaseModel):
+    type: QuestionType
+    stem: str = Field(min_length=1, max_length=10000)
+    mcq_content: MCQContent | None = None
+    sa_content: SAContent | None = None
+    explanation: str | None = Field(default=None, max_length=10000)
+
+class TheoryQuestion(Document):
+    code: Annotated[str, Indexed(unique=True)]
+    content: QuestionContent
+    is_active: bool = True
+    version: int = 1
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    class Settings:
+        name = "theory_questions"

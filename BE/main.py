@@ -1,0 +1,65 @@
+import asyncio
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager, suppress
+from core.config import settings
+from core.database import close_db, init_db
+from routes.auth.auth_api import router as auth_router
+from routes.auth.user_api import router as user_router
+from routes.class_.class_api import router as class_router
+from routes.class_.class_member import router as class_member_router
+from routes.learning.profile_api import router as profile_router
+from routes.learning.path_api import router as path_router 
+from routes.clinical.assessment_session_api import router as assessment_session_router
+from routes.clinical.mini_cex_api import router as mini_cex_router
+from routes.clinical.execution_api import router as execution_router
+from routes.clinical.medical_record_api import router as medical_record_router
+from routes.clinical.assessment_rubric_api import router as assessment_rubric_router
+from runtime.dependencies import shutdown_execution_runtime
+from services.llm.dependencies import close_llm_client
+from routes.theory_test.bank_api import router as theory_bank_router
+from routes.theory_test.test_api import router as theory_test_router
+from services.theory_test.expiry_service import run_expiry_loop
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_db()
+    theory_expiry_task = asyncio.create_task(run_expiry_loop())
+    try:
+        yield
+    finally:
+        theory_expiry_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await theory_expiry_task
+        await shutdown_execution_runtime()
+        await close_llm_client()
+        await close_db()
+
+app = FastAPI(lifespan=lifespan)
+
+origins = settings.ALLOWED_ORIGINS.split(",")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,  
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router)
+app.include_router(user_router)
+app.include_router(class_router)
+app.include_router(class_member_router)
+app.include_router(profile_router)
+app.include_router(path_router)
+app.include_router(assessment_session_router)
+app.include_router(mini_cex_router)
+app.include_router(execution_router)
+app.include_router(medical_record_router)
+app.include_router(assessment_rubric_router)
+app.include_router(theory_bank_router)
+app.include_router(theory_test_router)
+
+@app.get("/", tags=["Root"])
+async def read_root():
+    return {"message": "HMUEDU"}

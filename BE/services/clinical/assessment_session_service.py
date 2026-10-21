@@ -1,0 +1,237 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+from beanie import PydanticObjectId
+from pymongo import ReturnDocument
+from core.objectid import parse_object_id
+from models.clinical.assessment_rubric import ClinicalAssessmentRubric
+from models.clinical.assessment_session import AssessmentContext, ClinicalAssessmentSession
+from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
+from models.clinical.medical_record import ClinicalMedicalRecord
+from schemas.clinical.assessment_session import (
+    CASessionCreateRequest,
+)
+from services.clinical.errors import (
+    AssessmentNotFoundError,
+    AssessmentRubricNotFoundError,
+    AssessmentValidationError,
+    AssessmentVersionConflictError,
+    MedicalRecordNotFoundError,
+)
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+def require_object_id(value: str) -> PydanticObjectId:
+    object_id = parse_object_id(value)
+    if object_id is None:
+        raise AssessmentValidationError("Invalid ObjectId")
+    return object_id
+
+async def create_session(
+    *,
+    request: CASessionCreateRequest,
+    created_by: str,
+) -> ClinicalAssessmentSession:
+    learner_id = require_object_id(request.learner_id)
+    assessor_id = (
+        require_object_id(request.assessor_id)
+        if request.assessor_id
+        else None
+    )
+    class_id = (
+        require_object_id(request.class_id)
+        if request.class_id
+        else None
+    )
+    medical_record_id = require_object_id(request.medical_record_id)
+    rubric_id = require_object_id(request.rubric_id)
+    created_by_id = require_object_id(created_by)
+
+    medical_record = await ClinicalMedicalRecord.get(medical_record_id)
+    if medical_record is None or not medical_record.is_active:
+        raise MedicalRecordNotFoundError("Active medical record not found")
+
+    rubric = await ClinicalAssessmentRubric.get(rubric_id)
+    if rubric is None or not rubric.is_active:
+        raise AssessmentRubricNotFoundError("Active assessment rubric not found")
+
+    if rubric.assessment_type != request.assessment_type:
+        raise AssessmentValidationError("Rubric assessment type does not match session type")
+
+    context = None
+    if request.assessment_context is not None:
+        context = AssessmentContext(**request.assessment_context.model_dump())
+
+    session = ClinicalAssessmentSession(
+        code=(
+            f"{request.assessment_type.value}-"
+            f"{uuid4().hex[:12].upper()}"
+        ),
+        assessment_type=request.assessment_type,
+        assessment_mode=request.assessment_mode,
+        learner_id=learner_id,
+        assessor_id=assessor_id,
+        class_id=class_id,
+        medical_record_id=medical_record.id,
+        medical_record_version=medical_record.version,
+        rubric_id=rubric.id,
+        rubric_version=rubric.version,
+        assessment_context=context,
+        status=SessionStatus.DRAFT,
+        phase=AssessmentPhase.PREPARATION,
+        step="READY",
+        created_by=created_by_id,
+    )
+    for document in (medical_record, rubric):
+        claimed = await document.get_motor_collection().update_one(
+            {
+                "_id": document.id,
+                "is_active": True,
+                "$or": [
+                    {"bank_revision": document.bank_revision},
+                    *([{"bank_revision": {"$exists": False}}] if document.bank_revision == 0 else []),
+                ],
+            },
+            {"$set": {"is_used": True}, "$inc": {"bank_revision": 1}},
+        )
+        if claimed.matched_count == 0:
+            raise AssessmentVersionConflictError("Case or rubric changed while creating session")
+    await session.insert()
+    return session
+
+async def get_session(session_id: str) -> ClinicalAssessmentSession:
+    object_id = require_object_id(session_id)
+    session = await ClinicalAssessmentSession.get(object_id)
+
+    if session is None:
+        raise AssessmentNotFoundError("Assessment session not found")
+
+    return session
+
+
+async def reserve_transition(
+    *,
+    session_id: str,
+    expected_version: int,
+    expected_status: SessionStatus,
+    expected_phase: AssessmentPhase,
+    expected_step: str,
+    processing_step: str,
+) -> ClinicalAssessmentSession:
+
+    object_id = require_object_id(session_id)
+    now = utc_now()
+
+    updated = await (
+        ClinicalAssessmentSession
+        .get_motor_collection()
+        .find_one_and_update(
+            {
+                "_id": object_id,
+                "version": expected_version,
+                "status": expected_status.value,
+                "phase": expected_phase.value,
+                "step": expected_step,
+            },
+            {
+                "$set": {
+                    "step": processing_step,
+                    "updated_at": now,
+                },
+                "$inc": {"version": 1},
+            },
+            return_document=ReturnDocument.AFTER,
+        )
+    )
+
+    if updated is None:
+        raise AssessmentVersionConflictError("Session state or version has changed")
+
+    return ClinicalAssessmentSession.model_validate(updated)
+
+async def complete_transition(
+    *,
+    session_id: str,
+    expected_version: int,
+    processing_step: str,
+    target_phase: AssessmentPhase,
+    target_step: str,
+    target_status: SessionStatus,
+    mark_started: bool = False,
+) -> ClinicalAssessmentSession:
+    object_id = require_object_id(session_id)
+    now = utc_now()
+
+    set_values: dict = {
+        "phase": target_phase.value,
+        "step": target_step,
+        "updated_at": now,
+    }
+
+    set_values["status"] = target_status.value
+
+    if target_status == SessionStatus.IN_PROGRESS and mark_started:
+        set_values["started_at"] = now
+
+    if target_status == SessionStatus.COMPLETED:
+        set_values["completed_at"] = now
+
+    updated = await (
+        ClinicalAssessmentSession
+        .get_motor_collection()
+        .find_one_and_update(
+            {
+                "_id": object_id,
+                "version": expected_version,
+                "step": processing_step,
+            },
+            {
+                "$set": set_values,
+                "$inc": {"version": 1},
+            },
+            return_document=ReturnDocument.AFTER,
+        )
+    )
+
+    if updated is None:
+        raise AssessmentVersionConflictError("Reserved session was modified before completion")
+
+    return ClinicalAssessmentSession.model_validate(updated)
+
+
+async def restore_transition(
+    *,
+    session_id: str,
+    expected_version: int,
+    processing_step: str,
+    source_phase: AssessmentPhase,
+    source_step: str,
+) -> ClinicalAssessmentSession | None:
+
+    object_id = require_object_id(session_id)
+
+    restored = await (
+        ClinicalAssessmentSession
+        .get_motor_collection()
+        .find_one_and_update(
+            {
+                "_id": object_id,
+                "version": expected_version,
+                "step": processing_step,
+            },
+            {
+                "$set": {
+                    "phase": source_phase.value,
+                    "step": source_step,
+                    "updated_at": utc_now(),
+                },
+                "$inc": {"version": 1},
+            },
+            return_document=ReturnDocument.AFTER,
+        )
+    )
+
+    if restored is None:
+        return None
+
+    return ClinicalAssessmentSession.model_validate(restored)

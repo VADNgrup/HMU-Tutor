@@ -450,3 +450,8 @@ next-env.d.ts
 .env*.local
 !.env.example
 
+# Backend ignore rules
+*z_notes/
+*tests/
+*demo/
+

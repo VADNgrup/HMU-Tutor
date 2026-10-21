@@ -1,0 +1,116 @@
+from dataclasses import dataclass
+from models import AssessmentPhase, AssessmentType, InteractionActor, InteractionType as T, AssessmentCriterion
+from pipelines.clinical.evaluation.contracts import EvaluationEvidence, EvaluationInput, CriterionInput
+from .context_builder import MiniCEXContextBuilder
+
+POLICY_VERSION = "mini-cex-v1"
+MAX_INPUT_TOKENS = 4500
+MAX_OUTPUT_TOKENS = 192
+TIMEOUT_SECONDS = 360
+MAX_ATTEMPTS = 1
+
+@dataclass(frozen=True)
+class CriterionPolicy:
+    interaction_types: tuple[T, ...]
+    reference_fields: tuple[str, ...]
+
+POLICIES = {
+    "MINICEX-HISTORY": CriterionPolicy((T.MESSAGE,), ("patient", "key_findings", "red_flags")),
+    "MINICEX-EXAM": CriterionPolicy((T.PHYSICAL_EXAM, T.CASE_PRESENTATION, T.MESSAGE), ("vital_signs", "physical_examinations", "red_flags")),
+    "MINICEX-REASONING": CriterionPolicy((T.CASE_PRESENTATION, T.REASONING_ANSWER, T.PHYSICAL_EXAM, T.CLINICAL_ACTION), ("diagnoses", "key_findings", "differential_diagnoses", "red_flags")),
+    "MINICEX-MANAGEMENT": CriterionPolicy((T.CASE_PRESENTATION, T.REASONING_ANSWER, T.MESSAGE, T.CLINICAL_ACTION), ("patient", "vital_signs", "diagnoses", "management_principles", "red_flags")),
+    "MINICEX-DECISION": CriterionPolicy((T.CASE_PRESENTATION, T.REASONING_ANSWER, T.CLINICAL_ACTION, T.PHYSICAL_EXAM, T.MESSAGE), ("vital_signs", "investigations", "key_findings", "red_flags", "management_principles")),
+    "MINICEX-COMM-PROF": CriterionPolicy((T.MESSAGE,), ("concerns", "expectations")),
+    "MINICEX-ORG-TIME": CriterionPolicy(tuple(T), ()),
+    "MINICEX-GLOBAL": CriterionPolicy(tuple(T), ("case_summary",)),
+}
+
+def require_policy(code: str) -> CriterionPolicy:
+    if code not in POLICIES:
+        raise ValueError(f"Mini-CEX criterion has no assessment policy: {code}")
+    return POLICIES[code]
+
+def build_evaluation_input(*, session, rubric, record, interactions) -> EvaluationInput:
+    if session.assessment_type != AssessmentType.MINI_CEX or rubric.assessment_type != AssessmentType.MINI_CEX:
+        raise ValueError("Mini-CEX assessment requires Mini-CEX session and rubric")
+    if (
+        session.rubric_id != rubric.id or session.rubric_version != rubric.version
+        or session.medical_record_id != record.id or session.medical_record_version != record.version
+    ):
+        raise ValueError("Pinned rubric or medical record version does not match")
+    for criterion in rubric.criterias:
+        require_policy(criterion.criterion_code)
+
+    ordered = sorted(interactions, key=lambda item: item.sequence_number)
+    if any(item.session_id != session.id for item in ordered):
+        raise ValueError("Interaction belongs to another session")
+    
+    sequences = [item.sequence_number for item in ordered]
+    if len(sequences) != len(set(sequences)):
+        raise ValueError("Duplicate interaction sequence numbers")
+    
+    presentations = [item for item in ordered
+        if item.source_type == InteractionActor.LEARNER
+        and item.phase == AssessmentPhase.CASE_PRESENTATION
+        and item.interaction_type == T.CASE_PRESENTATION]
+    if not presentations:
+        raise ValueError("Submitted case presentation is required")
+    
+    current = presentations[-1]
+    selected = [item for item in ordered
+        if item.sequence_number <= current.sequence_number
+        and (item.phase == AssessmentPhase.CLINICAL_ENCOUNTER or item.id == current.id)]
+    
+    evidence = [EvaluationEvidence(
+        evidence_id=f"e{item.sequence_number}", source_id=str(item.id),
+        source_type=item.source_type.value, content=item.content,
+        citable=item.source_type == InteractionActor.LEARNER,
+        metadata={"session_id": str(session.id), "sequence_number": item.sequence_number,
+                  "phase": item.phase.value, "interaction_type": item.interaction_type.value},
+    ) for item in selected]
+
+    case = MiniCEXContextBuilder.build_assessor_case(record).model_dump(mode="json", exclude_none=True)
+    return EvaluationInput(
+        session_id=str(session.id), assessment_type=session.assessment_type,
+        rubric_id=str(rubric.id), rubric_version=rubric.version,
+        input_revision=f"{session.version}:{current.id}", policy_version=POLICY_VERSION,
+        criteria=rubric.criterias, evidence=evidence,
+        reference_data={"medical_record_id": str(record.id), "medical_record_version": record.version, "case": case},
+    )
+
+async def prepare_criterion(snapshot: EvaluationInput, criterion: AssessmentCriterion) -> CriterionInput:
+    policy = require_policy(criterion.criterion_code)
+    selected = set()
+    for index, item in enumerate(snapshot.evidence):
+        if item.citable and item.metadata["interaction_type"] in policy.interaction_types:
+            selected.add(index)
+            for neighbor in (index - 1, index + 1):
+                if 0 <= neighbor < len(snapshot.evidence) and not snapshot.evidence[neighbor].citable:
+                    selected.add(neighbor)
+
+    evidence = [item for index, item in enumerate(snapshot.evidence) if index in selected]
+    case = snapshot.reference_data["case"]
+
+    fields = {**case, **(case.get("case_summary") or {})}
+    fields["concerns"] = case["patient"].get("concerns", [])
+    fields["expectations"] = case["patient"].get("expectations", [])
+
+    reference = {key: fields[key] for key in policy.reference_fields if key in fields}
+    rules = {
+        "presentation_submitted": True,
+        "reliable_learner_timing_available": False,
+        "physical_skill_directly_observed": False,
+        "selected_evidence_count": len(evidence),
+        "snapshot_evidence_count": len(snapshot.evidence),
+        "learner_actions": [
+            {"evidence_id": item.evidence_id, "type": item.metadata["interaction_type"]}
+            for item in evidence if item.citable
+            and item.metadata["interaction_type"] in {T.PHYSICAL_EXAM, T.CLINICAL_ACTION}
+        ],
+    }
+    
+    return CriterionInput(
+        criterion=criterion, evidence=evidence, reference_data=reference, rule_findings=rules,
+        assessable=criterion.assessable_in_text,
+        limitation=None if criterion.assessable_in_text else "Criterion cannot be assessed in text simulation",
+    )
