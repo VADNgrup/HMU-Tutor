@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TheoryTestItem } from "../types/assessment.types";
 import { startTheorySession } from "../services/assessment.api";
@@ -32,57 +32,67 @@ export function AssessmentCard({ test }: AssessmentCardProps) {
     : 30;
 
   return (
-    <div className="flex flex-col md:flex-row items-stretch rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs hover:border-slate-300 transition-all gap-6">
-      <div className="flex md:flex-col items-center justify-center p-5 rounded-xl bg-slate-50 text-slate-800 md:w-48 shrink-0 gap-2 border border-slate-100">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Mã đề thi
+    <div className="flex flex-col sm:flex-row items-stretch rounded-2xl border border-slate-200/90 bg-white hover:border-blue-300 hover:shadow-xs transition-all overflow-hidden group">
+      {/* Cột mã bên trái */}
+      <div className="flex sm:flex-col items-center justify-center p-5 bg-slate-50 border-b sm:border-b-0 sm:border-r border-slate-100 sm:w-44 shrink-0 gap-1.5 text-center">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Mã bài thi
         </span>
-        <h4 className="text-xl font-bold text-slate-900 leading-tight">
+        <h4 className="text-xl font-extrabold text-slate-900 tracking-tight">
           {test.code}
         </h4>
-        <span className="inline-block mt-1 text-xs text-slate-500 font-medium">
-          Thời gian: {minutes} phút
+        <span className="text-xs font-semibold text-slate-500">
+          {minutes} phút
         </span>
       </div>
 
-      <div className="flex-1 flex flex-col justify-between space-y-4">
+      {/* Nội dung chính */}
+      <div className="flex-1 p-5 sm:p-6 flex flex-col justify-between gap-4">
         <div className="space-y-1.5">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            {test.topic_name || "Chuyên khoa Y học"}
-          </span>
-          <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-blue-700 uppercase tracking-wide">
+              {test.topic_name || "Nội khoa"}
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="text-xs text-slate-400 font-mono">
+              {test.topic_code}
+            </span>
+          </div>
+
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-blue-900 transition-colors">
             {test.title}
           </h3>
-          <p className="text-sm text-slate-500 leading-relaxed">
-            Đánh giá năng lực lâm sàng và kiến thức lý thuyết chuyên khoa thông qua ngân hàng câu hỏi chuẩn y khoa. Tự động chấm điểm và phản hồi kết quả tức thì.
+
+          <p className="text-xs sm:text-sm text-slate-500 leading-relaxed line-clamp-2">
+            Bài kiểm tra lượng giá kiến thức lý thuyết lâm sàng chuyên khoa với ngân hàng câu hỏi chuẩn y khoa. Tự động chấm điểm và phản hồi kết quả chi tiết sau khi nộp bài.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-          <span className="bg-slate-100 text-slate-700 px-3 py-1 rounded-md font-medium">
-            {test.questions_count || 10} câu hỏi
-          </span>
-          <span className="bg-slate-100 text-slate-700 px-3 py-1 rounded-md font-medium">
-            Thang điểm {test.total_max_score || 10} đ
-          </span>
-          <span className="text-slate-400">
-            Mã chuyên đề: <span className="font-mono text-slate-600">{test.topic_code}</span>
-          </span>
-        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t border-slate-100">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="border border-slate-200 bg-slate-50 px-2.5 py-1 rounded-md font-medium text-slate-700">
+              {test.questions_count || 10} câu hỏi
+            </span>
+            <span className="border border-slate-200 bg-slate-50 px-2.5 py-1 rounded-md font-medium text-slate-700">
+              Thang điểm {test.total_max_score || 20}đ
+            </span>
+          </div>
 
-        <div className="flex items-center justify-end pt-3 border-t border-slate-100">
           <Button
             onClick={handleStart}
             disabled={starting}
-            className="h-10 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shadow-none cursor-pointer gap-2"
+            className="h-9 px-5 rounded-xl bg-[#0A3268] hover:bg-blue-700 text-white font-semibold text-xs shadow-none cursor-pointer gap-1.5"
           >
             {starting ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Đang chuẩn bị đề thi...
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Đang mở đề...
               </>
             ) : (
-              "Bắt đầu làm bài"
+              <>
+                Bắt đầu làm bài
+                <ArrowRight className="h-3.5 w-3.5" />
+              </>
             )}
           </Button>
         </div>

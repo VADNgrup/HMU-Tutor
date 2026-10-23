@@ -9,12 +9,15 @@ from core.dependencies import get_current_user
 router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 
 @router.get("/sso/callback")
+@router.head("/sso/callback")
 async def sso_callback(
     response: Response,
-    code: str = Query(..., description="Google OAuth2 code"),
+    code: str = Query(None, description="Google OAuth2 code"),
     redirect_to: str | None = Query(None, description="Frontend redirect URL"),
     db=Depends(get_db)
 ):
+    if not code:
+        return Response(status_code=200)
     try:
         user, session_token = await process_sso_callback(db, code)
     except Exception as e:

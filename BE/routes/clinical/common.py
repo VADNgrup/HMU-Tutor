@@ -12,7 +12,9 @@ from services.clinical.errors import (
     InvalidAssessmentStateError,
 )
 
-def actor_type(user: User) -> str:
+def actor_type(user: User, session=None) -> str:
+    if session is not None and str(session.learner_id) == str(user.id):
+        return "LEARNER"
     if user.role in {UserRole.RESIDENT, UserRole.STUDENT}:
         return "LEARNER"
     if user.role in {UserRole.TEACHER, UserRole.SYSTEM_ADMIN}:

@@ -10,40 +10,33 @@ export function AssessmentStatsStrip({
   totalTests,
 }: AssessmentStatsStripProps) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-      <div className="p-6 rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs relative overflow-hidden group hover:border-slate-300 transition-all">
+        <div className="absolute top-0 left-0 w-1.5 h-full bg-[#0A3268]" />
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
           Tiến độ khảo thí
         </span>
-        <div className="flex items-baseline gap-1.5 mt-2">
-          <span className="text-3xl font-bold text-slate-900">{completedCount}</span>
-          <span className="text-sm font-medium text-slate-400">/ {totalTests} bài</span>
+        <div className="flex items-baseline gap-2 mt-2">
+          <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
+            {completedCount}
+          </span>
+          <span className="text-xs text-slate-500 font-medium">/ {totalTests} bài</span>
         </div>
-        <p className="text-xs text-slate-500 mt-1">Bài kiểm tra đã hoàn thành</p>
+        <p className="text-xs text-slate-400 mt-1">Bài thi và ca bệnh đã hoàn tất</p>
       </div>
 
-      <div className="p-6 rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
+      <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs relative overflow-hidden group hover:border-slate-300 transition-all">
+        <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-600" />
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
           Điểm số trung bình
         </span>
-        <div className="flex items-baseline gap-1.5 mt-2">
-          <span className="text-3xl font-bold text-slate-900">
+        <div className="flex items-baseline gap-2 mt-2">
+          <span className="text-3xl font-extrabold text-blue-700 tracking-tight">
             {averageScore !== null ? `${averageScore}` : "--"}
           </span>
-          <span className="text-sm font-medium text-slate-400">/ 10 điểm</span>
+          <span className="text-xs text-slate-500 font-medium">/ 10 điểm</span>
         </div>
-        <p className="text-xs text-slate-500 mt-1">Điểm tích lũy các đợt thi</p>
-      </div>
-
-      <div className="p-6 rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
-          Chuẩn khảo thí
-        </span>
-        <div className="flex items-baseline gap-1.5 mt-2">
-          <span className="text-3xl font-bold text-slate-900">100%</span>
-          <span className="text-sm font-medium text-slate-400">Y Hà Nội</span>
-        </div>
-        <p className="text-xs text-slate-500 mt-1">Đồng bộ chuẩn Bộ Y tế & CCHN</p>
+        <p className="text-xs text-slate-400 mt-1">Điểm đánh giá tích lũy</p>
       </div>
     </div>
   );
