@@ -1,4 +1,5 @@
 from capabilities.clinical import ClinicalAssessmentCapability
+from capabilities.tutor.chat import TutorChatCapability
 from runtime.execution_manager import ExecutionManager
 from runtime.orchestrator import ExecutionOrchestrator
 from services.llm.dependencies import get_llm_client
@@ -20,6 +21,7 @@ def get_execution_orchestrator() -> ExecutionOrchestrator:
         llm = get_llm_client()
         capabilities = [
             ClinicalAssessmentCapability(llm),
+            TutorChatCapability(llm),
         ]
         _orchestrator = ExecutionOrchestrator(
             execution_manager=_manager,

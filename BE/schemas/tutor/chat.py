@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from core.objectid import validate_object_id
-from models import ConversationStatus, Citation, MessageRole, MessageStatus, MessageType, ToolExecution
+from models import ConversationStatus, MessageRole, MessageStatus, MessageType
 from services.llm.types import TokenUsage
 
 class _ChatRequest(BaseModel):
@@ -92,12 +92,6 @@ class ChatConversationListResponse(BaseModel):
     offset: int = Field(ge=0)
     limit: int = Field(ge=1)
 
-class ChatCitationResponse(Citation):
-    model_config = ConfigDict(from_attributes=True)
-
-class ChatToolExecutionResponse(ToolExecution):
-    pass
-
 class ChatMessageResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -115,8 +109,6 @@ class ChatMessageResponse(BaseModel):
     is_superseded: bool = False
     execution_id: str | None = None
     client_message_id: str | None = None
-    citations: list[ChatCitationResponse] = Field(default_factory=list)
-    tool_executions: list[ChatToolExecutionResponse] = Field(default_factory=list)
     provider: str | None = None
     model: str | None = None
     finish_reason: str | None = None

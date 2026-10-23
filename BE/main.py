@@ -20,6 +20,7 @@ from runtime.dependencies import shutdown_execution_runtime
 from services.llm.dependencies import close_llm_client
 from routes.theory_test.bank_api import router as theory_bank_router
 from routes.theory_test.test_api import router as theory_test_router
+from routes.tutor.chat_api import router as tutor_chat_router
 from services.theory_test.expiry_service import run_expiry_loop
 
 @asynccontextmanager
@@ -61,6 +62,7 @@ app.include_router(assessment_rubric_router)
 app.include_router(guideline_router)
 app.include_router(theory_bank_router)
 app.include_router(theory_test_router)
+app.include_router(tutor_chat_router)
 
 @app.get("/", tags=["Root"])
 async def read_root():

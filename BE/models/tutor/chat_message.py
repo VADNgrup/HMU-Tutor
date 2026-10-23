@@ -1,9 +1,9 @@
 import enum
 from datetime import datetime, timezone
-from typing import Annotated, Any
+from typing import Annotated
 
 from beanie import Document, Indexed, PydanticObjectId
-from pydantic import BaseModel, ConfigDict, Field, AliasChoices, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pymongo import IndexModel
 
 from core.objectid import validate_object_id
@@ -15,13 +15,11 @@ class MessageRole(str, enum.Enum):
     ASSISTANT = "assistant"
     SYSTEM = "system"  # Legacy documents only; new system prompts are not persisted.
 
-
 class MessageType(str, enum.Enum):
     TEXT = "text"
     VOICE = "voice"
     IMAGE = "image"
     ACTION = "action"
-
 
 class MessageStatus(str, enum.Enum):
     PENDING = "pending"
@@ -41,38 +39,6 @@ class MessageStatus(str, enum.Enum):
         }
         return target == self or target in transitions[self]
 
-
-class ToolExecutionStatus(str, enum.Enum):
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    SKIPPED = "skipped"
-    CANCELLED = "cancelled"
-
-
-class Citation(BaseModel):
-    source_type: str
-    source_id: str | None = None
-    label: str
-    excerpt: str
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ToolExecution(BaseModel):
-    """Safe persisted trace; native messages and raw arguments/results stay turn-local."""
-
-    model_config = ConfigDict(extra="forbid", from_attributes=True)
-
-    name: str = Field(min_length=1)
-    call_id: str = ""  # Empty only for legacy traces.
-    status: ToolExecutionStatus
-    argument_summary: str | None = None
-    result_summary: str | None = None
-    duration_ms: int | None = Field(
-        default=None, ge=0, validation_alias=AliasChoices("duration_ms", "duration_time")
-    )
-    error_code: str | None = None
-
-
 class TutorChatbotMessage(Document):
     conversation_id: Annotated[PydanticObjectId, Indexed()]
     user_id: Annotated[PydanticObjectId, Indexed()]
@@ -87,9 +53,6 @@ class TutorChatbotMessage(Document):
     is_superseded: bool = False  # Set on old answer only after replacement completes.
     client_message_id: str | None = Field(default=None, min_length=1, max_length=128)
     execution_id: str | None = None
-
-    citations: list[Citation] = Field(default_factory=list)
-    tool_executions: list[ToolExecution] = Field(default_factory=list)
 
     provider: str | None = None
     model: str | None = None
@@ -122,8 +85,8 @@ class TutorChatbotMessage(Document):
         if self.role == MessageRole.USER:
             if self.status != MessageStatus.COMPLETED or not self.content.strip():
                 raise ValueError("User messages must be completed and non-blank")
-            if self.parent_message_id or self.replaces_message_id or self.is_superseded or self.tool_executions:
-                raise ValueError("User messages cannot contain assistant replacement or tool trace data")
+            if self.parent_message_id or self.replaces_message_id or self.is_superseded:
+                raise ValueError("User messages cannot contain assistant replacement data")
         if self.role == MessageRole.ASSISTANT:
             if self.parent_message_id is None:
                 raise ValueError("Assistant message must reference its user message")
