@@ -10,14 +10,14 @@ interface RecentTestSessionsCardProps {
 
 export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessionsCardProps) {
   return (
-    <Card className="rounded-2xl border-slate-200/80 bg-white shadow-xs">
-      <CardHeader className="flex flex-row items-center justify-between pb-3">
+    <Card className="rounded-xl border-slate-200 bg-white shadow-none h-full min-h-[480px] flex flex-col">
+      <CardHeader className="flex flex-row items-center justify-between py-4 px-5 border-b border-slate-100">
         <div>
-          <CardTitle className="text-lg font-bold text-slate-900">
-            Lịch sử thi gần đây
+          <CardTitle className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+            Lịch sử khảo thí
           </CardTitle>
           <p className="text-xs text-slate-500 mt-0.5">
-            Kết quả các bài thi lý thuyết và đánh giá năng lực y khoa đã thực hiện
+            Kết quả các bài thi lý thuyết gần nhất
           </p>
         </div>
         <Link
@@ -27,15 +27,15 @@ export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessions
           Xem tất cả
         </Link>
       </CardHeader>
-      <CardContent>
+
+      <CardContent className="flex-1 p-0 overflow-y-auto">
         {loading ? (
-          <Spinner text="Đang tải lịch sử thi..." />
+          <div className="flex flex-1 items-center justify-center py-16">
+            <Spinner size={32} />
+          </div>
         ) : sessions.length === 0 ? (
-          <div className="py-8 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 space-y-1">
-            <p className="text-sm font-medium text-slate-700">Chưa có lịch sử làm bài thi nào</p>
-            <p className="text-xs text-slate-400">
-              Hãy tham gia các bài kiểm tra đánh giá để ghi nhận tiến độ rèn luyện.
-            </p>
+          <div className="p-8 text-center text-slate-400 text-xs h-full flex flex-col items-center justify-center">
+            Chưa ghi nhận lịch sử bài thi nào
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -49,47 +49,38 @@ export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessions
                     hour: "2-digit",
                     minute: "2-digit",
                   })
-                : "Hôm nay";
+                : "Gần đây";
 
-              const title = s.test_snapshot?.title || "Bài thi lý thuyết";
-              const score = s.total_score !== null && s.total_score !== undefined
-                ? s.total_score
-                : s.mcq_score;
+              const score =
+                s.total_score !== null && s.total_score !== undefined
+                  ? s.total_score
+                  : s.mcq_score !== null && s.mcq_score !== undefined
+                  ? s.mcq_score
+                  : 0;
+
+              const maxScore = s.total_max_score || 20;
 
               return (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between py-3.5 px-2 hover:bg-slate-50/80 rounded-xl transition-colors text-xs"
+                  className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
                 >
-                  <div className="space-y-1 min-w-0 pr-4">
-                    <p className="font-semibold text-slate-900 text-sm truncate">
-                      {title}
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="text-xs sm:text-sm font-semibold text-slate-800 truncate">
+                      {s.test_snapshot?.title || "Bài kiểm tra đánh giá năng lực"}
                     </p>
-                    <div className="flex items-center gap-3 text-slate-400 text-xs">
-                      <span>Thời gian nộp: {formattedDate}</span>
-                      {s.test_snapshot?.time_limit_seconds && (
-                        <>
-                          <span>•</span>
-                          <span>{Math.round(s.test_snapshot.time_limit_seconds / 60)} phút</span>
-                        </>
-                      )}
-                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Nộp: {formattedDate}
+                    </p>
                   </div>
+
                   <div className="text-right shrink-0">
-                    {score !== null && score !== undefined ? (
-                      <div className="flex items-baseline justify-end gap-1">
-                        <span className="font-bold text-blue-700 text-base">
-                          {score}
-                        </span>
-                        <span className="text-xs font-normal text-slate-400">
-                          / {s.total_max_score} đ
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-xs font-medium text-amber-600 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200/50">
-                        Đang chấm điểm
-                      </span>
-                    )}
+                    <span className="text-sm font-bold text-slate-900">
+                      {score}
+                    </span>
+                    <span className="text-xs text-slate-400">
+                      /{maxScore}đ
+                    </span>
                   </div>
                 </div>
               );

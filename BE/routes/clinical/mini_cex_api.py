@@ -24,7 +24,7 @@ from schemas.clinical.mini_cex import (
     StartEncounterRequest,
 )
 from schemas.runtime.runtime import ExecutionResponse
-from services.clinical import assessment_result_service
+from services.clinical import assessment_result_service, assessment_session_service
 from services.clinical.errors import ClinicalAssessmentError
 from services.clinical.mini_cex_policy import MiniCEXAction
 from services.clinical.mini_cex_workflow_service import MiniCEXWorkflowService
@@ -43,11 +43,12 @@ async def _start_execution(session_id, action, request, user, orchestrator, cont
         existing = await get_execution_manager().get_by_idempotency_key(idempotency_key)
         if existing is not None:
             return ExecutionResponse.model_validate(existing)
+        session = await assessment_session_service.get_session(session_id)
         reservation = await workflow.reserve(
             session_id=session_id,
             action=action,
             actor_id=str(user.id),
-            actor_type=actor_type(user),
+            actor_type=actor_type(user, session),
             expected_version=request.expected_version,
             content=content,
         )
@@ -101,11 +102,12 @@ async def generate_feedback(session_id: str, request: GenerateFeedbackRequest, u
     return await _start_execution(session_id, MiniCEXAction.GENERATE_FEEDBACK, request, user, orchestrator)
 
 async def _reserve_sync(session_id, action, user, expected_version):
+    session = await assessment_session_service.get_session(session_id)
     return await workflow.reserve(
         session_id=session_id,
         action=action,
         actor_id=str(user.id),
-        actor_type=actor_type(user),
+        actor_type=actor_type(user, session),
         expected_version=expected_version,
     )
 

@@ -30,12 +30,13 @@ async def create_session(request: CASessionCreateRequest, current_user: User = D
 @router.get("/{session_id}", response_model=CASessionDetailResponse)
 async def get_session(session_id: str, current_user: User = Depends(get_current_user)):
     try:
+        session = await assessment_session_service.get_session(session_id)
         await workflow.get_allowed_actions(
             session_id=session_id,
             actor_id=str(current_user.id),
-            actor_type=actor_type(current_user),
+            actor_type=actor_type(current_user, session),
         )
-        return await assessment_session_service.get_session(session_id)
+        return session
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
 
@@ -47,7 +48,7 @@ async def allowed_actions(session_id: str, current_user: User = Depends(get_curr
         actions = await workflow.get_allowed_actions(
             session_id=session_id,
             actor_id=str(current_user.id),
-            actor_type=actor_type(current_user),
+            actor_type=actor_type(current_user, session),
         )
         return CASessionAllowedActionsResponse(
             session_id=session.id,
@@ -67,10 +68,11 @@ async def list_interactions(
     current_user: User = Depends(get_current_user),
 ):
     try:
+        session = await assessment_session_service.get_session(session_id)
         await workflow.get_allowed_actions(
             session_id=session_id,
             actor_id=str(current_user.id),
-            actor_type=actor_type(current_user),
+            actor_type=actor_type(current_user, session),
         )
         items = await assessment_interaction_service.list_interactions(
             session_id=session_id, offset=offset, limit=limit
@@ -90,10 +92,11 @@ async def list_interactions(
 @router.get("/{session_id}/result", response_model=CAResultTeacherResponse | CAResultLearnerResponse)
 async def get_result(session_id: str, current_user: User = Depends(get_current_user)):
     try:
+        session = await assessment_session_service.get_session(session_id)
         await workflow.get_allowed_actions(
             session_id=session_id,
             actor_id=str(current_user.id),
-            actor_type=actor_type(current_user),
+            actor_type=actor_type(current_user, session),
         )
         session = await assessment_session_service.get_session(session_id)
         result = await assessment_result_service.get_result_by_session_id(session_id)

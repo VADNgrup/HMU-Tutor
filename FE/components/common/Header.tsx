@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Bell, LogOut, Menu } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Bell, LogOut, Menu, ShieldCheck, User as UserIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/context/AuthContext";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -25,7 +26,7 @@ const navItems = [
   { label: "Cố vấn ảo", href: "/advisor" },
   { label: "Đánh giá và ôn luyện", href: "/assessment" },
   { label: "Kho tài liệu", href: "/resources" },
-  { label: "Thi Chạy trạm OSCE", href: "/osce" },
+  { label: "Ôn tập OSCE", href: "/osce" },
 ];
 
 const roleLabelMap: Record<string, string> = {
@@ -36,6 +37,7 @@ const roleLabelMap: Record<string, string> = {
 };
 
 export function Header() {
+  const router = useRouter();
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -155,17 +157,27 @@ export function Header() {
                 <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />
               </div>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <div className="sm:hidden px-2 py-1.5 border-b border-slate-100 mb-1">
-                <p className="text-sm font-semibold text-slate-900">{displayName}</p>
-                <p className="text-xs text-slate-500">{displayRole}</p>
-              </div>
+            <DropdownMenuContent
+              align="end"
+              sideOffset={8}
+              className="w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg ring-0 space-y-1"
+            >
+              {(user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER") && (
+                <DropdownMenuItem
+                  onClick={() => router.push("/admin")}
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:text-blue-700 hover:bg-blue-50/70 transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0" />
+                  <span>Khu vực Quản trị</span>
+                </DropdownMenuItem>
+              )}
+
               <DropdownMenuItem
                 onClick={logout}
-                className="text-rose-600 focus:text-rose-600 cursor-pointer"
+                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50/80 transition-colors cursor-pointer"
               >
-                <LogOut className="mr-2 h-4 w-4" />
-                Đăng xuất
+                <LogOut className="h-5 w-5 text-rose-500 shrink-0" />
+                <span>Đăng xuất tài khoản</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
