@@ -8,6 +8,8 @@ class UserResponse(BaseModel):
     email: str
     full_name: str
     role: UserRole
+    avatar_url: Optional[str] = None
+    specialty_code: Optional[str] = None
     is_active: bool
     created_at: datetime
 

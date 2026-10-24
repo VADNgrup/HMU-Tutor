@@ -10,8 +10,13 @@ const roboto = Roboto({
 });
 
 export const metadata: Metadata = {
-  title: "HMU",
-  description: "Nền tảng cố vấn học tập trực tuyến Trường Đại Học Y Hà Nội",
+  title: "vMedTAS",
+  description: "Nền tảng cố vấn và lượng giá học tập y khoa trực tuyến vMedTAS",
+  icons: {
+    icon: "/hmu-logo.svg",
+    shortcut: "/hmu-logo.svg",
+    apple: "/hmu-logo.svg",
+  },
 };
 
 export default function RootLayout({

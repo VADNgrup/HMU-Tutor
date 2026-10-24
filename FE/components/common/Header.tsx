@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, LogOut, Menu, ShieldCheck, User as UserIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -62,12 +63,23 @@ export function Header() {
             </SheetTrigger>
             <SheetContent side="left" className="w-72 p-6">
               <SheetHeader className="text-left mb-6">
-                <SheetTitle className="text-xl font-bold tracking-tight text-slate-900">
-                  OSCE
-                </SheetTitle>
-                <span className="text-xs text-slate-400 font-normal">
-                  Hệ thống ôn luyện
-                </span>
+                <div className="flex items-center gap-2.5">
+                  <Image
+                    src="/hmu-logo.svg"
+                    alt="HMU Logo"
+                    width={36}
+                    height={36}
+                    className="h-9 w-9 object-contain"
+                  />
+                  <div className="flex flex-col">
+                    <SheetTitle className="text-xl font-bold tracking-tight text-slate-900 leading-tight">
+                      vMedTAS
+                    </SheetTitle>
+                    <span className="text-xs text-slate-400 font-normal">
+                      Hệ thống ôn luyện
+                    </span>
+                  </div>
+                </div>
               </SheetHeader>
               <nav className="flex flex-col gap-1.5">
                 {navItems.map((item) => {
@@ -91,13 +103,23 @@ export function Header() {
             </SheetContent>
           </Sheet>
 
-          <Link href="/dashboard" className="flex flex-col select-none">
-            <span className="text-xl font-bold tracking-tight text-slate-900 leading-tight">
-              OSCE
-            </span>
-            <span className="text-[11px] text-slate-400 font-normal leading-tight">
-              Hệ thống ôn luyện
-            </span>
+          <Link href="/dashboard" className="flex items-center gap-2.5 select-none">
+            <Image
+              src="/hmu-logo.svg"
+              alt="HMU Logo"
+              width={36}
+              height={36}
+              className="h-9 w-9 object-contain"
+              priority
+            />
+            <div className="flex flex-col">
+              <span className="text-xl font-bold tracking-tight text-slate-900 leading-tight">
+                vMedTAS
+              </span>
+              <span className="text-[11px] text-slate-400 font-normal leading-tight">
+                Hệ thống ôn luyện
+              </span>
+            </div>
           </Link>
         </div>
 

@@ -112,7 +112,9 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
       const [recData, interData, resData] = await Promise.allSettled([
         fetchMedicalRecordDetail(s.medical_record_id),
         fetchSessionInteractions(sessionId),
-        fetchSessionResult(sessionId),
+        s.phase !== "PREPARATION" && s.phase !== "CLINICAL_ENCOUNTER"
+          ? fetchSessionResult(sessionId)
+          : Promise.reject(new Error("Not ready")),
       ]);
 
       if (recData.status === "fulfilled") setRecord(recData.value);
@@ -174,14 +176,20 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
           setIsExecuting(false);
           setStreamingContent("");
           try {
-            const [updatedInter, updatedSession, updatedResult] = await Promise.all([
+            const [updatedInter, updatedSession] = await Promise.all([
               fetchSessionInteractions(sessionId),
               fetchSessionDetail(sessionId),
-              fetchSessionResult(sessionId).catch(() => null),
             ]);
             setInteractions(updatedInter.items || []);
             setSession(updatedSession);
-            if (updatedResult) setResult(updatedResult);
+
+            if (
+              updatedSession.phase !== "PREPARATION" &&
+              updatedSession.phase !== "CLINICAL_ENCOUNTER"
+            ) {
+              const res = await fetchSessionResult(sessionId).catch(() => null);
+              if (res) setResult(res);
+            }
           } catch {
             //
           }
@@ -227,6 +235,20 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
     if (!chatInput.trim() || isExecuting || !session) return;
     const text = chatInput.trim();
     setChatInput("");
+
+    const tempId = `temp_${Date.now()}`;
+    const optimisticMessage: CAInteractionItem = {
+      id: tempId,
+      session_id: sessionId,
+      sequence_number: interactions.length + 1,
+      phase: session.phase,
+      actor: "LEARNER",
+      source_type: "LEARNER",
+      interaction_type: "PATIENT_MESSAGE",
+      content: text,
+      created_at: new Date().toISOString(),
+    };
+    setInteractions((prev) => [...prev, optimisticMessage]);
 
     try {
       const clientReqId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -497,30 +519,30 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
         </div>
       </header>
 
-      <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="hidden lg:block lg:col-span-4 sticky top-22 space-y-4">
-            <div className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="text-sm font-bold text-slate-900">Hồ sơ ca bệnh</h3>
-                <span className="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-md">
+            <div className="p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                <h3 className="text-base font-bold text-slate-900">Hồ sơ ca bệnh</h3>
+                <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-1 rounded-md">
                   {record?.specialty || "Lâm sàng"}
                 </span>
               </div>
 
-              <div className="space-y-3 text-xs">
+              <div className="space-y-4 text-sm">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Tên bệnh cảnh</span>
-                  <p className="font-semibold text-slate-800 mt-0.5">{record?.title}</p>
+                  <span className="text-slate-400 block text-xs font-medium">Tên bệnh cảnh</span>
+                  <p className="font-bold text-slate-800 text-sm sm:text-base mt-1">{record?.title}</p>
                 </div>
 
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Thông tin người bệnh</span>
-                  <p className="font-semibold text-slate-800 mt-0.5">
+                  <span className="text-slate-400 block text-xs font-medium">Thông tin người bệnh</span>
+                  <p className="font-semibold text-slate-900 text-sm mt-1">
                     {patient?.display_name || "Nguyễn Văn Bệnh"} •{" "}
                     {patient?.sex === "MALE" ? "Nam" : "Nữ"}, {patient?.age || 58} tuổi
                   </p>
-                  <p className="text-slate-500 text-[11px] mt-1 leading-relaxed">
+                  <p className="text-slate-600 text-xs sm:text-sm mt-1.5 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">
                     {patient?.general_description ||
                       "Bệnh nhân nhập viện trong tình trạng mệt mỏi, khó thở, ho khan kéo dài."}
                   </p>
@@ -528,16 +550,16 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
 
                 {record?.hpi?.chief_complaint && (
                   <div>
-                    <span className="text-slate-400 block text-[11px]">Lý do đến khám</span>
-                    <p className="font-medium text-slate-700 mt-0.5">
+                    <span className="text-slate-400 block text-xs font-medium">Lý do đến khám</span>
+                    <p className="font-semibold text-slate-800 mt-1">
                       {record.hpi.chief_complaint}
                     </p>
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                   <span>Tiến trình hiện tại:</span>
-                  <span className="font-semibold text-blue-700 uppercase">
+                  <span className="font-bold text-blue-700 uppercase bg-blue-50 px-2 py-0.5 rounded">
                     {session?.phase}
                   </span>
                 </div>
@@ -547,7 +569,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                 <div className="pt-2">
                   <Button
                     onClick={() => setShowFinishConfirm(true)}
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 rounded-xl shadow-none cursor-pointer"
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm h-11 rounded-xl shadow-none cursor-pointer"
                   >
                     Hoàn thành phần khám (Finish Encounter)
                   </Button>
@@ -638,19 +660,24 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
               )}
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden flex flex-col min-h-[560px]">
-              <div className="flex-1 p-5 overflow-y-auto space-y-4 max-h-[580px]">
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden flex flex-col h-[640px]">
+              <div className="flex-1 p-5 overflow-y-auto space-y-4">
                 {activeTab === "history" && (
                   <div className="space-y-4">
                     {interactions
-                      .filter(
-                        (i) =>
-                          i.interaction_type === "PATIENT_MESSAGE" ||
-                          i.actor === "PATIENT" ||
-                          i.actor === "LEARNER"
-                      )
+                      .filter((i) => {
+                        const actor = i.source_type || i.actor;
+                        return (
+                          actor === "LEARNER" ||
+                          actor === "PATIENT" ||
+                          actor === "AI_PATIENT" ||
+                          i.interaction_type === "MESSAGE" ||
+                          i.interaction_type === "PATIENT_MESSAGE"
+                        );
+                      })
                       .map((item, idx) => {
-                        const isLearner = item.actor === "LEARNER";
+                        const actor = item.source_type || item.actor;
+                        const isLearner = actor === "LEARNER";
                         const rawContent = item.content;
                         const text =
                           typeof rawContent === "string"
@@ -696,13 +723,14 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                         <div className="h-8 w-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold shrink-0">
                           BN
                         </div>
-                        <div className="p-3.5 rounded-2xl max-w-[80%] text-xs sm:text-sm leading-relaxed bg-slate-100 text-slate-800 rounded-tl-xs space-y-1">
+                        <div className="p-3.5 rounded-2xl max-w-[80%] text-xs sm:text-sm leading-relaxed bg-slate-100 text-slate-800 rounded-tl-xs">
                           {streamingContent ? (
                             <p className="whitespace-pre-wrap">{streamingContent}</p>
                           ) : (
-                            <div className="flex items-center gap-2 text-slate-500">
-                              <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-                              <span className="text-xs">{executingStep || "Người bệnh đang trả lời..."}</span>
+                            <div className="flex items-center gap-1.5 py-1 px-1">
+                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
+                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
+                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
                             </div>
                           )}
                         </div>

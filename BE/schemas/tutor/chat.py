@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from core.objectid import validate_object_id
@@ -81,6 +81,13 @@ class ChatConversationSummaryResponse(BaseModel):
     created_at: datetime
     updated_at: datetime | None = None
 
+    @field_validator("created_at", "updated_at", "last_message_at", "summary_updated_at", mode="after")
+    @classmethod
+    def ensure_utc_tz(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
     @field_validator("id", "user_id", mode="before")
     @classmethod
     def convert_object_ids_to_str(cls, value: Any) -> str:
@@ -117,6 +124,13 @@ class ChatMessageResponse(BaseModel):
     error_message: str | None = None
     created_at: datetime
     completed_at: datetime | None = None
+
+    @field_validator("created_at", "completed_at", mode="after")
+    @classmethod
+    def ensure_utc_tz(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
 
     @field_validator("id", "conversation_id", "user_id", mode="before")
     @classmethod

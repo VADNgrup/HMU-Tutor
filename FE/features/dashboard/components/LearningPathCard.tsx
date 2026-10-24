@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Image from "next/image";
+import { Compass } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/common/Spinner";
 import { LearningPathStepResponse } from "../types/dashboard.types";
@@ -12,13 +14,16 @@ export function LearningPathCard({ steps, loading }: LearningPathCardProps) {
   return (
     <Card className="rounded-xl border-slate-200 bg-white shadow-none h-full min-h-[480px] flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between py-4 px-5 border-b border-slate-100">
-        <div>
-          <CardTitle className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-            Lộ trình học tập đề xuất
-          </CardTitle>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Mục tiêu đào tạo và chuyên đề do bộ môn chỉ định
-          </p>
+        <div className="flex items-center gap-3">
+          <Compass className="w-6 h-6 text-slate-800 shrink-0" />
+          <div>
+            <CardTitle className="text-base font-bold text-slate-900 tracking-normal">
+              Lộ trình học tập đề xuất
+            </CardTitle>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Mục tiêu đào tạo và chuyên đề do bộ môn chỉ định
+            </p>
+          </div>
         </div>
         <Link
           href="/assessment"
@@ -35,6 +40,13 @@ export function LearningPathCard({ steps, loading }: LearningPathCardProps) {
           </div>
         ) : steps.length === 0 ? (
           <div className="p-8 text-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 space-y-3 h-full flex flex-col items-center justify-center">
+            <Image
+              src="/empty.png"
+              alt="Chưa có nhiệm vụ"
+              width={160}
+              height={160}
+              className="object-contain opacity-90 mx-auto"
+            />
             <div className="space-y-1">
               <p className="text-sm font-semibold text-slate-800">
                 Chưa có nhiệm vụ học tập được giao
@@ -42,14 +54,6 @@ export function LearningPathCard({ steps, loading }: LearningPathCardProps) {
               <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
                 Giảng viên phụ trách bộ môn sẽ cập nhật lộ trình rèn luyện lâm sàng theo định kỳ khóa học.
               </p>
-            </div>
-            <div className="pt-2">
-              <Link
-                href="/assessment"
-                className="inline-flex items-center text-xs font-semibold text-blue-600 hover:text-blue-700 bg-white px-4 py-2 rounded-lg border border-slate-200 shadow-2xs hover:bg-slate-50 transition-colors"
-              >
-                Vào làm bài kiểm tra lý thuyết
-              </Link>
             </div>
           </div>
         ) : (

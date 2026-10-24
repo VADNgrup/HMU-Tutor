@@ -57,13 +57,20 @@ export interface CAInteractionItem {
   session_id: string;
   sequence_number: number;
   phase: string;
-  actor: "LEARNER" | "PATIENT" | "ASSESSOR" | "SYSTEM";
+  source_type?: "LEARNER" | "AI_PATIENT" | "AI_ASSESSOR" | "TEACHER" | "SYSTEM";
+  actor?: "LEARNER" | "PATIENT" | "ASSESSOR" | "SYSTEM" | "AI_PATIENT" | "AI_ASSESSOR";
   interaction_type:
-    | "PATIENT_MESSAGE"
+    | "MESSAGE"
+    | "CLINICAL_ACTION"
     | "PHYSICAL_EXAM"
     | "INVESTIGATION"
     | "CASE_PRESENTATION"
+    | "REASONING_ANSWER"
+    | "SELF_ASSESSMENT"
     | "FEEDBACK"
+    | "ACTION_PLAN"
+    | "REFLECTION"
+    | "PATIENT_MESSAGE"
     | "SYSTEM_EVENT";
   content?: Record<string, unknown> | string | null;
   created_at: string;
