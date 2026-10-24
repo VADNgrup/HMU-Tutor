@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, Query, Response
-from core.dependencies import require_role
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from core.dependencies import get_current_user, require_role
 from models.user import User, UserRole
 from schemas.clinical.medical_record import (
     MRCreateRequest, MRReplaceRequest, MRStatusUpdateRequest,
@@ -10,6 +10,11 @@ from services.clinical.errors import ClinicalAssessmentError
 from .common import clinical_http_error
 
 router = APIRouter(prefix="/api/v1/clinical/medical-records", tags=["Medical Records"])
+
+async def require_record_list_access(current_user: User = Depends(get_current_user)):
+    if current_user.role not in {UserRole.RESIDENT, UserRole.TEACHER, UserRole.SYSTEM_ADMIN}:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+    return current_user
 
 @router.post("/", response_model=MRAdminDetailResponse, status_code=201)
 async def create(request: MRCreateRequest, current_user: User = Depends(require_role(UserRole.TEACHER))):
@@ -27,7 +32,7 @@ async def list(
     is_active: bool | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    current_user: User = Depends(require_role(UserRole.TEACHER)),
+    current_user: User = Depends(require_record_list_access),
 ):
     items, total = await service.list(
         q=q, specialty=specialty, difficulty_level=difficulty_level,

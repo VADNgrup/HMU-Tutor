@@ -230,3 +230,5 @@ class PhysicalExamPipeline(ClinicalLookupPipeline):
 class InvestigationPipeline(ClinicalLookupPipeline):
     name = "mini_cex_investigation_lookup"
     allowed_types = {"INVESTIGATION"}
+    interaction_type = InteractionType.INVESTIGATION
+    result_type = "investigation"

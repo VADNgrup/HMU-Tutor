@@ -121,6 +121,7 @@ class CAResultLearnerResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
     session_id: str
+    version: int
     assessment_type: AssessmentType
     status: ResultStatus
     criterion_scores: list[CriterionScorePublicResponse] = Field(default_factory=list)
@@ -149,7 +150,6 @@ class CAResultTeacherResponse(CAResultLearnerResponse):
     criterion_scores: list[CriterionScoreReviewResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
-    version: int
 
     @field_validator(
         "learner_id",

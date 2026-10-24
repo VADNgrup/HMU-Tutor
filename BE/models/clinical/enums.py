@@ -35,6 +35,7 @@ class InteractionType(str, Enum):
     MESSAGE = "MESSAGE"                    # Hội thoại thông thường
     CLINICAL_ACTION = "CLINICAL_ACTION"    # Hành động khám
     PHYSICAL_EXAM = "PHYSICAL_EXAM"        # Yêu cầu khám thực thể
+    INVESTIGATION = "INVESTIGATION"
     CASE_PRESENTATION = "CASE_PRESENTATION"
     REASONING_ANSWER = "REASONING_ANSWER"
     SELF_ASSESSMENT = "SELF_ASSESSMENT"
