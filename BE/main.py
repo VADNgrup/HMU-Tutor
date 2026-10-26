@@ -22,17 +22,22 @@ from routes.theory_test.bank_api import router as theory_bank_router
 from routes.theory_test.test_api import router as theory_test_router
 from routes.tutor.chat_api import router as tutor_chat_router
 from services.theory_test.expiry_service import run_expiry_loop
+from services.clinical.mini_cex_expiry_service import run_expiry_loop as run_mini_cex_expiry_loop
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
     theory_expiry_task = asyncio.create_task(run_expiry_loop())
+    mini_cex_expiry_task = asyncio.create_task(run_mini_cex_expiry_loop())
     try:
         yield
     finally:
         theory_expiry_task.cancel()
+        mini_cex_expiry_task.cancel()
         with suppress(asyncio.CancelledError):
             await theory_expiry_task
+        with suppress(asyncio.CancelledError):
+            await mini_cex_expiry_task
         await shutdown_execution_runtime()
         await close_llm_client()
         await close_db()

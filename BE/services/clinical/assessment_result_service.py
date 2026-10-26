@@ -158,6 +158,29 @@ async def save_reflection(
         },
     )
 
+async def save_timed_out_submission(
+    *, session: ClinicalAssessmentSession, key: str, values: dict[str, str],
+) -> ClinicalAssessmentResult:
+    result = await get_or_create_result(session)
+    if key == "self_assessment":
+        if result.learner_self_assessment is not None:
+            return result
+        fields = {"learner_self_assessment": LearnerSelfAssessment(
+            **values, submitted_at=session.phase_expires_at,
+        ).model_dump()}
+    elif key == "reflection":
+        if result.learner_reflection is not None:
+            return result
+        fields = {"learner_reflection": LearnerReflection(
+            **values, submitted_at=session.phase_expires_at,
+        ).model_dump(), "status": ResultStatus.AWAITING_REVIEW.value}
+    else:
+        raise AssessmentValidationError("Unsupported timed out submission")
+    return await _atomic_update(
+        result_id=result.id, expected_version=result.version,
+        required_statuses=[ResultStatus.DRAFT], fields=fields,
+    )
+
 async def finalize_teacher_review(
     *,
     result_id: PydanticObjectId,

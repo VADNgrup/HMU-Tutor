@@ -1,9 +1,11 @@
 from dataclasses import dataclass
 from models.clinical.assessment_session import ClinicalAssessmentSession
+from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
 from models.clinical.enums import AssessmentType, InteractionActor, InteractionType, SessionStatus
 from services.clinical import assessment_interaction_service, assessment_session_service
 from services.clinical.errors import AssessmentPermissionError, AssessmentValidationError, InvalidAssessmentStateError
 from services.clinical.mini_cex_policy import MiniCEXAction, TransitionSpec, get_allowed_actions, get_transition, TRANSITIONS
+from services.clinical import mini_cex_timing_service as timing
 
 @dataclass(frozen=True)
 class WorkflowReservation:
@@ -83,6 +85,8 @@ class MiniCEXWorkflowService:
             actor_type=actor_type,
         )
 
+        if timing.is_expired(session):
+            return []
         return get_allowed_actions(
             status=session.status,
             phase=session.phase,
@@ -99,6 +103,8 @@ class MiniCEXWorkflowService:
         actor_type: str,
         expected_version: int,
         content: str | None = None,
+        timed_out: bool = False,
+        expected_draft_revision: int | None = None,
     ) -> WorkflowReservation:
         session = await assessment_session_service.get_session(session_id)
 
@@ -137,21 +143,29 @@ class MiniCEXWorkflowService:
             expected_phase=transition.source.phase,
             expected_step=transition.source.step,
             processing_step=transition.processing_step,
+            timed_out=timed_out,
+            expected_draft_revision=expected_draft_revision,
+            presentation_content=content if action == MiniCEXAction.SUBMIT_CASE_PRESENTATION else None,
         )
 
         interaction_id = None
         try:
             if content is not None:
-                interaction = await (
-                    assessment_interaction_service.append_interaction(
+                timeout_key = (f"{reserved.phase.value}:{reserved.phase_expires_at.isoformat()}"
+                               if timed_out and reserved.phase_expires_at else None)
+                interaction = await ClinicalAssessmentInteraction.find_one({
+                    "session_id": reserved.id, "metadata.timeout_key": timeout_key,
+                }) if timeout_key else None
+                if interaction is None:
+                    interaction = await assessment_interaction_service.append_interaction(
                         session_id=reserved.id,
                         phase=transition.source.phase,
                         source_type=InteractionActor.LEARNER,
                         source_user_id=actor_id,
                         interaction_type=self._interaction_type(action),
                         content=content,
+                        metadata={"timeout_key": timeout_key} if timeout_key else None,
                     )
-                )
                 interaction_id = str(interaction.id)
 
         except Exception:

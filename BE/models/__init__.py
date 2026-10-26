@@ -9,8 +9,8 @@ from models.tutor.chat_message import TutorChatbotMessage, MessageRole, MessageT
 from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
 from models.clinical.assessment_result import ClinicalAssessmentResult, AssessmentFeedback, CriterionScore
 from models.clinical.assessment_rubric import ClinicalAssessmentRubric, AssessmentCriterion
-from models.clinical.assessment_session import ClinicalAssessmentSession
-from models.clinical.medical_record import ClinicalMedicalRecord
+from models.clinical.assessment_session import ClinicalAssessmentSession, MiniCEXDrafts
+from models.clinical.medical_record import ClinicalMedicalRecord, MiniCEXTimingPolicy
 from models.clinical.guideline import ClinicalGuideline
 from models.clinical.enums import InteractionActor, InteractionType, CriterionScoreStatus, AssessmentPhase, AssessmentType 
 from models.theory_test.question import TheoryQuestion, QuestionType

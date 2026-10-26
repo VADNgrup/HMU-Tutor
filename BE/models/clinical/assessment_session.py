@@ -1,15 +1,22 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Annotated
 from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
 from models.clinical.enums import AssessmentType, AssessmentPhase, SessionStatus
 from models.clinical.guideline import GuidelineRef
+from models.clinical.medical_record import MiniCEXTimingPolicy
+from pymongo import IndexModel
 
 class AssessmentContext(BaseModel):
     clinical_setting: str | None = None # Nơi thực hiện: ngoại trú, nội trú, cấp cứu hoặc mô phỏng.
     rotation_name: str | None = None# Vòng luân khoa của người học tại thời điểm lượng giá.
     focus_areas: list[str] = Field(default_factory=list)# Các nội dung tập trung đánh giá, ví dụ hỏi bệnh, khám, chẩn đoán.
     expected_duration_minutes: int | None = None# Thời lượng dự kiến của phần lượng giá.
+
+class MiniCEXDrafts(BaseModel):
+    case_presentation: dict[str, str] = Field(default_factory=dict)
+    self_assessment: dict[str, str] = Field(default_factory=dict)
+    reflection: dict[str, str] = Field(default_factory=dict)
 
 class ClinicalAssessmentSession(Document):
     code: Annotated[str, Indexed(unique=True)]
@@ -34,6 +41,18 @@ class ClinicalAssessmentSession(Document):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     version: int = 1
+    timing_policy: MiniCEXTimingPolicy | None = None
+    phase_expires_at: datetime | None = None
+    drafts: MiniCEXDrafts = Field(default_factory=MiniCEXDrafts)
+    draft_revision: int = 0
+
+    @field_validator("phase_expires_at", mode="before")
+    @classmethod
+    def normalize_deadline_utc(cls, value):
+        if isinstance(value, datetime) and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
 
     class Settings:
         name = "clinical_assessment_sessions"
+        indexes = [IndexModel([("assessment_type", 1), ("status", 1), ("phase_expires_at", 1)])]

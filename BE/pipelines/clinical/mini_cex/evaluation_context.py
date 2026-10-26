@@ -32,7 +32,7 @@ def require_policy(code: str) -> CriterionPolicy:
         raise ValueError(f"Mini-CEX criterion has no assessment policy: {code}")
     return POLICIES[code]
 
-def build_evaluation_input(*, session, rubric, record, interactions, guideline_catalog=None) -> EvaluationInput:
+def build_evaluation_input(*, session, rubric, record, interactions, guideline_catalog=None, presentation_timed_out=False) -> EvaluationInput:
     if session.assessment_type != AssessmentType.MINI_CEX or rubric.assessment_type != AssessmentType.MINI_CEX:
         raise ValueError("Mini-CEX assessment requires Mini-CEX session and rubric")
     if (
@@ -55,13 +55,13 @@ def build_evaluation_input(*, session, rubric, record, interactions, guideline_c
         if item.source_type == InteractionActor.LEARNER
         and item.phase == AssessmentPhase.CASE_PRESENTATION
         and item.interaction_type == T.CASE_PRESENTATION]
-    if not presentations:
+    if not presentations and not presentation_timed_out:
         raise ValueError("Submitted case presentation is required")
     
-    current = presentations[-1]
+    current = presentations[-1] if presentations else None
     selected = [item for item in ordered
-        if item.sequence_number <= current.sequence_number
-        and (item.phase == AssessmentPhase.CLINICAL_ENCOUNTER or item.id == current.id)]
+        if (current is None or item.sequence_number <= current.sequence_number)
+        and (item.phase == AssessmentPhase.CLINICAL_ENCOUNTER or (current is not None and item.id == current.id))]
     
     evidence = [EvaluationEvidence(
         evidence_id=f"e{item.sequence_number}", source_id=str(item.id),
@@ -89,7 +89,7 @@ def build_evaluation_input(*, session, rubric, record, interactions, guideline_c
     return EvaluationInput(
         session_id=str(session.id), assessment_type=session.assessment_type,
         rubric_id=str(rubric.id), rubric_version=rubric.version,
-        input_revision=f"{session.version}:{current.id}", policy_version=POLICY_VERSION,
+        input_revision=f"{session.version}:{current.id if current else 'TIMED_OUT_EMPTY'}", policy_version=POLICY_VERSION,
         criteria=rubric.criterias, evidence=evidence,
         reference_data={"medical_record_id": str(record.id), "medical_record_version": record.version,
                         "guideline_refs": [ref.model_dump(mode="json") for ref in getattr(session, "guideline_refs", [])],

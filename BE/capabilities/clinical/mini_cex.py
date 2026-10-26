@@ -96,6 +96,7 @@ class MiniCEXCapability:
             snapshot = build_evaluation_input(
                 session=session, rubric=rubric, record=record, interactions=interactions,
                 guideline_catalog=await load_guideline_catalog(session.guideline_refs),
+                presentation_timed_out=context.metadata.get("timed_out", False),
             )
             pipeline = MiniCEXEvaluationPipeline(self._llm, snapshot)
         elif action == MiniCEXAction.GENERATE_FEEDBACK:

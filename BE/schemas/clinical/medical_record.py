@@ -9,7 +9,7 @@ from pydantic import (
 
 from core.objectid import validate_object_id
 from models.clinical.guideline import GuidelineRef
-from models.clinical.medical_record import VitalSigns
+from models.clinical.medical_record import MiniCEXTimingPolicy, VitalSigns
 
 # ---------------------------------------------------------------------
 # Embedded payloads
@@ -98,6 +98,7 @@ class CaseSummaryPayload(BaseModel):
 # ---------------------------------------------------------------------
 
 class MRContent(BaseModel):
+    mini_cex_timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
     guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     title: str
     specialty: str
