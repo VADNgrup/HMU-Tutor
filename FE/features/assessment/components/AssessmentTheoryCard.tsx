@@ -61,7 +61,7 @@ export function AssessmentTheoryCard({ test, index }: AssessmentTheoryCardProps)
 
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-teal-700 uppercase tracking-wide bg-teal-50 px-2 py-0.5 rounded-md">
+            <span className="text-xs font-bold text-teal-700 uppercase tracking-wide border border-teal-300 px-2 py-0.5 rounded-md">
               {test.topic_name || "Nội khoa"}
             </span>
             <span className="text-xs text-slate-400 font-mono font-medium">
@@ -74,14 +74,17 @@ export function AssessmentTheoryCard({ test, index }: AssessmentTheoryCardProps)
           </h3>
 
           <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-            <div className="flex items-center gap-1.5 font-medium">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <span>{minutes} phút</span>
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1.5 font-medium">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                <span>{minutes} phút</span>
+              </div>
+              <span className="text-slate-300">•</span>
+              <div className="flex items-center gap-1.5 font-medium">
+                <span>{test.questions_count || 20} câu hỏi</span>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 font-medium">
-              <span>{test.questions_count || 20} câu hỏi</span>
-            </div>
-            <span className="text-amber-700 bg-amber-50 font-semibold px-2 py-0.5 rounded-md text-[11px] border border-amber-200">
+            <span className="text-amber-700 font-semibold px-2 py-0.5 rounded-md text-[11px] border border-amber-300">
               Nâng cao
             </span>
           </div>

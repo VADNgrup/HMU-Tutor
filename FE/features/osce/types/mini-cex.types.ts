@@ -26,6 +26,24 @@ export interface MedicalRecordListResponse {
   limit: number;
 }
 
+export interface MiniCEXTimingPolicy {
+  clinical_encounter_seconds: number;
+  case_presentation_seconds: number;
+  self_assessment_seconds: number;
+  reflection_seconds: number;
+}
+
+export interface MiniCEXDrafts {
+  case_presentation?: Record<string, string>;
+  self_assessment?: Record<string, string>;
+  reflection?: Record<string, string>;
+}
+
+export interface MiniCEXDraftResponse {
+  revision: number;
+  saved_at: string;
+}
+
 export interface CASessionDetailResponse {
   id: string;
   code: string;
@@ -50,6 +68,11 @@ export interface CASessionDetailResponse {
   completed_at?: string | null;
   created_at: string;
   version: number;
+  server_now?: string;
+  timing_policy?: MiniCEXTimingPolicy | null;
+  phase_expires_at?: string | null;
+  drafts?: MiniCEXDrafts;
+  draft_revision?: number;
 }
 
 export interface CAInteractionItem {
@@ -94,12 +117,17 @@ export interface ExecutionResponse {
 export interface CriterionScoreItem {
   criterion_code: string;
   criterion_name: string;
-  score_level: number;
-  score_value: number;
-  label: string;
-  status: "NOT_EVALUATED" | "EVALUATED" | "FLAGGED";
-  feedback?: string;
+  weight?: number;
+  status: "ASSESSED" | "NOT_OBSERVED" | "NOT_ASSESSABLE" | "NOT_EVALUATED" | "EVALUATED" | "FLAGGED";
+  level?: number | null;
+  score?: number | null;
+  score_level?: number | null;
+  score_value?: number | null;
+  label?: string | null;
+  comment?: string | null;
+  feedback?: string | null;
   observed_evidence?: string[];
+  interaction_ids?: string[];
 }
 
 export interface CAResultResponse {

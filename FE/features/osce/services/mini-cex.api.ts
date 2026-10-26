@@ -6,6 +6,7 @@ import {
   CAInteractionListResponse,
   ExecutionResponse,
   CAResultResponse,
+  MiniCEXDraftResponse,
 } from "../types/mini-cex.types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -251,6 +252,23 @@ export async function submitTeacherReview(
     {
       method: "POST",
       body: JSON.stringify(data),
+    }
+  );
+}
+
+export async function saveMiniCexDraft(
+  sessionId: string,
+  payload: {
+    key: "case_presentation" | "self_assessment" | "reflection";
+    values: Record<string, string>;
+    expected_revision: number;
+  }
+): Promise<MiniCEXDraftResponse> {
+  return await fetchApi<MiniCEXDraftResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/mini-cex/draft`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
     }
   );
 }

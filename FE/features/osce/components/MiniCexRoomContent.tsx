@@ -19,6 +19,7 @@ import {
   submitActionPlan,
   submitReflection,
   submitTeacherReview,
+  saveMiniCexDraft,
   streamExecutionEvents,
 } from "../services/mini-cex.api";
 import {
@@ -61,6 +62,7 @@ import {
   MessageSquare,
   Award,
   Sparkles,
+  Clock,
 } from "lucide-react";
 
 export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
@@ -101,13 +103,36 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
 
   const [handlingActionPlan, setHandlingActionPlan] = useState(false);
 
+  const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const cleanupStreamRef = useRef<(() => void) | null>(null);
+
+  const [timeLeftSeconds, setTimeLeftSeconds] = useState<number | null>(null);
+  const draftRevisionRef = useRef<number>(0);
+  const isStartingEncounterRef = useRef(false);
 
   const loadData = async () => {
     try {
       const s = await fetchSessionDetail(sessionId);
       setSession(s);
+      draftRevisionRef.current = s.draft_revision || 0;
+
+      if (s.drafts) {
+        if (s.drafts.case_presentation?.content) {
+          setPresentationInput(s.drafts.case_presentation.content);
+        }
+        if (s.drafts.self_assessment) {
+          if (s.drafts.self_assessment.performed_well) {
+            setSelfWell(s.drafts.self_assessment.performed_well);
+          }
+          if (s.drafts.self_assessment.needs_improvement) {
+            setSelfImprove(s.drafts.self_assessment.needs_improvement);
+          }
+        }
+        if (s.drafts.reflection?.lessons_learned) {
+          setReflectionLearned(s.drafts.reflection.lessons_learned);
+        }
+      }
 
       const [recData, interData, resData] = await Promise.allSettled([
         fetchMedicalRecordDetail(s.medical_record_id),
@@ -121,7 +146,8 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
       if (interData.status === "fulfilled") setInteractions(interData.value.items || []);
       if (resData.status === "fulfilled") setResult(resData.value);
 
-      if (s.phase === "PREPARATION" && s.step === "READY") {
+      if (s.phase === "PREPARATION" && s.step === "READY" && !isStartingEncounterRef.current) {
+        isStartingEncounterRef.current = true;
         try {
           const clientReqId = `start_${Date.now()}`;
           const exec = await startEncounter(sessionId, s.version, clientReqId);
@@ -130,6 +156,8 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
           setSession(activeSession);
         } catch {
           //
+        } finally {
+          isStartingEncounterRef.current = false;
         }
       }
 
@@ -158,6 +186,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
       setIsExecuting(true);
       setStreamingContent("");
       setExecutingStep("Đang khởi tạo phản hồi...");
+      let accumulatedStream = "";
 
       if (cleanupStreamRef.current) {
         cleanupStreamRef.current();
@@ -166,6 +195,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
       const closeStream = streamExecutionEvents(executionId, {
         onEvent: (event) => {
           if (event.content) {
+            accumulatedStream += event.content;
             setStreamingContent((prev) => prev + event.content);
           }
           if (event.step) {
@@ -173,8 +203,26 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
           }
         },
         onDone: async () => {
+          const finalStreaming = accumulatedStream.trim();
+          if (finalStreaming) {
+            setInteractions((prev) => [
+              ...prev,
+              {
+                id: `ai_${Date.now()}`,
+                session_id: sessionId,
+                sequence_number: prev.length + 1,
+                phase: "CLINICAL_ENCOUNTER",
+                actor: "PATIENT",
+                source_type: "AI_PATIENT",
+                interaction_type: "PATIENT_MESSAGE",
+                content: finalStreaming,
+                created_at: new Date().toISOString(),
+              },
+            ]);
+          }
           setIsExecuting(false);
           setStreamingContent("");
+
           try {
             const [updatedInter, updatedSession] = await Promise.all([
               fetchSessionInteractions(sessionId),
@@ -182,6 +230,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
             ]);
             setInteractions(updatedInter.items || []);
             setSession(updatedSession);
+            draftRevisionRef.current = updatedSession.draft_revision || 0;
 
             if (
               updatedSession.phase !== "PREPARATION" &&
@@ -205,6 +254,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
             ]);
             setInteractions(updatedInter.items || []);
             setSession(updatedSession);
+            draftRevisionRef.current = updatedSession.draft_revision || 0;
           } catch {
             //
           }
@@ -227,7 +277,42 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
   }, [sessionId]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!session?.phase_expires_at) {
+      setTimeLeftSeconds(null);
+      return;
+    }
+
+    const calcRemaining = () => {
+      const expiresAt = new Date(session.phase_expires_at!).getTime();
+      const diff = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+      return diff;
+    };
+
+    setTimeLeftSeconds(calcRemaining());
+
+    const timer = setInterval(() => {
+      const rem = calcRemaining();
+      setTimeLeftSeconds(rem);
+      if (rem <= 0) {
+        clearInterval(timer);
+        loadData();
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [session?.phase_expires_at, session?.phase]);
+
+  const formatTimer = (seconds: number | null) => {
+    if (seconds === null) return null;
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  };
+
+  useEffect(() => {
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    }
   }, [interactions, streamingContent]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -287,6 +372,35 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
     } catch {
       //
     }
+  };
+
+  const draftDebounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleDraftSave = (
+    key: "case_presentation" | "self_assessment" | "reflection",
+    values: Record<string, string>
+  ) => {
+    if (draftDebounceTimerRef.current) {
+      clearTimeout(draftDebounceTimerRef.current);
+    }
+    draftDebounceTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await saveMiniCexDraft(sessionId, {
+          key,
+          values,
+          expected_revision: draftRevisionRef.current,
+        });
+        draftRevisionRef.current = res.revision;
+      } catch (err: unknown) {
+        // Neu bi conflict revision, dong bo lai session moi nhat
+        const statusCode = (err as { status?: number })?.status;
+        if (statusCode === 409) {
+          fetchSessionDetail(sessionId).then((latest) => {
+            draftRevisionRef.current = latest.draft_revision || 0;
+          }).catch(() => {});
+        }
+      }
+    }, 800);
   };
 
   const handleCasePresentation = async (e: React.FormEvent) => {
@@ -495,9 +609,12 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs font-mono font-medium text-blue-200 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10 hidden sm:inline">
-              Mã ca: {session?.code || "MINI-CEX"} • v{session?.version}
-            </span>
+            {timeLeftSeconds !== null && timeLeftSeconds > 0 && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white border border-white/20 text-xs font-mono font-medium">
+                <Clock className="h-3.5 w-3.5 text-blue-200" />
+                <span>{formatTimer(timeLeftSeconds)}</span>
+              </div>
+            )}
 
             {isEncounterPhase ? (
               <Button
@@ -661,7 +778,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden flex flex-col h-[640px]">
-              <div className="flex-1 p-5 overflow-y-auto space-y-4">
+              <div ref={chatContainerRef} className="flex-1 p-5 overflow-y-auto space-y-4">
                 {activeTab === "history" && (
                   <div className="space-y-4">
                     {interactions
@@ -775,13 +892,19 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                       })}
 
                     {isExecuting && (
-                      <div className="p-4 rounded-xl bg-blue-50/50 border border-blue-100 space-y-1 text-xs">
-                        <div className="flex items-center gap-2 text-blue-700 font-semibold">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>{executingStep || "Đang thực hiện khám..."}</span>
+                      <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span className="font-semibold text-slate-700">Khám thực thể</span>
+                          <span className="text-slate-400">Đang khám...</span>
                         </div>
-                        {streamingContent && (
-                          <p className="text-slate-700 whitespace-pre-wrap mt-2">{streamingContent}</p>
+                        {streamingContent ? (
+                          <p className="text-slate-800 whitespace-pre-wrap">{streamingContent}</p>
+                        ) : (
+                          <div className="flex items-center gap-1.5 py-1">
+                            <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
+                            <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
+                            <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                          </div>
                         )}
                       </div>
                     )}
@@ -822,13 +945,19 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                       })}
 
                     {isExecuting && (
-                      <div className="p-4 rounded-xl bg-blue-50/50 border border-blue-100 space-y-1 text-xs">
-                        <div className="flex items-center gap-2 text-blue-700 font-semibold">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>{executingStep || "Đang đối chiếu kết quả xét nghiệm..."}</span>
+                      <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span className="font-semibold text-slate-700">Chỉ định CLS</span>
+                          <span className="text-slate-400">Đang đối chiếu...</span>
                         </div>
-                        {streamingContent && (
-                          <p className="text-slate-700 whitespace-pre-wrap mt-2">{streamingContent}</p>
+                        {streamingContent ? (
+                          <p className="text-slate-800 whitespace-pre-wrap">{streamingContent}</p>
+                        ) : (
+                          <div className="flex items-center gap-1.5 py-1">
+                            <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
+                            <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
+                            <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                          </div>
                         )}
                       </div>
                     )}
@@ -868,13 +997,19 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                       })}
 
                     {isExecuting && (
-                      <div className="p-4 rounded-xl bg-blue-50/50 border border-blue-100 space-y-1 text-xs">
-                        <div className="flex items-center gap-2 text-blue-700 font-semibold">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>{executingStep || "AI đang phân tích và chấm điểm theo rubric..."}</span>
+                      <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span className="font-semibold text-slate-700">Đánh giá theo Rubric</span>
+                          <span className="text-slate-400">Đang phân tích...</span>
                         </div>
-                        {streamingContent && (
-                          <p className="text-slate-700 whitespace-pre-wrap mt-2">{streamingContent}</p>
+                        {streamingContent ? (
+                          <p className="text-slate-800 whitespace-pre-wrap">{streamingContent}</p>
+                        ) : (
+                          <div className="flex items-center gap-1.5 py-1">
+                            <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
+                            <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
+                            <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                          </div>
                         )}
                       </div>
                     )}
@@ -889,24 +1024,42 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                           Bảng điểm Rubric từng tiêu chí
                         </h4>
                         <div className="space-y-2">
-                          {result.criterion_scores.map((c) => (
-                            <div
-                              key={c.criterion_code}
-                              className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                            >
-                              <div className="space-y-0.5">
-                                <span className="font-semibold text-slate-800">
-                                  {c.criterion_name}
+                          {result.criterion_scores.map((c) => {
+                            const scoreVal = c.score !== undefined && c.score !== null ? c.score : c.score_value;
+                            const commentText = c.comment || c.feedback;
+                            const levelText =
+                              c.status === "NOT_OBSERVED"
+                                ? "Chưa quan sát"
+                                : c.status === "NOT_ASSESSABLE"
+                                ? "Không đánh giá"
+                                : c.label || (c.level ? `Mức ${c.level}` : "Đạt");
+
+                            return (
+                              <div
+                                key={c.criterion_code}
+                                className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                              >
+                                <div className="space-y-0.5">
+                                  <span className="font-semibold text-slate-800">
+                                    {c.criterion_name}
+                                  </span>
+                                  {commentText && (
+                                    <p className="text-slate-500 text-xs">{commentText}</p>
+                                  )}
+                                </div>
+                                <span
+                                  className={`font-bold px-2.5 py-1 rounded-md border shrink-0 text-xs ${
+                                    c.status === "NOT_OBSERVED"
+                                      ? "bg-slate-100 text-slate-500 border-slate-200"
+                                      : "bg-white text-blue-700 border-slate-200"
+                                  }`}
+                                >
+                                  {levelText}
+                                  {scoreVal !== null && scoreVal !== undefined ? ` (${scoreVal} đ)` : ""}
                                 </span>
-                                {c.feedback && (
-                                  <p className="text-slate-500 text-xs">{c.feedback}</p>
-                                )}
                               </div>
-                              <span className="font-bold text-blue-700 bg-white px-2.5 py-1 rounded-md border border-slate-200 shrink-0 text-xs">
-                                {c.label} ({c.score_value} đ)
-                              </span>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -923,7 +1076,14 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                           <textarea
                             rows={2}
                             value={selfWell}
-                            onChange={(e) => setSelfWell(e.target.value)}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSelfWell(val);
+                              handleDraftSave("self_assessment", {
+                                performed_well: val,
+                                needs_improvement: selfImprove,
+                              });
+                            }}
                             placeholder="Ví dụ: Đã khai thác đủ triệu chứng cơ năng, thái độ giao tiếp tốt..."
                             className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs"
                           />
@@ -935,18 +1095,27 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                           <textarea
                             rows={2}
                             value={selfImprove}
-                            onChange={(e) => setSelfImprove(e.target.value)}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSelfImprove(val);
+                              handleDraftSave("self_assessment", {
+                                performed_well: selfWell,
+                                needs_improvement: val,
+                              });
+                            }}
                             placeholder="Ví dụ: Chưa khám kỹ lồng ngực phía sau..."
                             className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs"
                           />
                         </div>
-                        <Button
-                          type="submit"
-                          disabled={submittingSelf || (!selfWell.trim() && !selfImprove.trim())}
-                          className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs h-9 px-4"
-                        >
-                          {submittingSelf ? "Đang lưu..." : "Gửi nhận xét bản thân"}
-                        </Button>
+                        <div className="flex justify-end pt-1">
+                          <Button
+                            type="submit"
+                            disabled={submittingSelf || (!selfWell.trim() && !selfImprove.trim())}
+                            className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs h-9 px-4 cursor-pointer"
+                          >
+                            {submittingSelf ? "Đang lưu..." : "Gửi nhận xét bản thân"}
+                          </Button>
+                        </div>
                       </form>
                     )}
 
@@ -961,7 +1130,15 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                             disabled={isExecuting}
                             className="bg-blue-600 text-white text-xs h-8 px-3 rounded-xl"
                           >
-                            {isExecuting ? "Đang sinh phản hồi..." : "Sinh phản hồi AI"}
+                            {isExecuting ? (
+                              <div className="flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-white animate-bounce [animation-delay:-0.3s]" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-white animate-bounce [animation-delay:-0.15s]" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-white animate-bounce" />
+                              </div>
+                            ) : (
+                              "Sinh phản hồi AI"
+                            )}
                           </Button>
                         </div>
 
@@ -1011,17 +1188,23 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                         <textarea
                           rows={3}
                           value={reflectionLearned}
-                          onChange={(e) => setReflectionLearned(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setReflectionLearned(val);
+                            handleDraftSave("reflection", { lessons_learned: val });
+                          }}
                           placeholder="Bài học rút ra sau ca khám và phản hồi của hệ thống..."
                           className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs"
                         />
-                        <Button
-                          type="submit"
-                          disabled={submittingReflection || !reflectionLearned.trim()}
-                          className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 rounded-xl"
-                        >
-                          {submittingReflection ? "Đang lưu..." : "Hoàn tất phản tư"}
-                        </Button>
+                        <div className="flex justify-end pt-1">
+                          <Button
+                            type="submit"
+                            disabled={submittingReflection || !reflectionLearned.trim()}
+                            className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 rounded-xl cursor-pointer"
+                          >
+                            {submittingReflection ? "Đang lưu..." : "Hoàn tất phản tư"}
+                          </Button>
+                        </div>
                       </form>
                     )}
 
@@ -1037,13 +1220,15 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                           placeholder="Nhận xét và đánh giá cuối cùng từ giảng viên phụ trách..."
                           className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs"
                         />
-                        <Button
-                          type="submit"
-                          disabled={submittingTeacher || !teacherComment.trim()}
-                          className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 rounded-xl"
-                        >
-                          {submittingTeacher ? "Đang lưu..." : "Xác nhận nhận xét"}
-                        </Button>
+                        <div className="flex justify-end pt-1">
+                          <Button
+                            type="submit"
+                            disabled={submittingTeacher || !teacherComment.trim()}
+                            className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 rounded-xl cursor-pointer"
+                          >
+                            {submittingTeacher ? "Đang lưu..." : "Xác nhận nhận xét"}
+                          </Button>
+                        </div>
                       </form>
                     )}
 
@@ -1139,7 +1324,11 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                       rows={3}
                       disabled={!isPresentationPhase || isExecuting}
                       value={presentationInput}
-                      onChange={(e) => setPresentationInput(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPresentationInput(val);
+                        handleDraftSave("case_presentation", { content: val });
+                      }}
                       placeholder={
                         isPresentationPhase
                           ? "Nhập tóm tắt bệnh án, chẩn đoán sơ bộ, chẩn đoán phân biệt và kế hoạch xử trí để AI chấm điểm..."

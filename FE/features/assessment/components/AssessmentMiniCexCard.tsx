@@ -67,11 +67,11 @@ export function AssessmentMiniCexCard({ record, index }: AssessmentMiniCexCardPr
         </div>
 
         <div className="p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md uppercase tracking-wider">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-blue-700 border border-blue-300 px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0">
               Mini-CEX AI Simulation
             </span>
-            <span className="text-xs text-slate-400 font-mono">
+            <span className="text-xs text-slate-400 font-mono truncate text-right">
               {record.code}
             </span>
           </div>
