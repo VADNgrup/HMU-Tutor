@@ -168,13 +168,13 @@ def score_assessment(
             assessed_weight += criterion.weight
 
     final_score = None
-
     if assessed_weight > 0:
         final_score = round(weighted_sum / assessed_weight, 2)
 
-    final_score_10 = round(final_score / 4 * 10, 2)
-
     return ScoringResult(
         criterion_scores=criterion_scores,
-        final_score=final_score_10,
+        final_score=(
+            round(final_score / 4 * 10, 2)
+            if final_score is not None else None
+        ),
     )
