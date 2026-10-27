@@ -245,7 +245,7 @@ export function AdvisorView() {
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* CỘT TRÁI: AI Clinical Tutor */}
-        <div className="lg:col-span-5 flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden h-[760px]">
+        <div className="lg:col-span-5 flex flex-col rounded-none border border-slate-200 bg-white shadow-xs overflow-hidden h-[760px]">
           {/* Header Chat */}
           <div className="py-3 px-4 sm:px-4.5 border-b border-slate-100 flex items-center justify-between bg-white">
             <div className="flex items-center gap-2.5">
@@ -367,7 +367,7 @@ export function AdvisorView() {
                 key={i}
                 type="button"
                 onClick={() => handlePromptClick(prompt)}
-                className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors cursor-pointer"
+                className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-none whitespace-nowrap transition-colors cursor-pointer"
               >
                 {prompt}
               </button>
@@ -383,18 +383,18 @@ export function AdvisorView() {
                 disabled={isExecuting}
                 onChange={(e) => setInputMessage(e.target.value)}
                 placeholder="Nhập thắc mắc lâm sàng, tình huống ca bệnh..."
-                className="flex-1 h-10 px-3.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 focus:bg-white transition-all disabled:bg-slate-100"
+                className="flex-1 h-10 px-3.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-none focus:outline-none focus:border-blue-600 focus:bg-white transition-all disabled:bg-slate-100"
               />
               <button
                 type="button"
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer"
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-none hover:bg-slate-100 cursor-pointer"
               >
                 <Mic className="h-4 w-4" />
               </button>
               <button
                 type="submit"
                 disabled={!inputMessage.trim() || isExecuting}
-                className="h-10 w-10 flex items-center justify-center rounded-xl bg-[#0A3268] text-white hover:bg-blue-700 disabled:opacity-40 disabled:hover:bg-[#0A3268] transition-colors cursor-pointer shrink-0"
+                className="h-10 w-10 flex items-center justify-center rounded-none bg-[#0A3268] text-white hover:bg-blue-700 disabled:opacity-40 disabled:hover:bg-[#0A3268] transition-colors cursor-pointer shrink-0"
               >
                 {isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               </button>
@@ -408,7 +408,7 @@ export function AdvisorView() {
         {/* CỘT PHẢI: PHÂN TÍCH NĂNG LỰC */}
         <div className="lg:col-span-7 space-y-4">
           {/* Card Ma trận năng lực hiện tại */}
-          <div className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-5">
+          <div className="p-5 rounded-none border border-slate-200 bg-white shadow-xs space-y-5">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div className="space-y-0.5">
                 <h3 className="text-base sm:text-lg font-bold text-slate-900">
@@ -418,7 +418,7 @@ export function AdvisorView() {
                   Tổng hợp điểm số định lượng qua 18 trạm mô phỏng chuẩn hóa
                 </p>
               </div>
-              <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">
+              <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-none">
                 Kỳ thi: Tháng 10/2026
               </span>
             </div>
@@ -433,8 +433,8 @@ export function AdvisorView() {
                   </div>
                   <span className="font-bold text-slate-900 text-sm sm:text-base">85%</span>
                 </div>
-                <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-emerald-600 rounded-full" style={{ width: "85%" }} />
+                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
+                  <div className="h-full bg-emerald-600 rounded-none" style={{ width: "85%" }} />
                 </div>
                 <div className="flex items-center justify-between text-[11px] sm:text-xs">
                   <span className="text-slate-400">Mức chuẩn khảo thí: 70%</span>
@@ -451,8 +451,8 @@ export function AdvisorView() {
                   </div>
                   <span className="font-bold text-slate-900 text-sm sm:text-base">62%</span>
                 </div>
-                <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-blue-600 rounded-full" style={{ width: "62%" }} />
+                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
+                  <div className="h-full bg-blue-600 rounded-none" style={{ width: "62%" }} />
                 </div>
                 <div className="flex items-center justify-between text-[11px] sm:text-xs">
                   <span className="text-slate-400">Mức chuẩn khảo thí: 65%</span>
@@ -469,8 +469,8 @@ export function AdvisorView() {
                   </div>
                   <span className="font-bold text-red-600 text-sm sm:text-base">45%</span>
                 </div>
-                <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-red-600 rounded-full" style={{ width: "45%" }} />
+                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
+                  <div className="h-full bg-red-600 rounded-none" style={{ width: "45%" }} />
                 </div>
                 <div className="flex items-center justify-between text-[11px] sm:text-xs">
                   <span className="text-slate-400">Mức chuẩn khảo thí: 60%</span>
@@ -487,8 +487,8 @@ export function AdvisorView() {
                   </div>
                   <span className="font-bold text-slate-900 text-sm sm:text-base">78%</span>
                 </div>
-                <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-slate-900 rounded-full" style={{ width: "78%" }} />
+                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
+                  <div className="h-full bg-slate-900 rounded-none" style={{ width: "78%" }} />
                 </div>
                 <div className="flex items-center justify-between text-[11px] sm:text-xs">
                   <span className="text-slate-400">Mức chuẩn khảo thí: 65%</span>

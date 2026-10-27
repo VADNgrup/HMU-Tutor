@@ -759,7 +759,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                 }`}
               >
                 <FileText className="h-4 w-4" />
-                Biện luận ca bệnh
+                Đánh giá
               </button>
 
               {isEvaluationPhase && (
@@ -967,7 +967,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                 {activeTab === "presentation" && (
                   <div className="space-y-4">
                     <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-xs text-amber-900 leading-relaxed">
-                      <span className="font-bold">Hướng dẫn Biện luận ca bệnh (Case Presentation):</span>
+                      <span className="font-bold">Hướng dẫn Đánh giá (Case Presentation):</span>
                       <br />
                       Sau khi hoàn thành phần khám và có kết quả cận lâm sàng, hãy tóm tắt bệnh án, đưa ra chẩn đoán xác định, chẩn đoán phân biệt, biện luận và kế hoạch điều trị. Hệ thống AI sẽ chấm điểm chi tiết theo rubric tiêu chí.
                     </div>
@@ -1361,7 +1361,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
               Kết thúc phiên khám bệnh
             </AlertDialogTitle>
             <AlertDialogDescription className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Bạn có chắc chắn muốn kết thúc phần hỏi bệnh và khám thực thể? Hệ thống sẽ chuyển sang chặng Biện luận ca bệnh (Case Presentation) để bạn tóm tắt bệnh án và nhận điểm lượng giá.
+              Bạn có chắc chắn muốn kết thúc phần hỏi bệnh và khám thực thể? Hệ thống sẽ chuyển sang chặng Đánh giá (Case Presentation) để bạn tóm tắt bệnh án và nhận điểm lượng giá.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-4 flex flex-row items-center justify-end gap-3 bg-transparent p-0 border-t-0">

@@ -53,9 +53,9 @@ export function AssessmentView() {
           <button
             key={spec.key}
             onClick={() => setActiveSpecialty(spec.key)}
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap shadow-2xs ${
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shadow-2xs ${
               activeSpecialty === spec.key
-                ? "bg-[#009688] text-white shadow-teal-700/20 shadow-xs"
+                ? "bg-[#0A3268] text-white shadow-blue-900/10 shadow-xs"
                 : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200"
             }`}
           >

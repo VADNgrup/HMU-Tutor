@@ -12,7 +12,7 @@ interface LearningPathCardProps {
 
 export function LearningPathCard({ steps, loading }: LearningPathCardProps) {
   return (
-    <Card className="rounded-xl border-slate-200 bg-white shadow-none h-full min-h-[480px] flex flex-col">
+    <Card className="rounded-none border-slate-200 bg-white shadow-none h-full min-h-[480px] flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between py-4 px-5 border-b border-slate-100">
         <div className="flex items-center gap-3">
           <Compass className="w-6 h-6 text-slate-800 shrink-0" />

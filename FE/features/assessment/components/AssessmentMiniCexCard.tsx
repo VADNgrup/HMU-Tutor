@@ -40,9 +40,9 @@ export function AssessmentMiniCexCard({ record, index }: AssessmentMiniCexCardPr
   const patient = record.patient_info;
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs hover:shadow-md hover:border-teal-300 transition-all flex flex-col justify-between overflow-hidden group">
+    <div className="rounded-xl border border-slate-200/90 bg-white shadow-xs hover:shadow-md hover:border-blue-300 transition-all flex flex-col justify-between overflow-hidden group">
       <div>
-        <div className="relative h-28 bg-gradient-to-r from-[#072448] via-[#0D3B66] to-[#124E78] p-3 flex flex-col justify-between overflow-hidden">
+        <div className="relative h-28 bg-gradient-to-r from-[#0A3268] via-[#0E3D75] to-[#154E8F] p-3 flex flex-col justify-between overflow-hidden">
           <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:12px_12px]" />
 
           <div className="flex items-center justify-between z-10">
@@ -52,14 +52,14 @@ export function AssessmentMiniCexCard({ record, index }: AssessmentMiniCexCardPr
           </div>
 
           <div className="flex items-center gap-3 z-10 my-auto">
-            <div className="w-10 h-10 rounded-full bg-slate-200/90 border-2 border-teal-400/80 flex items-center justify-center text-slate-700 font-bold shrink-0 shadow-xs">
+            <div className="w-10 h-10 rounded-full bg-slate-200/90 border-2 border-blue-300 flex items-center justify-center text-slate-700 font-bold shrink-0 shadow-xs">
               <User className="w-5 h-5 text-slate-600" />
             </div>
             <div className="min-w-0 text-white">
               <p className="text-xs font-bold truncate">
                 {patient?.display_name || "Bệnh nhân mô phỏng"}
               </p>
-              <p className="text-[11px] text-teal-200/80">
+              <p className="text-[11px] text-blue-200/80">
                 {patient?.age ? `${patient.age} tuổi` : "45 tuổi"} • {patient?.sex || "Nam"} • {record.specialty || "Hô hấp"}
               </p>
             </div>
@@ -68,7 +68,7 @@ export function AssessmentMiniCexCard({ record, index }: AssessmentMiniCexCardPr
 
         <div className="p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-blue-700 border border-blue-300 px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0">
+            <span className="text-[11px] font-bold text-[#0A3268] border border-blue-200 bg-blue-50/50 px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0">
               Mini-CEX AI Simulation
             </span>
             <span className="text-xs text-slate-400 font-mono truncate text-right">
@@ -92,7 +92,7 @@ export function AssessmentMiniCexCard({ record, index }: AssessmentMiniCexCardPr
         <button
           onClick={handleStart}
           disabled={starting}
-          className="w-full py-2.5 rounded-xl bg-[#009688] hover:bg-[#00897b] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs shadow-teal-700/20"
+          className="w-full py-2.5 rounded-xl bg-[#0A3268] hover:bg-blue-800 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs shadow-blue-900/10"
         >
           {starting ? (
             <>

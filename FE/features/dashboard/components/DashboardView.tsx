@@ -4,11 +4,11 @@ import { useAuth } from "@/context/AuthContext";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { WelcomeBanner } from "./WelcomeBanner";
 import { LearningPathCard } from "./LearningPathCard";
-import { RecentTestSessionsCard } from "./RecentTestSessionsCard";
+import { KnowledgeGapsCard } from "./KnowledgeGapsCard";
 
 export function DashboardView() {
   const { user } = useAuth();
-  const { learningPath, classes, testSessions, loading } = useDashboardData();
+  const { learningPath, classes, loading } = useDashboardData();
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -24,7 +24,7 @@ export function DashboardView() {
         </div>
 
         <div className="lg:col-span-4">
-          <RecentTestSessionsCard sessions={testSessions} loading={loading} />
+          <KnowledgeGapsCard loading={loading} />
         </div>
       </div>
     </div>

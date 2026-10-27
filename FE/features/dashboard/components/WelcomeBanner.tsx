@@ -28,7 +28,7 @@ export function WelcomeBanner({ user, classes, loadingClasses }: WelcomeBannerPr
     .toUpperCase();
 
   return (
-    <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#0A3268] to-[#1554A8] p-5 sm:p-6 text-white shadow-xs space-y-4">
+    <div className="relative overflow-hidden rounded-none border border-slate-200/90 bg-gradient-to-r from-[#0A3268] to-[#1554A8] p-5 sm:p-6 text-white shadow-xs space-y-4">
       <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0">
           <Avatar className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 border border-white/30 shadow-xs">
@@ -60,14 +60,8 @@ export function WelcomeBanner({ user, classes, loadingClasses }: WelcomeBannerPr
 
         <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
           <Link
-            href="/osce"
-            className="inline-flex items-center justify-center bg-white text-blue-900 font-semibold hover:bg-slate-100 shadow-none h-9 sm:h-10 px-4 rounded-lg transition-colors whitespace-nowrap text-xs sm:text-sm"
-          >
-            Ôn tập OSCE ngay
-          </Link>
-          <Link
             href="/assessment"
-            className="inline-flex items-center justify-center border border-white/30 bg-white/10 text-white hover:bg-white/20 shadow-none h-9 sm:h-10 px-4 rounded-lg transition-colors font-medium text-xs sm:text-sm whitespace-nowrap"
+            className="inline-flex items-center justify-center bg-white text-blue-900 font-semibold hover:bg-slate-100 shadow-none h-9 sm:h-10 px-5 rounded-none transition-colors whitespace-nowrap text-xs sm:text-sm"
           >
             Đánh giá & Ôn luyện
           </Link>

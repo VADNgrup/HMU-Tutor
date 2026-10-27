@@ -32,20 +32,20 @@ export function AssessmentTheoryCard({ test, index }: AssessmentTheoryCardProps)
     : 30;
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs hover:shadow-md hover:border-teal-300 transition-all flex flex-col justify-between overflow-hidden group">
+    <div className="rounded-xl border border-slate-200 bg-white shadow-2xs hover:shadow-md hover:border-blue-400 transition-all flex flex-col justify-between overflow-hidden group">
       <div>
-        <div className="relative h-28 bg-gradient-to-r from-[#0C3263] via-[#0A4178] to-[#0D5C8A] p-3 flex flex-col justify-between overflow-hidden">
+        <div className="relative h-24 bg-gradient-to-r from-[#0A3268] via-[#104382] to-[#1A569D] p-3 flex flex-col justify-between overflow-hidden">
           <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:12px_12px]" />
           
           <div className="flex items-center justify-between z-10">
-            <span className="w-6 h-6 rounded-md bg-white/10 backdrop-blur-xs text-white text-xs font-bold flex items-center justify-center border border-white/20">
+            <span className="w-5 h-5 rounded-md bg-white/10 backdrop-blur-xs text-white text-[11px] font-bold flex items-center justify-center border border-white/20">
               {index + 1}
             </span>
           </div>
 
-          <div className="relative w-full h-10 flex items-center justify-center my-auto opacity-75">
+          <div className="relative w-full h-8 flex items-center justify-center my-auto opacity-75">
             <svg
-              className="w-full h-8 text-teal-300 stroke-current fill-none"
+              className="w-full h-6 text-blue-200 stroke-current fill-none"
               viewBox="0 0 300 40"
               preserveAspectRatio="none"
             >
@@ -61,7 +61,7 @@ export function AssessmentTheoryCard({ test, index }: AssessmentTheoryCardProps)
 
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-teal-700 uppercase tracking-wide border border-teal-300 px-2 py-0.5 rounded-md">
+            <span className="text-xs font-semibold text-blue-700 uppercase tracking-wide border border-blue-200 bg-blue-50/50 px-2 py-0.5 rounded-md">
               {test.topic_name || "Nội khoa"}
             </span>
             <span className="text-xs text-slate-400 font-mono font-medium">
@@ -95,7 +95,7 @@ export function AssessmentTheoryCard({ test, index }: AssessmentTheoryCardProps)
         <button
           onClick={handleStart}
           disabled={starting}
-          className="w-full py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs group-hover:border-blue-400"
+          className="w-full py-2.5 rounded-xl bg-[#0A3268] hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs shadow-blue-900/10"
         >
           {starting ? (
             <>
