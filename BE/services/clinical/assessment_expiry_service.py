@@ -2,37 +2,45 @@ import asyncio
 import logging
 from core.context import UnifiedContext
 from models.clinical.assessment_session import ClinicalAssessmentSession
-from models.clinical.enums import SessionStatus
-from services.clinical import assessment_result_service, mini_cex_timing_service as timing
+from models.clinical.enums import AssessmentType, SessionStatus
+from services.clinical import assessment_result_service, assessment_timing_service as timing
+from services.clinical.assessment_workflow_service import get_workflow
+from services.clinical.cbd_policy import CBDAction
 from services.clinical.errors import AssessmentVersionConflictError, InvalidAssessmentStateError
 from services.clinical.mini_cex_policy import MiniCEXAction
-from services.clinical.mini_cex_workflow_service import MiniCEXWorkflowService
 
 logger = logging.getLogger(__name__)
 TIMEOUT_ACTIONS = {
-    "clinical_encounter": MiniCEXAction.FINISH_ENCOUNTER,
-    "case_presentation": MiniCEXAction.SUBMIT_CASE_PRESENTATION,
-    "self_assessment": MiniCEXAction.SUBMIT_SELF_ASSESSMENT,
-    "reflection": MiniCEXAction.SUBMIT_REFLECTION,
+    AssessmentType.MINI_CEX: {
+        "clinical_encounter": MiniCEXAction.FINISH_ENCOUNTER,
+        "case_presentation": MiniCEXAction.SUBMIT_CASE_PRESENTATION,
+        "self_assessment": MiniCEXAction.SUBMIT_SELF_ASSESSMENT,
+        "reflection": MiniCEXAction.SUBMIT_REFLECTION,
+    },
+    AssessmentType.CBD: {
+        "case_presentation": CBDAction.SUBMIT_CASE_PRESENTATION,
+    },
 }
 
 async def expire_session(session: ClinicalAssessmentSession) -> None:
     if session.status != SessionStatus.IN_PROGRESS or not timing.is_expired(session):
         return
-    key = timing.PHASE_TIMERS.get(session.phase)
-    if key is None or session.step != timing.READY_STEPS[key]:
+    key = timing.timer_key(session.assessment_type, session.phase, session.step)
+    action = TIMEOUT_ACTIONS.get(session.assessment_type, {}).get(key)
+    if action is None:
         return  # Let the current request finish before changing phase.
-    workflow = MiniCEXWorkflowService()
+    workflow = get_workflow(session.assessment_type)
     values = getattr(session.drafts, key, {})
-    action = TIMEOUT_ACTIONS[key]
     content = values.get("content", "").strip() if key == "case_presentation" else None
+    submission = ({"presentation_values": values} if session.assessment_type == AssessmentType.CBD
+                  else {"content": content or None})
     reservation = await workflow.reserve(
         session_id=str(session.id), action=action, actor_id=str(session.learner_id),
-        actor_type="LEARNER", expected_version=session.version, content=content or None,
-        timed_out=True, expected_draft_revision=session.draft_revision,
+        actor_type="LEARNER", expected_version=session.version,
+        timed_out=True, expected_draft_revision=session.draft_revision, **submission,
     )
     try:
-        if key == "case_presentation":
+        if reservation.transition.requires_execution:
             from runtime.dependencies import get_execution_orchestrator
             await get_execution_orchestrator().start(
                 context=UnifiedContext(
@@ -56,9 +64,10 @@ async def expire_session(session: ClinicalAssessmentSession) -> None:
 
 async def expire_sessions() -> None:
     sessions = await ClinicalAssessmentSession.find({
-        "assessment_type": "MINI_CEX", "status": SessionStatus.IN_PROGRESS.value,
+        "assessment_type": {"$in": [kind.value for kind in TIMEOUT_ACTIONS]},
+        "status": SessionStatus.IN_PROGRESS.value,
         "phase_expires_at": {"$ne": None, "$lte": timing.utc_now()},
-        "step": {"$in": list(timing.READY_STEPS.values())},
+        "step": {"$in": list({step for states in timing.TIMED_STATES.values() for _, step in states})},
     }).sort("phase_expires_at").limit(15).to_list()
     for session in sessions:
         try:
@@ -66,12 +75,12 @@ async def expire_sessions() -> None:
         except (AssessmentVersionConflictError, InvalidAssessmentStateError):
             continue  # Another worker or API request won the reservation.
         except Exception:
-            logger.exception("Failed to expire Mini-CEX session %s", session.id)
+            logger.exception("Failed to expire assessment session %s", session.id)
 
 async def run_expiry_loop() -> None:
     while True:
         try:
             await expire_sessions()
         except Exception:
-            logger.exception("Failed to scan expired Mini-CEX sessions")
+            logger.exception("Failed to scan expired assessment sessions")
         await asyncio.sleep(5)

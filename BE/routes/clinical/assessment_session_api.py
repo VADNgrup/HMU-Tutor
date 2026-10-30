@@ -10,11 +10,10 @@ from schemas.clinical.assessment_session import (
 from schemas.clinical.assessment_result import CAResultLearnerResponse, CAResultTeacherResponse
 from services.clinical import assessment_interaction_service, assessment_session_service, assessment_result_service
 from services.clinical.errors import ClinicalAssessmentError
-from services.clinical.mini_cex_workflow_service import MiniCEXWorkflowService
+from services.clinical.assessment_workflow_service import get_workflow
 from .common import actor_type, clinical_http_error
 
 router = APIRouter(prefix="/api/v1/clinical-assessment-sessions", tags=["Clinical Assessment"])
-workflow = MiniCEXWorkflowService()
 
 
 @router.post("", response_model=CASessionDetailResponse, status_code=201)
@@ -31,7 +30,7 @@ async def create_session(request: CASessionCreateRequest, current_user: User = D
 async def get_session(session_id: str, current_user: User = Depends(get_current_user)):
     try:
         session = await assessment_session_service.get_session(session_id)
-        await workflow.get_allowed_actions(
+        await get_workflow(session.assessment_type).get_allowed_actions(
             session_id=session_id,
             actor_id=str(current_user.id),
             actor_type=actor_type(current_user, session),
@@ -45,7 +44,7 @@ async def get_session(session_id: str, current_user: User = Depends(get_current_
 async def allowed_actions(session_id: str, current_user: User = Depends(get_current_user)):
     try:
         session = await assessment_session_service.get_session(session_id)
-        actions = await workflow.get_allowed_actions(
+        actions = await get_workflow(session.assessment_type).get_allowed_actions(
             session_id=session_id,
             actor_id=str(current_user.id),
             actor_type=actor_type(current_user, session),
@@ -69,7 +68,7 @@ async def list_interactions(
 ):
     try:
         session = await assessment_session_service.get_session(session_id)
-        await workflow.get_allowed_actions(
+        await get_workflow(session.assessment_type).get_allowed_actions(
             session_id=session_id,
             actor_id=str(current_user.id),
             actor_type=actor_type(current_user, session),
@@ -93,7 +92,7 @@ async def list_interactions(
 async def get_result(session_id: str, current_user: User = Depends(get_current_user)):
     try:
         session = await assessment_session_service.get_session(session_id)
-        await workflow.get_allowed_actions(
+        await get_workflow(session.assessment_type).get_allowed_actions(
             session_id=session_id,
             actor_id=str(current_user.id),
             actor_type=actor_type(current_user, session),

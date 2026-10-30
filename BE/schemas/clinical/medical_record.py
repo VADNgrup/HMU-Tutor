@@ -9,7 +9,7 @@ from pydantic import (
 
 from core.objectid import validate_object_id
 from models.clinical.guideline import GuidelineRef
-from models.clinical.medical_record import MiniCEXTimingPolicy, VitalSigns
+from models.clinical.medical_record import CBDTimingPolicy, MiniCEXTimingPolicy, VitalSigns
 
 # ---------------------------------------------------------------------
 # Embedded payloads
@@ -99,6 +99,7 @@ class CaseSummaryPayload(BaseModel):
 
 class MRContent(BaseModel):
     mini_cex_timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
+    cbd_timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
     guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     title: str
     specialty: str
@@ -169,7 +170,6 @@ class MRSummaryResponse(BaseModel):
     def convert_id_to_str(cls, value):
         return str(value) if value is not None else value
 
-
 class MRAdminDetailResponse(MRContent):
     model_config = ConfigDict(from_attributes=True)
 
@@ -184,7 +184,6 @@ class MRAdminDetailResponse(MRContent):
     @classmethod
     def convert_object_ids_to_str(cls, value):
         return str(value) if value is not None else value
-
 
 class MRListResponse(BaseModel):
     items: list[MRSummaryResponse]

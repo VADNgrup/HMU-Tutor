@@ -26,7 +26,7 @@ from schemas.clinical.mini_cex import (
     StartEncounterRequest,
 )
 from schemas.runtime.runtime import ExecutionResponse
-from services.clinical import assessment_result_service, assessment_session_service, mini_cex_timing_service
+from services.clinical import assessment_result_service, assessment_session_service, assessment_timing_service
 from services.clinical.errors import AssessmentPermissionError, ClinicalAssessmentError
 from services.clinical.mini_cex_policy import MiniCEXAction
 from services.clinical.mini_cex_workflow_service import MiniCEXWorkflowService
@@ -74,7 +74,7 @@ async def _start_execution(session_id, action, request, user, orchestrator, cont
         if reservation is not None:
             await workflow.fail(reservation)
         raise clinical_http_error(error) from error
-    except Exception:
+    except BaseException:
         if reservation is not None:
             await workflow.fail(reservation)
         raise
@@ -192,6 +192,6 @@ async def save_draft(session_id: str, request: MiniCEXDraftRequest, user: User =
         session = await assessment_session_service.get_session(session_id)
         if str(session.learner_id) != str(user.id):
             raise AssessmentPermissionError("Learner does not own this session")
-        return await mini_cex_timing_service.save_draft(session, request)
+        return await assessment_timing_service.save_draft(session, request)
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error

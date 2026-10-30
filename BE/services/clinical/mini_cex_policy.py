@@ -1,6 +1,6 @@
-from dataclasses import dataclass
 from enum import Enum
 from models.clinical.enums import AssessmentPhase, SessionStatus
+from services.clinical.assessment_policy import TransitionSpec, WorkflowState
 
 class MiniCEXAction(str, Enum):
     START_ENCOUNTER = "START_ENCOUNTER"
@@ -17,21 +17,6 @@ class MiniCEXAction(str, Enum):
     # REVISE_ACTION_PLAN = "REVISE_ACTION_PLAN" ## cần bàn thêm về quyền, tạm thời mặc định chỉ cho accept
     SUBMIT_REFLECTION = "SUBMIT_REFLECTION"
     SUBMIT_TEACHER_REVIEW = "SUBMIT_TEACHER_REVIEW"
-
-@dataclass(frozen=True)
-class WorkflowState:
-    status: SessionStatus
-    phase: AssessmentPhase
-    step: str
-
-@dataclass(frozen=True)
-class TransitionSpec:
-    action: MiniCEXAction
-    source: WorkflowState
-    processing_step: str # Trạng thái tạm trong lúc command đang được xử lý.
-    target: WorkflowState # Trạng thái sau khi command thành công.
-    requires_execution: bool # True nếu command phải chạy qua orchestrator/capability.
-    allowed_actor_types: frozenset[str] # Vai trò được phép kích hoạt.
 
 LEARNER = frozenset({"LEARNER"})
 TEACHER = frozenset({"TEACHER"})

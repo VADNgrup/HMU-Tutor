@@ -4,7 +4,7 @@ from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
 from models.clinical.enums import AssessmentType, AssessmentPhase, SessionStatus
 from models.clinical.guideline import GuidelineRef
-from models.clinical.medical_record import MiniCEXTimingPolicy
+from models.clinical.medical_record import CBDTimingPolicy, MiniCEXTimingPolicy
 from pymongo import IndexModel
 
 class AssessmentContext(BaseModel):
@@ -13,7 +13,7 @@ class AssessmentContext(BaseModel):
     focus_areas: list[str] = Field(default_factory=list)# Các nội dung tập trung đánh giá, ví dụ hỏi bệnh, khám, chẩn đoán.
     expected_duration_minutes: int | None = None# Thời lượng dự kiến của phần lượng giá.
 
-class MiniCEXDrafts(BaseModel):
+class AssessmentDrafts(BaseModel):
     case_presentation: dict[str, str] = Field(default_factory=dict)
     self_assessment: dict[str, str] = Field(default_factory=dict)
     reflection: dict[str, str] = Field(default_factory=dict)
@@ -41,10 +41,11 @@ class ClinicalAssessmentSession(Document):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     version: int = 1
-    timing_policy: MiniCEXTimingPolicy | None = None
+    timing_policy: CBDTimingPolicy | MiniCEXTimingPolicy | None = None
     phase_expires_at: datetime | None = None
-    drafts: MiniCEXDrafts = Field(default_factory=MiniCEXDrafts)
+    drafts: AssessmentDrafts = Field(default_factory=AssessmentDrafts)
     draft_revision: int = 0
+    presentation_timed_out: bool = False
 
     @field_validator("phase_expires_at", mode="before")
     @classmethod

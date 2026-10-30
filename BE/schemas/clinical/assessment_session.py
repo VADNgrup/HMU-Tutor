@@ -2,14 +2,15 @@ from datetime import datetime, timezone
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from core.objectid import validate_object_id
 from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
-from models.clinical.assessment_session import MiniCEXDrafts
-from models.clinical.medical_record import MiniCEXTimingPolicy
+from models.clinical.assessment_session import AssessmentDrafts
+from models.clinical.medical_record import CBDTimingPolicy, MiniCEXTimingPolicy
 
 # ---------------------------------------------------------------------
 # Embedded payloads
 # ---------------------------------------------------------------------
 
 class CAContextPayload(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     clinical_setting: str | None = None
     rotation_name: str | None = None
     focus_areas: list[str] = Field(default_factory=list)
@@ -78,10 +79,11 @@ class CASessionSummaryResponse(BaseModel):
 
 class CASessionDetailResponse(CASessionSummaryResponse):
     server_now: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    timing_policy: MiniCEXTimingPolicy | None = None
+    timing_policy: CBDTimingPolicy | MiniCEXTimingPolicy | None = None
     phase_expires_at: datetime | None = None
-    drafts: MiniCEXDrafts = Field(default_factory=MiniCEXDrafts)
+    drafts: AssessmentDrafts = Field(default_factory=AssessmentDrafts)
     draft_revision: int = 0
+    presentation_timed_out: bool = False
     medical_record_id: str
     medical_record_version: str
     rubric_id: str

@@ -7,10 +7,8 @@ from models.clinical.assessment_rubric import ClinicalAssessmentRubric
 from models.clinical.assessment_session import AssessmentContext, ClinicalAssessmentSession
 from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
 from models.clinical.medical_record import ClinicalMedicalRecord
-from services.clinical.mini_cex_timing_service import phase_deadline
-from schemas.clinical.assessment_session import (
-    CASessionCreateRequest,
-)
+from services.clinical.assessment_timing_service import state_deadline, timer_key
+from schemas.clinical.assessment_session import CASessionCreateRequest
 from services.clinical.errors import (
     AssessmentNotFoundError,
     AssessmentRubricNotFoundError,
@@ -75,7 +73,9 @@ async def create_session(
         medical_record_id=medical_record.id,
         medical_record_version=medical_record.version,
         timing_policy=(medical_record.mini_cex_timing.model_copy(deep=True)
-                       if request.assessment_type == AssessmentType.MINI_CEX else None),
+                       if request.assessment_type == AssessmentType.MINI_CEX
+                       else medical_record.cbd_timing.model_copy(deep=True)
+                       if request.assessment_type == AssessmentType.CBD else None),
         guideline_refs=[ref.model_copy(deep=True) for ref in medical_record.guideline_refs],
         rubric_id=rubric.id,
         rubric_version=rubric.version,
@@ -123,6 +123,7 @@ async def reserve_transition(
     timed_out: bool = False,
     expected_draft_revision: int | None = None,
     presentation_content: str | None = None,
+    presentation_values: dict[str, str] | None = None,
 ) -> ClinicalAssessmentSession:
 
     object_id = require_object_id(session_id)
@@ -132,6 +133,9 @@ async def reserve_transition(
     fields: dict = {"step": processing_step, "updated_at": now}
     if presentation_content is not None:
         fields["drafts.case_presentation"] = {"content": presentation_content}
+    if presentation_values is not None:
+        fields["drafts.case_presentation"] = presentation_values
+        fields["presentation_timed_out"] = timed_out
 
     updated = await (
         ClinicalAssessmentSession
@@ -180,8 +184,8 @@ async def complete_transition(
     }
 
     set_values["status"] = target_status.value
-    if session.timing_policy is not None and session.phase != target_phase:
-        set_values["phase_expires_at"] = phase_deadline(session.timing_policy, target_phase, now)
+    if session.phase != target_phase or timer_key(session.assessment_type, target_phase, target_step) is None:
+        set_values["phase_expires_at"] = state_deadline(session, target_phase, target_step, now)
 
     if target_status == SessionStatus.IN_PROGRESS and mark_started:
         set_values["started_at"] = now

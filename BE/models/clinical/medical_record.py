@@ -81,17 +81,23 @@ class CaseSummary(BaseModel):
     red_flags: list[str] = Field(default_factory=list)              # Dấu hiệu cảnh báo hoặc tình trạng nguy hiểm không được bỏ sót.
     management_principles: list[str] = Field(default_factory=list)  # Các nguyên tắc xử trí.
 
-class MiniCEXTimingPolicy(BaseModel):
+class AssessmentTimingPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    clinical_encounter_seconds: int = Field(default=900, ge=60, le=14400, strict=True)
     case_presentation_seconds: int = Field(default=420, ge=60, le=14400, strict=True)
     self_assessment_seconds: int = Field(default=180, ge=60, le=14400, strict=True)
     reflection_seconds: int = Field(default=180, ge=60, le=14400, strict=True)
 
+class MiniCEXTimingPolicy(AssessmentTimingPolicy):
+    clinical_encounter_seconds: int = Field(default=900, ge=60, le=14400, strict=True)
+
+class CBDTimingPolicy(AssessmentTimingPolicy):
+    pass
+
 class ClinicalMedicalRecord(Document):
     code: str
     mini_cex_timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
+    cbd_timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
     guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     bank_revision: int = 0
     is_used: bool = False

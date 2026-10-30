@@ -1,6 +1,5 @@
-from datetime import datetime
-from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
+from schemas.clinical.assessment_timing import AssessmentDraftRequest, AssessmentDraftResponse as MiniCEXDraftResponse
 
 class MiniCEXCommandRequest(BaseModel):
     """
@@ -59,11 +58,7 @@ class ActionPlanDecisionRequest(MiniCEXCommandRequest):
     # Nếu không đồng ý thì learner phải cung cấp nội dung chỉnh sửa.
     # Có thể dùng model_validator để ràng buộc điều này.
 
-class MiniCEXDraftRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    key: Literal["case_presentation", "self_assessment", "reflection"]
-    values: dict[str, str]
-    expected_revision: int = Field(ge=0)
+class MiniCEXDraftRequest(AssessmentDraftRequest):
 
     @model_validator(mode="after")
     def validate_values(self):
@@ -75,7 +70,3 @@ class MiniCEXDraftRequest(BaseModel):
         if set(self.values) - fields[self.key] or any(len(value) > 20000 for value in self.values.values()):
             raise ValueError("Invalid draft fields or content exceeds 20000 characters")
         return self
-
-class MiniCEXDraftResponse(BaseModel):
-    revision: int
-    saved_at: datetime
