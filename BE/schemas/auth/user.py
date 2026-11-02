@@ -24,5 +24,6 @@ class UserResponse(BaseModel):
         return v
 
 class UserUpdate(BaseModel):
+    specialty_code: str | None = None
     role: Optional[UserRole] = None
     is_active: Optional[bool] = None

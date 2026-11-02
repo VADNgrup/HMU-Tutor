@@ -6,6 +6,7 @@ from core.config import settings
 from core.database import close_db, init_db
 from routes.auth.auth_api import router as auth_router
 from routes.auth.user_api import router as user_router
+from routes.auth.specialty_api import router as specialty_router
 from routes.class_.class_api import router as class_router
 from routes.class_.class_member import router as class_member_router
 from routes.learning.profile_api import router as profile_router
@@ -59,6 +60,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(user_router)
+app.include_router(specialty_router)
 app.include_router(class_router)
 app.include_router(class_member_router)
 app.include_router(profile_router)

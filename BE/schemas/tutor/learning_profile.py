@@ -18,6 +18,7 @@ class UserInfo(BaseModel):
 class LearningProfileResponse(BaseModel):
     id: str
     user_id: str
+    specialty_code: str | None = None
     user_info: UserInfo
     created_at: datetime
     updated_at: Optional[datetime] = None

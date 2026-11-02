@@ -27,6 +27,7 @@ async def get_class_path_aggregate(class_id: str, db):
             profile_resp = LearningProfileResponse(
                 id=profile.id,
                 user_id=profile.user_id,
+                specialty_code=profile.specialty_code,
                 user_info=user_info,
                 created_at=profile.created_at,
                 updated_at=profile.updated_at,

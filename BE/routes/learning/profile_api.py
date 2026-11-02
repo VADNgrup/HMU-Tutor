@@ -22,6 +22,7 @@ async def get_my_profile(
     return LearningProfileResponse(
         id=profile.id,
         user_id=profile.user_id,
+        specialty_code=profile.specialty_code,
         user_info=user_info,
         created_at=profile.created_at,
         updated_at=profile.updated_at,
@@ -74,6 +75,7 @@ async def get_user_profile(
     return LearningProfileResponse(
         id=profile.id,
         user_id=profile.user_id,
+        specialty_code=profile.specialty_code,
         user_info=user_info,
         created_at=profile.created_at,
         updated_at=profile.updated_at,
@@ -96,6 +98,7 @@ async def get_class_profiles(
             responses.append(LearningProfileResponse(
                 id=profile.id,
                 user_id=profile.user_id,
+                specialty_code=profile.specialty_code,
                 user_info=user_info,
                 created_at=profile.created_at,
                 updated_at=profile.updated_at,

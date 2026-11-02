@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 from core.objectid import parse_object_id
 from models import User, UserRole
 from schemas.auth.user import UserUpdate
-from services.learning.profile_service import auto_create_profile
+from services.learning.profile_service import auto_create_profile, sync_profile_specialty
 
 
 async def get_users(db, skip: int = 0, limit: int = 50) -> list[User]:
@@ -29,6 +29,8 @@ async def update_user(db, user_id: str, update_data: UserUpdate) -> User | None:
     user.updated_at = datetime.now(timezone.utc)
 
     await user.save()
+    if "specialty_code" in update_dict:
+        await sync_profile_specialty(user.id, user.specialty_code)
     return user
 
 

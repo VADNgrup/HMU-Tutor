@@ -18,6 +18,7 @@ class ClassMember(BaseModel):
 class Class(Document):
     name: str
     academic_year: str
+    specialty_code: str | None = None
     is_active: bool = True
     members: list[ClassMember] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

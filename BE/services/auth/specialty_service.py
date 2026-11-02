@@ -3,6 +3,7 @@ from typing import List, Optional
 
 from core.objectid import parse_object_id
 from models import Specialty, User
+from services.learning.profile_service import sync_profile_specialty
 
 
 async def get_specialty(db, specialty_id: str) -> Optional[Specialty]:
@@ -36,5 +37,6 @@ async def assign_specialty_to_user(
     user.specialty_code = specialty.code
     user.updated_at = datetime.now(timezone.utc)
     await user.save()
+    await sync_profile_specialty(user.id, user.specialty_code)
 
     return specialty

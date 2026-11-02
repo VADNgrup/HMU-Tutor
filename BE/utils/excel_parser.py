@@ -70,7 +70,8 @@ class ExcelParser:
         for _, row in df.iterrows():
             classes.append({
                 'name': row['name'].strip(),
-                'academic_year': row['academic_year'].strip()
+                'academic_year': row['academic_year'].strip(),
+                'specialty_code': str(row['specialty_code']).strip() if pd.notna(row.get('specialty_code')) else None
             })
         
         return classes

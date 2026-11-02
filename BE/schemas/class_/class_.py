@@ -5,16 +5,19 @@ from datetime import datetime
 class ClassCreate(BaseModel):
     name: str
     academic_year: str
+    specialty_code: str | None = None
 
 class ClassUpdate(BaseModel):
     name: Optional[str] = None
     academic_year: Optional[str] = None
+    specialty_code: str | None = None
     is_active: Optional[bool] = None
 
 class ClassResponse(BaseModel):
     id: str
     name: str
     academic_year: str
+    specialty_code: str | None = None
     is_active: bool
     created_at: datetime
     updated_at: Optional[datetime] = None

@@ -24,6 +24,7 @@ class LearningPathStep(BaseModel):
 
 class LearningProfile(Document):
     user_id: Annotated[PydanticObjectId, Indexed(unique=True)]
+    specialty_code: str | None = None
     status: LearningProfileStatus = LearningProfileStatus.ACTIVE
     path_steps: list[LearningPathStep] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

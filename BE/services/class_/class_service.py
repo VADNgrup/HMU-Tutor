@@ -28,6 +28,7 @@ async def bulk_create_classes(db, classes_in: List[Dict[str, Any]]) -> Dict[str,
             new_class = Class(
                 name=data["name"],
                 academic_year=data["academic_year"],
+                specialty_code=data.get("specialty_code"),
                 is_active=True,
             )
             await new_class.insert()
