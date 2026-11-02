@@ -16,9 +16,15 @@ from models.clinical.enums import InteractionActor, InteractionType, CriterionSc
 from models.theory_test.question import TheoryQuestion, QuestionType
 from models.theory_test.test import TheoryTest, TestItem
 from models.theory_test.session import TheoryTestSession
+from models.training.competency_framework import TrainingCompetencyFramework
+from models.training.curriculum import TrainingCurriculum
+from models.training.knowledge_topic import TrainingKnowledgeTopic
 
 
 __all__ = [
+    TrainingCompetencyFramework,
+    TrainingCurriculum,
+    TrainingKnowledgeTopic,
     User,
     Class,
     Specialty,

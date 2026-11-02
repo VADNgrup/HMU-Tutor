@@ -24,6 +24,9 @@ from routes.theory_test.test_api import router as theory_test_router
 from routes.tutor.chat_api import router as tutor_chat_router
 from services.theory_test.expiry_service import run_expiry_loop
 from services.clinical.assessment_expiry_service import run_expiry_loop as run_assessment_expiry_loop
+from routes.training.competency_framework_api import router as competency_framework_router
+from routes.training.curriculum_api import router as curriculum_router
+from routes.training.knowledge_topic_api import router as knowledge_topic_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -70,6 +73,10 @@ app.include_router(guideline_router)
 app.include_router(theory_bank_router)
 app.include_router(theory_test_router)
 app.include_router(tutor_chat_router)
+
+app.include_router(competency_framework_router)
+app.include_router(curriculum_router)
+app.include_router(knowledge_topic_router)
 
 @app.get("/", tags=["Root"])
 async def read_root():
