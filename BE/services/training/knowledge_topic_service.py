@@ -7,12 +7,23 @@ from models.training.knowledge_topic import TrainingKnowledgeTopic
 from schemas.training.knowledge_topic import KnowledgeTopicCreateRequest, KnowledgeTopicReplaceRequest
 from fastapi import HTTPException
 from services.training.topic_graph_service import TopicGraphService
+from models.training.competency_framework import TrainingCompetencyFramework
+
+
+async def validate_competency_refs(refs):
+    for ref in refs:
+        framework = await TrainingCompetencyFramework.get(ref.framework_id)
+        if (framework is None or framework.version != ref.framework_version
+                or not any(item.code == ref.competency_code
+                           for domain in framework.domain_competencies for item in domain.competencies)):
+            raise HTTPException(status_code=422, detail="Invalid topic competency reference")
 
 
 async def create(request: KnowledgeTopicCreateRequest, created_by: str) -> TrainingKnowledgeTopic:
     actor_id = parse_object_id(created_by)
     if actor_id is None:
         raise HTTPException(status_code=422, detail="Invalid creator ID")
+    await validate_competency_refs(request.competency_refs)
     document = TrainingKnowledgeTopic(**request.model_dump(), created_by=actor_id)
     peers = await TopicGraphService().prepare_change(document)
     try:
@@ -52,6 +63,7 @@ async def get_by_id(document_id: str) -> TrainingKnowledgeTopic:
 
 async def replace(document_id: str, request: KnowledgeTopicReplaceRequest) -> TrainingKnowledgeTopic:
     document = await get_by_id(document_id)
+    await validate_competency_refs(request.competency_refs)
     candidate = TrainingKnowledgeTopic.model_validate({**document.model_dump(), **request.model_dump()})
     peers = await TopicGraphService().prepare_change(candidate, document.code)
     try:

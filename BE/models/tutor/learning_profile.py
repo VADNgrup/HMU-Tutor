@@ -26,42 +26,67 @@ class EvidenceRef(BaseModel):
     src_id: PydanticObjectId
     src_type: Literal["clinical_assessment", "theory_test"]
 
-class TopicEvidence(BaseModel):
-    topic_code: str
-    question_ids: list[PydanticObjectId] = Field(default_factory=list)
-    score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
-
 class CompetencyEvidence(CompetencyRef):
-    question_ids: list[PydanticObjectId] = Field(default_factory=list)
-    criterion_codes: list[str] = Field(default_factory=list)
+    topic_codes: list[str] = Field(default_factory=list)
+    question_id: PydanticObjectId | None = None
+    question_version: int | None = Field(default=None, ge=1)
+    criterion_code: str | None = None
+    interaction_ids: list[PydanticObjectId] = Field(default_factory=list)
     score: float = Field(ge=0, le=1, allow_inf_nan=False)
+    weight: float = Field(default=1, gt=0, allow_inf_nan=False)
 
 class LearningEvidence(EvidenceRef):
     occurred_at: datetime
-    topics: list[TopicEvidence] = Field(default_factory=list)
-    competencies: list[CompetencyEvidence] = Field(default_factory=list)
+    medical_record_id: PydanticObjectId | None = None
+    rubric_id: PydanticObjectId | None = None
+    topic_codes: list[str] = Field(default_factory=list)
+    observations: list[CompetencyEvidence] = Field(default_factory=list)
+    question_ids: list[PydanticObjectId] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def validate_unique_topics(self):
-        codes = [item.topic_code for item in self.topics]
-        if len(codes) != len(set(codes)):
-            raise ValueError("Evidence must contain at most one measurement per topic")
+    def validate_observations(self):
+        if self.src_type == "clinical_assessment" and (not self.medical_record_id or not self.rubric_id):
+            raise ValueError("Clinical evidence requires medical record and rubric IDs")
+        if len(self.question_ids) != len(set(self.question_ids)):
+            raise ValueError("Duplicate source question ID")
+        keys = []
+        for item in self.observations:
+            if len(item.topic_codes) != len(set(item.topic_codes)) or not set(item.topic_codes) <= set(self.topic_codes):
+                raise ValueError("Observation topics must be unique and belong to the source")
+            if self.src_type == "theory_test":
+                if (item.question_id not in self.question_ids or item.question_version is None
+                        or item.criterion_code is not None):
+                    raise ValueError("Theory observation requires a question ID/version")
+                unit = item.question_id
+            else:
+                if not item.criterion_code or not item.interaction_ids or item.question_id is not None:
+                    raise ValueError("Clinical observation requires a criterion and cited interactions")
+                unit = item.criterion_code
+            keys.append((unit, item.framework_id, item.framework_version, item.competency_code))
+        if len(keys) != len(set(keys)):
+            raise ValueError("Duplicate observation for the same competency and assessment item")
         return self
 
-class TopicProgress(BaseModel):
-    topic_code: str
-    state: Literal["unassessed", "needs_practice", "developing", "mastered"] = "unassessed"
-    mastery_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+class EvidenceSummary(BaseModel):
+    src_type: Literal["clinical_assessment", "theory_test"]
+    score: float = Field(ge=0, le=1, allow_inf_nan=False)
+    observation_count: int = Field(ge=1)
     evidence_refs: list[EvidenceRef] = Field(default_factory=list)
-    confused_topic_codes: list[str] = Field(default_factory=list)
-    last_practiced_at: datetime | None = None
+    last_practiced_at: datetime
 
-class CompetencyProgress(BaseModel):
-    framework_id: PydanticObjectId | None = None
-    framework_version: int | None = None
-    competency_code: str
+class CompetencyTopicProgress(BaseModel):
+    topic_code: str
+    sources: list[EvidenceSummary] = Field(default_factory=list)
+    prerequisite_topic_codes: list[str] = Field(default_factory=list)
+    similar_topic_codes: list[str] = Field(default_factory=list)
+
+class CompetencyProgress(CompetencyRef):
     level: int | None = None
+    sources: list[EvidenceSummary] = Field(default_factory=list)
+    topic_progress: list[CompetencyTopicProgress] = Field(default_factory=list)
+    weak_topic_codes: list[str] = Field(default_factory=list)
     evidence_refs: list[EvidenceRef] = Field(default_factory=list)
+    unmapped_evidence_refs: list[EvidenceRef] = Field(default_factory=list)
 
 class LearningProfile(Document):
     user_id: Annotated[PydanticObjectId, Indexed(unique=True)]
@@ -69,7 +94,6 @@ class LearningProfile(Document):
     status: LearningProfileStatus = LearningProfileStatus.ACTIVE
     clinical_assessment_attempts: list[PydanticObjectId] = Field(default_factory=list)
     theory_test_attempts: list[PydanticObjectId] = Field(default_factory=list)
-    topic_progress: list[TopicProgress] = Field(default_factory=list)
     competency_progress: list[CompetencyProgress] = Field(default_factory=list)
     evidence: list[LearningEvidence] = Field(default_factory=list)
     active_path_id: PydanticObjectId | None = None

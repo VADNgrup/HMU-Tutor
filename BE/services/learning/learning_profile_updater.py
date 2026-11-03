@@ -2,53 +2,97 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError
 from models.user import User
-from models.tutor.learning_profile import EvidenceRef, LearningEvidence, LearningProfile, TopicProgress, CompetencyProgress
+from models.tutor.learning_profile import (
+    CompetencyProgress, CompetencyTopicProgress, EvidenceRef, EvidenceSummary,
+    LearningEvidence, LearningProfile,
+)
 from services.training.topic_graph_service import TopicGraph, TopicGraphService
 
-MIN_ASSESSED_ATTEMPTS = 1
 
 def utc(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
-class LearningProfileUpdater:
-    def calculate_topic_progress(self, profile: LearningProfile, evidence: list[LearningEvidence], graph: TopicGraph):
-        codes = {code for code, topic in graph.topics.items() if topic.is_active
-                 and (not profile.specialty_code or topic.specialty_code == profile.specialty_code)}
-        codes.update(item.topic_code for event in evidence for item in event.topics)
-        progress = []
 
-        for code in sorted(codes):
-            observed = [(event, item) for event in evidence for item in event.topics if item.topic_code == code]
-            assessed = [(event, item) for event, item in observed if item.score is not None]
-            score = (round(sum(item.score for _, item in assessed) / len(assessed), 6)
-                     if len(assessed) >= MIN_ASSESSED_ATTEMPTS else None)
-            state = ("unassessed" if score is None else "mastered" if score >= 0.8
-                     else "developing" if score >= 0.6 else "needs_practice")
-            latest = max(observed, key=lambda pair: (utc(pair[0].occurred_at), str(pair[0].src_id)), default=None)
-            progress.append(TopicProgress(
-                topic_code=code, state=state, mastery_score=score,
-                evidence_refs=[EvidenceRef(src_id=event.src_id, src_type=event.src_type) for event, _ in observed],
-                last_practiced_at=utc(latest[0].occurred_at) if latest else None,
+def competency_key(ref):
+    return ref.framework_id, ref.framework_version, ref.competency_code
+
+
+def current_observations(evidence: list[LearningEvidence]):
+    ordered = sorted(evidence, key=lambda event: (utc(event.occurred_at), str(event.src_id)))
+    questions, cases = {}, {}
+    for event in ordered:
+        if event.src_type == "theory_test":
+            for question_id in event.question_ids:
+                questions[question_id] = event.src_id
+        else:
+            cases[(event.medical_record_id, event.rubric_id)] = event.src_id
+    return [(event, item) for event in ordered for item in event.observations
+            if (questions.get(item.question_id) == event.src_id if event.src_type == "theory_test"
+                else cases[(event.medical_record_id, event.rubric_id)] == event.src_id)]
+
+
+def evidence_refs(observations):
+    return [EvidenceRef(src_type=kind, src_id=identifier)
+            for kind, identifier in dict.fromkeys((event.src_type, event.src_id) for event, _ in observations)]
+
+
+def summarize(observations):
+    sources = []
+    for kind in ("clinical_assessment", "theory_test"):
+        values = [(event, item) for event, item in observations if event.src_type == kind]
+        if values:
+            sources.append(EvidenceSummary(
+                src_type=kind,
+                score=round(sum(item.score * item.weight for _, item in values) / sum(item.weight for _, item in values), 6),
+                observation_count=len(values), evidence_refs=evidence_refs(values),
+                last_practiced_at=max(utc(event.occurred_at) for event, _ in values),
+            ))
+    return sources
+
+
+class LearningProfileUpdater:
+    def calculate_competency_progress(self, profile: LearningProfile, evidence: list[LearningEvidence], graph: TopicGraph):
+        groups = {}
+        for topic in graph.topics.values():
+            if topic.is_active and (not profile.specialty_code or topic.specialty_code == profile.specialty_code):
+                for ref in topic.competency_refs:
+                    groups.setdefault(competency_key(ref), {})[topic.code] = []
+        observed = {}
+        for event, item in current_observations(evidence):
+            key = competency_key(item)
+            topics = groups.setdefault(key, {})
+            observed.setdefault(key, []).append((event, item))
+            for code in item.topic_codes:
+                topics.setdefault(code, []).append((event, item))
+        progress = []
+        order = {code: index for index, code in enumerate(graph.topological_order)}
+        for key, topics in sorted(groups.items(), key=lambda pair: tuple(map(str, pair[0]))):
+            values = observed.get(key, [])
+            topic_progress = [CompetencyTopicProgress(
+                topic_code=code, sources=summarize(topics[code]),
+                prerequisite_topic_codes=sorted(graph.prerequisites.get(code, [])),
+                similar_topic_codes=sorted(graph.similars.get(code, [])),
+            ) for code in sorted(topics, key=lambda code: (order.get(code, len(order)), code))]
+            progress.append(CompetencyProgress(
+                framework_id=key[0], framework_version=key[1], competency_code=key[2],
+                sources=summarize(values), topic_progress=topic_progress,
+                weak_topic_codes=[topic.topic_code for topic in topic_progress
+                                  if any(source.score < 0.6 for source in topic.sources)],
+                evidence_refs=evidence_refs(values),
+                unmapped_evidence_refs=evidence_refs([(event, item) for event, item in values if not item.topic_codes]),
             ))
         return progress
 
-    def calculate_competency_progress(self, evidence: list[LearningEvidence]):
-        observed = {}
-        for event in evidence:
-            for item in event.competencies:
-                key = (item.framework_id, item.framework_version, item.competency_code)
-                observed.setdefault(key, {})[(event.src_type, event.src_id)] = event
-
-        return [CompetencyProgress(
-            framework_id=key[0], framework_version=key[1], competency_code=key[2], level=None,
-            evidence_refs=[EvidenceRef(src_id=event.src_id, src_type=event.src_type) for event in events.values()],
-        ) for key, events in sorted(observed.items(), key=lambda item: tuple(map(str, item[0])))]
-
     async def apply(self, user_id, event: LearningEvidence) -> LearningProfile:
         graph = await TopicGraphService().load()
-        for item in event.topics:
-            if item.topic_code not in graph.topics:
-                raise HTTPException(status_code=422, detail=f"Unknown evidence topic: {item.topic_code}")
+        for code in event.topic_codes:
+            if code not in graph.topics:
+                raise HTTPException(status_code=422, detail=f"Unknown evidence topic: {code}")
+        for item in event.observations:
+            for code in item.topic_codes:
+                refs = graph.topics[code].competency_refs
+                if refs and competency_key(item) not in {competency_key(ref) for ref in refs}:
+                    raise HTTPException(status_code=422, detail=f"Competency is not linked to topic: {code}")
         for _ in range(8):
             profile = await LearningProfile.find_one({"user_id": user_id})
             if profile is None:
@@ -64,15 +108,13 @@ class LearningProfileUpdater:
                              if item.src_id == event.src_id and item.src_type == event.src_type), None)
             if existing == event:
                 return profile
-            retained = [item for item in profile.evidence
-                        if not (item.src_id == event.src_id and item.src_type == event.src_type)]
-            evidence = sorted([*retained, event], key=lambda item: (utc(item.occurred_at), item.src_type, str(item.src_id)))
+            evidence = sorted([item for item in profile.evidence
+                               if (item.src_type, item.src_id) != (event.src_type, event.src_id)] + [event],
+                              key=lambda item: (utc(item.occurred_at), item.src_type, str(item.src_id)))
             values = {
                 "evidence": [item.model_dump() for item in evidence],
-                "competency_progress": [item.model_dump() for item in self.calculate_competency_progress(evidence)],
-                "topic_progress": [item.model_dump() for item in self.calculate_topic_progress(profile, evidence, graph)],
-                "graph_version": graph.graph_version,
-                "updated_at": datetime.now(timezone.utc),
+                "competency_progress": [item.model_dump() for item in self.calculate_competency_progress(profile, evidence, graph)],
+                "graph_version": graph.graph_version, "updated_at": datetime.now(timezone.utc),
                 "clinical_assessment_attempts": list(dict.fromkeys([
                     *profile.clinical_assessment_attempts,
                     *[item.src_id for item in evidence if item.src_type == "clinical_assessment"],
@@ -101,10 +143,8 @@ class LearningProfileUpdater:
                      if profile.progress_version == 0 else {"progress_version": profile.progress_version})
             changed = await LearningProfile.get_motor_collection().update_one(
                 {"_id": profile.id, **guard},
-                {"$set": {"competency_progress": [item.model_dump() for item in self.calculate_competency_progress(profile.evidence)],
-                          "topic_progress": [item.model_dump() for item in self.calculate_topic_progress(profile, profile.evidence, graph)],
-                          "graph_version": graph.graph_version,
-                          "updated_at": datetime.now(timezone.utc)},
+                {"$set": {"competency_progress": [item.model_dump() for item in self.calculate_competency_progress(profile, profile.evidence, graph)],
+                          "graph_version": graph.graph_version, "updated_at": datetime.now(timezone.utc)},
                  "$inc": {"progress_version": 1}},
             )
             if changed.modified_count:

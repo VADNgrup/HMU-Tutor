@@ -9,6 +9,7 @@ from models.training.competency_framework import CompetencyRef
 
 class CriterionScore(BaseModel):
     criterion_code: str
+    topic_codes: list[str] = Field(default_factory=list)
     competency_refs: list[CompetencyRef] = Field(default_factory=list)
     max_score: float | None = None
     is_global: bool = False

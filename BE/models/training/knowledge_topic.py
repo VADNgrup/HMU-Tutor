@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo import IndexModel
+from models.training.competency_framework import CompetencyRef
 
 class TopicPrerequisite(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -19,6 +20,7 @@ class TrainingKnowledgeTopic(Document):
     specialty_code: str
     description: str = ""
     keywords: list[str] = Field(default_factory=list)
+    competency_refs: list[CompetencyRef] = Field(default_factory=list)
     prerequisites: list[TopicPrerequisite] = Field(default_factory=list)
     similars: list[TopicSimilar] = Field(default_factory=list)
     is_active: bool = True

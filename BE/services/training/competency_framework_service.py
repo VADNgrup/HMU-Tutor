@@ -55,6 +55,8 @@ async def get_by_id(document_id: str) -> TrainingCompetencyFramework:
 
 async def _require_unreferenced(document: TrainingCompetencyFramework) -> None:
     database = TrainingCompetencyFramework.get_motor_collection().database
+    if await database["training_knowledge_topics"].find_one({"competency_refs.framework_id": document.id}):
+        raise HTTPException(status_code=409, detail="Framework is referenced by a topic; create a new version")
     if await database["clinical_assessment_rubrics"].find_one({
         "criterias.competency_refs.framework_id": document.id,
     }):

@@ -47,8 +47,17 @@ class LearnerReflectionRequest(BaseModel):
 
 class TeacherReviewRequest(BaseModel):
     comment: str | None = None
+    criterion_topic_codes: dict[str, list[str]] = Field(default_factory=dict)
     expected_version: int = Field(ge=1)
     session_expected_version: int = Field(ge=1)
+
+    @field_validator("criterion_topic_codes")
+    @classmethod
+    def validate_topic_codes(cls, value):
+        if any(not key.strip() or any(not code.strip() for code in codes)
+               or len(codes) != len(set(codes)) for key, codes in value.items()):
+            raise ValueError("Criterion/topic codes must be non-blank and topics unique")
+        return value
 
 class SatisfactionSubmitRequest(BaseModel):
     score: int = Field(ge=1, le=10)
@@ -61,6 +70,7 @@ class SatisfactionSubmitRequest(BaseModel):
 class CriterionScorePublicResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     criterion_code: str
+    topic_codes: list[str] = Field(default_factory=list)
     competency_refs: list[CompetencyRef] = Field(default_factory=list)
     criterion_name: str
     weight: float
