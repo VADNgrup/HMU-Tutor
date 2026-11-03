@@ -14,9 +14,20 @@ from routes.video_checkpoint_station import router as video_checkpoint_station_r
 
 app = FastAPI(lifespan=manage_lifespan)
 
+origins = [
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174",
+    "http://127.0.0.1:5175",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -29,6 +40,8 @@ async def read_root():
 
 
 app.include_router(auth_router, tags=["Auth"], prefix="/auth")
+app.include_router(auth_router, tags=["Auth"], prefix="/api/v1/auth")
+app.include_router(auth_router, tags=["Users"], prefix="/api/v1/users")
 app.include_router(station_bank_router, tags=["Station Bank"], prefix="/station-banks")
 app.include_router(theory_station_router, tags=["Theory Station"], prefix="/theory-stations")
 app.include_router(video_checkpoint_station_router, tags=["Video Checkpoint Station"], prefix="/video-checkpoint-stations")

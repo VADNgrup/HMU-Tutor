@@ -10,7 +10,7 @@ from service.crud.interview_station_service import InterviewStationService
 
 router = APIRouter()
 service = InterviewStationService()
-edit_role = require_role(UserRole.ADMIN)
+edit_role = require_role(UserRole.SYSTEM_ADMIN)
 
 
 @router.post("")

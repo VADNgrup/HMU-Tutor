@@ -10,7 +10,7 @@ from service.crud.station_bank_service import StationBankService
 
 router = APIRouter()
 service = StationBankService()
-edit_role = require_role(UserRole.ADMIN)
+edit_role = require_role(UserRole.SYSTEM_ADMIN)
 
 
 @router.post("")

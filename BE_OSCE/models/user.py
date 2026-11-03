@@ -1,8 +1,7 @@
-from datetime import datetime
-from typing import Optional
+from datetime import datetime, timezone
+from typing import Annotated, Optional
 
-import pymongo
-from beanie import Document
+from beanie import Document, Indexed
 from pydantic import EmailStr, Field
 
 from models.enums import UserRole
@@ -10,32 +9,20 @@ from models.enums import UserRole
 
 class User(Document):
     code: Optional[str] = None
-    email: EmailStr
+    email: Annotated[str, Indexed(unique=True)]
     full_name: str
-    role: UserRole
+    role: UserRole = UserRole.STUDENT
 
     username: Optional[str] = None
     password: Optional[str] = None
 
-    google_sub: Optional[str] = None
+    google_sub: Annotated[str, Indexed(unique=True)]
     avatar_url: Optional[str] = None
     is_active: bool = True
     specialty_code: Optional[str] = None
 
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: Optional[datetime] = None
 
     class Settings:
-        name = "Users"
-        indexes = [
-            pymongo.IndexModel([("email", 1)], unique=True),
-            pymongo.IndexModel(
-                [("code", 1)], unique=True, partialFilterExpression={"code": {"$exists": True}}
-            ),
-            pymongo.IndexModel(
-                [("google_sub", 1)], unique=True, partialFilterExpression={"google_sub": {"$exists": True}}
-            ),
-            pymongo.IndexModel(
-                [("username", 1)], unique=True, partialFilterExpression={"username": {"$exists": True}}
-            ),
-        ]
+        name = "users"

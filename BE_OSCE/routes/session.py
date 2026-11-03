@@ -38,7 +38,7 @@ user_helper = UserHelper()
 
 
 def _owner_filter(user: User) -> Optional[PydanticObjectId]:
-    return None if user.role == UserRole.ADMIN else user.id
+    return None if user.role == UserRole.SYSTEM_ADMIN else user.id
 
 
 @router.post("")
@@ -111,12 +111,12 @@ async def get_result_messages(
     )
 
 
-@router.get("/{session_id}/grading-payload", dependencies=[Depends(require_role(UserRole.ADMIN))])
+@router.get("/{session_id}/grading-payload", dependencies=[Depends(require_role(UserRole.SYSTEM_ADMIN))])
 async def grading_payload(session_id: PydanticObjectId):
     return await evaluation_service.gather_session_payload(session_id)
 
 
-@router.post("/{session_id}/evaluate", dependencies=[Depends(require_role(UserRole.ADMIN))])
+@router.post("/{session_id}/evaluate", dependencies=[Depends(require_role(UserRole.SYSTEM_ADMIN))])
 async def evaluate_session(session_id: PydanticObjectId):
     await evaluation_service.evaluate_session(session_id)
     return await service.get_session(session_id)

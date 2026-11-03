@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
 
     GOOGLE_CLIENT_ID: Optional[str] = None
+    GOOGLE_CLIENT_SECRET: Optional[str] = None
+    GOOGLE_REDIRECT_URI: Optional[str] = None
+    SESSION_COOKIE_NAME: str = "session_id"
+    SESSION_EXPIRE_HOURS: int = 7
+    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5175"
 
     MINIO_ENDPOINT: Optional[str] = None
     MINIO_ROOT_USER: Optional[str] = None

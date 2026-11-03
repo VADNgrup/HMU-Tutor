@@ -1,4 +1,5 @@
 from models.user import User
+from models.token import RefreshToken
 from models.station_bank import StationBank
 from models.patient_profile import PatientProfile
 from models.theory_station import TheoryStation
@@ -13,6 +14,7 @@ from models.video_checkpoint_station import VideoCheckpointStation
 
 DOCUMENT_MODELS = [
     User,
+    RefreshToken,
 
     StationBank,
     PatientProfile,

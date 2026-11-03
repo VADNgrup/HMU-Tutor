@@ -20,8 +20,9 @@ class QuestionType(str, Enum):
 
 
 class UserRole(str, Enum):
-    USER = "user"
-    ADMIN = "admin"
+    SYSTEM_ADMIN = "SYSTEM_ADMIN"
+    RESIDENT = "RESIDENT"
+    STUDENT = "STUDENT"
 
 
 class Gender(str, Enum):

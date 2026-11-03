@@ -10,7 +10,7 @@ from service.crud.video_checkpoint_station_service import VideoCheckpointStation
 
 router = APIRouter()
 service = VideoCheckpointStationService()
-edit_role = require_role(UserRole.ADMIN)
+edit_role = require_role(UserRole.SYSTEM_ADMIN)
 
 
 @router.post("")

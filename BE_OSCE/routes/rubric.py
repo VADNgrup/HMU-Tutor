@@ -8,7 +8,7 @@ from service.crud.rubric_service import RubricService
 
 router = APIRouter()
 service = RubricService()
-edit_role = require_role(UserRole.ADMIN)
+edit_role = require_role(UserRole.SYSTEM_ADMIN)
 
 
 @router.post("")

@@ -8,7 +8,7 @@ from service.crud.patient_profile_service import PatientProfileService
 
 router = APIRouter()
 service = PatientProfileService()
-edit_role = require_role(UserRole.ADMIN)
+edit_role = require_role(UserRole.SYSTEM_ADMIN)
 
 
 @router.post("")
