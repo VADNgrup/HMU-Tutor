@@ -9,6 +9,7 @@ from services.clinical.assessment_session_service import require_object_id
 from services.clinical.errors import AssessmentRubricNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
 
 async def create(request: CARubricCreateRequest, created_by: str) -> ClinicalAssessmentRubric:
+    await validate_competency_refs(request.criterias)
     document = ClinicalAssessmentRubric(
         **request.model_dump(),
         created_by=require_object_id(created_by),
@@ -67,6 +68,7 @@ def _revision_filter(document: ClinicalAssessmentRubric) -> dict:
 async def replace(document_id: str, request: CARubricReplaceRequest) -> ClinicalAssessmentRubric:
     document = await get_by_id(document_id)
     await _require_unused(document)
+    await validate_competency_refs(request.criterias)
     query = {**_revision_filter(document), "is_used": {"$ne": True}}
     values = request.model_dump()
     values["updated_at"] = datetime.now(timezone.utc)
@@ -107,3 +109,22 @@ async def delete(document_id: str) -> None:
     )
     if deleted.deleted_count == 0:
         raise AssessmentVersionConflictError("Document changed or was reserved by a session")
+
+async def validate_competency_refs(criteria) -> None:
+    from models.training.competency_framework import TrainingCompetencyFramework
+    frameworks = {}
+    for criterion in criteria:
+        seen = set()
+        for ref in criterion.competency_refs:
+            key = (ref.framework_id, ref.framework_version, ref.competency_code)
+            if key in seen:
+                raise AssessmentValidationError("Duplicate competency reference within criterion")
+            seen.add(key)
+            if ref.framework_id not in frameworks:
+                frameworks[ref.framework_id] = await TrainingCompetencyFramework.get(ref.framework_id)
+            framework = frameworks[ref.framework_id]
+            if framework is None or framework.version != ref.framework_version:
+                raise AssessmentValidationError("Competency framework ID/version does not match")
+            codes = {item.code for domain in framework.domain_competencies for item in domain.competencies}
+            if ref.competency_code not in codes:
+                raise AssessmentValidationError(f"Unknown competency code: {ref.competency_code}")

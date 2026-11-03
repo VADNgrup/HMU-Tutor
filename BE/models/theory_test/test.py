@@ -2,12 +2,15 @@ from datetime import datetime, timezone
 from typing import Annotated
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import BaseModel, Field
+from models.training.competency_framework import CompetencyRef
 from pymongo import IndexModel
 from models.theory_test.question import QuestionContent
 
 class TestItem(BaseModel):
     question_id: PydanticObjectId
     question_version: int
+    topic_codes: list[str] = Field(default_factory=list)
+    competency_refs: list[CompetencyRef] = Field(default_factory=list)
     question_snapshot: QuestionContent
     max_score: float = Field(gt=0, le=100, allow_inf_nan=False)
 

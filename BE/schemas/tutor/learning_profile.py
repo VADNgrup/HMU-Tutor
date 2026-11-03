@@ -2,6 +2,9 @@ from pydantic import BaseModel, field_validator
 from typing import Optional, List, Any
 from datetime import datetime
 from models import StepStatus
+from beanie import PydanticObjectId
+from models.tutor.learning_profile import TopicProgress, CompetencyProgress, LearningProfileStatus
+from pydantic import Field
 
 class UserInfo(BaseModel):
     id: str
@@ -20,6 +23,14 @@ class LearningProfileResponse(BaseModel):
     user_id: str
     specialty_code: str | None = None
     user_info: UserInfo
+    status: LearningProfileStatus = LearningProfileStatus.ACTIVE
+    topic_progress: list[TopicProgress] = Field(default_factory=list)
+    competency_progress: list[CompetencyProgress] = Field(default_factory=list)
+    clinical_assessment_attempts: list[PydanticObjectId] = Field(default_factory=list)
+    theory_test_attempts: list[PydanticObjectId] = Field(default_factory=list)
+    active_path_id: PydanticObjectId | None = None
+    graph_version: str | None = None
+    progress_version: int = 0
     created_at: datetime
     updated_at: Optional[datetime] = None
 

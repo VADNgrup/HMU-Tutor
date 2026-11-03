@@ -20,6 +20,12 @@ class DomainCompetency(BaseModel):
     name: str = Field(min_length=1)
     competencies: list[Competency] = Field(default_factory=list)
 
+class CompetencyRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    framework_id: PydanticObjectId
+    framework_version: int = Field(ge=1)
+    competency_code: str = Field(min_length=1)
+    
 class TrainingCompetencyFramework(Document):
     code: str
     name: str

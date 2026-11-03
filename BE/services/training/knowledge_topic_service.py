@@ -6,6 +6,7 @@ from core.objectid import parse_object_id
 from models.training.knowledge_topic import TrainingKnowledgeTopic
 from schemas.training.knowledge_topic import KnowledgeTopicCreateRequest, KnowledgeTopicReplaceRequest
 from fastapi import HTTPException
+from services.training.topic_graph_service import TopicGraphService
 
 
 async def create(request: KnowledgeTopicCreateRequest, created_by: str) -> TrainingKnowledgeTopic:
@@ -13,10 +14,12 @@ async def create(request: KnowledgeTopicCreateRequest, created_by: str) -> Train
     if actor_id is None:
         raise HTTPException(status_code=422, detail="Invalid creator ID")
     document = TrainingKnowledgeTopic(**request.model_dump(), created_by=actor_id)
+    peers = await TopicGraphService().prepare_change(document)
     try:
         await document.insert()
     except DuplicateKeyError as error:
         raise HTTPException(status_code=409, detail="KnowledgeTopic code already exists") from error
+    await TopicGraphService().save_peers(peers)
     return document
 
 
@@ -49,14 +52,22 @@ async def get_by_id(document_id: str) -> TrainingKnowledgeTopic:
 
 async def replace(document_id: str, request: KnowledgeTopicReplaceRequest) -> TrainingKnowledgeTopic:
     document = await get_by_id(document_id)
+    candidate = TrainingKnowledgeTopic.model_validate({**document.model_dump(), **request.model_dump()})
+    peers = await TopicGraphService().prepare_change(candidate, document.code)
     try:
         await document.set({**request.model_dump(), "updated_at": datetime.now(timezone.utc)})
-    # Beanie 1.26 wraps duplicate-key errors from Document.set().
     except (DuplicateKeyError, RevisionIdWasChanged) as error:
         raise HTTPException(status_code=409, detail="KnowledgeTopic code already exists") from error
+    await TopicGraphService().save_peers(peers)
     return document
 
 
 async def delete(document_id: str) -> None:
     document = await get_by_id(document_id)
+    references = await TrainingKnowledgeTopic.find_one({"$or": [
+        {"prerequisites.topic_code": document.code},
+        {"similars.topic_code": document.code},
+    ]})
+    if references is not None:
+        raise HTTPException(status_code=409, detail="Topic is referenced by the graph")
     await document.delete()

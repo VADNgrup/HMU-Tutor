@@ -86,6 +86,7 @@ class CASessionDetailResponse(CASessionSummaryResponse):
     presentation_timed_out: bool = False
     medical_record_id: str
     medical_record_version: str
+    topic_codes: list[str] = Field(default_factory=list)
     rubric_id: str
     rubric_version: str
     assessment_context: CAContextPayload | None = None

@@ -53,8 +53,17 @@ async def get_by_id(document_id: str) -> TrainingCompetencyFramework:
         raise HTTPException(status_code=404, detail="CompetencyFramework not found")
     return document
 
+async def _require_unreferenced(document: TrainingCompetencyFramework) -> None:
+    database = TrainingCompetencyFramework.get_motor_collection().database
+    if await database["clinical_assessment_rubrics"].find_one({
+        "criterias.competency_refs.framework_id": document.id,
+    }):
+        raise HTTPException(status_code=409, detail="Framework is referenced by a rubric; create a new version")
+
+
 async def replace(document_id: str, request: CompetencyFrameworkReplaceRequest) -> TrainingCompetencyFramework:
     document = await get_by_id(document_id)
+    await _require_unreferenced(document)
     try:
         await document.set({**request.model_dump(), "updated_at": datetime.now(timezone.utc)})
 
@@ -65,4 +74,5 @@ async def replace(document_id: str, request: CompetencyFrameworkReplaceRequest) 
 
 async def delete(document_id: str) -> None:
     document = await get_by_id(document_id)
+    await _require_unreferenced(document)
     await document.delete()

@@ -40,7 +40,8 @@ def build_evaluation_input(*, session, rubric, record, interactions, guideline_c
         or session.medical_record_id != record.id or session.medical_record_version != record.version
     ):
         raise ValueError("Pinned rubric or medical record version does not match")
-    for criterion in rubric.criterias:
+    criteria = rubric.criterias
+    for criterion in criteria:
         require_policy(criterion.criterion_code)
 
     ordered = sorted(interactions, key=lambda item: item.sequence_number)
@@ -90,7 +91,7 @@ def build_evaluation_input(*, session, rubric, record, interactions, guideline_c
         session_id=str(session.id), assessment_type=session.assessment_type,
         rubric_id=str(rubric.id), rubric_version=rubric.version,
         input_revision=f"{session.version}:{current.id if current else 'TIMED_OUT_EMPTY'}", policy_version=POLICY_VERSION,
-        criteria=rubric.criterias, evidence=evidence,
+        criteria=criteria, evidence=evidence,
         reference_data={"medical_record_id": str(record.id), "medical_record_version": record.version,
                         "guideline_refs": [ref.model_dump(mode="json") for ref in getattr(session, "guideline_refs", [])],
                         "base_actions": base_actions,

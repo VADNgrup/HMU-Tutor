@@ -99,6 +99,7 @@ class ClinicalMedicalRecord(Document):
     mini_cex_timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
     cbd_timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
     guideline_refs: list[GuidelineRef] = Field(default_factory=list)
+    topic_codes: list[str] = Field(default_factory=list)
     bank_revision: int = 0
     is_used: bool = False
     title: str

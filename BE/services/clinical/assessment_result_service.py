@@ -39,6 +39,7 @@ async def get_or_create_result(
         guideline_refs=[ref.model_copy(deep=True) for ref in session.guideline_refs],
         rubric_id=session.rubric_id,
         rubric_version=session.rubric_version,
+        topic_codes=list(session.topic_codes),
         created_at=now,
         updated_at=now,
     )

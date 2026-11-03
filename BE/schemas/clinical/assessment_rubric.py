@@ -1,3 +1,4 @@
+from models.training.competency_framework import CompetencyRef
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from models.clinical.enums import AssessmentType, InteractionType
@@ -20,6 +21,7 @@ class EvidenceRequirementPayload(BaseModel):
     required: bool = True
 
 class AssessmentCriterionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     criterion_code: str = Field(min_length=1)
     name: str = Field(min_length=1)
     description: str = Field(min_length=1)
@@ -28,6 +30,7 @@ class AssessmentCriterionPayload(BaseModel):
     is_global: bool = False
     assessable_in_text: bool = True
     question_addressable: bool = False
+    competency_refs: list[CompetencyRef] = Field(default_factory=list)
     focus_areas: list[str] = Field(default_factory=list)
     evidence_requirements: list[EvidenceRequirementPayload] = Field(
         default_factory=list

@@ -98,6 +98,8 @@ class CaseSummaryPayload(BaseModel):
 # ---------------------------------------------------------------------
 
 class MRContent(BaseModel):
+    topic_codes: list[str] = Field(default_factory=list)
+
     mini_cex_timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
     cbd_timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
     guideline_refs: list[GuidelineRef] = Field(default_factory=list)

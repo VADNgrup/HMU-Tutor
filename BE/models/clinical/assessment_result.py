@@ -1,12 +1,17 @@
 from pydantic import BaseModel, Field
+from pymongo import IndexModel
 from typing import Annotated
 from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
 from models.clinical.enums import CriterionScoreStatus, AssessmentType, ResultStatus
 from models.clinical.guideline import GuidelineRef
+from models.training.competency_framework import CompetencyRef
 
 class CriterionScore(BaseModel):
     criterion_code: str
+    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    max_score: float | None = None
+    is_global: bool = False
     criterion_name: str
     weight: float
     status: CriterionScoreStatus = CriterionScoreStatus.ASSESSED
@@ -50,6 +55,7 @@ class ClinicalAssessmentResult(Document):
     guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     status: ResultStatus = ResultStatus.DRAFT
     criterion_scores: list[CriterionScore] = Field(default_factory=list)
+    topic_codes: list[str] = Field(default_factory=list)
     final_score: float | None = None
     learner_self_assessment: LearnerSelfAssessment | None = None
     feedback: AssessmentFeedback | None = None
@@ -61,7 +67,10 @@ class ClinicalAssessmentResult(Document):
     created_at: datetime
     updated_at: datetime
     finalized_at: datetime | None = None
+    learning_profile_updated_at: datetime | None = None
+    learning_profile_last_attempt_at: datetime | None = None
     version: int = 1
 
     class Settings:
         name = "clinical_assessment_results"
+        indexes = [IndexModel([("status", 1), ("learning_profile_updated_at", 1), ("learning_profile_last_attempt_at", 1), ("_id", 1)])]

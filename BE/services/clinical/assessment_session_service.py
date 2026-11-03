@@ -57,6 +57,13 @@ async def create_session(
     if rubric.assessment_type != request.assessment_type:
         raise AssessmentValidationError("Rubric assessment type does not match session type")
 
+    from services.clinical.assessment_rubric_service import validate_competency_refs
+    await validate_competency_refs(rubric.criterias)
+    if medical_record.topic_codes:
+        from models.training.knowledge_topic import TrainingKnowledgeTopic
+        topics = await TrainingKnowledgeTopic.find({"code": {"$in": medical_record.topic_codes}, "is_active": True}).to_list()
+        if {topic.code for topic in topics} != set(medical_record.topic_codes):
+            raise AssessmentValidationError("Medical record topics must exist and be active")
     context = None
     if request.assessment_context is not None:
         context = AssessmentContext(**request.assessment_context.model_dump())
@@ -79,6 +86,7 @@ async def create_session(
         guideline_refs=[ref.model_copy(deep=True) for ref in medical_record.guideline_refs],
         rubric_id=rubric.id,
         rubric_version=rubric.version,
+        topic_codes=list(medical_record.topic_codes),
         assessment_context=context,
         status=SessionStatus.DRAFT,
         phase=AssessmentPhase.PREPARATION,
@@ -213,7 +221,11 @@ async def complete_transition(
     if updated is None:
         raise AssessmentVersionConflictError("Reserved session was modified before completion")
 
-    return ClinicalAssessmentSession.model_validate(updated)
+    completed = ClinicalAssessmentSession.model_validate(updated)
+    if completed.status in (SessionStatus.AWAITING_REVIEW, SessionStatus.COMPLETED):
+        from services.learning.evidence_sync_service import try_update
+        await try_update("clinical_session", completed)
+    return completed
 
 
 async def restore_transition(

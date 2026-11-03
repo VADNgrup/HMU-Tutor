@@ -88,6 +88,8 @@ async def _test_values(request: TestCreateRequest) -> dict:
         TestItem(
             question_id=item.question_id,
             question_version=by_id[item.question_id].version,
+            topic_codes=list(by_id[item.question_id].topic_codes),
+            competency_refs=[ref.model_copy(deep=True) for ref in by_id[item.question_id].competency_refs],
             question_snapshot=by_id[item.question_id].content.model_copy(deep=True),
             max_score=item.max_score,
         ).model_dump()

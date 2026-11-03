@@ -150,6 +150,9 @@ def score_assessment(
             CriterionScore(
                 criterion_code=criterion.criterion_code,
                 criterion_name=criterion.name,
+                competency_refs=[ref.model_copy(deep=True) for ref in criterion.competency_refs],
+                max_score=max((item.score_value for item in criterion.levels), default=0),
+                is_global=criterion.is_global,
                 weight=criterion.weight,
                 status=evaluation.status,
                 level=level,

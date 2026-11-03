@@ -109,7 +109,11 @@ async def _persist(session: TheoryTestSession, now: datetime, *, require_unexpir
         query, {"$set": values, "$inc": {"version": 1}},
         return_document=ReturnDocument.AFTER,
     )
-    return TheoryTestSession.model_validate(updated) if updated is not None else None
+    document = TheoryTestSession.model_validate(updated) if updated is not None else None
+    if document is not None and document.status == SessionStatus.SUBMITTED:
+        from services.learning.evidence_sync_service import try_update
+        await try_update("theory_test", document)
+    return document
 
 async def finalize_if_expired(session: TheoryTestSession) -> TheoryTestSession:
     for _ in range(3):
@@ -141,6 +145,8 @@ async def save_answers(session_id: str, user_id: str, request: SaveAnswersReques
 async def submit(session_id: str, user_id: str, request: SaveAnswersRequest):
     session = await get_owned(session_id, user_id)
     if session.status == SessionStatus.SUBMITTED:
+        from services.learning.evidence_sync_service import try_update
+        await try_update("theory_test", session)
         return session
     now = utc_now()
     if is_expired(session, now):
@@ -164,6 +170,8 @@ def public_session(session: TheoryTestSession) -> SessionResponse:
         items=[
             SessionItemResponse(
                 item_id=item.item_id, question_id=item.question_id, question_seq=item.question_seq,
+                topic_codes=list(item.topic_codes),
+                competency_refs=[ref.model_copy(deep=True) for ref in item.competency_refs],
                 type=item.question_snapshot.type, stem=item.question_snapshot.stem,
                 options=item.question_snapshot.mcq_content.options if item.question_snapshot.mcq_content else None,
                 max_score=item.max_score, user_answer=item.user_answer,

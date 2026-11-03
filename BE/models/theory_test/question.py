@@ -3,6 +3,7 @@ from enum import Enum
 from typing import Annotated
 from beanie import Document, Indexed
 from pydantic import BaseModel, Field
+from models.training.competency_framework import CompetencyRef
 
 class QuestionType(str, Enum):
     MCQ = "MCQ"     # Multi Choice Question
@@ -28,6 +29,8 @@ class QuestionContent(BaseModel):
 
 class TheoryQuestion(Document):
     code: Annotated[str, Indexed(unique=True)]
+    topic_codes: list[str] = Field(default_factory=list)
+    competency_refs: list[CompetencyRef] = Field(default_factory=list)
     content: QuestionContent
     is_active: bool = True
     version: int = 1

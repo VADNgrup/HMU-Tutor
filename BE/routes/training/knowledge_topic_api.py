@@ -21,6 +21,17 @@ async def list(q: str | None = None, specialty_code: str | None = None,
     items, total = await service.list(q=q, specialty_code=specialty_code, is_active=is_active, offset=offset, limit=limit)
     return {"items": items, "total": total, "offset": offset, "limit": limit}
 
+# @router.get("/graph")
+# async def get_graph():
+#     from services.training.topic_graph_service import TopicGraphService
+#     graph = await TopicGraphService().load()
+#     return {
+#         "graph_version": graph.graph_version,
+#         "topological_order": graph.topological_order,
+#         "prerequisites": {code: sorted(values) for code, values in graph.prerequisites.items()},
+#         "similars": {code: sorted(values) for code, values in graph.similars.items()},
+#     }
+
 @router.get("/{document_id}", response_model=KnowledgeTopicDetailResponse)
 async def get_by_id(document_id: str):
     return await service.get_by_id(document_id)

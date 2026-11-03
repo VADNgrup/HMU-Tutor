@@ -1,24 +1,34 @@
 from typing import List, Dict, Optional
 import pandas as pd
 from io import BytesIO
+import json
 from pydantic import ValidationError
 
 class ExcelParser:
 
     @staticmethod
     def parse_questions_excel(file_bytes: bytes) -> List[Dict]:
-        df = pd.read_excel(BytesIO(file_bytes))
+        df = pd.read_excel(BytesIO(file_bytes)).fillna("")
         required_cols = ['code', 'type', 'stem']
         missing_cols = [col for col in required_cols if col not in df.columns]
         if missing_cols:
             raise ValueError(f"Missing required columns: {missing_cols}")
+
+        def parse_array(row, column):
+            value = row.get(column)
+            if value is None or pd.isna(value) or not str(value).strip():
+                return []
+            parsed = json.loads(str(value))
+            if not isinstance(parsed, list):
+                raise ValueError(f"{column} must contain a JSON array")
+            return parsed
 
         questions = []
         for _, row in df.iterrows():
             question_type = str(row['type']).strip().upper()
             content = {
                 'type': question_type,
-                'stem': str(row['stem']).strip(),
+                'stem': str(row['stem']).strip() if pd.notna(row['stem']) else '',
                 'explanation': str(row.get('explanation', '')).strip() or None,
             }
             if question_type == 'MCQ':
@@ -34,7 +44,12 @@ class ExcelParser:
                 content['sa_content'] = {
                     'reference_answer': str(row.get('reference_answer', '')).strip() or None,
                 }
-            questions.append({'code': str(row['code']).strip(), 'content': content})
+            questions.append({
+                'code': str(row['code']).strip(),
+                'topic_codes': parse_array(row, 'topic_codes'),
+                'competency_refs': parse_array(row, 'competency_refs'),
+                'content': content,
+            })
         return questions
     
     @staticmethod

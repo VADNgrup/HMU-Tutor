@@ -28,6 +28,7 @@ class ClinicalAssessmentSession(Document):
     medical_record_version: str
     rubric_id: PydanticObjectId
     rubric_version: str
+    topic_codes: list[str] = Field(default_factory=list)
     guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     assessment_context: AssessmentContext | None = None
     status: SessionStatus = SessionStatus.DRAFT

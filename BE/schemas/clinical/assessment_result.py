@@ -1,6 +1,7 @@
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from models.clinical.enums import AssessmentType, CriterionScoreStatus, ResultStatus
+from models.training.competency_framework import CompetencyRef
 
 # ---------------------------------------------------------------------
 # Requests
@@ -60,6 +61,7 @@ class SatisfactionSubmitRequest(BaseModel):
 class CriterionScorePublicResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     criterion_code: str
+    competency_refs: list[CompetencyRef] = Field(default_factory=list)
     criterion_name: str
     weight: float
     status: CriterionScoreStatus
@@ -148,6 +150,7 @@ class CAResultTeacherResponse(CAResultLearnerResponse):
     rubric_id: str
     rubric_version: str
     criterion_scores: list[CriterionScoreReviewResponse] = Field(default_factory=list)
+    topic_codes: list[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

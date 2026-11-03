@@ -28,21 +28,26 @@ from services.clinical.assessment_expiry_service import run_expiry_loop as run_a
 from routes.training.competency_framework_api import router as competency_framework_router
 from routes.training.curriculum_api import router as curriculum_router
 from routes.training.knowledge_topic_api import router as knowledge_topic_router
+from services.learning.evidence_sync_service import run_evidence_sync_loop
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
     theory_expiry_task = asyncio.create_task(run_expiry_loop())
     assessment_expiry_task = asyncio.create_task(run_assessment_expiry_loop())
+    evidence_sync_task = asyncio.create_task(run_evidence_sync_loop())
     try:
         yield
     finally:
         theory_expiry_task.cancel()
         assessment_expiry_task.cancel()
+        evidence_sync_task.cancel()
         with suppress(asyncio.CancelledError):
             await theory_expiry_task
         with suppress(asyncio.CancelledError):
             await assessment_expiry_task
+        with suppress(asyncio.CancelledError):
+            await evidence_sync_task
         await shutdown_execution_runtime()
         await close_llm_client()
         await close_db()
