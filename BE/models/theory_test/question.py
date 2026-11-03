@@ -23,6 +23,7 @@ class SAContent(BaseModel):
 class QuestionContent(BaseModel):
     type: QuestionType
     stem: str = Field(min_length=1, max_length=10000)
+    image_url: str | None = None
     mcq_content: MCQContent | None = None
     sa_content: SAContent | None = None
     explanation: str | None = Field(default=None, max_length=10000)

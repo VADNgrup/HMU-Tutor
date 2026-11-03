@@ -48,6 +48,7 @@ class Investigation(BaseModel):          # Cận lâm sàng
     action_code: str | None = Field(default=None, min_length=1)
     qualifiers: dict[str, str] = Field(default_factory=dict)
     name: str                            # Tên xét nghiệm/cận lâm sàng
+    image_url: str | None = None
     result: str                          # Kết quả
     interpretation: str | None = None    # Diễn giải dành cho assessor
     available_on_request: bool = True    # Chỉ hiện khi BSNT yêu cầu

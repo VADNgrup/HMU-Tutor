@@ -173,6 +173,7 @@ def public_session(session: TheoryTestSession) -> SessionResponse:
                 topic_codes=list(item.topic_codes),
                 competency_refs=[ref.model_copy(deep=True) for ref in item.competency_refs],
                 type=item.question_snapshot.type, stem=item.question_snapshot.stem,
+                image_url=item.question_snapshot.image_url,
                 options=item.question_snapshot.mcq_content.options if item.question_snapshot.mcq_content else None,
                 max_score=item.max_score, user_answer=item.user_answer,
                 answered_at=item.answered_at, grading_status=item.grading_status, score=item.score,

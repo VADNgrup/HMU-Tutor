@@ -108,6 +108,7 @@ class SessionItemResponse(BaseModel):
     competency_refs: list[CompetencyRef] = Field(default_factory=list)
     type: QuestionType
     stem: str
+    image_url: str | None = None
     options: list[MCQOption] | None
     max_score: float
     user_answer: UserAnswer

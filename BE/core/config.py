@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     LLM_SUPPORTS_TOOLS: bool
     LLM_SUPPORTS_JSON_OBJECT: bool
     LLM_SUPPORTS_JSON_SCHEMA: bool
+
+    # ===== MinIO =====
+    MINIO_ENDPOINT: str = ""
+    MINIO_ROOT_USER: str = ""
+    MINIO_ROOT_PASSWORD: str = ""
+    MINIO_BUCKET: str = ""
     
     # ===== CORS =====
     ALLOWED_ORIGINS: str = "http://localhost:3000"

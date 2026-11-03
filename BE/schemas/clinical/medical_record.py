@@ -53,6 +53,7 @@ class InvestigationPayload(BaseModel):
     action_code: str | None = Field(default=None, min_length=1)
     qualifiers: dict[str, str] = Field(default_factory=dict)
     name: str
+    image_url: str | None = None
     result: str
     interpretation: str | None = None
     available_on_request: bool = True

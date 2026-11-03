@@ -21,6 +21,7 @@ class LookupFact:
     result: str
     qualifiers: dict[str, str] = field(default_factory=dict)
     critical_finding: bool = False
+    image_url: str | None = None
 
 def fact_id(action_code: str, qualifiers: dict[str, str]) -> str:
     key = json.dumps([action_code, qualifiers], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
@@ -83,7 +84,8 @@ def build_lookup_facts(objective: ObjectiveFinding) -> list[LookupFact]:
     ]
     facts.extend(
         LookupFact(fact_id=fact_id(item.action_code, item.qualifiers), action_code=item.action_code,
-                   type="INVESTIGATION", qualifiers=dict(item.qualifiers), result=item.result)
+                   type="INVESTIGATION", qualifiers=dict(item.qualifiers), result=item.result,
+                   image_url=item.image_url)
         for item in objective.investigations
         if item.action_code and item.available_on_request and item.result.strip()
     )
@@ -160,6 +162,11 @@ def execute_actions(
             else:
                 outcome.update(status="EXECUTED", fact_ids=[matches[0].fact_id], result=matches[0].result)
         outcomes.append(outcome)
+        images = [f.image_url for f in facts if f.fact_id in outcome["fact_ids"] and f.image_url]
+        if images:
+            outcome["image_url"] = images[0]
+            if len(images) > 1:
+                outcome["image_urls"] = images
     return outcomes
 
 async def load_guideline_catalog(refs: Sequence[GuidelineRef]) -> dict[str, GuidelineAction]:

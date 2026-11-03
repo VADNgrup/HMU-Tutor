@@ -39,6 +39,7 @@ class InvestigationView(BaseModel):
     action_code: str | None = None
     qualifiers: dict[str, str] = Field(default_factory=dict)
     name: str
+    image_url: str | None = None
     result: str
     interpretation: str | None = None
     available_on_request: bool = True

@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager, suppress
 from core.config import settings
+from routes.image_api import router as image_router
 from core.database import close_db, init_db
 from routes.auth.auth_api import router as auth_router
 from routes.auth.user_api import router as user_router
@@ -53,6 +54,7 @@ async def lifespan(app: FastAPI):
         await close_db()
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(image_router)
 
 origins = settings.ALLOWED_ORIGINS.split(",")
 app.add_middleware(
