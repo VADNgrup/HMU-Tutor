@@ -48,6 +48,7 @@ class EvidenceExtractor:
                 observations.append(CompetencyEvidence(
                     **ref.model_dump(), topic_codes=sorted(set(item.topic_codes)),
                     question_id=item.question_id, question_version=item.question_version,
+                    answered=item.user_answer.mcq_selected is not None,
                     score=score, weight=item.max_score,
                 ))
         return LearningEvidence(

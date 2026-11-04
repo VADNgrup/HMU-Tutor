@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError
+from core.config import settings
 from models.user import User
 from models.tutor.learning_profile import (
     CompetencyProgress, CompetencyTopicProgress, EvidenceRef, EvidenceSummary,
@@ -40,10 +41,27 @@ def summarize(observations):
     sources = []
     for kind in ("clinical_assessment", "theory_test"):
         values = [(event, item) for event, item in observations if event.src_type == kind]
+        if not values and kind == "theory_test":
+            sources.append(EvidenceSummary(
+                src_type=kind, observation_count=0, question_count=0, answered_question_count=0,
+                required_question_count=settings.THEORY_MIN_TOPIC_QUESTIONS, status="insufficient_data",
+            ))
         if values:
+            score = sum(item.score * item.weight for _, item in values) / sum(item.weight for _, item in values)
+            theory = {}
+            if kind == "theory_test":
+                answered = len({item.question_id for _, item in values if item.answered is True})
+                required = settings.THEORY_MIN_TOPIC_QUESTIONS
+                theory = {
+                    "question_count": len({item.question_id for _, item in values}),
+                    "answered_question_count": answered,
+                    "required_question_count": required,
+                    "status": ("insufficient_data" if answered < required else "needs_practice" if score < 0.6
+                               else "average" if score < 0.8 else "good"),
+                }
             sources.append(EvidenceSummary(
                 src_type=kind,
-                score=round(sum(item.score * item.weight for _, item in values) / sum(item.weight for _, item in values), 6),
+                score=round(score, 6), **theory,
                 observation_count=len(values), evidence_refs=evidence_refs(values),
                 last_practiced_at=max(utc(event.occurred_at) for event, _ in values),
             ))
@@ -77,7 +95,8 @@ class LearningProfileUpdater:
                 framework_id=key[0], framework_version=key[1], competency_code=key[2],
                 sources=summarize(values), topic_progress=topic_progress,
                 weak_topic_codes=[topic.topic_code for topic in topic_progress
-                                  if any(source.score < 0.6 for source in topic.sources)],
+                                  if any(source.status == "needs_practice" if source.src_type == "theory_test"
+                                         else source.score is not None and source.score < 0.6 for source in topic.sources)],
                 evidence_refs=evidence_refs(values),
                 unmapped_evidence_refs=evidence_refs([(event, item) for event, item in values if not item.topic_codes]),
             ))
@@ -137,13 +156,16 @@ class LearningProfileUpdater:
         graph = graph or await TopicGraphService().load()
         for _ in range(8):
             profile = await LearningProfile.find_one({"user_id": user_id})
-            if profile is None or profile.graph_version == graph.graph_version:
+            if profile is None:
+                return None
+            progress = self.calculate_competency_progress(profile, profile.evidence, graph)
+            if profile.graph_version == graph.graph_version and profile.competency_progress == progress:
                 return profile
             guard = ({"$or": [{"progress_version": 0}, {"progress_version": {"$exists": False}}]}
                      if profile.progress_version == 0 else {"progress_version": profile.progress_version})
             changed = await LearningProfile.get_motor_collection().update_one(
                 {"_id": profile.id, **guard},
-                {"$set": {"competency_progress": [item.model_dump() for item in self.calculate_competency_progress(profile, profile.evidence, graph)],
+                {"$set": {"competency_progress": [item.model_dump() for item in progress],
                           "graph_version": graph.graph_version, "updated_at": datetime.now(timezone.utc)},
                  "$inc": {"progress_version": 1}},
             )

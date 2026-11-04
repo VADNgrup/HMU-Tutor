@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings
+from pydantic import Field
 from typing import Optional
 
 class Settings(BaseSettings):
@@ -44,6 +45,8 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: str = "http://localhost:3000"
 
     DEBUG: bool = True
+
+    THEORY_MIN_TOPIC_QUESTIONS: int = Field(default=5, ge=1)
 
     class Config:
         env_file = ".env"

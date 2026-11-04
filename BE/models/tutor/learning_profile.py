@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime, timezone
 from beanie import Document, Indexed, PydanticObjectId
-from pydantic import Field, BaseModel, model_validator
+from pydantic import Field, BaseModel, field_validator, model_validator
 from typing import Annotated, Literal
 from models.training.competency_framework import CompetencyRef
 
@@ -30,6 +30,7 @@ class CompetencyEvidence(CompetencyRef):
     topic_codes: list[str] = Field(default_factory=list)
     question_id: PydanticObjectId | None = None
     question_version: int | None = Field(default=None, ge=1)
+    answered: bool | None = None
     criterion_code: str | None = None
     interaction_ids: list[PydanticObjectId] = Field(default_factory=list)
     score: float = Field(ge=0, le=1, allow_inf_nan=False)
@@ -69,10 +70,19 @@ class LearningEvidence(EvidenceRef):
 
 class EvidenceSummary(BaseModel):
     src_type: Literal["clinical_assessment", "theory_test"]
-    score: float = Field(ge=0, le=1, allow_inf_nan=False)
-    observation_count: int = Field(ge=1)
+    score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    observation_count: int = Field(ge=0)
+    question_count: int | None = Field(default=None, ge=0)
+    answered_question_count: int | None = Field(default=None, ge=0)
+    required_question_count: int | None = Field(default=None, ge=1)
+    status: Literal["insufficient_data", "needs_practice", "average", "good"] | None = None
     evidence_refs: list[EvidenceRef] = Field(default_factory=list)
-    last_practiced_at: datetime
+    last_practiced_at: datetime | None = None
+
+    @field_validator("last_practiced_at")
+    @classmethod
+    def normalize_timestamp(cls, value):
+        return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
 
 class CompetencyTopicProgress(BaseModel):
     topic_code: str
