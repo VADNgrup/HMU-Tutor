@@ -2,12 +2,13 @@ from datetime import datetime, timezone
 from beanie import PydanticObjectId
 from pymongo import ReturnDocument
 from core.objectid import parse_object_id
-from models.clinical.assessment_result import AssessmentFeedback, ClinicalAssessmentResult, LearnerReflection, LearnerSelfAssessment, TeacherReview
+from models.clinical.assessment_result import AssessmentRevision, AssessmentFeedback, ClinicalAssessmentResult, LearnerFeedback, LearnerSelfAssessment
 from models.clinical.assessment_session import ClinicalAssessmentSession
-from models.clinical.enums import ResultStatus
-from schemas.clinical.assessment_result import LearnerReflectionRequest, LearnerSelfAssessmentRequest
+from models.clinical.assessment_rubric import ClinicalAssessmentRubric
+from models.clinical.enums import CriterionLevelStatus, ResultStatus
+from schemas.clinical.assessment_result import LearnerSelfAssessmentRequest
 from services.clinical.errors import AssessmentResultNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
-from services.clinical.scoring_service import ScoringResult
+from services.clinical.evaluation_service import EvaluationResult
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -32,7 +33,6 @@ async def get_or_create_result(
     result = ClinicalAssessmentResult(
         session_id=session.id,
         learner_id=session.learner_id,
-        assessor_id=session.assessor_id,
         assessment_type=session.assessment_type,
         medical_record_id=session.medical_record_id,
         medical_record_version=session.medical_record_version,
@@ -76,26 +76,6 @@ async def replace_action_plan(
         fields={"action_plan": normalized},
     )
 
-async def save_scoring_result(
-    *,
-    result_id: PydanticObjectId,
-    expected_version: int,
-    scoring: ScoringResult,
-) -> ClinicalAssessmentResult:
-    return await _atomic_update(
-        result_id=result_id,
-        expected_version=expected_version,
-        required_statuses=[ResultStatus.DRAFT],
-        fields={
-            "criterion_scores": [
-                {**item.model_dump(mode="python"), "interaction_ids": list(item.interaction_ids)}
-                for item in scoring.criterion_scores
-            ],
-            "observation_scores": [item.model_dump() for item in scoring.observation_scores],
-            "final_score": scoring.final_score,
-        },
-    )
-
 async def save_self_assessment(
     *,
     result_id: PydanticObjectId,
@@ -104,8 +84,6 @@ async def save_self_assessment(
     values = LearnerSelfAssessment(
         performed_well=request.performed_well,
         needs_improvement=request.needs_improvement,
-        missed_points=request.missed_points,
-        would_change=request.would_change,
         submitted_at=utc_now(),
     )
 
@@ -139,28 +117,6 @@ async def save_feedback_and_action_plan(
         },
     )
 
-async def save_reflection(
-    *,
-    result_id: PydanticObjectId,
-    request: LearnerReflectionRequest,
-) -> ClinicalAssessmentResult:
-    reflection = LearnerReflection(
-        lessons_learned=request.lessons_learned,
-        performed_well=request.performed_well,
-        needs_improvement=request.needs_improvement,
-        submitted_at=utc_now(),
-    )
-
-    return await _atomic_update(
-        result_id=result_id,
-        expected_version=request.expected_version,
-        required_statuses=[ResultStatus.DRAFT],
-        fields={
-            "learner_reflection": reflection.model_dump(),
-            "status": ResultStatus.AWAITING_REVIEW.value,
-        },
-    )
-
 async def save_timed_out_submission(
     *, session: ClinicalAssessmentSession, key: str, values: dict[str, str],
 ) -> ClinicalAssessmentResult:
@@ -171,44 +127,11 @@ async def save_timed_out_submission(
         fields = {"learner_self_assessment": LearnerSelfAssessment(
             **values, submitted_at=session.phase_expires_at,
         ).model_dump()}
-    elif key == "reflection":
-        if result.learner_reflection is not None:
-            return result
-        fields = {"learner_reflection": LearnerReflection(
-            **values, submitted_at=session.phase_expires_at,
-        ).model_dump(), "status": ResultStatus.AWAITING_REVIEW.value}
     else:
         raise AssessmentValidationError("Unsupported timed out submission")
     return await _atomic_update(
         result_id=result.id, expected_version=result.version,
         required_statuses=[ResultStatus.DRAFT], fields=fields,
-    )
-
-async def finalize_teacher_review(
-    *,
-    result_id: PydanticObjectId,
-    reviewer_id: PydanticObjectId,
-    comment: str | None,
-    expected_version: int,
-) -> ClinicalAssessmentResult:
-    now = utc_now()
-
-    review = TeacherReview(
-        reviewer_id=reviewer_id,
-        comment=comment,
-        reviewed_at=now,
-    )
-
-    fields = {
-        "teacher_review": review.model_dump(),
-        "status": ResultStatus.FINALIZED.value,
-        "finalized_at": now,
-    }
-    return await _atomic_update(
-        result_id=result_id,
-        expected_version=expected_version,
-        required_statuses=[ResultStatus.AWAITING_REVIEW],
-        fields=fields,
     )
 
 async def _atomic_update(
@@ -249,3 +172,70 @@ async def _atomic_update(
         )
 
     return ClinicalAssessmentResult.model_validate(updated)
+
+
+async def save_evaluation_result(*, result_id, expected_version, evaluation: EvaluationResult):
+    return await _atomic_update(
+        result_id=result_id, expected_version=expected_version,
+        required_statuses=[ResultStatus.DRAFT],
+        fields={"criterion_levels": [item.model_dump() for item in evaluation.criterion_levels],
+                "observation_scores": [item.model_dump() for item in evaluation.observation_scores]},
+    )
+
+
+async def finalize_action_plan(result):
+    if result.status == ResultStatus.FINALIZED:
+        return result
+    return await _atomic_update(
+        result_id=result.id, expected_version=result.version,
+        required_statuses=[ResultStatus.DRAFT],
+        fields={"status": ResultStatus.FINALIZED.value, "finalized_at": utc_now()},
+    )
+
+
+async def save_learnerfeedback(result, request):
+    comment = request.comment.strip()
+    if not comment:
+        raise AssessmentValidationError("Comment must not be empty")
+    return await _atomic_update(
+        result_id=result.id, expected_version=request.expected_version,
+        required_statuses=[ResultStatus.FINALIZED],
+        fields={"learnerfeedback": LearnerFeedback(comment=comment, time=utc_now()).model_dump()},
+    )
+
+
+async def reevaluation(result, request, reviewer_id):
+    rubric = await ClinicalAssessmentRubric.get(result.rubric_id)
+    if rubric is None or rubric.version != result.rubric_version:
+        raise AssessmentValidationError("Pinned rubric not found")
+    definitions = {item.criterion_code: item for item in rubric.criterias}
+    criteria = {item.criterion_code: item.model_copy(deep=True) for item in result.criterion_levels}
+    if len({item.criterion_code for item in request.criteria}) != len(request.criteria):
+        raise AssessmentValidationError("Duplicate criterion")
+    revisions = list(result.revisions)
+    for update in request.criteria:
+        criterion = criteria.get(update.criterion_code)
+        definition = definitions.get(update.criterion_code)
+        if (criterion is None or definition is None
+                or update.level not in {item.level for item in definition.levels}):
+            raise AssessmentValidationError("Invalid criterion or level")
+        detail = (update.detail or "").strip() or None
+        revisions.append(AssessmentRevision(
+            reviewer_id=reviewer_id, criterion_code=update.criterion_code,
+            previous_level=criterion.level, previous_comment=criterion.comment,
+            level=update.level, detail=detail,
+        ))
+        criterion.level = update.level
+        criterion.status = CriterionLevelStatus.ASSESSED
+        if detail is not None:
+            criterion.comment = detail
+    updated = await _atomic_update(
+        result_id=result.id, expected_version=request.expected_version,
+        required_statuses=[ResultStatus.FINALIZED],
+        fields={"criterion_levels": [item.model_dump() for item in criteria.values()],
+                "revisions": [item.model_dump() for item in revisions],
+                "learning_profile_updated_at": None},
+    )
+    from services.learning.evidence_sync_service import try_update
+    await try_update("clinical_assessment", updated)
+    return updated

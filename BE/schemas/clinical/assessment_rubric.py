@@ -11,7 +11,6 @@ class PerformanceLevelPayload(BaseModel):
     level: int = Field(ge=1)
     label: str = Field(min_length=1)
     descriptor: str = Field(min_length=1)
-    score_value: float = Field(ge=0)
 
 
 class EvidenceRequirementPayload(BaseModel):

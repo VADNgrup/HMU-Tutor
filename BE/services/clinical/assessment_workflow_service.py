@@ -37,7 +37,7 @@ class AssessmentWorkflowService(ABC, Generic[ActionT]):
             raise AssessmentValidationError(f"Session is not a {self.assessment_type.value} assessment")
         return session
 
-    def _check_actor_access(
+    async def _check_actor_access(
         self, *, session: ClinicalAssessmentSession, actor_id: str, actor_type: str,
     ) -> None:
         if actor_type == "LEARNER":
@@ -45,8 +45,9 @@ class AssessmentWorkflowService(ABC, Generic[ActionT]):
                 raise AssessmentPermissionError("Learner does not own this session")
             return
         if actor_type == "TEACHER":
-            if session.assessor_id is None or str(session.assessor_id) != actor_id:
-                raise AssessmentPermissionError("Teacher is not assigned to this session")
+            from services.class_.teacher_access import can_view_learner
+            if not await can_view_learner(actor_id, session.learner_id):
+                raise AssessmentPermissionError("Teacher is not in the learner class")
             return
         raise AssessmentPermissionError("Unsupported actor type")
 
@@ -54,7 +55,7 @@ class AssessmentWorkflowService(ABC, Generic[ActionT]):
         self, *, session_id: str, actor_id: str, actor_type: str,
     ) -> list[ActionT]:
         session = await self._get_session(session_id)
-        self._check_actor_access(session=session, actor_id=actor_id, actor_type=actor_type)
+        await self._check_actor_access(session=session, actor_id=actor_id, actor_type=actor_type)
         if timing.is_expired(session):
             return []
         return self.policy.get_allowed_actions(
@@ -68,7 +69,7 @@ class AssessmentWorkflowService(ABC, Generic[ActionT]):
         timed_out: bool = False, expected_draft_revision: int | None = None,
     ) -> WorkflowReservation:
         session = await self._get_session(session_id)
-        self._check_actor_access(session=session, actor_id=actor_id, actor_type=actor_type)
+        await self._check_actor_access(session=session, actor_id=actor_id, actor_type=actor_type)
         transition = self.policy.get_transition(
             status=session.status, phase=session.phase, step=session.step, action=action,
         )

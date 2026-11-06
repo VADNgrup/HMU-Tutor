@@ -1,6 +1,6 @@
 from math import isfinite
 from models.clinical.assessment_result import ClinicalAssessmentResult
-from models.clinical.enums import CriterionScoreStatus, ResultStatus
+from models.clinical.enums import CriterionLevelStatus, ResultStatus
 from models.theory_test.question import QuestionType
 from models.theory_test.session import SessionStatus, TheoryTestSession
 from models.tutor.learning_profile import CompetencyEvidence, LearningEvidence
@@ -10,27 +10,37 @@ class EvidenceExtractor:
     def clinical(self, result: ClinicalAssessmentResult) -> LearningEvidence:
         if result.status not in (ResultStatus.AWAITING_REVIEW, ResultStatus.FINALIZED):
             raise ValueError("Clinical evidence requires a submitted assessment")
-        occurred_at = (result.learner_reflection.submitted_at if result.learner_reflection else None)
-        occurred_at = occurred_at or result.created_at
+        occurred_at = result.finalized_at or result.created_at
         observations = []
-        scores = result.observation_scores if result.case_minicex_config_ref else result.criterion_scores
-        for criterion in scores:
-            if (criterion.status != CriterionScoreStatus.ASSESSED or criterion.is_global
-                    or not criterion.interaction_ids or criterion.score is None
-                    or criterion.max_score is None or not isfinite(criterion.max_score)
-                    or criterion.max_score <= 0 or not isfinite(criterion.score)
-                    or not 0 <= criterion.score <= criterion.max_score
-                    or not isfinite(criterion.weight) or criterion.weight <= 0):
+        parents = {item.criterion_code: item for item in result.criterion_levels}
+        reviewed_codes = {item.criterion_code for item in result.revisions}
+        scores = result.observation_scores or result.criterion_levels
+        for item in scores:
+            reviewed = item.criterion_code in reviewed_codes
+            effective = parents[item.criterion_code] if reviewed else item
+            if (effective.status != CriterionLevelStatus.ASSESSED or effective.level is None
+                    or item.is_global or item.weight <= 0 or (not effective.interaction_ids and not reviewed)):
                 continue
-            for ref in criterion.competency_refs:
+            for ref in item.competency_refs:
                 observations.append(CompetencyEvidence(
-                    **ref.model_dump(), topic_codes=criterion.topic_codes,
-                    criterion_code=criterion.criterion_code, interaction_ids=criterion.interaction_ids,
-                    observation_code=getattr(criterion, "observation_code", None),
-                    score=criterion.score / criterion.max_score, weight=criterion.weight,
+                    **ref.model_dump(), topic_codes=item.topic_codes, criterion_code=item.criterion_code,
+                    observation_code=getattr(item, "observation_code", None),
+                    interaction_ids=effective.interaction_ids, level=effective.level,
+                    reviewed=reviewed, weight=item.weight,
+                ))
+        # A teacher can assess a previously unobserved criterion.
+        covered = {item.criterion_code for item in observations}
+        for code in reviewed_codes - covered:
+            item = parents[code]
+            if item.is_global or item.weight <= 0:
+                continue
+            for ref in item.competency_refs:
+                observations.append(CompetencyEvidence(
+                    **ref.model_dump(), topic_codes=item.topic_codes, criterion_code=code,
+                    interaction_ids=item.interaction_ids, level=item.level, reviewed=True, weight=item.weight,
                 ))
         return LearningEvidence(
-            src_id=result.id, src_type="clinical_assessment", occurred_at=occurred_at,
+            src_id=result.id, src_type="clinical_assessment", source_version=result.version, occurred_at=occurred_at,
             medical_record_id=result.medical_record_id, rubric_id=result.rubric_id,
             topic_codes=result.topic_codes, observations=observations,
         )

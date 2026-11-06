@@ -16,13 +16,11 @@ class AssessmentContext(BaseModel):
 class AssessmentDrafts(BaseModel):
     case_presentation: dict[str, str] = Field(default_factory=dict)
     self_assessment: dict[str, str] = Field(default_factory=dict)
-    reflection: dict[str, str] = Field(default_factory=dict)
 
 class ClinicalAssessmentSession(Document):
     code: Annotated[str, Indexed(unique=True)]
     assessment_type: AssessmentType
     learner_id: PydanticObjectId
-    assessor_id: PydanticObjectId | None = None
     class_id: PydanticObjectId | None = None
     medical_record_id: PydanticObjectId
     medical_record_version: str

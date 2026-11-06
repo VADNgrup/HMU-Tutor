@@ -4,6 +4,7 @@ from core.dependencies import get_current_user, require_class_access
 from models import User, UserRole, ClassMember
 from services.learning import profile_service
 from services.learning import path_service
+from services.class_.teacher_access import class_members
 from schemas.tutor.learning_profile import LearningPathStepResponse, ClassLearningPathAggregateResponse, ProfileWithPathResponse
 
 router = APIRouter(prefix="/api/v1/learning-paths", tags=["Learning Path"])
@@ -38,6 +39,7 @@ async def get_class_path_aggregate_api(
 ):
     if current_user.role not in [UserRole.SYSTEM_ADMIN, UserRole.TEACHER]:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
+    await class_members(current_user, class_id)
         
     aggregate_data = await path_service.get_class_path_aggregate(class_id, db)
     

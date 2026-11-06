@@ -1,5 +1,5 @@
 from .contracts import EvaluationInput, CriterionDecision, CriterionInput
-from models.clinical.enums import CriterionScoreStatus
+from models.clinical.enums import CriterionLevelStatus
 
 def validate_criterion_input(snapshot: EvaluationInput, packet: CriterionInput) -> None:
     originals = {item.evidence_id: item for item in snapshot.evidence}
@@ -18,11 +18,11 @@ def validate_criterion_input(snapshot: EvaluationInput, packet: CriterionInput) 
 
 def validate_decision(packet: CriterionInput, decision: CriterionDecision) -> CriterionDecision:
     decision = CriterionDecision.model_validate(decision.model_dump())
-    if packet.assessable and decision.status == CriterionScoreStatus.NOT_ASSESSABLE:
+    if packet.assessable and decision.status == CriterionLevelStatus.NOT_ASSESSABLE:
         raise ValueError("Evaluator cannot decide NOT_ASSESSABLE")
-    if not packet.assessable and decision.status != CriterionScoreStatus.NOT_ASSESSABLE:
+    if not packet.assessable and decision.status != CriterionLevelStatus.NOT_ASSESSABLE:
         raise ValueError("Non-assessable criterion must be NOT_ASSESSABLE")
-    if decision.status == CriterionScoreStatus.ASSESSED:
+    if decision.status == CriterionLevelStatus.ASSESSED:
         if decision.level not in {item.level for item in packet.criterion.levels}:
             raise ValueError(f"Invalid level: {decision.level}")
     allowed = {item.evidence_id for item in packet.evidence if item.citable}

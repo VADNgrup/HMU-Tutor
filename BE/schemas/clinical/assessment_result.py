@@ -1,8 +1,9 @@
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from models.clinical.enums import AssessmentType, CriterionScoreStatus, ResultStatus
+from models.clinical.enums import AssessmentType, CriterionLevelStatus, ResultStatus
 from models.training.competency_framework import CompetencyRef
 from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
+from models.clinical.assessment_result import AssessmentRevision
 
 # ---------------------------------------------------------------------
 # Requests
@@ -11,8 +12,6 @@ from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
 class LearnerSelfAssessmentRequest(BaseModel):
     performed_well: str | None = None
     needs_improvement: str | None = None
-    missed_points: str | None = None
-    would_change: str | None = None
     expected_version: int = Field(ge=1)
     session_expected_version: int = Field(ge=1)
 
@@ -21,58 +20,27 @@ class LearnerSelfAssessmentRequest(BaseModel):
         values = (
             self.performed_well,
             self.needs_improvement,
-            self.missed_points,
-            self.would_change,
         )
         if not any(value and value.strip() for value in values):
             raise ValueError("Self-assessment must include at least one response")
         return self
 
-class LearnerReflectionRequest(BaseModel):
-    lessons_learned: str | None = None
-    performed_well: str | None = None
-    needs_improvement: str | None = None
-    expected_version: int = Field(ge=1)
-    session_expected_version: int = Field(ge=1)
-
-    @model_validator(mode="after")
-    def validate_content(self):
-        values = (
-            self.lessons_learned,
-            self.performed_well,
-            self.needs_improvement,
-        )
-        if not any(value and value.strip() for value in values):
-            raise ValueError("Reflection must include at least one response")
-        return self
-
-class TeacherReviewRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    comment: str | None = None
-    expected_version: int = Field(ge=1)
-    session_expected_version: int = Field(ge=1)
-
-class SatisfactionSubmitRequest(BaseModel):
-    score: int = Field(ge=1, le=10)
-    expected_version: int = Field(ge=1)
-
 # ---------------------------------------------------------------------
 # Embedded responses
 # ---------------------------------------------------------------------
 
-class CriterionScorePublicResponse(BaseModel):
+class CriterionLevelPublicResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     criterion_code: str
     topic_codes: list[str] = Field(default_factory=list)
     competency_refs: list[CompetencyRef] = Field(default_factory=list)
     criterion_name: str
     weight: float
-    status: CriterionScoreStatus
+    status: CriterionLevelStatus
     level: int | None = None
-    score: float | None = None
     comment: str | None = None
 
-class CriterionScoreReviewResponse(CriterionScorePublicResponse):
+class CriterionLevelReviewResponse(CriterionLevelPublicResponse):
     interaction_ids: list[str] = Field(default_factory=list)
 
     @field_validator("interaction_ids", mode="before")
@@ -83,25 +51,20 @@ class CriterionScoreReviewResponse(CriterionScorePublicResponse):
         return [str(value) for value in values]
 
 
-class CaseObservationScoreResponse(CriterionScorePublicResponse):
+class CaseObservationScoreResponse(CriterionLevelPublicResponse):
     observation_code: str
-    max_score: float | None = None
 
 class LearnerSelfAssessmentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     performed_well: str | None = None
     needs_improvement: str | None = None
-    missed_points: str | None = None
-    would_change: str | None = None
     submitted_at: datetime | None = None
 
 
-class LearnerReflectionResponse(BaseModel):
+class LearnerFeedbackResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    lessons_learned: str | None = None
-    performed_well: str | None = None
-    needs_improvement: str | None = None
-    submitted_at: datetime | None = None
+    comment: str
+    time: datetime
 
 
 class CAFeedbackResponse(BaseModel):
@@ -109,18 +72,6 @@ class CAFeedbackResponse(BaseModel):
     overall_comment: str | None = None
     strengths: list[str] = Field(default_factory=list)
     areas_for_improvement: list[str] = Field(default_factory=list)
-
-
-class TeacherReviewResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    reviewer_id: str
-    comment: str | None = None
-    reviewed_at: datetime
-
-    @field_validator("reviewer_id", mode="before")
-    @classmethod
-    def convert_reviewer_id_to_str(cls, value):
-        return str(value) if value is not None else value
 
 
 # ---------------------------------------------------------------------
@@ -134,17 +85,14 @@ class CAResultLearnerResponse(BaseModel):
     version: int
     assessment_type: AssessmentType
     status: ResultStatus
-    criterion_scores: list[CriterionScorePublicResponse] = Field(default_factory=list)
+    criterion_levels: list[CriterionLevelPublicResponse] = Field(default_factory=list)
     observation_scores: list[CaseObservationScoreResponse] = Field(default_factory=list)
     case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
-    final_score: float | None = None
+    revisions: list[AssessmentRevision] = Field(default_factory=list)
     learner_self_assessment: LearnerSelfAssessmentResponse | None = None
     feedback: CAFeedbackResponse | None = None
     action_plan: str | None = None
-    learner_reflection: LearnerReflectionResponse | None = None
-    teacher_review: TeacherReviewResponse | None = None
-    teacher_satisfaction_score: int | None = Field(default=None, ge=1, le=10)
-    learner_satisfaction_score: int | None = Field(default=None, ge=1, le=10)
+    learnerfeedback: LearnerFeedbackResponse | None = None
     finalized_at: datetime | None = None
 
     @field_validator("id", "session_id", mode="before")
@@ -154,19 +102,17 @@ class CAResultLearnerResponse(BaseModel):
 
 class CAResultTeacherResponse(CAResultLearnerResponse):
     learner_id: str
-    assessor_id: str | None = None
     medical_record_id: str
     medical_record_version: str
     rubric_id: str
     rubric_version: str
-    criterion_scores: list[CriterionScoreReviewResponse] = Field(default_factory=list)
+    criterion_levels: list[CriterionLevelReviewResponse] = Field(default_factory=list)
     topic_codes: list[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 
     @field_validator(
         "learner_id",
-        "assessor_id",
         "medical_record_id",
         "rubric_id",
         mode="before",
@@ -186,3 +132,13 @@ class CAResultStatusResponse(BaseModel):
     @classmethod
     def convert_object_ids_to_str(cls, value):
         return str(value) if value is not None else value
+
+
+class CriterionLevelUpdate(BaseModel):
+    criterion_code: str
+    level: int
+    detail: str | None = Field(default=None, max_length=1000)
+
+class AssessmentReevaluationRequest(BaseModel):
+    expected_version: int = Field(ge=1)
+    criteria: list[CriterionLevelUpdate] = Field(min_length=1)

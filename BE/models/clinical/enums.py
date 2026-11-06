@@ -48,7 +48,7 @@ class ResultStatus(str, Enum):
     AWAITING_REVIEW = "AWAITING_REVIEW"
     FINALIZED = "FINALIZED"
 
-class CriterionScoreStatus(str, Enum):
+class CriterionLevelStatus(str, Enum):
     ASSESSED = "ASSESSED"
     NOT_OBSERVED = "NOT_OBSERVED"
     NOT_ASSESSABLE = "NOT_ASSESSABLE"

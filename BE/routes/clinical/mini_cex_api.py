@@ -1,20 +1,20 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from core.context import UnifiedContext
 from core.dependencies import get_current_user
 from models.user import User
+from models.clinical.enums import AssessmentType, SessionStatus
 from runtime.dependencies import get_execution_orchestrator
 from runtime.dependencies import get_execution_manager
 from runtime.orchestrator import ExecutionOrchestrator
 from schemas.clinical.assessment_result import (
     CAResultStatusResponse,
-    LearnerReflectionRequest,
     LearnerSelfAssessmentRequest,
-    TeacherReviewRequest,
 )
 from schemas.clinical.assessment_session import CASessionDetailResponse
 from schemas.clinical.mini_cex import (
     MiniCEXDraftRequest,
+    MiniCEXLearnerFeedbackRequest,
     MiniCEXDraftResponse,
     ActionPlanDecisionRequest,
     CasePresentationRequest,
@@ -27,7 +27,7 @@ from schemas.clinical.mini_cex import (
 )
 from schemas.runtime.runtime import ExecutionResponse
 from services.clinical import assessment_result_service, assessment_session_service, assessment_timing_service
-from services.clinical.errors import AssessmentPermissionError, ClinicalAssessmentError
+from services.clinical.errors import AssessmentPermissionError, AssessmentValidationError, ClinicalAssessmentError
 from services.clinical.mini_cex_policy import MiniCEXAction
 from services.clinical.mini_cex_workflow_service import MiniCEXWorkflowService
 from .common import actor_type, clinical_http_error
@@ -147,43 +147,25 @@ async def action_plan(session_id: str, request: ActionPlanDecisionRequest, user:
                 expected_version=request.result_expected_version,
                 action_plan=request.revised_action_plan,
             )
+        result = await assessment_result_service.get_result_by_session_id(session_id)
+        await assessment_result_service.finalize_action_plan(result)
         return await workflow.complete(reservation)
     except ClinicalAssessmentError as error:
         if reservation:
             await workflow.fail(reservation)
         raise clinical_http_error(error) from error
 
-@router.post("/reflection", response_model=CAResultStatusResponse)
-async def reflection(session_id: str, request: LearnerReflectionRequest, user: User = Depends(get_current_user)):
-    reservation = None
+@router.post("/learnerfeedback", response_model=CAResultStatusResponse)
+async def learnerfeedback(session_id: str, request: MiniCEXLearnerFeedbackRequest, user: User = Depends(get_current_user)):
     try:
-        reservation = await _reserve_sync(session_id, MiniCEXAction.SUBMIT_REFLECTION, user, request.session_expected_version)
+        session = await assessment_session_service.get_session(session_id)
+        if str(session.learner_id) != str(user.id):
+            raise AssessmentPermissionError("Learner does not own this session")
+        if session.assessment_type != AssessmentType.MINI_CEX or session.status != SessionStatus.COMPLETED:
+            raise AssessmentValidationError("Mini-CEX must be completed before commenting")
         result = await assessment_result_service.get_result_by_session_id(session_id)
-        result = await assessment_result_service.save_reflection(result_id=result.id, request=request)
-        await workflow.complete(reservation)
-        return result
+        return await assessment_result_service.save_learnerfeedback(result, request)
     except ClinicalAssessmentError as error:
-        if reservation:
-            await workflow.fail(reservation)
-        raise clinical_http_error(error) from error
-
-@router.post("/teacher-review", response_model=CAResultStatusResponse)
-async def teacher_review(session_id: str, request: TeacherReviewRequest, user: User = Depends(get_current_user)):
-    reservation = None
-    try:
-        reservation = await _reserve_sync(session_id, MiniCEXAction.SUBMIT_TEACHER_REVIEW, user, request.session_expected_version)
-        result = await assessment_result_service.get_result_by_session_id(session_id)
-        result = await assessment_result_service.finalize_teacher_review(
-            result_id=result.id,
-            reviewer_id=user.id,
-            comment=request.comment,
-            expected_version=request.expected_version,
-        )
-        await workflow.complete(reservation)
-        return result
-    except ClinicalAssessmentError as error:
-        if reservation:
-            await workflow.fail(reservation)
         raise clinical_http_error(error) from error
 
 @router.put("/draft", response_model=MiniCEXDraftResponse)

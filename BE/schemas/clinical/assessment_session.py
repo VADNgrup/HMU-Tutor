@@ -24,7 +24,6 @@ class CAContextPayload(BaseModel):
 class CASessionCreateRequest(BaseModel):
     assessment_type: AssessmentType
     learner_id: str
-    assessor_id: str | None = None
     class_id: str | None = None
     medical_record_id: str | None = None
     rubric_id: str | None = None
@@ -33,7 +32,6 @@ class CASessionCreateRequest(BaseModel):
 
     @field_validator(
         "learner_id",
-        "assessor_id",
         "class_id",
         "medical_record_id",
         "rubric_id",
@@ -69,7 +67,6 @@ class CASessionSummaryResponse(BaseModel):
     code: str
     assessment_type: AssessmentType
     learner_id: str
-    assessor_id: str | None = None
     class_id: str | None = None
     status: SessionStatus
     phase: AssessmentPhase
@@ -81,7 +78,6 @@ class CASessionSummaryResponse(BaseModel):
     @field_validator(
         "id",
         "learner_id",
-        "assessor_id",
         "class_id",
         mode="before",
     )

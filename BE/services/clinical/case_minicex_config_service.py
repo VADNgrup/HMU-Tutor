@@ -51,10 +51,8 @@ async def validate_config(config):
         criterion = criteria.get(item.criterion_code)
         if criterion is None or criterion.is_global or item.code in criteria:
             raise AssessmentValidationError("Observation must reference a non-global rubric criterion with its own code")
-        if (not isfinite(criterion.weight) or criterion.weight < 0 or not criterion.levels
-                or any(not isfinite(level.score_value) or level.score_value < 0 for level in criterion.levels)
-                or max(level.score_value for level in criterion.levels) <= 0):
-            raise AssessmentValidationError("Observation parent requires valid weights and a positive rubric score scale")
+        if not isfinite(criterion.weight) or criterion.weight < 0 or not criterion.levels:
+            raise AssessmentValidationError("Observation parent requires valid weights and levels")
         parent_refs = {(r.framework_id, r.framework_version, r.competency_code) for r in criterion.competency_refs}
         refs = item.competency_refs or criterion.competency_refs
         if item.topic_codes and not refs:

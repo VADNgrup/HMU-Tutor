@@ -34,7 +34,7 @@ class CriterionEvaluator:
             "criterion": {
                 "name": criterion.name, "description": criterion.description,
                 "evidence_requirements": [item.model_dump(mode="json") for item in criterion.evidence_requirements],
-                "levels": [item.model_dump(exclude={"score_value"}) for item in criterion.levels],
+                "levels": [item.model_dump() for item in criterion.levels],
             },
             "reference_data": packet.reference_data,
             "rule_findings": packet.rule_findings,

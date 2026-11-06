@@ -19,7 +19,10 @@ async def assessment_completed(result: ClinicalAssessmentResult) -> None:
         return
     event = EvidenceExtractor().clinical(result)
     await LearningProfileUpdater().apply(result.learner_id, event)
-    await result.set({"learning_profile_updated_at": datetime.now(timezone.utc)})
+    await ClinicalAssessmentResult.get_motor_collection().update_one(
+        {"_id": result.id, "version": result.version},
+        {"$set": {"learning_profile_updated_at": datetime.now(timezone.utc)}},
+    )
 
 async def theory_complete(session: TheoryTestSession) -> None:
     if session.learning_profile_updated_at is not None or session.status != SessionStatus.SUBMITTED:

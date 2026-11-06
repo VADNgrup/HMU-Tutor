@@ -9,6 +9,8 @@ from schemas.theory_test.theory_test import (
 )
 from services.theory_test import bank_service, session_service
 from services.theory_test.errors import TheoryError
+from services.class_.teacher_access import class_members, can_view_learner
+from models.user import UserRole
 from .common import theory_http_error
 
 router = APIRouter(prefix="/api/v1", tags=["Theory Tests"])
@@ -57,10 +59,31 @@ async def list_sessions(
     except TheoryError as error:
         raise theory_http_error(error) from error
 
+@router.get("/classes/{class_id}/theory-test-sessions", response_model=SessionListResponse)
+async def list_class_sessions(
+    class_id: str, learner_id: str | None = None,
+    offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+):
+    members = await class_members(current_user, class_id)
+    if learner_id is not None:
+        members = [identifier for identifier in members if str(identifier) == learner_id]
+    return await bank_service.list_documents(TheoryTestSession, {"user_id": {"$in": members}}, offset, limit)
+
+
+async def get_readable_session(session_id, user):
+    session = await bank_service.get_document(TheoryTestSession, session_id)
+    if session.user_id == user.id:
+        return session
+    if user.role in {UserRole.TEACHER, UserRole.SYSTEM_ADMIN} and await can_view_learner(str(user.id), session.user_id):
+        return session
+    raise TheoryError("Session belongs to another user", 403)
+
+
 @router.get("/theory-test-sessions/{session_id}", response_model=SessionResponse)
 async def get_session(session_id: str, current_user: User = Depends(get_current_user)):
     try:
-        session = await session_service.get_owned(session_id, str(current_user.id))
+        session = await get_readable_session(session_id, current_user)
         return session_service.public_session(await session_service.finalize_if_expired(session))
     except TheoryError as error:
         raise theory_http_error(error) from error
@@ -88,7 +111,7 @@ async def submit(
 @router.get("/theory-test-sessions/{session_id}/result", response_model=SessionResponse)
 async def get_result(session_id: str, current_user: User = Depends(get_current_user)):
     try:
-        session = await session_service.get_owned(session_id, str(current_user.id))
+        session = await get_readable_session(session_id, current_user)
         session = await session_service.finalize_if_expired(session)
         if session.status != SessionStatus.SUBMITTED:
             raise TheoryError("Session has not been submitted", 409)

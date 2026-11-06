@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field, model_validator
 from models.clinical.assessment_rubric import AssessmentCriterion
-from models.clinical.enums import AssessmentType, CriterionScoreStatus
+from models.clinical.enums import AssessmentType, CriterionLevelStatus
 
 class EvaluationEvidence(BaseModel): # Một đơn vị bằng chứng đã được chuẩn hóa
     evidence_id: str
@@ -44,14 +44,14 @@ class CriterionInput(BaseModel): #Dữ liệu dành riêng cho một criterion
     limitation: str | None = None
 
 class CriterionDecision(BaseModel): #Cấu trúc LLM trả về
-    status: CriterionScoreStatus
+    status: CriterionLevelStatus
     level: int | None = None
     comment: str | None = None
     evidence_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_shape(self):
-        if self.status == CriterionScoreStatus.ASSESSED:
+        if self.status == CriterionLevelStatus.ASSESSED:
             if self.level is None or not self.comment or not self.comment.strip():
                 raise ValueError("ASSESSED requires level and comment")
             if not self.evidence_ids:

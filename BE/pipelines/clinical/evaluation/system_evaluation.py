@@ -4,7 +4,7 @@ import time
 from collections.abc import Awaitable, Callable
 from core.context import UnifiedContext
 from core.stream_bus import StreamBus
-from models import AssessmentCriterion, CriterionScoreStatus
+from models import AssessmentCriterion, CriterionLevelStatus
 from pipelines import BasePipeline, PipelineResult, StepResult
 from .contracts import EvaluationInput, EvaluationOutput, CriterionDecision, CriterionEvaluation, CriterionInput
 from .validation import validate_criterion_input, validate_decision
@@ -49,7 +49,7 @@ class SystemEvaluationPipeline(BasePipeline):
                 return validate_decision(packet, value)
 
             if not packet.assessable:
-                decision = CriterionDecision(status=CriterionScoreStatus.NOT_ASSESSABLE, comment=packet.limitation)
+                decision = CriterionDecision(status=CriterionLevelStatus.NOT_ASSESSABLE, comment=packet.limitation)
             else:
                 decision = await self._evaluate(packet.model_copy(deep=True), validator)
             decision = validator(decision)

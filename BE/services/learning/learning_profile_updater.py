@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from math import ceil
 from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError
 from core.config import settings
@@ -47,7 +48,11 @@ def summarize(observations):
                 required_question_count=settings.THEORY_MIN_TOPIC_QUESTIONS, status="insufficient_data",
             ))
         if values:
-            score = sum(item.score * item.weight for _, item in values) / sum(item.weight for _, item in values)
+            scored = [(event, item) for event, item in values if item.score is not None]
+            leveled = [(event, item) for event, item in values if item.level is not None]
+            score = sum(item.score * item.weight for _, item in scored) / sum(item.weight for _, item in scored) if scored else None
+            average = sum(item.level * item.weight for _, item in leveled) / sum(item.weight for _, item in leveled) if leveled else None
+            level = None if average is None else ceil(average - 0.5)
             theory = {}
             if kind == "theory_test":
                 answered = len({item.question_id for _, item in values if item.answered is True})
@@ -61,7 +66,7 @@ def summarize(observations):
                 }
             sources.append(EvidenceSummary(
                 src_type=kind,
-                score=round(score, 6), **theory,
+                score=round(score, 6) if score is not None else None, level=level, **theory,
                 observation_count=len(values), evidence_refs=evidence_refs(values),
                 last_practiced_at=max(utc(event.occurred_at) for event, _ in values),
             ))
@@ -91,12 +96,14 @@ class LearningProfileUpdater:
                 prerequisite_topic_codes=sorted(graph.prerequisites.get(code, [])),
                 similar_topic_codes=sorted(graph.similars.get(code, [])),
             ) for code in sorted(topics, key=lambda code: (order.get(code, len(order)), code))]
+            sources = summarize(values)
             progress.append(CompetencyProgress(
                 framework_id=key[0], framework_version=key[1], competency_code=key[2],
-                sources=summarize(values), topic_progress=topic_progress,
+                sources=sources, topic_progress=topic_progress,
+                level=next((source.level for source in sources if source.level is not None), None),
                 weak_topic_codes=[topic.topic_code for topic in topic_progress
                                   if any(source.status == "needs_practice" if source.src_type == "theory_test"
-                                         else source.score is not None and source.score < 0.6 for source in topic.sources)],
+                                         else (source.level is not None and source.level < 3) or (source.score is not None and source.score < 0.6) for source in topic.sources)],
                 evidence_refs=evidence_refs(values),
                 unmapped_evidence_refs=evidence_refs([(event, item) for event, item in values if not item.topic_codes]),
             ))
@@ -125,6 +132,8 @@ class LearningProfileUpdater:
                 continue
             existing = next((item for item in profile.evidence
                              if item.src_id == event.src_id and item.src_type == event.src_type), None)
+            if existing is not None and existing.source_version > event.source_version:
+                return profile
             if existing == event:
                 return profile
             evidence = sorted([item for item in profile.evidence

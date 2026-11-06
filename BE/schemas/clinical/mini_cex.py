@@ -64,9 +64,12 @@ class MiniCEXDraftRequest(AssessmentDraftRequest):
     def validate_values(self):
         fields = {
             "case_presentation": {"content"},
-            "self_assessment": {"performed_well", "needs_improvement", "missed_points", "would_change"},
-            "reflection": {"lessons_learned", "performed_well", "needs_improvement"},
+            "self_assessment": {"performed_well", "needs_improvement"},
         }
         if set(self.values) - fields[self.key] or any(len(value) > 20000 for value in self.values.values()):
             raise ValueError("Invalid draft fields or content exceeds 20000 characters")
         return self
+
+class MiniCEXLearnerFeedbackRequest(BaseModel):
+    comment: str = Field(min_length=1, max_length=10000)
+    expected_version: int = Field(ge=1)

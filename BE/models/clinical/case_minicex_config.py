@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-from math import isfinite
 from typing import Literal
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -12,7 +11,6 @@ class MiniCEXTimingPolicy(BaseModel):
     clinical_encounter_seconds: int = Field(default=900, ge=60, le=14400, strict=True)
     case_presentation_seconds: int = Field(default=420, ge=60, le=14400, strict=True)
     self_assessment_seconds: int = Field(default=180, ge=60, le=14400, strict=True)
-    reflection_seconds: int = Field(default=180, ge=60, le=14400, strict=True)
 
 class CaseMiniCEXConfigRef(BaseModel):
     config_id: PydanticObjectId
@@ -42,11 +40,8 @@ class CaseObservation(BaseModel):
     @model_validator(mode="after")
     def validate_levels(self):
         levels = [item.level for item in self.levels]
-        scores = [item.score_value for item in sorted(self.levels, key=lambda item: item.level)]
-        if len(levels) != len(set(levels)) or any(not isfinite(value) or value < 0 for value in scores):
-            raise ValueError("Observation levels must be unique with finite non-negative scores")
-        if max(scores) <= 0 or scores != sorted(scores):
-            raise ValueError("Observation scores must increase with level and have a positive maximum")
+        if len(levels) != len(set(levels)):
+            raise ValueError("Observation levels must be unique")
         if len(self.topic_codes) != len(set(self.topic_codes)):
             raise ValueError("Duplicate observation topic")
         refs = [(ref.framework_id, ref.framework_version, ref.competency_code) for ref in self.competency_refs]

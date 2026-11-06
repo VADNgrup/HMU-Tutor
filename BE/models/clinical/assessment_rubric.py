@@ -6,10 +6,9 @@ from datetime import datetime, timezone
 from models.clinical.enums import InteractionType, AssessmentType
 
 class PerformanceLevel(BaseModel):
-    level: int                         # Mức 1–4
+    level: int = Field(ge=1)           # Mức 1–4
     label: str                         # Không đạt/Ranh giới/Đạt/Xuất sắc
     descriptor: str                    # Mô tả hành vi
-    score_value: float                 # Điểm quy đổi
 
 
 class EvidenceRequirement(BaseModel):  # new

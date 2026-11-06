@@ -32,11 +32,6 @@ async def create_session(
     created_by: str,
 ) -> ClinicalAssessmentSession:
     learner_id = require_object_id(request.learner_id)
-    assessor_id = (
-        require_object_id(request.assessor_id)
-        if request.assessor_id
-        else None
-    )
     class_id = (
         require_object_id(request.class_id)
         if request.class_id
@@ -84,7 +79,6 @@ async def create_session(
         ),
         assessment_type=request.assessment_type,
         learner_id=learner_id,
-        assessor_id=assessor_id,
         class_id=class_id,
         medical_record_id=medical_record.id,
         medical_record_version=medical_record.version,

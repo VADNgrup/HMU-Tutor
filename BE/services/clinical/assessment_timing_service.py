@@ -9,13 +9,11 @@ PHASE_TIMERS = {
     AssessmentPhase.CLINICAL_ENCOUNTER: "clinical_encounter",
     AssessmentPhase.CASE_PRESENTATION: "case_presentation",
     AssessmentPhase.SELF_ASSESSMENT: "self_assessment",
-    AssessmentPhase.DOCUMENTATION: "reflection",
 }
 READY_STEPS = {
     "clinical_encounter": "PATIENT_INTERVIEW",
     "case_presentation": "AWAITING_PRESENTATION",
     "self_assessment": "AWAITING_SUBMISSION",
-    "reflection": "AWAITING_REFLECTION",
 }
 TIMED_STATES = {
     AssessmentType.MINI_CEX: {

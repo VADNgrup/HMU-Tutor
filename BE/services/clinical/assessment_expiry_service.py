@@ -15,7 +15,6 @@ TIMEOUT_ACTIONS = {
         "clinical_encounter": MiniCEXAction.FINISH_ENCOUNTER,
         "case_presentation": MiniCEXAction.SUBMIT_CASE_PRESENTATION,
         "self_assessment": MiniCEXAction.SUBMIT_SELF_ASSESSMENT,
-        "reflection": MiniCEXAction.SUBMIT_REFLECTION,
     },
     AssessmentType.CBD: {
         "case_presentation": CBDAction.SUBMIT_CASE_PRESENTATION,
@@ -53,7 +52,7 @@ async def expire_session(session: ClinicalAssessmentSession) -> None:
                 idempotency_key=f"timeout:{session.id}:{reservation.reserved_version}",
             )
             return
-        if key in {"self_assessment", "reflection"}:
+        if key == "self_assessment":
             await assessment_result_service.save_timed_out_submission(
                 session=reservation.session, key=key, values=values,
             )

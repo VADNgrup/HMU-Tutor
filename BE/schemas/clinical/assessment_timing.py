@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class AssessmentDraftRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    key: Literal["case_presentation", "self_assessment", "reflection"]
+    key: Literal["case_presentation", "self_assessment"]
     values: dict[str, str]
     expected_revision: int = Field(ge=0)
 

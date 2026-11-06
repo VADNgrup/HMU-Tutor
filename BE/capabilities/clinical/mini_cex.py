@@ -21,7 +21,7 @@ from services.clinical import (
 )
 from services.clinical.mini_cex_policy import MiniCEXAction
 from services.clinical.mini_cex_workflow_service import MiniCEXWorkflowService
-from services.clinical.scoring_service import score_evaluation
+from services.clinical.evaluation_service import validate_evaluation
 from pipelines.clinical.mini_cex.evaluation_context import build_evaluation_input
 from services.llm.client import LLMClient
 from pipelines.clinical.mini_cex.clinical_lookup import build_lookup_facts, build_case_actions
@@ -110,7 +110,7 @@ class MiniCEXCapability:
                 raise RuntimeError("Learner self-assessment is required")
             pipeline = FeedbackActionPlanPipeline(
                 self._llm,
-                result_document.criterion_scores,
+                result_document.criterion_levels,
                 result_document.learner_self_assessment,
             )
         else:
@@ -143,15 +143,15 @@ class MiniCEXCapability:
 
         if action == MiniCEXAction.SUBMIT_CASE_PRESENTATION:
             if snapshot is None or snapshot.session_id != str(session.id):
-                raise ValueError("Scoring snapshot is missing or belongs to another session")
-            scoring = score_evaluation(
+                raise ValueError("Evaluation snapshot is missing or belongs to another session")
+            evaluation = validate_evaluation(
                 snapshot=snapshot, evaluations=result.private_output["evaluations"], interactions=interactions,
             )
             result_document = await assessment_result_service.get_or_create_result(session)
-            await assessment_result_service.save_scoring_result(
+            await assessment_result_service.save_evaluation_result(
                 result_id=result_document.id,
                 expected_version=result_document.version,
-                scoring=scoring,
+                evaluation=evaluation,
             )
         elif action == MiniCEXAction.GENERATE_FEEDBACK:
             result_document = await assessment_result_service.get_or_create_result(session)

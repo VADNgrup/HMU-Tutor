@@ -2,7 +2,7 @@ import json
 from collections.abc import Sequence
 from core.context import UnifiedContext
 from core.stream_bus import StreamBus
-from models.clinical.assessment_result import CriterionScore, LearnerSelfAssessment
+from models.clinical.assessment_result import CriterionLevel, LearnerSelfAssessment
 from pipelines import BasePipeline, PipelineResult, PipelineState, run_step
 from services.llm.client import LLMClient
 from services.llm.types import LLMMessage, LLMRequest, MessageRole
@@ -15,17 +15,17 @@ class FeedbackActionPlanPipeline(BasePipeline):
     def __init__(
         self,
         llm: LLMClient,
-        criterion_scores: Sequence[CriterionScore],
+        criterion_levels: Sequence[CriterionLevel],
         self_assessment: LearnerSelfAssessment,
     ) -> None:
-        if not criterion_scores:
+        if not criterion_levels:
             raise ValueError("Feedback requires at least one criterion score")
-        criterion_codes = [item.criterion_code for item in criterion_scores]
+        criterion_codes = [item.criterion_code for item in criterion_levels]
         if len(criterion_codes) != len(set(criterion_codes)):
             raise ValueError("Criterion scores contain duplicate criterion codes")
 
         self._llm = llm
-        self._criterion_scores = tuple(criterion_scores)
+        self._criterion_levels = tuple(criterion_levels)
         self._self_assessment = self_assessment
 
     async def run(self, context: UnifiedContext, stream: StreamBus) -> PipelineResult:
@@ -54,13 +54,13 @@ class FeedbackActionPlanPipeline(BasePipeline):
 
     def _request(self, context: UnifiedContext) -> LLMRequest:
         payload = {
-            "criterion_scores": [
+            "criterion_levels": [
                 item.model_dump(
                     mode="json",
                     exclude={"interaction_ids"},
                     exclude_none=True,
                 )
-                for item in self._criterion_scores
+                for item in self._criterion_levels
             ],
             "self_assessment": self._self_assessment.model_dump(
                 mode="json",

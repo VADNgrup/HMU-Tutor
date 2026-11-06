@@ -15,11 +15,8 @@ class MiniCEXAction(str, Enum):
     GENERATE_FEEDBACK = "GENERATE_FEEDBACK"
     ACCEPT_ACTION_PLAN = "ACCEPT_ACTION_PLAN"
     # REVISE_ACTION_PLAN = "REVISE_ACTION_PLAN" ## cần bàn thêm về quyền, tạm thời mặc định chỉ cho accept
-    SUBMIT_REFLECTION = "SUBMIT_REFLECTION"
-    SUBMIT_TEACHER_REVIEW = "SUBMIT_TEACHER_REVIEW"
 
 LEARNER = frozenset({"LEARNER"})
-TEACHER = frozenset({"TEACHER"})
 TRANSITIONS: dict[
     tuple[SessionStatus, AssessmentPhase, str, MiniCEXAction],
     TransitionSpec,
@@ -166,57 +163,11 @@ _register(
 _register(
     TransitionSpec(
         action=MiniCEXAction.ACCEPT_ACTION_PLAN,
-        source=WorkflowState(
-            SessionStatus.IN_PROGRESS,
-            AssessmentPhase.ACTION_PLAN,
-            "PLAN_DRAFTED",
-        ),
+        source=WorkflowState(SessionStatus.IN_PROGRESS, AssessmentPhase.ACTION_PLAN, "PLAN_DRAFTED"),
         processing_step="SAVING_ACTION_PLAN",
-        target=WorkflowState(
-            SessionStatus.IN_PROGRESS,
-            AssessmentPhase.DOCUMENTATION,
-            "AWAITING_REFLECTION",
-        ),
+        target=WorkflowState(SessionStatus.COMPLETED, AssessmentPhase.COMPLETED, "FINALIZED"),
         requires_execution=False,
         allowed_actor_types=LEARNER,
-    )
-)
-
-_register(
-    TransitionSpec(
-        action=MiniCEXAction.SUBMIT_REFLECTION,
-        source=WorkflowState(
-            SessionStatus.IN_PROGRESS,
-            AssessmentPhase.DOCUMENTATION,
-            "AWAITING_REFLECTION",
-        ),
-        processing_step="SAVING_REFLECTION",
-        target=WorkflowState(
-            SessionStatus.AWAITING_REVIEW,
-            AssessmentPhase.TEACHER_REVIEW,
-            "AWAITING_REVIEW",
-        ),
-        requires_execution=False,
-        allowed_actor_types=LEARNER,
-    )
-)
-
-_register(
-    TransitionSpec(
-        action=MiniCEXAction.SUBMIT_TEACHER_REVIEW,
-        source=WorkflowState(
-            SessionStatus.AWAITING_REVIEW,
-            AssessmentPhase.TEACHER_REVIEW,
-            "AWAITING_REVIEW",
-        ),
-        processing_step="FINALIZING_RESULT",
-        target=WorkflowState(
-            SessionStatus.COMPLETED,
-            AssessmentPhase.COMPLETED,
-            "FINALIZED",
-        ),
-        requires_execution=False,
-        allowed_actor_types=TEACHER,
     )
 )
 

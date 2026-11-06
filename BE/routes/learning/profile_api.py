@@ -4,6 +4,7 @@ from core.database import get_db
 from core.dependencies import get_current_user, require_class_access
 from models import User, UserRole, Class, ClassMember
 from services.learning import profile_service
+from services.class_.teacher_access import class_members
 from schemas.tutor.learning_profile import LearningProfileResponse, UserInfo
 
 router = APIRouter(prefix="/api/v1/learning-profiles", tags=["Learning Profile"])
@@ -43,7 +44,9 @@ async def get_user_profile(
     elif current_user.role == UserRole.SYSTEM_ADMIN:
         pass
     elif current_user.role == UserRole.TEACHER:
-        teacher_classes = await Class.find({"members.user_id": current_user.id}).to_list()
+        teacher_classes = await Class.find({
+            "members": {"$elemMatch": {"user_id": current_user.id, "class_role": "TEACHER"}},
+        }).to_list()
         teacher_class_ids = [class_obj.id for class_obj in teacher_classes]
         if not teacher_class_ids:
             raise HTTPException(
@@ -95,6 +98,8 @@ async def get_class_profiles(
     db=Depends(get_db),
     member_access: ClassMember = Depends(require_class_access),
 ):
+    if current_user.role == UserRole.TEACHER:
+        await class_members(current_user, class_id)
     profiles = await profile_service.get_profiles_by_class_id(class_id, db)
     responses = []
     for profile in profiles:

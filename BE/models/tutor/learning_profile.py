@@ -34,10 +34,13 @@ class CompetencyEvidence(CompetencyRef):
     criterion_code: str | None = None
     observation_code: str | None = None
     interaction_ids: list[PydanticObjectId] = Field(default_factory=list)
-    score: float = Field(ge=0, le=1, allow_inf_nan=False)
+    level: int | None = None
+    reviewed: bool = False
+    score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     weight: float = Field(default=1, gt=0, allow_inf_nan=False)
 
 class LearningEvidence(EvidenceRef):
+    source_version: int = 1
     occurred_at: datetime
     medical_record_id: PydanticObjectId | None = None
     rubric_id: PydanticObjectId | None = None
@@ -61,7 +64,7 @@ class LearningEvidence(EvidenceRef):
                     raise ValueError("Theory observation requires a question ID/version")
                 unit = item.question_id
             else:
-                if not item.criterion_code or not item.interaction_ids or item.question_id is not None:
+                if not item.criterion_code or (not item.interaction_ids and not item.reviewed) or item.question_id is not None:
                     raise ValueError("Clinical observation requires a criterion and cited interactions")
                 unit = item.observation_code or item.criterion_code
             keys.append((unit, item.framework_id, item.framework_version, item.competency_code))
@@ -72,6 +75,7 @@ class LearningEvidence(EvidenceRef):
 class EvidenceSummary(BaseModel):
     src_type: Literal["clinical_assessment", "theory_test"]
     score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    level: int | None = None
     observation_count: int = Field(ge=0)
     question_count: int | None = Field(default=None, ge=0)
     answered_question_count: int | None = Field(default=None, ge=0)
