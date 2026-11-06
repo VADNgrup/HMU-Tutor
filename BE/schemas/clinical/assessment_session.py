@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from core.objectid import validate_object_id
 from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
 from models.clinical.assessment_session import AssessmentDrafts
-from models.clinical.medical_record import CBDTimingPolicy, MiniCEXTimingPolicy
+from models.clinical.assessment_timing import CBDTimingPolicy
+from models.clinical.case_minicex_config import CaseMiniCEXConfigRef, MiniCEXTimingPolicy
 
 # ---------------------------------------------------------------------
 # Embedded payloads
@@ -25,8 +26,9 @@ class CASessionCreateRequest(BaseModel):
     learner_id: str
     assessor_id: str | None = None
     class_id: str | None = None
-    medical_record_id: str
-    rubric_id: str
+    medical_record_id: str | None = None
+    rubric_id: str | None = None
+    case_minicex_config_id: str | None = None
     assessment_context: CAContextPayload | None = None
 
     @field_validator(
@@ -35,12 +37,22 @@ class CASessionCreateRequest(BaseModel):
         "class_id",
         "medical_record_id",
         "rubric_id",
+        "case_minicex_config_id",
     )
     @classmethod
     def validate_object_ids(cls, value):
         if value is None:
             return value
         return validate_object_id(value)
+
+    @model_validator(mode="after")
+    def validate_config(self):
+        if self.assessment_type == AssessmentType.MINI_CEX:
+            if self.case_minicex_config_id is None:
+                raise ValueError("Mini-CEX requires case_minicex_config_id")
+        elif self.medical_record_id is None or self.rubric_id is None:
+            raise ValueError("Medical record and rubric IDs are required")
+        return self
 
 class CASessionCancelRequest(BaseModel):
     reason: str = Field(min_length=1)
@@ -78,6 +90,7 @@ class CASessionSummaryResponse(BaseModel):
         return str(value) if value is not None else value
 
 class CASessionDetailResponse(CASessionSummaryResponse):
+    case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
     server_now: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     timing_policy: CBDTimingPolicy | MiniCEXTimingPolicy | None = None
     phase_expires_at: datetime | None = None

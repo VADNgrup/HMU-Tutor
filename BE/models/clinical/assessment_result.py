@@ -4,7 +4,7 @@ from typing import Annotated
 from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
 from models.clinical.enums import CriterionScoreStatus, AssessmentType, ResultStatus
-from models.clinical.guideline import GuidelineRef
+from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
 from models.training.competency_framework import CompetencyRef
 
 class CriterionScore(BaseModel):
@@ -20,6 +20,9 @@ class CriterionScore(BaseModel):
     score: float | None = None
     comment: str | None = None
     interaction_ids: list[PydanticObjectId] = Field(default_factory=list)
+
+class CaseObservationScore(CriterionScore):
+    observation_code: str
 
 class LearnerSelfAssessment(BaseModel):
     performed_well: str | None = None # Những nội dung BSNT tự nhận thấy đã thực hiện tốt.
@@ -53,9 +56,10 @@ class ClinicalAssessmentResult(Document):
     medical_record_version: str
     rubric_id: PydanticObjectId
     rubric_version: str
-    guideline_refs: list[GuidelineRef] = Field(default_factory=list)
+    case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
     status: ResultStatus = ResultStatus.DRAFT
     criterion_scores: list[CriterionScore] = Field(default_factory=list)
+    observation_scores: list[CaseObservationScore] = Field(default_factory=list)
     topic_codes: list[str] = Field(default_factory=list)
     final_score: float | None = None
     learner_self_assessment: LearnerSelfAssessment | None = None

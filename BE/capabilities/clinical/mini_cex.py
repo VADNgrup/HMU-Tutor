@@ -24,7 +24,8 @@ from services.clinical.mini_cex_workflow_service import MiniCEXWorkflowService
 from services.clinical.scoring_service import score_evaluation
 from pipelines.clinical.mini_cex.evaluation_context import build_evaluation_input
 from services.llm.client import LLMClient
-from pipelines.clinical.mini_cex.clinical_lookup import build_lookup_facts, build_case_actions, load_guideline_catalog
+from pipelines.clinical.mini_cex.clinical_lookup import build_lookup_facts, build_case_actions
+from services.clinical.case_minicex_config_service import load_pinned
 
 class MiniCEXCapability:
     name = "mini_cex"
@@ -66,6 +67,9 @@ class MiniCEXCapability:
         rubric = await ClinicalAssessmentRubric.get(session.rubric_id)
         if record is None or rubric is None:
             raise RuntimeError("Pinned clinical case or rubric no longer exists")
+        if session.case_minicex_config_ref is None:
+            raise RuntimeError("Mini-CEX session has no pinned case config")
+        config = await load_pinned(session.case_minicex_config_ref)
         
         interactions = []
         while True:
@@ -83,19 +87,19 @@ class MiniCEXCapability:
             pipeline = PatientEncounterPipeline(self._llm, case.patient)
 
         elif action == MiniCEXAction.PHYSICAL_EXAM:
-            pipeline = PhysicalExamPipeline(self._llm, session.guideline_refs,
+            pipeline = PhysicalExamPipeline(self._llm, session.case_minicex_config_ref,
                                             build_lookup_facts(record.clinical_examination.objective_finding),
                                             build_case_actions(record.clinical_examination.objective_finding))
 
         elif action == MiniCEXAction.REQUEST_INVESTIGATION:
-            pipeline = InvestigationPipeline(self._llm, session.guideline_refs,
+            pipeline = InvestigationPipeline(self._llm, session.case_minicex_config_ref,
                                              build_lookup_facts(record.clinical_examination.objective_finding),
                                             build_case_actions(record.clinical_examination.objective_finding))
 
         elif action == MiniCEXAction.SUBMIT_CASE_PRESENTATION:
             snapshot = build_evaluation_input(
                 session=session, rubric=rubric, record=record, interactions=interactions,
-                guideline_catalog=await load_guideline_catalog(session.guideline_refs),
+                case_config=config,
                 presentation_timed_out=context.metadata.get("timed_out", False),
             )
             pipeline = MiniCEXEvaluationPipeline(self._llm, snapshot)

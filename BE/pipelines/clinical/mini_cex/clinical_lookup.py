@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from core.context import UnifiedContext
 from core.stream_bus import StreamBus
 from models.clinical.enums import InteractionActor, InteractionType
-from models.clinical.guideline import ClinicalGuideline, GuidelineRef, GuidelineAction
+from models.clinical.case_minicex_config import CaseMiniCEXConfigRef, CaseAction
 from pipelines import BasePipeline, PipelineResult, PipelineState, run_step
 from services.llm.client import LLMClient
 from .action_parser import PARSER_VERSION, ParsedAction, parse_actions
@@ -28,7 +28,7 @@ def fact_id(action_code: str, qualifiers: dict[str, str]) -> str:
     return sha256(key.encode("utf-8")).hexdigest()
 
 
-def build_case_actions(objective: ObjectiveFinding) -> list[GuidelineAction]:
+def build_case_actions(objective: ObjectiveFinding) -> list[CaseAction]:
     catalog = {}
     groups = [("PHYSICAL_EXAM", objective.physical_examination),
               ("INVESTIGATION", objective.investigations),
@@ -40,7 +40,7 @@ def build_case_actions(objective: ObjectiveFinding) -> list[GuidelineAction]:
             name = item.examination if action_type == "PHYSICAL_EXAM" else item.name
             definition = catalog.get(item.action_code)
             if definition is None:
-                definition = GuidelineAction(action_code=item.action_code, type=action_type,
+                definition = CaseAction(action_code=item.action_code, type=action_type,
                                              name=name, description=name,
                                              qualifiers={key: [value] for key, value in item.qualifiers.items()})
                 catalog[item.action_code] = definition
@@ -59,7 +59,7 @@ def build_case_actions(objective: ObjectiveFinding) -> list[GuidelineAction]:
     return list(catalog.values())
 
 
-def merge_catalog(catalog: dict[str, GuidelineAction], case_actions: Sequence[GuidelineAction]):
+def merge_catalog(catalog: dict[str, CaseAction], case_actions: Sequence[CaseAction]):
     merged = {code: action.model_copy(deep=True) for code, action in catalog.items()}
     for action in case_actions:
         existing = merged.get(action.action_code)
@@ -67,7 +67,7 @@ def merge_catalog(catalog: dict[str, GuidelineAction], case_actions: Sequence[Gu
             merged[action.action_code] = action.model_copy(deep=True)
             continue
         if existing.type != action.type or set(existing.qualifiers) != set(action.qualifiers):
-            raise ValueError("Conflicting guideline/case action definitions")
+            raise ValueError("Conflicting config/case action definitions")
         for key, values in action.qualifiers.items():
             existing.qualifiers[key] = sorted(set(existing.qualifiers[key]) | set(values))
         existing.aliases = sorted(set(existing.aliases + action.aliases + [action.name]) - {existing.name})
@@ -117,7 +117,7 @@ def build_lookup_facts(objective: ObjectiveFinding) -> list[LookupFact]:
 
 def execute_actions(
     actions: list[ParsedAction],
-    catalog: dict[str, GuidelineAction],
+    catalog: dict[str, CaseAction],
     facts: Sequence[LookupFact],
     allowed_types: set[str]
 ) -> list[dict]:
@@ -169,18 +169,12 @@ def execute_actions(
                 outcome["image_urls"] = images
     return outcomes
 
-async def load_guideline_catalog(refs: Sequence[GuidelineRef]) -> dict[str, GuidelineAction]:
-    catalog = {}
-    for ref in refs:
-        guideline = await ClinicalGuideline.get(ref.guideline_id)
-        if guideline is None or guideline.revision != ref.revision:
-            raise ValueError("Pinned guideline revision is unavailable")
-        for action in guideline.actions:
-            previous = catalog.get(action.action_code)
-            if previous is not None and previous != action:
-                raise ValueError("Conflicting guideline action definitions")
-            catalog[action.action_code] = action
-    return catalog
+async def load_case_config_catalog(ref: CaseMiniCEXConfigRef | None) -> dict[str, CaseAction]:
+    if ref is None:
+        return {}
+    from services.clinical.case_minicex_config_service import load_pinned
+    config = await load_pinned(ref)
+    return {action.action_code: action for action in config.actions}
 
 
 class ClinicalLookupPipeline(BasePipeline):
@@ -188,24 +182,24 @@ class ClinicalLookupPipeline(BasePipeline):
     interaction_type = InteractionType.CLINICAL_ACTION
     result_type = "investigation"
 
-    def __init__(self, llm: LLMClient, guideline_refs: Sequence[GuidelineRef],
-                 facts: Sequence[LookupFact], case_actions: Sequence[GuidelineAction] = ()) -> None:
-        self._llm, self._refs, self._facts = llm, tuple(guideline_refs), tuple(facts)
+    def __init__(self, llm: LLMClient, config_ref: CaseMiniCEXConfigRef | None,
+                 facts: Sequence[LookupFact], case_actions: Sequence[CaseAction] = ()) -> None:
+        self._llm, self._ref, self._facts = llm, config_ref, tuple(facts)
         self._case_actions = tuple(case_actions)
 
     async def run(self, context: UnifiedContext, stream: StreamBus) -> PipelineResult:
         state = PipelineState()
 
         async def lookup():
-            catalog = await load_guideline_catalog(self._refs)
-            guideline_codes = set(catalog)
+            catalog = await load_case_config_catalog(self._ref)
+            config_codes = set(catalog)
             catalog = merge_catalog(catalog, self._case_actions)
             if not catalog:
                 return []
             parsed = await parse_actions(self._llm, context.user_message or "", list(catalog.values()))
             outcomes = execute_actions(parsed.actions, catalog, self._facts, self.allowed_types)
             for outcome in outcomes:
-                outcome["in_guideline"] = outcome["action_code"] in guideline_codes
+                outcome["in_config"] = outcome["action_code"] in config_codes
             return outcomes
 
         outcomes = await run_step(name="clinical_lookup", operation=lookup, stream=stream, state=state, source=self.name)
@@ -218,12 +212,12 @@ class ClinicalLookupPipeline(BasePipeline):
                             f"{a['source_text']}: {labels[a['status']]}" for a in outcomes)
         return PipelineResult(pipeline_name=self.name, public_output={
             "actor": InteractionActor.SYSTEM.value, "interaction_type": self.interaction_type.value,
-            "content": content or "Chưa có danh mục guideline hoặc yêu cầu hành động phù hợp.",
+            "content": content or "Chưa có danh mục hoặc yêu cầu hành động phù hợp.",
             "status": "matched" if executed else "not_found", "result_type": self.result_type,
             "requested_term": context.user_message or "", "lookup": {"actions": outcomes},
         }, private_output={
             "lookup": {"actions": outcomes}, "parser_version": PARSER_VERSION,
-            "guideline_refs": [r.model_dump(mode="json") for r in self._refs],
+            "case_minicex_config_ref": self._ref.model_dump(mode="json") if self._ref else None,
             "critical_finding": any(f.critical_finding for f in self._facts
                                     if any(f.fact_id in a["fact_ids"] for a in executed)),
         }, steps=state.steps)

@@ -32,6 +32,7 @@ class CompetencyEvidence(CompetencyRef):
     question_version: int | None = Field(default=None, ge=1)
     answered: bool | None = None
     criterion_code: str | None = None
+    observation_code: str | None = None
     interaction_ids: list[PydanticObjectId] = Field(default_factory=list)
     score: float = Field(ge=0, le=1, allow_inf_nan=False)
     weight: float = Field(default=1, gt=0, allow_inf_nan=False)
@@ -62,7 +63,7 @@ class LearningEvidence(EvidenceRef):
             else:
                 if not item.criterion_code or not item.interaction_ids or item.question_id is not None:
                     raise ValueError("Clinical observation requires a criterion and cited interactions")
-                unit = item.criterion_code
+                unit = item.observation_code or item.criterion_code
             keys.append((unit, item.framework_id, item.framework_version, item.competency_code))
         if len(keys) != len(set(keys)):
             raise ValueError("Duplicate observation for the same competency and assessment item")

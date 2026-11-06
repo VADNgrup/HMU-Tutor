@@ -3,8 +3,8 @@ from typing import Annotated
 from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
 from models.clinical.enums import AssessmentType, AssessmentPhase, SessionStatus
-from models.clinical.guideline import GuidelineRef
-from models.clinical.medical_record import CBDTimingPolicy, MiniCEXTimingPolicy
+from models.clinical.case_minicex_config import CaseMiniCEXConfigRef, MiniCEXTimingPolicy
+from models.clinical.assessment_timing import CBDTimingPolicy
 from pymongo import IndexModel
 
 class AssessmentContext(BaseModel):
@@ -29,7 +29,7 @@ class ClinicalAssessmentSession(Document):
     rubric_id: PydanticObjectId
     rubric_version: str
     topic_codes: list[str] = Field(default_factory=list)
-    guideline_refs: list[GuidelineRef] = Field(default_factory=list)
+    case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
     assessment_context: AssessmentContext | None = None
     status: SessionStatus = SessionStatus.DRAFT
     phase: AssessmentPhase = AssessmentPhase.PREPARATION

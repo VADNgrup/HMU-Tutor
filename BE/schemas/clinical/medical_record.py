@@ -8,8 +8,7 @@ from pydantic import (
 )
 
 from core.objectid import validate_object_id
-from models.clinical.guideline import GuidelineRef
-from models.clinical.medical_record import CBDTimingPolicy, MiniCEXTimingPolicy, VitalSigns
+from models.clinical.medical_record import VitalSigns
 
 # ---------------------------------------------------------------------
 # Embedded payloads
@@ -87,10 +86,6 @@ class SyndromePayload(BaseModel):
 class CaseSummaryPayload(BaseModel):
     summary_text: str
     syndromes: list[SyndromePayload] = Field(default_factory=list)
-    key_findings: list[str] = Field(default_factory=list)
-    differential_diagnoses: list[str] = Field(default_factory=list)
-    red_flags: list[str] = Field(default_factory=list)
-    management_principles: list[str] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------
@@ -99,14 +94,8 @@ class CaseSummaryPayload(BaseModel):
 # ---------------------------------------------------------------------
 
 class MRContent(BaseModel):
-    topic_codes: list[str] = Field(default_factory=list)
-
-    mini_cex_timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
-    cbd_timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
-    guideline_refs: list[GuidelineRef] = Field(default_factory=list)
     title: str
     specialty: str
-    difficulty_level: str
     is_active: bool = True
 
     patient_info: PatientInfoPayload
@@ -162,7 +151,6 @@ class MRSummaryResponse(BaseModel):
     code: str
     title: str
     specialty: str
-    difficulty_level: str
     version: str
     is_active: bool
     created_at: datetime

@@ -23,7 +23,6 @@ async def list(
     *,
     q: str | None = None,
     specialty: str | None = None,
-    difficulty_level: str | None = None,
     is_active: bool | None = None,
     offset: int = 0,
     limit: int = 20,
@@ -36,8 +35,6 @@ async def list(
         ]
     if specialty is not None:
         query["specialty"] = specialty
-    if difficulty_level is not None:
-        query["difficulty_level"] = difficulty_level
     if is_active is not None:
         query["is_active"] = is_active
     total = await ClinicalMedicalRecord.find(query).count()

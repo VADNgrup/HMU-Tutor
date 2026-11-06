@@ -10,8 +10,9 @@ from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
 from models.clinical.assessment_result import ClinicalAssessmentResult, AssessmentFeedback, CriterionScore
 from models.clinical.assessment_rubric import ClinicalAssessmentRubric, AssessmentCriterion
 from models.clinical.assessment_session import ClinicalAssessmentSession, AssessmentDrafts
-from models.clinical.medical_record import ClinicalMedicalRecord, MiniCEXTimingPolicy, CBDTimingPolicy
-from models.clinical.guideline import ClinicalGuideline
+from models.clinical.medical_record import ClinicalMedicalRecord
+from models.clinical.assessment_timing import CBDTimingPolicy
+from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig, MiniCEXTimingPolicy
 from models.clinical.enums import InteractionActor, InteractionType, CriterionScoreStatus, AssessmentPhase, AssessmentType 
 from models.theory_test.question import TheoryQuestion, QuestionType
 from models.theory_test.test import TheoryTest, TestItem
@@ -34,7 +35,7 @@ __all__ = [
     TutorChatbotMessage,
     ClinicalAssessmentInteraction,
     ClinicalMedicalRecord,
-    ClinicalGuideline,
+    ClinicalCaseMiniCEXConfig,
     ClinicalAssessmentSession,
     ClinicalAssessmentRubric,
     ClinicalAssessmentResult,

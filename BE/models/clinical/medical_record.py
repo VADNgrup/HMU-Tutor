@@ -2,7 +2,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from beanie import Document, PydanticObjectId
 from pymongo import IndexModel
 from datetime import datetime, timezone
-from models.clinical.guideline import GuidelineRef
 
 class PatientInfo(BaseModel):
     display_name: str                    # Tên giả định/đã ẩn danh
@@ -77,35 +76,13 @@ class Syndrome(BaseModel):
 class CaseSummary(BaseModel):
     summary_text: str
     syndromes: list[Syndrome] = Field(default_factory=list)         
-    key_findings: list[str] = Field(default_factory=list)           # Các phát hiện quan trọng learner nên nhận ra hoặc khai thác được.
-    differential_diagnoses: list[str] = Field(default_factory=list) # Các chẩn đoán phân biệt hợp lý được chấp nhận.
-    red_flags: list[str] = Field(default_factory=list)              # Dấu hiệu cảnh báo hoặc tình trạng nguy hiểm không được bỏ sót.
-    management_principles: list[str] = Field(default_factory=list)  # Các nguyên tắc xử trí.
-
-class AssessmentTimingPolicy(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    case_presentation_seconds: int = Field(default=420, ge=60, le=14400, strict=True)
-    self_assessment_seconds: int = Field(default=180, ge=60, le=14400, strict=True)
-    reflection_seconds: int = Field(default=180, ge=60, le=14400, strict=True)
-
-class MiniCEXTimingPolicy(AssessmentTimingPolicy):
-    clinical_encounter_seconds: int = Field(default=900, ge=60, le=14400, strict=True)
-
-class CBDTimingPolicy(AssessmentTimingPolicy):
-    pass
 
 class ClinicalMedicalRecord(Document):
     code: str
-    mini_cex_timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
-    cbd_timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
-    guideline_refs: list[GuidelineRef] = Field(default_factory=list)
-    topic_codes: list[str] = Field(default_factory=list)
     bank_revision: int = 0
     is_used: bool = False
     title: str
     specialty: str                                      # Chuyên khoa chính.
-    difficulty_level: str
     version: str 
     is_active: bool = True
     patient_info: PatientInfo

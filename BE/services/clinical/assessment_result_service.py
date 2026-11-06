@@ -4,7 +4,7 @@ from pymongo import ReturnDocument
 from core.objectid import parse_object_id
 from models.clinical.assessment_result import AssessmentFeedback, ClinicalAssessmentResult, LearnerReflection, LearnerSelfAssessment, TeacherReview
 from models.clinical.assessment_session import ClinicalAssessmentSession
-from models.clinical.enums import CriterionScoreStatus, ResultStatus
+from models.clinical.enums import ResultStatus
 from schemas.clinical.assessment_result import LearnerReflectionRequest, LearnerSelfAssessmentRequest
 from services.clinical.errors import AssessmentResultNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
 from services.clinical.scoring_service import ScoringResult
@@ -36,7 +36,8 @@ async def get_or_create_result(
         assessment_type=session.assessment_type,
         medical_record_id=session.medical_record_id,
         medical_record_version=session.medical_record_version,
-        guideline_refs=[ref.model_copy(deep=True) for ref in session.guideline_refs],
+        case_minicex_config_ref=(session.case_minicex_config_ref.model_copy(deep=True)
+                                 if session.case_minicex_config_ref else None),
         rubric_id=session.rubric_id,
         rubric_version=session.rubric_version,
         topic_codes=list(session.topic_codes),
@@ -90,6 +91,7 @@ async def save_scoring_result(
                 {**item.model_dump(mode="python"), "interaction_ids": list(item.interaction_ids)}
                 for item in scoring.criterion_scores
             ],
+            "observation_scores": [item.model_dump() for item in scoring.observation_scores],
             "final_score": scoring.final_score,
         },
     )
@@ -188,7 +190,6 @@ async def finalize_teacher_review(
     reviewer_id: PydanticObjectId,
     comment: str | None,
     expected_version: int,
-    criterion_topic_codes: dict[str, list[str]] | None = None,
 ) -> ClinicalAssessmentResult:
     now = utc_now()
 
@@ -203,32 +204,6 @@ async def finalize_teacher_review(
         "status": ResultStatus.FINALIZED.value,
         "finalized_at": now,
     }
-    if criterion_topic_codes:
-        result = await ClinicalAssessmentResult.get(result_id)
-        if result is None:
-            raise AssessmentResultNotFoundError("Assessment result not found")
-        from services.training.topic_graph_service import TopicGraphService
-        graph = await TopicGraphService().load()
-        criteria = {item.criterion_code: item for item in result.criterion_scores}
-        for code, topics in criterion_topic_codes.items():
-            criterion = criteria.get(code)
-            if (criterion is None or not set(topics) <= set(result.topic_codes)
-                    or len(topics) != len(set(topics))
-                    or (topics and (criterion.status != CriterionScoreStatus.ASSESSED
-                                    or criterion.is_global or not criterion.interaction_ids
-                                    or criterion.score is None))):
-                raise AssessmentValidationError("Invalid criterion topic mapping or missing cited evidence")
-            for topic_code in topics:
-                topic = graph.topics.get(topic_code)
-                if topic is None:
-                    raise AssessmentValidationError("Unknown criterion topic")
-                declared = {(ref.framework_id, ref.framework_version, ref.competency_code) for ref in topic.competency_refs}
-                if declared and any((ref.framework_id, ref.framework_version, ref.competency_code) not in declared
-                                    for ref in criterion.competency_refs):
-                    raise AssessmentValidationError("Criterion competency is not linked to topic")
-            criterion.topic_codes = topics
-        fields["criterion_scores"] = [item.model_dump() for item in result.criterion_scores]
-        fields["learning_profile_updated_at"] = None
     return await _atomic_update(
         result_id=result_id,
         expected_version=expected_version,

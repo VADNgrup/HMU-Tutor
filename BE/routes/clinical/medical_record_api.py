@@ -28,14 +28,13 @@ async def create(request: MRCreateRequest, current_user: User = Depends(require_
 async def list(
     q: str | None = None,
     specialty: str | None = None,
-    difficulty_level: str | None = None,
     is_active: bool | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     current_user: User = Depends(require_record_list_access),
 ):
     items, total = await service.list(
-        q=q, specialty=specialty, difficulty_level=difficulty_level,
+        q=q, specialty=specialty,
         is_active=is_active, offset=offset, limit=limit,
     )
     return {"items": items, "total": total, "offset": offset, "limit": limit}

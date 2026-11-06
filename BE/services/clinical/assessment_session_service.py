@@ -42,8 +42,17 @@ async def create_session(
         if request.class_id
         else None
     )
-    medical_record_id = require_object_id(request.medical_record_id)
-    rubric_id = require_object_id(request.rubric_id)
+    config = None
+    if request.assessment_type == AssessmentType.MINI_CEX:
+        from services.clinical.case_minicex_config_service import get_by_id
+        config = await get_by_id(request.case_minicex_config_id)
+        if config.status != "PUBLISHED" or config.approved_at is None:
+            raise AssessmentValidationError("Mini-CEX requires a published case config")
+        if ((request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id)
+                or (request.rubric_id and require_object_id(request.rubric_id) != config.rubric_id)):
+            raise AssessmentValidationError("Requested case/rubric does not match config")
+    medical_record_id = config.medical_record_id if config else require_object_id(request.medical_record_id)
+    rubric_id = config.rubric_id if config else require_object_id(request.rubric_id)
     created_by_id = require_object_id(created_by)
 
     medical_record = await ClinicalMedicalRecord.get(medical_record_id)
@@ -59,11 +68,11 @@ async def create_session(
 
     from services.clinical.assessment_rubric_service import validate_competency_refs
     await validate_competency_refs(rubric.criterias)
-    if medical_record.topic_codes:
-        from models.training.knowledge_topic import TrainingKnowledgeTopic
-        topics = await TrainingKnowledgeTopic.find({"code": {"$in": medical_record.topic_codes}, "is_active": True}).to_list()
-        if {topic.code for topic in topics} != set(medical_record.topic_codes):
-            raise AssessmentValidationError("Medical record topics must exist and be active")
+    if config:
+        from services.clinical.case_minicex_config_service import validate_config
+        await validate_config(config)
+    from models.clinical.assessment_timing import CBDTimingPolicy
+    from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
     context = None
     if request.assessment_context is not None:
         context = AssessmentContext(**request.assessment_context.model_dump())
@@ -79,25 +88,24 @@ async def create_session(
         class_id=class_id,
         medical_record_id=medical_record.id,
         medical_record_version=medical_record.version,
-        timing_policy=(medical_record.mini_cex_timing.model_copy(deep=True)
-                       if request.assessment_type == AssessmentType.MINI_CEX
-                       else medical_record.cbd_timing.model_copy(deep=True)
+        timing_policy=(config.timing.model_copy(deep=True) if config
+                       else CBDTimingPolicy()
                        if request.assessment_type == AssessmentType.CBD else None),
-        guideline_refs=[ref.model_copy(deep=True) for ref in medical_record.guideline_refs],
+        case_minicex_config_ref=CaseMiniCEXConfigRef(config_id=config.id, version=config.version) if config else None,
         rubric_id=rubric.id,
         rubric_version=rubric.version,
-        topic_codes=list(medical_record.topic_codes),
+        topic_codes=list(config.topic_codes) if config else [],
         assessment_context=context,
         status=SessionStatus.DRAFT,
         phase=AssessmentPhase.PREPARATION,
         step="READY",
         created_by=created_by_id,
     )
-    for document in (medical_record, rubric):
+    for document in (medical_record, rubric, *([config] if config else [])):
         claimed = await document.get_motor_collection().update_one(
             {
                 "_id": document.id,
-                "is_active": True,
+                **({"status": "PUBLISHED"} if document is config else {"is_active": True}),
                 "$or": [
                     {"bank_revision": document.bank_revision},
                     *([{"bank_revision": {"$exists": False}}] if document.bank_revision == 0 else []),

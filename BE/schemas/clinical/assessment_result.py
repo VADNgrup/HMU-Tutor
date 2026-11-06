@@ -2,6 +2,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from models.clinical.enums import AssessmentType, CriterionScoreStatus, ResultStatus
 from models.training.competency_framework import CompetencyRef
+from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
 
 # ---------------------------------------------------------------------
 # Requests
@@ -46,18 +47,10 @@ class LearnerReflectionRequest(BaseModel):
         return self
 
 class TeacherReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     comment: str | None = None
-    criterion_topic_codes: dict[str, list[str]] = Field(default_factory=dict)
     expected_version: int = Field(ge=1)
     session_expected_version: int = Field(ge=1)
-
-    @field_validator("criterion_topic_codes")
-    @classmethod
-    def validate_topic_codes(cls, value):
-        if any(not key.strip() or any(not code.strip() for code in codes)
-               or len(codes) != len(set(codes)) for key, codes in value.items()):
-            raise ValueError("Criterion/topic codes must be non-blank and topics unique")
-        return value
 
 class SatisfactionSubmitRequest(BaseModel):
     score: int = Field(ge=1, le=10)
@@ -88,6 +81,11 @@ class CriterionScoreReviewResponse(CriterionScorePublicResponse):
         if values is None:
             return []
         return [str(value) for value in values]
+
+
+class CaseObservationScoreResponse(CriterionScorePublicResponse):
+    observation_code: str
+    max_score: float | None = None
 
 class LearnerSelfAssessmentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -137,6 +135,8 @@ class CAResultLearnerResponse(BaseModel):
     assessment_type: AssessmentType
     status: ResultStatus
     criterion_scores: list[CriterionScorePublicResponse] = Field(default_factory=list)
+    observation_scores: list[CaseObservationScoreResponse] = Field(default_factory=list)
+    case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
     final_score: float | None = None
     learner_self_assessment: LearnerSelfAssessmentResponse | None = None
     feedback: CAFeedbackResponse | None = None

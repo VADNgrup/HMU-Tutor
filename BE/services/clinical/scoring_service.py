@@ -3,6 +3,7 @@ from beanie import PydanticObjectId
 from models import CriterionScore, AssessmentCriterion, CriterionScoreStatus, InteractionActor
 from services.clinical.errors import AssessmentValidationError
 from pipelines.clinical.evaluation.contracts import EvaluationInput, EvaluationOutput
+from models.clinical.assessment_result import CaseObservationScore
 
 @dataclass(frozen=True)
 class CriterionEvaluationDraft:
@@ -18,6 +19,7 @@ class CriterionEvaluationDraft:
 class ScoringResult:
     criterion_scores: list[CriterionScore]
     final_score: float | None
+    observation_scores: list[CaseObservationScore] = field(default_factory=list)
 
 def score_evaluation(*, snapshot: EvaluationInput, evaluations: list[dict], interactions):
     output = EvaluationOutput.model_validate({"evaluations": evaluations})
@@ -46,9 +48,50 @@ def score_evaluation(*, snapshot: EvaluationInput, evaluations: list[dict], inte
             criterion_code=result.criterion_code, status=result.status, level=result.level,
             comment=result.comment, evidence_sequence_numbers=sequences,
         ))
-    return score_assessment(
+    scoring = score_assessment(
         criteria=snapshot.criteria, evaluations=drafts, interaction_ids_by_sequence=ids_by_sequence,
     )
+    if snapshot.reference_data.get("case_observations"):
+        return aggregate_case_scores(snapshot, scoring)
+    return scoring
+
+
+def aggregate_case_scores(snapshot: EvaluationInput, scoring: ScoringResult) -> ScoringResult:
+    definitions = snapshot.reference_data["case_observations"]
+    parents = [AssessmentCriterion.model_validate(item) for item in snapshot.reference_data["rubric_criteria"]]
+    observation_scores = []
+    criterion_scores = []
+    for parent in parents:
+        children = [item for item in scoring.criterion_scores
+                    if definitions.get(item.criterion_code, {}).get("criterion_code", item.criterion_code) == parent.criterion_code]
+        assessed = [item for item in children if item.status == CriterionScoreStatus.ASSESSED
+                    and item.score is not None and item.max_score and item.max_score > 0]
+        denominator = sum(item.weight for item in assessed)
+        parent_max = max((level.score_value for level in parent.levels), default=0)
+        score = (sum(item.score / item.max_score * item.weight for item in assessed) / denominator * parent_max
+                 if denominator > 0 else None)
+        status = (CriterionScoreStatus.ASSESSED if score is not None else CriterionScoreStatus.NOT_ASSESSABLE
+                  if children and all(item.status == CriterionScoreStatus.NOT_ASSESSABLE for item in children)
+                  else CriterionScoreStatus.NOT_OBSERVED)
+        criterion_scores.append(CriterionScore(
+            criterion_code=parent.criterion_code, criterion_name=parent.name, competency_refs=parent.competency_refs,
+            max_score=parent_max, is_global=parent.is_global, weight=parent.weight, score=score, status=status,
+            level=children[0].level if len(children) == 1 and children[0].criterion_code == parent.criterion_code else None,
+            interaction_ids=list(dict.fromkeys(identifier for item in assessed for identifier in item.interaction_ids)),
+            comment="; ".join(f"{item.criterion_name}: {item.comment}" for item in children if item.comment) or None,
+        ))
+        for item in children:
+            definition = definitions.get(item.criterion_code, {})
+            observation_scores.append(CaseObservationScore(**{
+                **item.model_dump(), "observation_code": item.criterion_code,
+                "criterion_code": parent.criterion_code, "topic_codes": definition.get("topic_codes", []),
+                "weight": parent.weight * item.weight / denominator if denominator > 0 else 0,
+            }))
+    included = [item for item in criterion_scores if item.status == CriterionScoreStatus.ASSESSED
+                and not item.is_global and item.max_score and item.max_score > 0 and item.weight > 0]
+    final = (round(sum(item.score / item.max_score * item.weight for item in included)
+                   / sum(item.weight for item in included) * 10, 2) if included else None)
+    return ScoringResult(criterion_scores=criterion_scores, final_score=final, observation_scores=observation_scores)
 
 def score_assessment(
     *,

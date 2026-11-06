@@ -1,7 +1,7 @@
 import json
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
-from models.clinical.guideline import GuidelineAction
+from models.clinical.case_minicex_config import CaseAction
 from services.llm.client import LLMClient
 from services.llm.types import LLMMessage, LLMRequest, MessageRole
 from .prompts.vi.action_parser import ACTION_PARSER_SYSTEM_PROMPT
@@ -19,7 +19,7 @@ class ParsedActions(BaseModel):
     model_config = ConfigDict(extra="forbid")
     actions: list[ParsedAction] = Field(max_length=8)
 
-async def parse_actions(llm: LLMClient, message: str, catalog: list[GuidelineAction]) -> ParsedActions:
+async def parse_actions(llm: LLMClient, message: str, catalog: list[CaseAction]) -> ParsedActions:
     if not message.strip() or len(message) > 4000:
         raise ValueError("Content is not over 4000")
     response = await llm.generate_structured(

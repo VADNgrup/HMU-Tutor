@@ -94,7 +94,6 @@ class MiniCEXContextBuilder:
             code=record.code,
             title=record.title,
             specialty=record.specialty,
-            difficulty_level=record.difficulty_level,
             version=record.version,
             patient=cls.build_patient_case(record),
             vital_signs=(

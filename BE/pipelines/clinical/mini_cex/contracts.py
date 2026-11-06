@@ -58,10 +58,6 @@ class SyndromeView(BaseModel):
 class CaseSummaryView(BaseModel):
     summary_text: str
     syndromes: list[SyndromeView] = Field(default_factory=list)
-    key_findings: list[str] = Field(default_factory=list)
-    differential_diagnoses: list[str] = Field(default_factory=list)
-    red_flags: list[str] = Field(default_factory=list)
-    management_principles: list[str] = Field(default_factory=list)
 
 class InteractionTranscriptItem(BaseModel):
     sequence_number: int
@@ -91,7 +87,6 @@ class AssessorCaseView(BaseModel):
     code: str
     title: str
     specialty: str
-    difficulty_level: str
     version: str
     patient: PatientCaseView
     vital_signs: VitalSignsView | None = None

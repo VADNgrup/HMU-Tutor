@@ -13,7 +13,8 @@ class EvidenceExtractor:
         occurred_at = (result.learner_reflection.submitted_at if result.learner_reflection else None)
         occurred_at = occurred_at or result.created_at
         observations = []
-        for criterion in result.criterion_scores:
+        scores = result.observation_scores if result.case_minicex_config_ref else result.criterion_scores
+        for criterion in scores:
             if (criterion.status != CriterionScoreStatus.ASSESSED or criterion.is_global
                     or not criterion.interaction_ids or criterion.score is None
                     or criterion.max_score is None or not isfinite(criterion.max_score)
@@ -25,6 +26,7 @@ class EvidenceExtractor:
                 observations.append(CompetencyEvidence(
                     **ref.model_dump(), topic_codes=criterion.topic_codes,
                     criterion_code=criterion.criterion_code, interaction_ids=criterion.interaction_ids,
+                    observation_code=getattr(criterion, "observation_code", None),
                     score=criterion.score / criterion.max_score, weight=criterion.weight,
                 ))
         return LearningEvidence(

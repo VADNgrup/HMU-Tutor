@@ -177,7 +177,6 @@ async def teacher_review(session_id: str, request: TeacherReviewRequest, user: U
             result_id=result.id,
             reviewer_id=user.id,
             comment=request.comment,
-            criterion_topic_codes=request.criterion_topic_codes,
             expected_version=request.expected_version,
         )
         await workflow.complete(reservation)
