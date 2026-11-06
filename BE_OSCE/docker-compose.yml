@@ -1,0 +1,39 @@
+# version: "3"
+
+# services:
+#   web:
+#     build: .
+#     ports:
+#       - "8080:8080"
+#     env_file:
+#       - .env.docker-compose
+
+#   mongodb:
+#     image: bitnami/mongodb:latest
+#     ports:
+#       - "27017"
+#     volumes:
+#       - data:/bitnami/mongodb
+
+
+# volumes:
+#   data:
+
+services:
+  minio:
+    image: minio/minio
+    container_name: minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: 12345678
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+
+volumes:
+  minio_data:
+
+
