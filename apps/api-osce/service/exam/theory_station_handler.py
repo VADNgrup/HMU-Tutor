@@ -1,0 +1,116 @@
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+
+from beanie import PydanticObjectId
+
+from helpers import ResultHelper, TheoryStationHelper
+from models.enums import RecordStatus, ResultStatus, StationType
+from models.result import BaseResult, TheoryResult, TheoryResultItem
+from models.station_attempt import StationAttempt
+from models.theory_station import TheoryStation
+from schemas.agent_grading import TheoryAttemptGrade
+from schemas.theory_station import TheoryGradingPayload
+from service.agent_service.theory_grader import TheoryGrader
+from service.exam.station_type_handler import StationTypeHandler
+from service.crud.theory_station_service import TheoryStationService
+
+
+class TheoryStationHandler(StationTypeHandler):
+    station_type = StationType.THEORY
+
+    def __init__(self):
+        self.helper = TheoryStationHelper()
+        self.station_service = TheoryStationService()
+        self.result_helper = ResultHelper()
+        self.theory_grader = TheoryGrader()
+
+    async def sample_stations(self, station_bank_ids: List[PydanticObjectId], count: int) -> List[TheoryStation]:
+        return await self.helper.sample_random(
+            {"station_bank_id": {"$in": station_bank_ids}, "status": RecordStatus.ACTIVE}, size=count
+        )
+
+    def attempt_snapshot(self, station: TheoryStation) -> Dict[str, Any]:
+        return {"time_limit": station.time_limit}
+
+    def max_score(self, station: TheoryStation) -> float:
+        return self.station_service.max_score(station)
+
+    async def get_station(self, station_id: PydanticObjectId) -> TheoryStation:
+        return await self.helper.get_by_id(station_id)
+
+    async def to_exam_view(self, station: TheoryStation):
+        return self.station_service.to_exam_view(station)
+
+    async def grade_submission(
+        self, attempt: StationAttempt, station: TheoryStation, payload: Dict[str, Any]
+    ) -> TheoryResult:
+        raw_answers = payload or {}
+        result = await self.result_helper.get_by_attempt(attempt.id)
+
+        if not result:
+            result = TheoryResult(
+                attempt_id=attempt.id,
+                session_id=attempt.session_id,
+                status=ResultStatus.PENDING,
+                items=[
+                    TheoryResultItem(ref_id=q.id, answer_text=raw_answers.get(str(q.id)))
+                    for q in station.theory_questions
+                ],
+            )
+            return await self.result_helper.create(result)
+
+        if result.status == ResultStatus.GRADED:
+            return result
+
+        for item in result.items:
+            new_answer = raw_answers.get(str(item.ref_id))
+            if new_answer is not None:
+                item.answer_text = new_answer
+        await result.save()
+        return result
+
+    def result_score(self, result: BaseResult) -> Optional[float]:
+        if result.status != ResultStatus.GRADED:
+            return None
+        return sum(item.score or 0.0 for item in result.items)
+
+    async def build_grading_payload(
+        self, attempt: StationAttempt, station: TheoryStation, result: TheoryResult
+    ) -> TheoryGradingPayload:
+        raw_answers = {
+            str(item.ref_id): item.answer_text for item in result.items if item.answer_text
+        }
+        return self.station_service.build_grading_payload(attempt.id, station, raw_answers)
+
+    async def grade_batch(self, payloads: List[TheoryGradingPayload]) -> List[TheoryAttemptGrade]:
+        result = await self.theory_grader.grade(payloads)
+        return result.attempts
+
+    async def apply_grade(self, attempt_grade: TheoryAttemptGrade) -> float:
+        result = await self.result_helper.get_by_attempt(attempt_grade.attempt_id)
+        if not result or result.status == ResultStatus.GRADED:
+            return 0.0
+
+        graded_by_ref = {item.ref_id: item for item in attempt_grade.items}
+        total_score = 0.0
+        for result_item in result.items:
+            graded_item = graded_by_ref.get(result_item.ref_id)
+            if not graded_item:
+                continue
+            result_item.is_correct = graded_item.is_correct
+            result_item.score = graded_item.score
+            result_item.feedback = graded_item.feedback
+            total_score += graded_item.score
+
+        result.status = ResultStatus.GRADED
+        result.graded_at = datetime.utcnow()
+        await result.save()
+        return total_score
+
+    async def to_result_view(
+        self,
+        attempt: StationAttempt,
+        station: Optional[TheoryStation],
+        result: Optional[TheoryResult],
+    ):
+        return await self.station_service.to_result_view(attempt, station, result)
