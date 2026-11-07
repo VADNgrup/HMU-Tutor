@@ -6,6 +6,7 @@ from pipelines.result import PipelineResult
 from services.clinical import assessment_session_service
 from services.llm.client import LLMClient
 from .mini_cex import MiniCEXCapability
+from .cbd import CBDCapability
 
 class AssessmentHandler(Protocol):
     async def execute(self, context: UnifiedContext, stream: StreamBus) -> PipelineResult:
@@ -22,6 +23,7 @@ class ClinicalAssessmentCapability:
     ) -> None:
         self._handlers = dict(handlers) if handlers is not None else {
             AssessmentType.MINI_CEX: MiniCEXCapability(llm),
+            AssessmentType.CBD: CBDCapability(llm),
         }
 
     async def execute(self, context: UnifiedContext, stream: StreamBus) -> PipelineResult:

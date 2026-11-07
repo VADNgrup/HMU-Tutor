@@ -1,67 +1,47 @@
+from dataclasses import replace
 from enum import Enum
 from models.clinical.enums import AssessmentPhase, SessionStatus
 from services.clinical.assessment_policy import TransitionSpec, WorkflowState
+from services.clinical import mini_cex_policy
 
 class CBDAction(str, Enum):
     START_CBD = "START_CBD"
-    SUBMIT_CASE_PRESENTATION = "SUBMIT_CASE_PRESENTATION"
-    START_DISCUSSION = "START_DISCUSSION"
     SUBMIT_REASONING_ANSWER = "SUBMIT_REASONING_ANSWER"
-    ASK_NEXT_QUESTION = "ASK_NEXT_QUESTION"
     FINISH_DISCUSSION = "FINISH_DISCUSSION"
     SUBMIT_SELF_ASSESSMENT = "SUBMIT_SELF_ASSESSMENT"
     GENERATE_FEEDBACK = "GENERATE_FEEDBACK"
     ACCEPT_ACTION_PLAN = "ACCEPT_ACTION_PLAN"
-    SUBMIT_REFLECTION = "SUBMIT_REFLECTION"
-    SUBMIT_TEACHER_REVIEW = "SUBMIT_TEACHER_REVIEW"
+
 
 LEARNER = frozenset({"LEARNER"})
-TRANSITIONS: dict[
-    tuple[SessionStatus, AssessmentPhase, str, CBDAction], TransitionSpec,
-] = {}
+READY = WorkflowState(SessionStatus.DRAFT, AssessmentPhase.PREPARATION, "READY")
+DISCUSSION = WorkflowState(SessionStatus.IN_PROGRESS, AssessmentPhase.CASE_DISCUSSION, "AWAITING_ANSWER")
 
-def _register(spec: TransitionSpec) -> None:
-    key = (spec.source.status, spec.source.phase, spec.source.step, spec.action)
-    TRANSITIONS[key] = spec
+TRANSITIONS = {}
+for action, source, processing in (
+    (CBDAction.START_CBD, READY, "STARTING_CBD"),
+    (CBDAction.SUBMIT_REASONING_ANSWER, DISCUSSION, "GRADING_ANSWER"),
+):
+    spec = TransitionSpec(action, source, processing, DISCUSSION, True, LEARNER)
+    TRANSITIONS[(source.status, source.phase, source.step, action)] = spec
 
-_register(
-    TransitionSpec(
-        action=CBDAction.START_CBD,
-        source=WorkflowState(SessionStatus.DRAFT, AssessmentPhase.PREPARATION, "READY"),
-        processing_step="STARTING_CBD",
-        target=WorkflowState(
-            SessionStatus.IN_PROGRESS, AssessmentPhase.CASE_PRESENTATION, "AWAITING_PRESENTATION",
-        ),
-        requires_execution=False,
-        allowed_actor_types=LEARNER,
-    )
+spec = TransitionSpec(
+    CBDAction.FINISH_DISCUSSION, DISCUSSION, "EVALUATION_PROCESSING",
+    WorkflowState(SessionStatus.IN_PROGRESS, AssessmentPhase.SELF_ASSESSMENT, "AWAITING_SUBMISSION"),
+    True, LEARNER,
 )
+TRANSITIONS[(DISCUSSION.status, DISCUSSION.phase, DISCUSSION.step, spec.action)] = spec
 
-_register(
-    TransitionSpec(
-        action=CBDAction.SUBMIT_CASE_PRESENTATION,
-        source=WorkflowState(
-            SessionStatus.IN_PROGRESS, AssessmentPhase.CASE_PRESENTATION, "AWAITING_PRESENTATION",
-        ),
-        processing_step="SAVING_PRESENTATION",
-        target=WorkflowState(
-            SessionStatus.IN_PROGRESS, AssessmentPhase.CASE_PRESENTATION, "PRESENTATION_SUBMITTED",
-        ),
-        requires_execution=False,
-        allowed_actor_types=LEARNER,
-    )
-)
+for spec in mini_cex_policy.TRANSITIONS.values():
+    if spec.action.value in {action.value for action in CBDAction}:
+        spec = replace(spec, action=CBDAction(spec.action.value))
+        TRANSITIONS[(spec.source.status, spec.source.phase, spec.source.step, spec.action)] = spec
 
-def get_transition(
-    *, status: SessionStatus, phase: AssessmentPhase, step: str | None, action: CBDAction,
-) -> TransitionSpec | None:
-    return TRANSITIONS.get((status, phase, step, action)) if step is not None else None
+def get_transition(*, status, phase, step, action):
+    return TRANSITIONS.get((status, phase, step, action))
 
-def get_allowed_actions(
-    *, status: SessionStatus, phase: AssessmentPhase, step: str | None, actor_type: str,
-) -> list[CBDAction]:
-    return [
-        item.action for item in TRANSITIONS.values()
-        if (item.source.status, item.source.phase, item.source.step) == (status, phase, step)
-        and actor_type in item.allowed_actor_types
-    ]
+def get_allowed_actions(*, status, phase, step, actor_type):
+    return [spec.action for spec in TRANSITIONS.values()
+            if (spec.source.status, spec.source.phase, spec.source.step) == (status, phase, step)
+            and spec.action != CBDAction.FINISH_DISCUSSION
+            and actor_type in spec.allowed_actor_types]

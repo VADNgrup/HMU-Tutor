@@ -4,6 +4,7 @@ from typing import Annotated
 from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
 from models.clinical.enums import CriterionLevelStatus, AssessmentType, ResultStatus
+from models.clinical.case_cbd_config import CaseCBDConfigRef
 from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
 from models.training.competency_framework import CompetencyRef
 
@@ -53,6 +54,7 @@ class ClinicalAssessmentResult(Document):
     medical_record_version: str
     rubric_id: PydanticObjectId
     rubric_version: str
+    case_cbd_config_ref: CaseCBDConfigRef | None = None
     case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
     status: ResultStatus = ResultStatus.DRAFT
     criterion_levels: list[CriterionLevel] = Field(default_factory=list)

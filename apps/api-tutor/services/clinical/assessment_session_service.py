@@ -46,6 +46,15 @@ async def create_session(
         if ((request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id)
                 or (request.rubric_id and require_object_id(request.rubric_id) != config.rubric_id)):
             raise AssessmentValidationError("Requested case/rubric does not match config")
+    if request.assessment_type == AssessmentType.CBD:
+        from services.clinical.case_cbd_config_service import get_by_id
+        config = await get_by_id(request.case_cbd_config_id)
+        if config.status != "PUBLISHED" or config.approved_at is None or config.mode != "basic":
+            raise AssessmentValidationError("CBD requires a published basic config")
+        
+        if ((request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id)
+                or (request.rubric_id and require_object_id(request.rubric_id) != config.rubric_id)):
+            raise AssessmentValidationError("Requested case/rubric does not match config")
     medical_record_id = config.medical_record_id if config else require_object_id(request.medical_record_id)
     rubric_id = config.rubric_id if config else require_object_id(request.rubric_id)
     created_by_id = require_object_id(created_by)
@@ -64,9 +73,12 @@ async def create_session(
     from services.clinical.assessment_rubric_service import validate_competency_refs
     await validate_competency_refs(rubric.criterias)
     if config:
-        from services.clinical.case_minicex_config_service import validate_config
+        if request.assessment_type == AssessmentType.CBD:
+            from services.clinical.case_cbd_config_service import validate_config
+        else:
+            from services.clinical.case_minicex_config_service import validate_config
         await validate_config(config)
-    from models.clinical.assessment_timing import CBDTimingPolicy
+    from models.clinical.case_cbd_config import CaseCBDConfigRef
     from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
     context = None
     if request.assessment_context is not None:
@@ -82,10 +94,11 @@ async def create_session(
         class_id=class_id,
         medical_record_id=medical_record.id,
         medical_record_version=medical_record.version,
-        timing_policy=(config.timing.model_copy(deep=True) if config
-                       else CBDTimingPolicy()
-                       if request.assessment_type == AssessmentType.CBD else None),
-        case_minicex_config_ref=CaseMiniCEXConfigRef(config_id=config.id, version=config.version) if config else None,
+        timing_policy=config.timing.model_copy(deep=True) if config else None,
+        case_minicex_config_ref=(CaseMiniCEXConfigRef(config_id=config.id, version=config.version)
+                                 if config and request.assessment_type == AssessmentType.MINI_CEX else None),
+        case_cbd_config_ref=(CaseCBDConfigRef(config_id=config.id, version=config.version)
+                             if config and request.assessment_type == AssessmentType.CBD else None),
         rubric_id=rubric.id,
         rubric_version=rubric.version,
         topic_codes=list(config.topic_codes) if config else [],
@@ -182,6 +195,8 @@ async def complete_transition(
     target_step: str,
     target_status: SessionStatus,
     mark_started: bool = False,
+    current_question_index: int | None = None,
+    clear_draft_key: str | None = None,
 ) -> ClinicalAssessmentSession:
     object_id = require_object_id(session_id)
     now = utc_now()
@@ -193,6 +208,10 @@ async def complete_transition(
         "updated_at": now,
     }
 
+    if current_question_index is not None:
+        set_values["current_question_index"] = current_question_index
+    if clear_draft_key is not None:
+        set_values[f"drafts.{clear_draft_key}"] = {}
     set_values["status"] = target_status.value
     if session.phase != target_phase or timer_key(session.assessment_type, target_phase, target_step) is None:
         set_values["phase_expires_at"] = state_deadline(session, target_phase, target_step, now)
@@ -214,7 +233,7 @@ async def complete_transition(
             },
             {
                 "$set": set_values,
-                "$inc": {"version": 1},
+                "$inc": {"version": 1, **({"draft_revision": 1} if clear_draft_key is not None else {})},
             },
             return_document=ReturnDocument.AFTER,
         )

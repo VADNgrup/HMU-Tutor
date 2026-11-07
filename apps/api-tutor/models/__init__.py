@@ -11,7 +11,7 @@ from models.clinical.assessment_result import ClinicalAssessmentResult, Assessme
 from models.clinical.assessment_rubric import ClinicalAssessmentRubric, AssessmentCriterion
 from models.clinical.assessment_session import ClinicalAssessmentSession, AssessmentDrafts
 from models.clinical.medical_record import ClinicalMedicalRecord
-from models.clinical.assessment_timing import CBDTimingPolicy
+from models.clinical.case_cbd_config import ClinicalCaseCBDConfig, CBDTimingPolicy
 from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig, MiniCEXTimingPolicy
 from models.clinical.enums import InteractionActor, InteractionType, CriterionLevelStatus, AssessmentPhase, AssessmentType
 from models.theory_test.question import TheoryQuestion, QuestionType
@@ -36,6 +36,7 @@ __all__ = [
     ClinicalAssessmentInteraction,
     ClinicalMedicalRecord,
     ClinicalCaseMiniCEXConfig,
+    ClinicalCaseCBDConfig,
     ClinicalAssessmentSession,
     ClinicalAssessmentRubric,
     ClinicalAssessmentResult,

@@ -2,6 +2,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from models.clinical.enums import AssessmentType, CriterionLevelStatus, ResultStatus
 from models.training.competency_framework import CompetencyRef
+from models.clinical.case_cbd_config import CaseCBDConfigRef
 from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
 from models.clinical.assessment_result import AssessmentRevision
 
@@ -87,6 +88,7 @@ class CAResultLearnerResponse(BaseModel):
     status: ResultStatus
     criterion_levels: list[CriterionLevelPublicResponse] = Field(default_factory=list)
     observation_scores: list[CaseObservationScoreResponse] = Field(default_factory=list)
+    case_cbd_config_ref: CaseCBDConfigRef | None = None
     case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
     revisions: list[AssessmentRevision] = Field(default_factory=list)
     learner_self_assessment: LearnerSelfAssessmentResponse | None = None

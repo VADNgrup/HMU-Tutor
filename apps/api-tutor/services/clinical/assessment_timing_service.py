@@ -20,7 +20,8 @@ TIMED_STATES = {
         (phase, READY_STEPS[key]): key for phase, key in PHASE_TIMERS.items()
     },
     AssessmentType.CBD: {
-        (AssessmentPhase.CASE_PRESENTATION, "AWAITING_PRESENTATION"): "case_presentation",
+        (AssessmentPhase.CASE_DISCUSSION, "AWAITING_ANSWER"): "case_discussion",
+        (AssessmentPhase.SELF_ASSESSMENT, "AWAITING_SUBMISSION"): "self_assessment",
     },
 }
 
@@ -48,17 +49,20 @@ def state_deadline(
 
 async def save_draft(
     session: ClinicalAssessmentSession, request: AssessmentDraftRequest,
+    *, expected_question_index: int | None = None,
 ) -> AssessmentDraftResponse:
-    phase = next(phase for phase, key in PHASE_TIMERS.items() if key == request.key)
-    step = READY_STEPS[request.key]
-    if timer_key(session.assessment_type, phase, step) != request.key:
+    state = next((state for state, key in TIMED_STATES.get(session.assessment_type, {}).items()
+                  if key == request.key), None)
+    if state is None:
         raise AssessmentValidationError("Draft is not supported for this assessment")
+    phase, step = state
     now = utc_now()
     updated = await ClinicalAssessmentSession.get_motor_collection().find_one_and_update(
         {"_id": session.id, "assessment_type": session.assessment_type.value,
          "status": SessionStatus.IN_PROGRESS.value, "phase": phase.value, "step": step,
          "$or": [{"phase_expires_at": None}, {"phase_expires_at": {"$gt": now}}],
-         "draft_revision": request.expected_revision},
+         "draft_revision": request.expected_revision,
+         **({"current_question_index": expected_question_index} if expected_question_index is not None else {})},
         {"$set": {f"drafts.{request.key}": request.values, "updated_at": now},
          "$inc": {"draft_revision": 1}},
         return_document=ReturnDocument.AFTER,

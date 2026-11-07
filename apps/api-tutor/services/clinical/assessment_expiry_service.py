@@ -17,7 +17,8 @@ TIMEOUT_ACTIONS = {
         "self_assessment": MiniCEXAction.SUBMIT_SELF_ASSESSMENT,
     },
     AssessmentType.CBD: {
-        "case_presentation": CBDAction.SUBMIT_CASE_PRESENTATION,
+        "case_discussion": CBDAction.FINISH_DISCUSSION,
+        "self_assessment": CBDAction.SUBMIT_SELF_ASSESSMENT,
     },
 }
 
@@ -31,8 +32,7 @@ async def expire_session(session: ClinicalAssessmentSession) -> None:
     workflow = get_workflow(session.assessment_type)
     values = getattr(session.drafts, key, {})
     content = values.get("content", "").strip() if key == "case_presentation" else None
-    submission = ({"presentation_values": values} if session.assessment_type == AssessmentType.CBD
-                  else {"content": content or None})
+    submission = {"content": content or None}
     reservation = await workflow.reserve(
         session_id=str(session.id), action=action, actor_id=str(session.learner_id),
         actor_type="LEARNER", expected_version=session.version,

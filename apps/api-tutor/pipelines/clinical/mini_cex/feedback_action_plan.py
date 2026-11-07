@@ -17,6 +17,7 @@ class FeedbackActionPlanPipeline(BasePipeline):
         llm: LLMClient,
         criterion_levels: Sequence[CriterionLevel],
         self_assessment: LearnerSelfAssessment,
+        *, assessment_label: str = "Mini-CEX",
     ) -> None:
         if not criterion_levels:
             raise ValueError("Feedback requires at least one criterion score")
@@ -24,6 +25,7 @@ class FeedbackActionPlanPipeline(BasePipeline):
         if len(criterion_codes) != len(set(criterion_codes)):
             raise ValueError("Criterion scores contain duplicate criterion codes")
 
+        self._assessment_label = assessment_label
         self._llm = llm
         self._criterion_levels = tuple(criterion_levels)
         self._self_assessment = self_assessment
@@ -72,7 +74,7 @@ class FeedbackActionPlanPipeline(BasePipeline):
             messages=[
                 LLMMessage(
                     role=MessageRole.SYSTEM,
-                    content=FEEDBACK_ACTION_PLAN_SYSTEM_PROMPT,
+                    content=FEEDBACK_ACTION_PLAN_SYSTEM_PROMPT.replace("Mini-CEX", self._assessment_label),
                 ),
                 LLMMessage(
                     role=MessageRole.USER,

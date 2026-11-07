@@ -36,6 +36,8 @@ async def get_or_create_result(
         assessment_type=session.assessment_type,
         medical_record_id=session.medical_record_id,
         medical_record_version=session.medical_record_version,
+        case_cbd_config_ref=(session.case_cbd_config_ref.model_copy(deep=True)
+                             if session.case_cbd_config_ref else None),
         case_minicex_config_ref=(session.case_minicex_config_ref.model_copy(deep=True)
                                  if session.case_minicex_config_ref else None),
         rubric_id=session.rubric_id,

@@ -10,6 +10,7 @@ class MiniCEXEvaluationPipeline(SystemEvaluationPipeline):
 
     def __init__(self, llm: LLMClient, snapshot: EvaluationInput) -> None:
         for criterion in snapshot.criteria:
-            require_policy(criterion.criterion_code)
+            observation = snapshot.reference_data.get("case_observations", {}).get(criterion.criterion_code, {})
+            require_policy(observation.get("criterion_code", criterion.criterion_code))
         evaluator = CriterionEvaluator(llm, session_id=snapshot.session_id)
         super().__init__(snapshot, prepare=prepare_criterion, evaluate=evaluator.evaluate)

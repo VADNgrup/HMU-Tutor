@@ -4,7 +4,7 @@ from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime, timezone
 from models.clinical.enums import AssessmentType, AssessmentPhase, SessionStatus
 from models.clinical.case_minicex_config import CaseMiniCEXConfigRef, MiniCEXTimingPolicy
-from models.clinical.assessment_timing import CBDTimingPolicy
+from models.clinical.case_cbd_config import CaseCBDConfigRef, CBDTimingPolicy
 from pymongo import IndexModel
 
 class AssessmentContext(BaseModel):
@@ -14,6 +14,7 @@ class AssessmentContext(BaseModel):
     expected_duration_minutes: int | None = None# Thời lượng dự kiến của phần lượng giá.
 
 class AssessmentDrafts(BaseModel):
+    case_discussion: dict[str, str] = Field(default_factory=dict)
     case_presentation: dict[str, str] = Field(default_factory=dict)
     self_assessment: dict[str, str] = Field(default_factory=dict)
 
@@ -27,6 +28,8 @@ class ClinicalAssessmentSession(Document):
     rubric_id: PydanticObjectId
     rubric_version: str
     topic_codes: list[str] = Field(default_factory=list)
+    case_cbd_config_ref: CaseCBDConfigRef | None = None
+    current_question_index: int = Field(default=0, ge=0)
     case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
     assessment_context: AssessmentContext | None = None
     status: SessionStatus = SessionStatus.DRAFT

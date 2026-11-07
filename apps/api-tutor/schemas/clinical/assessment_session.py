@@ -3,7 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from core.objectid import validate_object_id
 from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
 from models.clinical.assessment_session import AssessmentDrafts
-from models.clinical.assessment_timing import CBDTimingPolicy
+from models.clinical.case_cbd_config import CaseCBDConfigRef, CBDTimingPolicy
 from models.clinical.case_minicex_config import CaseMiniCEXConfigRef, MiniCEXTimingPolicy
 
 # ---------------------------------------------------------------------
@@ -28,6 +28,7 @@ class CASessionCreateRequest(BaseModel):
     medical_record_id: str | None = None
     rubric_id: str | None = None
     case_minicex_config_id: str | None = None
+    case_cbd_config_id: str | None = None
     assessment_context: CAContextPayload | None = None
 
     @field_validator(
@@ -36,6 +37,7 @@ class CASessionCreateRequest(BaseModel):
         "medical_record_id",
         "rubric_id",
         "case_minicex_config_id",
+        "case_cbd_config_id",
     )
     @classmethod
     def validate_object_ids(cls, value):
@@ -48,8 +50,15 @@ class CASessionCreateRequest(BaseModel):
         if self.assessment_type == AssessmentType.MINI_CEX:
             if self.case_minicex_config_id is None:
                 raise ValueError("Mini-CEX requires case_minicex_config_id")
+        elif self.assessment_type == AssessmentType.CBD:
+            if self.case_cbd_config_id is None:
+                raise ValueError("CBD requires case_cbd_config_id")
         elif self.medical_record_id is None or self.rubric_id is None:
             raise ValueError("Medical record and rubric IDs are required")
+        if self.case_cbd_config_id and self.assessment_type != AssessmentType.CBD:
+            raise ValueError("CBD config requires a CBD session")
+        if self.case_minicex_config_id and self.assessment_type != AssessmentType.MINI_CEX:
+            raise ValueError("Mini-CEX config requires a Mini-CEX session")
         return self
 
 class CASessionCancelRequest(BaseModel):
@@ -86,6 +95,8 @@ class CASessionSummaryResponse(BaseModel):
         return str(value) if value is not None else value
 
 class CASessionDetailResponse(CASessionSummaryResponse):
+    case_cbd_config_ref: CaseCBDConfigRef | None = None
+    current_question_index: int = Field(default=0, ge=0)
     case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
     server_now: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     timing_policy: CBDTimingPolicy | MiniCEXTimingPolicy | None = None

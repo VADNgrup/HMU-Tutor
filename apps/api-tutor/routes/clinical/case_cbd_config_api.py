@@ -1,0 +1,73 @@
+from fastapi import APIRouter, Depends, Query, Response
+from core.dependencies import require_role
+from models.user import User, UserRole
+from schemas.clinical.case_cbd_config import (
+    CaseCBDConfigCreateRequest, CaseCBDConfigReplaceRequest, CaseCBDConfigStatusRequest,
+    CaseCBDConfigResponse, CaseCBDConfigListResponse, ConfigStatus,
+)
+from services.clinical import case_cbd_config_service as service
+from services.clinical.errors import ClinicalAssessmentError
+from .common import clinical_http_error
+
+admin = require_role(UserRole.SYSTEM_ADMIN)
+router = APIRouter(prefix="/api/v1/clinical/case-cbd-configs", tags=["CBD Case Config"],
+                   dependencies=[Depends(admin)])
+
+
+@router.post("/", response_model=CaseCBDConfigResponse, status_code=201)
+async def create(request: CaseCBDConfigCreateRequest, user: User = Depends(admin)):
+    try:
+        return await service.create(request, str(user.id))
+    except ClinicalAssessmentError as error:
+        raise clinical_http_error(error) from error
+
+
+@router.get("/", response_model=CaseCBDConfigListResponse)
+async def list(q: str | None = None, medical_record_id: str | None = None, status: ConfigStatus | None = None,
+               offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100)):
+    try:
+        items, total = await service.list(q=q, medical_record_id=medical_record_id, status=status, offset=offset, limit=limit)
+        return {"items": items, "total": total, "offset": offset, "limit": limit}
+    except ClinicalAssessmentError as error:
+        raise clinical_http_error(error) from error
+
+
+@router.get("/{config_id}", response_model=CaseCBDConfigResponse)
+async def get_by_id(config_id: str):
+    try:
+        return await service.get_by_id(config_id)
+    except ClinicalAssessmentError as error:
+        raise clinical_http_error(error) from error
+
+
+@router.put("/{config_id}", response_model=CaseCBDConfigResponse)
+async def replace(config_id: str, request: CaseCBDConfigReplaceRequest):
+    try:
+        return await service.replace(config_id, request)
+    except ClinicalAssessmentError as error:
+        raise clinical_http_error(error) from error
+
+
+@router.patch("/{config_id}/status", response_model=CaseCBDConfigResponse)
+async def set_status(config_id: str, request: CaseCBDConfigStatusRequest, user: User = Depends(admin)):
+    try:
+        return await service.set_status(config_id, request.status, str(user.id))
+    except ClinicalAssessmentError as error:
+        raise clinical_http_error(error) from error
+
+
+@router.post("/{config_id}/copy-version", response_model=CaseCBDConfigResponse, status_code=201)
+async def copy_version(config_id: str, user: User = Depends(admin)):
+    try:
+        return await service.copy_version(config_id, str(user.id))
+    except ClinicalAssessmentError as error:
+        raise clinical_http_error(error) from error
+
+
+@router.delete("/{config_id}", status_code=204)
+async def delete(config_id: str):
+    try:
+        await service.delete(config_id)
+        return Response(status_code=204)
+    except ClinicalAssessmentError as error:
+        raise clinical_http_error(error) from error
