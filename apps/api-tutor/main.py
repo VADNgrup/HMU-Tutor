@@ -21,6 +21,7 @@ from routes.clinical.assessment_rubric_api import router as assessment_rubric_ro
 from routes.clinical.case_minicex_config_api import router as case_minicex_config_router
 from runtime.dependencies import shutdown_execution_runtime
 from services.llm.dependencies import close_llm_client
+from services.theory_test.sa_grading_service import get_model
 from routes.theory_test.bank_api import router as theory_bank_router
 from routes.theory_test.test_api import router as theory_test_router
 from routes.tutor.chat_api import router as tutor_chat_router
@@ -33,6 +34,7 @@ from services.learning.evidence_sync_service import run_evidence_sync_loop
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await asyncio.to_thread(get_model)
     await init_db()
     theory_expiry_task = asyncio.create_task(run_expiry_loop())
     assessment_expiry_task = asyncio.create_task(run_assessment_expiry_loop())

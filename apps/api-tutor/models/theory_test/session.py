@@ -25,6 +25,8 @@ class SessionItem(TestItem):
     answered_at: datetime | None = None
     grading_status: GradingStatus = GradingStatus.NOT_GRADED
     score: float | None = None
+    level: int | None = Field(default=None, ge=1, le=4)
+    similarity: float | None = None
 
 class TestSnapshot(BaseModel):
     title: str

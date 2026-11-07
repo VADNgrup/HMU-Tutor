@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
+import logging
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from models.theory_test.question import QuestionType
@@ -10,6 +11,10 @@ from models.theory_test.test import TheoryTest
 from schemas.theory_test.theory_test import SaveAnswersRequest, SessionItemResponse, SessionResponse
 from services.theory_test.bank_service import get_document, require_object_id
 from services.theory_test.errors import TheoryError
+from schemas.theory_test.sa_grading import SAGradingRequest
+from services.theory_test.sa_grading_service import grade_answer
+
+logger = logging.getLogger(__name__)
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -76,7 +81,7 @@ def apply_answers(session: TheoryTestSession, request: SaveAnswersRequest, now: 
         item.user_answer = answer.model_copy(deep=True)
         item.answered_at = now
 
-def grade(session: TheoryTestSession, now: datetime) -> None:
+async def grade(session: TheoryTestSession, now: datetime) -> None:
     pending = False
     for item in session.items:
         if item.question_snapshot.type == QuestionType.MCQ:
@@ -85,19 +90,38 @@ def grade(session: TheoryTestSession, now: datetime) -> None:
             item.grading_status = GradingStatus.GRADED
         else:
             item.score = None
+            item.level = None
+            item.similarity = None
             item.grading_status = GradingStatus.PENDING
-            pending = True
+            content = item.question_snapshot.sa_content
+            if content is not None and content.answer_points:
+                try:
+                    result = await grade_answer(SAGradingRequest(
+                        answer_points=content.answer_points,
+                        student_answer=item.user_answer.sa_text or "",
+                    ))
+                    item.level = result.level
+                    item.similarity = result.similarity
+                    item.grading_status = GradingStatus.GRADED
+                except Exception:
+                    logger.exception("Failed to grade SA item %s", item.item_id)
+            pending = pending or item.grading_status == GradingStatus.PENDING
     session.status = SessionStatus.SUBMITTED
     session.grading_status = GradingStatus.PENDING if pending else GradingStatus.GRADED
     session.mcq_score = sum(item.score or 0 for item in session.items)
-    session.total_score = None if pending else session.mcq_score
+    session.total_score = None if any(
+        item.question_snapshot.type == QuestionType.SA for item in session.items
+    ) else session.mcq_score
     session.submitted_at = session.expires_at if is_expired(session, now) else now
     session.graded_at = None if pending else now
 
-async def _persist(session: TheoryTestSession, now: datetime, *, require_unexpired: bool = False):
+async def _persist(
+    session: TheoryTestSession, now: datetime, *, require_unexpired: bool = False,
+    expected_status: SessionStatus = SessionStatus.IN_PROGRESS,
+):
     query = {
         "_id": session.id, "user_id": session.user_id,
-        "version": session.version, "status": SessionStatus.IN_PROGRESS.value,
+        "version": session.version, "status": expected_status.value,
     }
     if require_unexpired:
         query["$or"] = [{"expires_at": None}, {"expires_at": {"$gt": now}}]
@@ -120,7 +144,7 @@ async def finalize_if_expired(session: TheoryTestSession) -> TheoryTestSession:
         now = utc_now()
         if session.status != SessionStatus.IN_PROGRESS or not is_expired(session, now):
             return session
-        grade(session, now)
+        await grade(session, now)
         updated = await _persist(session, now)
         if updated is not None:
             return updated
@@ -145,6 +169,10 @@ async def save_answers(session_id: str, user_id: str, request: SaveAnswersReques
 async def submit(session_id: str, user_id: str, request: SaveAnswersRequest):
     session = await get_owned(session_id, user_id)
     if session.status == SessionStatus.SUBMITTED:
+        if session.grading_status == GradingStatus.PENDING:
+            await grade(session, session.submitted_at or utc_now())
+            updated = await _persist(session, utc_now(), expected_status=SessionStatus.SUBMITTED)
+            return updated if updated is not None else await get_owned(session_id, user_id)
         from services.learning.evidence_sync_service import try_update
         await try_update("theory_test", session)
         return session
@@ -154,7 +182,7 @@ async def submit(session_id: str, user_id: str, request: SaveAnswersRequest):
     if session.version != request.expected_version:
         raise TheoryError("Session changed; reload before submitting", 409)
     apply_answers(session, request, now)
-    grade(session, now)
+    await grade(session, now)
     updated = await _persist(session, now, require_unexpired=True)
     if updated is not None:
         return updated
@@ -177,6 +205,7 @@ def public_session(session: TheoryTestSession) -> SessionResponse:
                 options=item.question_snapshot.mcq_content.options if item.question_snapshot.mcq_content else None,
                 max_score=item.max_score, user_answer=item.user_answer,
                 answered_at=item.answered_at, grading_status=item.grading_status, score=item.score,
+                level=item.level, similarity=item.similarity,
             )
             for item in session.items
         ],

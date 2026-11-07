@@ -17,8 +17,15 @@ class MCQContent(BaseModel):
     options: list[MCQOption] = Field(min_length=2, max_length=10)
     correct_key: str
 
+class SAAnswerPoint(BaseModel):
+    description: str
+    accepted_answer: list[str]
+    weight: float = Field(default=1, gt=0)
+
+
 class SAContent(BaseModel):
     reference_answer: str | None = Field(default=None, max_length=10000)
+    answer_points: list[SAAnswerPoint] = Field(default_factory=list)
 
 class QuestionContent(BaseModel):
     type: QuestionType

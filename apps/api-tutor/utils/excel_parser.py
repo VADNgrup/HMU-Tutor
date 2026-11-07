@@ -43,6 +43,7 @@ class ExcelParser:
             elif question_type == 'SA':
                 content['sa_content'] = {
                     'reference_answer': str(row.get('reference_answer', '')).strip() or None,
+                    'answer_points': parse_array(row, 'answer_points'),
                 }
             questions.append({
                 'code': str(row['code']).strip(),

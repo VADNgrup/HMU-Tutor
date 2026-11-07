@@ -42,13 +42,13 @@ async def upload_image(file: UploadFile = File(...)):
     data = await file.read(MAX_IMAGE_SIZE + 1)
     if not data or len(data) > MAX_IMAGE_SIZE:
         raise HTTPException(413, "Image must be non-empty and at most 10 MiB")
-    image_id = uuid4().hex
+    image_id = uuid4()
 
     def store():
         client = get_minio()
         if not client.bucket_exists(settings.MINIO_BUCKET):
             client.make_bucket(settings.MINIO_BUCKET)
-        client.put_object(settings.MINIO_BUCKET, image_id, BytesIO(data), len(data), content_type=file.content_type)
+        client.put_object(settings.MINIO_BUCKET, image_id.hex, BytesIO(data), len(data), content_type=file.content_type)
 
     try:
         await run_in_threadpool(store)

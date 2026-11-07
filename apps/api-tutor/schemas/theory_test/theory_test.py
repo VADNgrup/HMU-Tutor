@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from math import isfinite
 from beanie import PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from models.theory_test.question import MCQOption, QuestionContent, QuestionType
@@ -115,6 +116,8 @@ class SessionItemResponse(BaseModel):
     answered_at: datetime | None
     grading_status: GradingStatus
     score: float | None
+    level: int | None = Field(default=None, ge=1, le=4)
+    similarity: float | None = None
 
     @field_validator("answered_at")
     @classmethod
