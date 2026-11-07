@@ -1,6 +1,6 @@
 from core.objectid import parse_object_id
 from models.user import User
-from models import LearningProfile
+from models import LearningProfile, LearningPathStep
 from schemas.tutor.learning_profile import LearningProfileResponse, UserInfo
 from services.learning.profile_service import get_profiles_by_class_id
 
@@ -9,11 +9,12 @@ async def get_individual_path(profile_id: str, db):
     if profile_oid is None:
         return []
 
-    profile = await LearningProfile.get(profile_oid)
+    profile = await LearningProfile.get_motor_collection().find_one({"_id": profile_oid}, {"path_steps": 1})
     if not profile:
         return []
 
-    return sorted(profile.path_steps, key=lambda step: step.step_order)
+    return sorted([LearningPathStep.model_validate(step) for step in profile.get("path_steps", [])],
+                  key=lambda step: step.step_order)
 
 
 async def get_class_path_aggregate(class_id: str, db):
@@ -28,9 +29,7 @@ async def get_class_path_aggregate(class_id: str, db):
                 id=profile.id,
                 user_id=profile.user_id,
                 specialty_code=profile.specialty_code,
-                **profile.model_dump(include={"status", "competency_progress",
-                    "clinical_assessment_attempts", "theory_test_attempts", "active_path_id",
-                    "graph_version", "progress_version"}),
+                **profile.model_dump(include={"framework_progress"}),
                 user_info=user_info,
                 created_at=profile.created_at,
                 updated_at=profile.updated_at,

@@ -46,7 +46,6 @@ class Settings(BaseSettings):
 
     DEBUG: bool = True
 
-    THEORY_MIN_TOPIC_QUESTIONS: int = Field(default=5, ge=1)
 
     class Config:
         env_file = ".env"

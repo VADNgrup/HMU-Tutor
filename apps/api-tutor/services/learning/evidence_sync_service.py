@@ -4,7 +4,7 @@ import logging
 from models.clinical.assessment_result import ClinicalAssessmentResult
 from models.clinical.assessment_session import ClinicalAssessmentSession
 from models.clinical.enums import ResultStatus, SessionStatus as ClinicalStatus
-from models.theory_test.session import SessionStatus, TheoryTestSession
+from models.theory_test.session import GradingStatus, SessionStatus, TheoryTestSession
 from services.learning.evidence_extractor import EvidenceExtractor
 from services.learning.learning_profile_updater import LearningProfileUpdater
 
@@ -25,7 +25,8 @@ async def assessment_completed(result: ClinicalAssessmentResult) -> None:
     )
 
 async def theory_complete(session: TheoryTestSession) -> None:
-    if session.learning_profile_updated_at is not None or session.status != SessionStatus.SUBMITTED:
+    if (session.learning_profile_updated_at is not None or session.status != SessionStatus.SUBMITTED
+            or session.grading_status != GradingStatus.GRADED):
         return
     event = EvidenceExtractor().theory(session)
     await LearningProfileUpdater().apply(session.user_id, event)
@@ -44,7 +45,6 @@ async def try_update(source_type: str, document) -> None:
     except Exception:
         logger.exception("Learning profile projection pending for %s/%s", source_type, document.id)
 
-
 async def reconcile_once(limit: int = 100) -> None:
     for model, source_type, status in (
         (ClinicalAssessmentResult, "clinical_assessment",
@@ -52,6 +52,8 @@ async def reconcile_once(limit: int = 100) -> None:
         (TheoryTestSession, "theory_test", SessionStatus.SUBMITTED.value),
     ):
         query = {"status": status, "learning_profile_updated_at": None}
+        if source_type == "theory_test":
+            query["grading_status"] = GradingStatus.GRADED
         documents = await model.find(query).sort(
             [("learning_profile_last_attempt_at", 1), ("_id", 1)]
         ).limit(limit).to_list()
