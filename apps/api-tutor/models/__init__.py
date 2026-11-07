@@ -3,7 +3,7 @@ from models.class_ import Class, ClassMember, ClassRole
 from models.specialty import Specialty
 from models.token import RefreshToken
 
-from models.tutor.learning_profile import LearningPathStep, LearningProfile, StepStatus
+from models.tutor.learning_profile import LearningPathStep, LearningProfile
 from models.tutor.chat_conversation import TutorChatbotConversation, ConversationStatus
 from models.tutor.chat_message import TutorChatbotMessage, MessageRole, MessageType, MessageStatus
 from models.clinical.assessment_interaction import ClinicalAssessmentInteraction

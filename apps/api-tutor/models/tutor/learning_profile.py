@@ -1,19 +1,12 @@
-import enum
 from datetime import datetime, timezone
 from typing import Annotated
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import BaseModel, Field
 from models.training.competency_framework import CompetencyRef
 
-class StepStatus(str, enum.Enum):
-    PENDING = "PENDING"
-    IN_PROGRESS = "IN_PROGRESS"
-    MASTERED = "MASTERED"
-
 class LearningPathStep(BaseModel):
     id: PydanticObjectId
     step_order: int
-    status: StepStatus = StepStatus.PENDING
     reason: str | None = None
     content: dict | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

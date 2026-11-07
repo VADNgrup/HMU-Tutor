@@ -3,6 +3,99 @@ from models.user import User
 from models import LearningProfile, LearningPathStep
 from schemas.tutor.learning_profile import LearningProfileResponse, UserInfo
 from services.learning.profile_service import get_profiles_by_class_id
+from models.theory_test.test import TheoryTest
+from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig
+from models.clinical.case_cbd_config import ClinicalCaseCBDConfig
+from models.clinical.assessment_rubric import ClinicalAssessmentRubric
+from services.learning.profile_calculator import competency_key
+
+LEARNING_PATH_N = 1
+LEARNING_PATH_LEVEL_THRESHOLD = 3
+
+async def generate_learning_path(profile, graph):
+    if not any(competency.level is not None
+               for framework in profile.framework_progress
+               for domain in framework.domain_competencies
+               for competency in domain.competencies):
+        return []
+
+    candidates = []
+    for framework in profile.framework_progress:
+        for domain in framework.domain_competencies:
+            for competency in domain.competencies:
+                topics = [topic for topic in competency.topic_progress
+                          if topic.topic_code in graph.topics
+                          and graph.topics[topic.topic_code].is_active
+                          and (topic.level or 0) < LEARNING_PATH_LEVEL_THRESHOLD
+                          and (not profile.specialty_code
+                               or graph.topics[topic.topic_code].specialty_code == profile.specialty_code)]
+                if topics:
+                    weakest = min(topics, key=lambda topic: (topic.level or 0, topic.topic_code))
+                    candidates.append((framework, competency, weakest))
+    candidates.sort(key=lambda item: (
+        item[1].level or 0, item[2].level or 0,
+        str(item[0].framework_id), item[0].framework_version, item[1].competency_code,
+    ))
+
+    paths = []
+    for framework, competency, weak_topic in candidates[:LEARNING_PATH_N]:
+        ref = {"framework_id": framework.framework_id,
+               "framework_version": framework.framework_version,
+               "competency_code": competency.competency_code}
+        codes = {weak_topic.topic_code, *graph.similars[weak_topic.topic_code]}
+        pending = [weak_topic.topic_code]
+        prerequisites = set()
+        while pending:
+            for code in graph.prerequisites[pending.pop()]:
+                if code not in prerequisites:
+                    prerequisites.add(code)
+                    pending.append(code)
+        codes.update(prerequisites)
+        levels = {topic.topic_code: topic.level for topic in competency.topic_progress}
+        topic_codes = [code for code in graph.topological_order
+                       if code in codes and (levels.get(code) or 0) < LEARNING_PATH_LEVEL_THRESHOLD]
+        match = {"topic_codes": {"$in": topic_codes},
+                 "competency_refs": {"$elemMatch": ref}}
+        tests = await TheoryTest.find({
+            "is_active": True, "questions": {"$elemMatch": match},
+        }).sort("code").to_list()
+        minicex = await ClinicalCaseMiniCEXConfig.find({
+            "status": "PUBLISHED", "observations": {"$elemMatch": match},
+        }).sort([("code", 1), ("version", 1)]).to_list()
+        rubrics = await ClinicalAssessmentRubric.find({
+            "is_active": True, "criterias": {"$elemMatch": {
+                "competency_refs": {"$elemMatch": ref}, "is_global": False,
+            }},
+        }).to_list()
+        cbd = []
+        for rubric in rubrics:
+            criterion_codes = [
+                criterion.criterion_code for criterion in rubric.criterias
+                    if not criterion.is_global
+                       and any(competency_key(value) == (framework.framework_id, framework.framework_version, competency.competency_code)
+                            for value in criterion.competency_refs)
+            ]
+
+            cbd.extend(await ClinicalCaseCBDConfig.find({
+                "status": "PUBLISHED", "rubric_id": rubric.id,
+                "rubric_version": rubric.version,
+                "topic_codes": {"$in": topic_codes},
+                "questions": {"$elemMatch": {"criterion_code": {"$in": criterion_codes}}},
+            }).sort([("code", 1), ("version", 1)]).to_list())
+
+        def summary(document, kind):
+            return {"id": str(document.id), "code": document.code, "title": document.title,
+                    "version": document.version, "type": kind}
+
+        paths.append({
+            "weak_competency": {**ref, "framework_id": str(framework.framework_id), "level": competency.level},
+            "weak_topic": {"topic_code": weak_topic.topic_code, "level": weak_topic.level},
+            "topic_codes": topic_codes,
+            "theory_tests": [summary(test, "theory_test") for test in tests],
+            "assessments": [summary(config, kind) for kind, configs in
+                            (("mini_cex", minicex), ("cbd", cbd)) for config in configs],
+        })
+    return paths
 
 async def get_individual_path(profile_id: str, db):
     profile_oid = parse_object_id(profile_id)

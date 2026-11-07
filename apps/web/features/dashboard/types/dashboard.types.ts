@@ -10,12 +10,9 @@ export interface LearningProfileResponse {
   updated_at?: string | null;
 }
 
-export type StepStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED" | "SKIPPED";
-
 export interface LearningPathStepResponse {
   id: string;
   step_order: number;
-  status: StepStatus;
   reason?: string | null;
   content?: {
     title?: string;

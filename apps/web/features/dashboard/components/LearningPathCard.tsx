@@ -71,9 +71,6 @@ export function LearningPathCard({ steps, loading }: LearningPathCardProps) {
                     Phân hệ: {step.content?.topic || "Nội khoa lâm sàng"}
                   </p>
                 </div>
-                <span className="text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded shrink-0">
-                  {step.status}
-                </span>
               </div>
             ))}
           </div>

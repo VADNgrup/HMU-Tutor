@@ -3,7 +3,8 @@ from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError
 from bson import BSON
 from models.user import User
-from models.tutor.learning_profile import LearningProfile
+from models.tutor.learning_profile import LearningProfile, LearningPathStep
+from beanie import PydanticObjectId
 from models.training.competency_framework import TrainingCompetencyFramework
 from services.training.topic_graph_service import TopicGraphService
 from services.learning.profile_calculator import calculate_framework_progress, competency_key, utc
@@ -35,6 +36,8 @@ class LearningProfileUpdater:
         ).sort([("code", 1), ("version", 1)]).to_list()
 
     async def update(self, user_id, batch=None, graph=None):
+        from services.learning.path_service import generate_learning_path
+
         graph = graph or await TopicGraphService().load()
         collection = LearningProfile.get_motor_collection()
         for _ in range(8):
@@ -77,13 +80,22 @@ class LearningProfileUpdater:
                             raise HTTPException(status_code=422, detail=f"Competency is not linked to topic: {code}")
                         
             progress = calculate_framework_progress(profile, evidence, graph, frameworks)
-            if _same_progress(raw.get("framework_progress", []), progress):
+            profile.framework_progress = progress
+            paths = await generate_learning_path(profile, graph)
+            same_path = [step.content for step in profile.path_steps] == paths
+            if _same_progress(raw.get("framework_progress", []), progress) and same_path:
                 return profile
+            if not same_path:
+                profile.path_steps = [LearningPathStep(
+                    id=PydanticObjectId(), step_order=index, content=path,
+                ) for index, path in enumerate(paths, start=1)]
             
-            guard = {key: raw[key] if key in raw else {"$exists": False} for key in ("framework_progress", "specialty_code")}
+            guard = {key: raw[key] if key in raw else {"$exists": False}
+                     for key in ("framework_progress", "specialty_code", "path_steps")}
             result = await collection.update_one(
                 {"_id": profile.id, **guard},
                 {"$set": {"framework_progress": [item.model_dump() for item in progress],
+                          "path_steps": [step.model_dump() for step in profile.path_steps],
                           "updated_at": datetime.now(timezone.utc)}},
             )
             if result.matched_count:
