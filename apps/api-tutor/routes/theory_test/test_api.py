@@ -52,6 +52,7 @@ async def list_sessions(
 ):
     page = await bank_service.list_documents(
         TheoryTestSession, {"user_id": current_user.id}, offset, limit,
+        sort_field="started_at",
     )
     try:
         page["items"] = [await session_service.finalize_if_expired(item) for item in page["items"]]
@@ -68,7 +69,9 @@ async def list_class_sessions(
     members = await class_members(current_user, class_id)
     if learner_id is not None:
         members = [identifier for identifier in members if str(identifier) == learner_id]
-    return await bank_service.list_documents(TheoryTestSession, {"user_id": {"$in": members}}, offset, limit)
+    return await bank_service.list_documents(
+        TheoryTestSession, {"user_id": {"$in": members}}, offset, limit, sort_field="started_at",
+    )
 
 
 async def get_readable_session(session_id, user):

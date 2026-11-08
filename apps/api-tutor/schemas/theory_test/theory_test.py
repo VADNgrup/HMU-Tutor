@@ -135,8 +135,6 @@ class SessionSummaryResponse(BaseModel):
     grading_status: GradingStatus
     mcq_score: float | None
     mcq_max_score: float
-    total_max_score: float
-    total_score: float | None
     started_at: datetime
     expires_at: datetime | None
     submitted_at: datetime | None

@@ -44,8 +44,6 @@ class TheoryTestSession(Document):
     items: list[SessionItem]
     mcq_score: float | None = None
     mcq_max_score: float
-    total_max_score: float
-    total_score: float | None = None
     started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     expires_at: datetime | None = None
     submitted_at: datetime | None = None
@@ -53,14 +51,13 @@ class TheoryTestSession(Document):
     learning_profile_updated_at: datetime | None = None
     learning_profile_last_attempt_at: datetime | None = None
     version: int = 1
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
         name = "theory_test_sessions"
         indexes = [
             IndexModel([("status", 1), ("learning_profile_updated_at", 1), ("learning_profile_last_attempt_at", 1), ("_id", 1)]),
-            IndexModel([("user_id", 1), ("created_at", -1), ("_id", -1)]),
+            IndexModel([("user_id", 1), ("started_at", -1), ("_id", -1)]),
             IndexModel([("status", 1), ("expires_at", 1)]),
             IndexModel(
                 [("user_id", 1)], unique=True,
