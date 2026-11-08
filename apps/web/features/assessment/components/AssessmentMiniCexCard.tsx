@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Heart, User, Activity, AlertCircle } from "lucide-react";
-import { MedicalRecordItem } from "@/features/osce/types/mini-cex.types";
-import { createClinicalAssessmentSession } from "@/features/osce/services/mini-cex.api";
+import { MedicalRecordItem } from "@/features/minicex/types/mini-cex.types";
+import { createClinicalAssessmentSession } from "@/features/minicex/services/mini-cex.api";
 import { useAuth } from "@/context/AuthContext";
 
 interface AssessmentMiniCexCardProps {

@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { Loader2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
-import { MedicalRecordItem } from "@/features/osce/types/mini-cex.types";
-import { createClinicalAssessmentSession } from "@/features/osce/services/mini-cex.api";
+import { MedicalRecordItem } from "@/features/minicex/types/mini-cex.types";
+import { createClinicalAssessmentSession } from "@/features/minicex/services/mini-cex.api";
 
 interface MiniCexCardProps {
   record: MedicalRecordItem;

@@ -1,0 +1,206 @@
+import { CurrentStationData, OsceEvaluationResult, OsceStationType } from "../types/osce.types";
+
+const OSCE_BASE_URL = "/api/osce";
+
+export async function fetchStationBanks() {
+  const res = await fetch(`${OSCE_BASE_URL}/station-banks`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Không thể tải danh sách bộ trạm thi OSCE");
+  }
+  return await res.json();
+}
+
+export async function getWebSocketToken(): Promise<string> {
+  const res = await fetch(`${OSCE_BASE_URL}/api/v1/auth/ws-token`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throw new Error("Không thể lấy token kết nối hội thoại");
+  }
+  const data = await res.json();
+  return data.access_token;
+}
+
+export async function startOsceSession(payload: {
+  specialty: string;
+  subject?: string;
+  station_type: OsceStationType;
+  station_count: number;
+}): Promise<{ _id: string; id: string }> {
+  const res = await fetch(`${OSCE_BASE_URL}/sessions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Lỗi khởi tạo trạm thi OSCE (${res.status})`);
+  }
+
+  const data = await res.json();
+  return {
+    ...data,
+    id: data._id || data.id,
+  };
+}
+
+export async function fetchCurrentStation(sessionId: string): Promise<CurrentStationData> {
+  const res = await fetch(`${OSCE_BASE_URL}/sessions/${sessionId}/current-station`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Không thể tải thông tin trạm thi (${res.status})`);
+  }
+
+  const data = await res.json();
+  const st = data.station || {};
+
+  return {
+    attempt_id: data.attempt_id,
+    session_id: sessionId,
+    station_type: data.station_type,
+    station_index: data.index || 1,
+    total_stations: data.total || 1,
+    title: st.title || "Trạm thi OSCE",
+    time_limit_seconds: st.time_limit || 300,
+    instruction: st.instruction || "",
+    video_url: st.video_url || "/osce_demo.mp4",
+    checkpoints: (st.checkpoints || []).map((cp: any) => ({
+      id: cp.id,
+      timestamp_seconds: cp.timestamp_seconds,
+      question_content: cp.question_content,
+      question_type: cp.question_type,
+      options: cp.options || [],
+      score: cp.score || 2.5,
+      explanation: cp.explanation,
+    })),
+    patient_profile: st.patient_profile,
+    theory_questions: (st.questions || []).map((q: any) => ({
+      id: q.id,
+      question_content: q.question_content,
+      score: q.score || 5.0,
+      explanation: q.explanation,
+      media_url: q.media_url,
+    })),
+  };
+}
+
+export async function submitStation(sessionId: string, payload: {
+  attempt_id: string;
+  answers: Array<{ question_id: string; answer_text: string }>;
+}): Promise<{ is_finished: boolean; status?: string }> {
+  const res = await fetch(`${OSCE_BASE_URL}/sessions/${sessionId}/current-station/submit?sync_eval=true`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Không thể nộp bài trạm thi (${res.status})`);
+  }
+
+  const data = await res.json();
+  return {
+    is_finished: data.status === "COMPLETED" || data.session_status === "FINALIZING" || data.status === "FINALIZING",
+    status: data.status,
+  };
+}
+
+export async function finishOsceSession(sessionId: string): Promise<void> {
+  const res = await fetch(`${OSCE_BASE_URL}/sessions/${sessionId}/finish?sync_eval=true`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Không thể kết thúc bài thi (${res.status})`);
+  }
+}
+
+export async function fetchOsceResult(sessionId: string): Promise<OsceEvaluationResult> {
+  const res = await fetch(`${OSCE_BASE_URL}/sessions/${sessionId}/results`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Kết quả bài thi chưa sẵn sàng (${res.status})`);
+  }
+
+  const list = await res.json();
+  const stationResults = Array.isArray(list) ? list : [list];
+
+  let totalScore = 0;
+  let maxScore = 0;
+
+  const formattedStations = stationResults.map((sr: any) => {
+    const stationScore = sr.total_score !== undefined ? sr.total_score : (sr.awarded_score !== undefined ? sr.awarded_score : 0);
+    const stationMax = sr.max_score || 10;
+    totalScore += stationScore;
+    maxScore += stationMax;
+
+    return {
+      station_index: sr.index || 1,
+      title: sr.station_title || "Trạm thi OSCE",
+      station_type: sr.station_type,
+      score: stationScore,
+      max_score: stationMax,
+      feedback: sr.feedback || "",
+      checkpoints: (sr.items || []).map((it: any) => {
+        let userAns = "Chưa trả lời";
+        if (Array.isArray(it.selected_options) && it.selected_options.length > 0) {
+          userAns = it.selected_options.join(", ");
+        } else if (it.answer_text) {
+          userAns = it.answer_text;
+        }
+
+        let correctAns = "";
+        if (Array.isArray(it.correct_options) && it.correct_options.length > 0) {
+          correctAns = it.correct_options.join(", ");
+        } else if (Array.isArray(it.accepted_answers) && it.accepted_answers.length > 0) {
+          correctAns = it.accepted_answers.join(" / ");
+        }
+
+        return {
+          timestamp: it.timestamp_seconds !== undefined
+            ? `${Math.floor(it.timestamp_seconds / 60).toString().padStart(2, "0")}:${(it.timestamp_seconds % 60).toString().padStart(2, "0")}`
+            : "",
+          question: it.question_content || it.title || "Câu hỏi lượng giá",
+          user_answer: userAns,
+          correct_answer: correctAns,
+          is_correct: !!it.is_correct || (it.awarded_score !== undefined && it.awarded_score > 0),
+          score: it.score !== undefined ? it.score : (it.awarded_score || 0),
+          explanation: it.explanation || it.feedback || "",
+        };
+      }),
+    };
+  });
+
+  return {
+    session_id: sessionId,
+    total_score: totalScore,
+    max_score: maxScore || 10,
+    pass_status: totalScore >= (maxScore * 0.5) ? "PASSED" : "FAILED",
+    completed_at: new Date().toLocaleTimeString("vi-VN") + " " + new Date().toLocaleDateString("vi-VN"),
+    station_results: formattedStations,
+  };
+}

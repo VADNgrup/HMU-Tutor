@@ -1,13 +1,13 @@
 "use client";
 
 import { use } from "react";
-import { MiniCexRoomContent } from "@/features/osce/components/MiniCexRoomContent";
+import { OsceExamRoomContent } from "@/features/osce/components/OsceExamRoomContent";
 
-export default function LegacyOsceExamPage({
+export default function OsceExamSessionPage({
   params,
 }: {
   params: Promise<{ sessionId: string }>;
 }) {
   const resolvedParams = use(params);
-  return <MiniCexRoomContent sessionId={resolvedParams.sessionId} />;
+  return <OsceExamRoomContent sessionId={resolvedParams.sessionId} />;
 }
