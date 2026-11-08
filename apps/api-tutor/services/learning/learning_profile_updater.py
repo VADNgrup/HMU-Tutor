@@ -14,8 +14,7 @@ def read_evidence(profile: LearningProfile):
     for framework in profile.framework_progress:
         for domain in framework.domain_competencies:
             for competency in domain.competencies:
-                items = [*competency.direct_evidence,
-                         *(item for topic in competency.topic_progress for item in topic.evidence)]
+                items = [item for topic in competency.topic_progress for item in topic.evidence]
                 for item in items:
                     item.assessed_at = utc(item.assessed_at)
                     evidence[(item.evidence_code, item.assessed_at)] = item

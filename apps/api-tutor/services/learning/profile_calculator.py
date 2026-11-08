@@ -55,7 +55,7 @@ def summarize(evidence):
     return summaries
 
 def calculate_framework_progress(profile, evidence, graph, frameworks):
-    groups, direct = defaultdict(lambda: defaultdict(list)), defaultdict(list)
+    groups = defaultdict(lambda: defaultdict(list))
     for topic in graph.topics.values():
         if topic.is_active and (not profile.specialty_code or topic.specialty_code == profile.specialty_code):
             for ref in topic.competency_refs:
@@ -63,8 +63,6 @@ def calculate_framework_progress(profile, evidence, graph, frameworks):
     for item in evidence:
         for ref in item.competency_refs:
             key = competency_key(ref)
-            if not item.topic_codes:
-                direct[key].append(item)
             for code in item.topic_codes:
                 groups[key][code].append(item)
     order = {code: i for i, code in enumerate(graph.topological_order)}
@@ -84,7 +82,7 @@ def calculate_framework_progress(profile, evidence, graph, frameworks):
                     ))
                 competencies.append(CompetencyProgress(
                     competency_code=competency.code,
-                    topic_progress=topics, direct_evidence=direct[key],
+                    topic_progress=topics,
                     level=mean_level(topic.level for topic in topics),
                 ))
             domains.append(DomainCompetencyProgress(
