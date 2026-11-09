@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Query, Response
-from core.dependencies import require_role
+from core.dependencies import get_current_user, require_role
 from models.user import User, UserRole
 from schemas.clinical.case_minicex_config import (
     CaseMiniCEXConfigCreateRequest, CaseMiniCEXConfigReplaceRequest, CaseMiniCEXConfigStatusRequest,
@@ -10,8 +10,7 @@ from services.clinical.errors import ClinicalAssessmentError
 from .common import clinical_http_error
 
 admin = require_role(UserRole.SYSTEM_ADMIN)
-router = APIRouter(prefix="/api/v1/clinical/case-minicex-configs", tags=["Mini-CEX Case Config"],
-                   dependencies=[Depends(admin)])
+router = APIRouter(prefix="/api/v1/clinical/case-minicex-configs", tags=["Mini-CEX Case Config"])
 
 
 @router.post("/", response_model=CaseMiniCEXConfigResponse, status_code=201)
@@ -24,7 +23,8 @@ async def create(request: CaseMiniCEXConfigCreateRequest, user: User = Depends(a
 
 @router.get("/", response_model=CaseMiniCEXConfigListResponse)
 async def list(q: str | None = None, medical_record_id: str | None = None, status: ConfigStatus | None = None,
-               offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100)):
+               offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
+               user: User = Depends(get_current_user)):
     try:
         items, total = await service.list(q=q, medical_record_id=medical_record_id, status=status, offset=offset, limit=limit)
         return {"items": items, "total": total, "offset": offset, "limit": limit}
@@ -33,7 +33,7 @@ async def list(q: str | None = None, medical_record_id: str | None = None, statu
 
 
 @router.get("/{config_id}", response_model=CaseMiniCEXConfigResponse)
-async def get_by_id(config_id: str):
+async def get_by_id(config_id: str, user: User = Depends(get_current_user)):
     try:
         return await service.get_by_id(config_id)
     except ClinicalAssessmentError as error:
@@ -41,7 +41,7 @@ async def get_by_id(config_id: str):
 
 
 @router.put("/{config_id}", response_model=CaseMiniCEXConfigResponse)
-async def replace(config_id: str, request: CaseMiniCEXConfigReplaceRequest):
+async def replace(config_id: str, request: CaseMiniCEXConfigReplaceRequest, user: User = Depends(admin)):
     try:
         return await service.replace(config_id, request)
     except ClinicalAssessmentError as error:

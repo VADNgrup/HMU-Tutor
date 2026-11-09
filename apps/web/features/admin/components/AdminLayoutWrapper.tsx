@@ -13,6 +13,7 @@ import {
   Users,
   LayoutDashboard,
   Layers,
+  Activity,
   ArrowLeft,
   ShieldAlert,
   LogOut,
@@ -32,6 +33,7 @@ const adminNavItems = [
   { label: "Tổng quan", href: "/admin", icon: LayoutDashboard },
   { label: "Ngân hàng Câu hỏi", href: "/admin/questions", icon: FileQuestion },
   { label: "Quản lý Đề thi", href: "/admin/tests", icon: Layers },
+  { label: "Ca bệnh Lâm sàng", href: "/admin/cases", icon: Activity },
   { label: "Quản lý Lớp học", href: "/admin/classes", icon: GraduationCap },
   { label: "Người dùng", href: "/admin/users", icon: Users },
 ];
@@ -132,6 +134,19 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             >
               <Layers className={`h-5 w-5 ${pathname === "/admin/tests" ? "text-blue-600" : "text-slate-500"}`} />
               <span>Quản lý Đề thi</span>
+            </Link>
+
+            <Link
+              href="/admin/cases"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl text-base transition-all ${
+                pathname === "/admin/cases"
+                  ? "bg-blue-50 text-blue-600 font-bold"
+                  : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-900"
+              }`}
+            >
+              <Activity className={`h-5 w-5 ${pathname === "/admin/cases" ? "text-blue-600" : "text-slate-500"}`} />
+              <span>Ca bệnh Lâm sàng</span>
             </Link>
           </nav>
         </div>

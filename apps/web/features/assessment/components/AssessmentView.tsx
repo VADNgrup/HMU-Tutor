@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileCheck,
@@ -22,7 +22,12 @@ import { useAuth } from "@/context/AuthContext";
 import { useAssessmentData } from "../hooks/useAssessmentData";
 import { useOsceRecords } from "@/features/minicex/hooks/useOsceRecords";
 import { startTheorySession } from "../services/assessment.api";
-import { createClinicalAssessmentSession } from "@/features/minicex/services/mini-cex.api";
+import {
+  createClinicalAssessmentSession,
+  fetchMiniCexConfigs,
+  fetchCBDConfigs,
+} from "@/features/minicex/services/mini-cex.api";
+import { CaseConfigItem } from "@/features/minicex/types/mini-cex.types";
 
 type AssessmentModalType = "MCQ" | "MINI_CEX" | "CBD" | null;
 
@@ -32,8 +37,31 @@ export function AssessmentView() {
   const { tests, loading: loadingTests } = useAssessmentData();
   const { records, loading: loadingRecords } = useOsceRecords();
 
+  const [minicexConfigs, setMinicexConfigs] = useState<CaseConfigItem[]>([]);
+  const [cbdConfigs, setCbdConfigs] = useState<CaseConfigItem[]>([]);
+  const [loadingConfigs, setLoadingConfigs] = useState(false);
+
   const [activeModal, setActiveModal] = useState<AssessmentModalType>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadConfigs() {
+      try {
+        setLoadingConfigs(true);
+        const [miniRes, cbdRes] = await Promise.allSettled([
+          fetchMiniCexConfigs(50),
+          fetchCBDConfigs(50),
+        ]);
+        if (miniRes.status === "fulfilled") setMinicexConfigs(miniRes.value.items || []);
+        if (cbdRes.status === "fulfilled") setCbdConfigs(cbdRes.value.items || []);
+      } catch {
+        //
+      } finally {
+        setLoadingConfigs(false);
+      }
+    }
+    loadConfigs();
+  }, []);
 
   const handleStartMcq = async (testId: string) => {
     setStartingId(testId);
@@ -47,41 +75,37 @@ export function AssessmentView() {
     }
   };
 
-  const handleStartMiniCex = async (recordId: string) => {
+  const handleStartMiniCex = async (configId: string) => {
     if (!user) return;
-    setStartingId(recordId);
+    setStartingId(configId);
     try {
-      const DEFAULT_RUBRIC_ID = "6abb84e005cefe2d29bc04ff";
       const session = await createClinicalAssessmentSession({
         assessment_type: "MINI_CEX",
         assessment_mode: "AI_SIMULATION",
         learner_id: user.id,
-        medical_record_id: recordId,
-        rubric_id: DEFAULT_RUBRIC_ID,
+        case_minicex_config_id: configId,
       });
       router.push(`/assessment/minicex/${session.id}`);
     } catch {
-      router.push(`/assessment/minicex/6abbdabae76a8da7c60a826c`);
+      //
     } finally {
       setStartingId(null);
     }
   };
 
-  const handleStartCbd = async (recordId: string) => {
+  const handleStartCbd = async (configId: string) => {
     if (!user) return;
-    setStartingId(recordId);
+    setStartingId(configId);
     try {
-      const DEFAULT_RUBRIC_ID = "6abb84e005cefe2d29bc04ff";
       const session = await createClinicalAssessmentSession({
         assessment_type: "CBD",
         assessment_mode: "AI_SIMULATION",
         learner_id: user.id,
-        medical_record_id: recordId,
-        rubric_id: DEFAULT_RUBRIC_ID,
+        case_cbd_config_id: configId,
       });
       router.push(`/assessment/minicex/${session.id}`);
     } catch {
-      router.push(`/assessment/minicex/6abbdabae76a8da7c60a826c`);
+      //
     } finally {
       setStartingId(null);
     }
@@ -181,7 +205,7 @@ export function AssessmentView() {
                   Mô phỏng Trực tiếp
                 </span>
                 <span className="text-xs font-mono font-semibold text-teal-200">
-                  {records.length} Ca lâm sàng
+                  {minicexConfigs.length} Ca lâm sàng
                 </span>
               </div>
               <div className="flex items-center gap-2.5 z-10">
@@ -245,7 +269,7 @@ export function AssessmentView() {
                   Biện luận Chuyên sâu
                 </span>
                 <span className="text-xs font-mono font-semibold text-indigo-200">
-                  {records.length} Bệnh án
+                  {cbdConfigs.length} Bệnh án
                 </span>
               </div>
               <div className="flex items-center gap-2.5 z-10">
@@ -389,47 +413,40 @@ export function AssessmentView() {
               )}
 
               {activeModal === "MINI_CEX" && (
-                loadingRecords ? (
+                loadingConfigs ? (
                   <div className="py-16 flex flex-col items-center justify-center gap-2">
                     <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-                    <span className="text-xs text-slate-400">Đang tải danh sách ca bệnh...</span>
+                    <span className="text-xs text-slate-400">Đang tải cấu hình ca bệnh Mini-CEX...</span>
                   </div>
-                ) : records.length === 0 ? (
-                  <div className="py-16 text-center text-xs text-slate-500">Chưa có ca bệnh mô phỏng nào.</div>
+                ) : minicexConfigs.length === 0 ? (
+                  <div className="py-16 text-center text-xs text-slate-500">Chưa có ca bệnh Mini-CEX nào được công bố.</div>
                 ) : (
                   <div className="space-y-3">
-                    {records.map((record) => (
+                    {minicexConfigs.map((cfg) => (
                       <div
-                        key={record.id}
+                        key={cfg.id}
                         className="p-4 border border-slate-200 bg-white hover:border-teal-400 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                       >
                         <div className="space-y-1.5 min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 border border-teal-200">
-                              {record.specialty || "Hô hấp"}
+                              Mini-CEX Case Config
                             </span>
-                            <span className="text-[11px] font-mono text-slate-400">{record.code}</span>
+                            <span className="text-[11px] font-mono text-slate-400">{cfg.code}</span>
                           </div>
-                          <h4 className="text-sm sm:text-base font-bold text-slate-900">{record.title}</h4>
-                          <div className="text-xs text-slate-600 flex items-center gap-2 flex-wrap">
-                            <span className="flex items-center gap-1 text-slate-500">
-                              <User className="w-3.5 h-3.5 text-slate-400" />
-                              {record.patient_info?.display_name || "Bệnh nhân mô phỏng"} ({record.patient_info?.age || 45} tuổi, {record.patient_info?.sex || "Nam"})
-                            </span>
-                            <span className="text-slate-300">•</span>
-                            <span className="text-slate-500">
-                              Lý do: {record.hpi?.chief_complaint || "Khó thở đợt cấp"}
-                            </span>
-                          </div>
+                          <h4 className="text-sm sm:text-base font-bold text-slate-900">{cfg.title}</h4>
+                          <p className="text-xs text-slate-500">
+                            Khảo thí kỹ năng lâm sàng toàn diện: Hỏi bệnh, khám thực thể, chỉ định CLS &amp; tóm tắt bệnh án.
+                          </p>
                         </div>
 
                         <button
                           type="button"
-                          disabled={startingId === record.id}
-                          onClick={() => handleStartMiniCex(record.id)}
+                          disabled={startingId === cfg.id}
+                          onClick={() => handleStartMiniCex(cfg.id)}
                           className="shrink-0 px-4 py-2 bg-[#004D40] hover:bg-[#00382E] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                         >
-                          {startingId === record.id ? (
+                          {startingId === cfg.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
                             <>
@@ -445,40 +462,40 @@ export function AssessmentView() {
               )}
 
               {activeModal === "CBD" && (
-                loadingRecords ? (
+                loadingConfigs ? (
                   <div className="py-16 flex flex-col items-center justify-center gap-2">
                     <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-                    <span className="text-xs text-slate-400">Đang tải danh sách bệnh án...</span>
+                    <span className="text-xs text-slate-400">Đang tải cấu hình ca bệnh CBD...</span>
                   </div>
-                ) : records.length === 0 ? (
-                  <div className="py-16 text-center text-xs text-slate-500">Chưa có ca bệnh thảo luận nào.</div>
+                ) : cbdConfigs.length === 0 ? (
+                  <div className="py-16 text-center text-xs text-slate-500">Chưa có ca bệnh thảo luận nào được công bố.</div>
                 ) : (
                   <div className="space-y-3">
-                    {records.map((record) => (
+                    {cbdConfigs.map((cfg) => (
                       <div
-                        key={record.id}
+                        key={cfg.id}
                         className="p-4 border border-slate-200 bg-white hover:border-indigo-400 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                       >
                         <div className="space-y-1.5 min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-semibold text-indigo-800 bg-indigo-50 px-2 py-0.5 border border-indigo-200">
-                              {record.specialty || "Nội khoa"}
+                              CBD Basic Mode
                             </span>
-                            <span className="text-[11px] font-mono text-slate-400">{record.code}</span>
+                            <span className="text-[11px] font-mono text-slate-400">{cfg.code}</span>
                           </div>
-                          <h4 className="text-sm sm:text-base font-bold text-slate-900">{record.title}</h4>
+                          <h4 className="text-sm sm:text-base font-bold text-slate-900">{cfg.title}</h4>
                           <p className="text-xs text-slate-500 line-clamp-1">
-                            Bệnh án: {record.title} - Biện luận chẩn đoán phân biệt & giải thích kết quả cận lâm sàng
+                            Biện luận chẩn đoán phân biệt &amp; giải thích quyết định cận lâm sàng dựa trên ca lâm sàng thực tế.
                           </p>
                         </div>
 
                         <button
                           type="button"
-                          disabled={startingId === record.id}
-                          onClick={() => handleStartCbd(record.id)}
+                          disabled={startingId === cfg.id}
+                          onClick={() => handleStartCbd(cfg.id)}
                           className="shrink-0 px-4 py-2 bg-[#1E1B4B] hover:bg-[#16133B] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                         >
-                          {startingId === record.id ? (
+                          {startingId === cfg.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
                             <>

@@ -21,6 +21,12 @@ export async function createAdminQuestion(payload: {
     options?: Array<{ key: string; text: string }>;
     correct_key?: string;
     rubric_guide?: string;
+    reference_answer?: string;
+    answer_points?: Array<{
+      description: string;
+      accepted_answer: string[];
+      weight: number;
+    }>;
   };
   is_active?: boolean;
 }): Promise<AdminQuestionItem> {
@@ -98,4 +104,56 @@ export async function updateAdminUser(userId: string, payload: Partial<AdminUser
     method: "PATCH",
     body: JSON.stringify(payload),
   });
+}
+
+export async function fetchCaseMiniCexConfigs(limit = 50, offset = 0) {
+  return await fetchApi<{ items: import("../types/admin.types").CaseMiniCEXConfigItem[]; total: number }>(
+    `/api/v1/clinical/case-minicex-configs/?limit=${limit}&offset=${offset}`
+  );
+}
+
+export async function setCaseMiniCexConfigStatus(id: string, status: import("../types/admin.types").ClinicalCaseConfigStatus) {
+  return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>(
+    `/api/v1/clinical/case-minicex-configs/${id}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }
+  );
+}
+
+export async function copyCaseMiniCexConfigVersion(id: string) {
+  return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>(
+    `/api/v1/clinical/case-minicex-configs/${id}/copy-version`,
+    { method: "POST" }
+  );
+}
+
+export async function fetchCaseCbdConfigs(limit = 50, offset = 0) {
+  return await fetchApi<{ items: import("../types/admin.types").CaseCBDConfigItem[]; total: number }>(
+    `/api/v1/clinical/case-cbd-configs/?limit=${limit}&offset=${offset}`
+  );
+}
+
+export async function setCaseCbdConfigStatus(id: string, status: import("../types/admin.types").ClinicalCaseConfigStatus) {
+  return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>(
+    `/api/v1/clinical/case-cbd-configs/${id}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }
+  );
+}
+
+export async function copyCaseCbdConfigVersion(id: string) {
+  return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>(
+    `/api/v1/clinical/case-cbd-configs/${id}/copy-version`,
+    { method: "POST" }
+  );
+}
+
+export async function fetchClassLearningPaths(classId: string) {
+  return await fetchApi<import("../types/admin.types").ClassPathAggregateResponse>(
+    `/api/v1/learning-paths/class/${classId}`
+  );
 }

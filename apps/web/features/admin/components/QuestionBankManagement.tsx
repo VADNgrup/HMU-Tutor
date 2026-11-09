@@ -52,6 +52,13 @@ export function QuestionBankManagement() {
   const [formOptC, setFormOptC] = useState("");
   const [formOptD, setFormOptD] = useState("");
 
+  const [formReferenceAnswer, setFormReferenceAnswer] = useState("");
+  const [formAnswerPoints, setFormAnswerPoints] = useState<
+    Array<{ description: string; accepted_answer: string; weight: number }>
+  >([
+    { description: "", accepted_answer: "", weight: 1.0 },
+  ]);
+
   const loadData = async () => {
     try {
       setLoading(true);
@@ -82,6 +89,20 @@ export function QuestionBankManagement() {
             ]
           : undefined;
 
+      const answerPointsPayload =
+        formType === "SA"
+          ? formAnswerPoints
+              .filter((p) => p.description.trim())
+              .map((p) => ({
+                description: p.description.trim(),
+                accepted_answer: p.accepted_answer
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+                weight: Number(p.weight) || 1.0,
+              }))
+          : undefined;
+
       await createAdminQuestion({
         code: formCode.trim(),
         content: {
@@ -89,6 +110,8 @@ export function QuestionBankManagement() {
           stem: formStem.trim(),
           options,
           correct_key: formType === "MCQ" ? formCorrectKey : undefined,
+          reference_answer: formType === "SA" ? formReferenceAnswer.trim() || undefined : undefined,
+          answer_points: answerPointsPayload,
         },
       });
 
@@ -99,6 +122,8 @@ export function QuestionBankManagement() {
       setFormOptB("");
       setFormOptC("");
       setFormOptD("");
+      setFormReferenceAnswer("");
+      setFormAnswerPoints([{ description: "", accepted_answer: "", weight: 1.0 }]);
       await loadData();
     } catch {
       //
@@ -368,6 +393,132 @@ export function QuestionBankManagement() {
                       />
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {formType === "SA" && (
+              <div className="space-y-4 pt-3 border-t border-slate-100">
+                <div className="space-y-1.5">
+                  <Label htmlFor="qref" className="text-xs font-bold text-slate-700">
+                    Đáp án chuẩn toàn văn (Reference Answer)
+                  </Label>
+                  <Textarea
+                    id="qref"
+                    rows={3}
+                    placeholder="Trình bày đáp án mẫu đầy đủ của giảng viên..."
+                    value={formReferenceAnswer}
+                    onChange={(e) => setFormReferenceAnswer(e.target.value)}
+                    className="rounded-xl border-slate-200 text-sm resize-y leading-relaxed"
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label className="text-xs font-bold text-slate-700 block">
+                        Bộ tiêu chí chấm tự luận (Sentence Transformer Answer Points)
+                      </Label>
+                      <span className="text-[11px] text-slate-500">
+                        Hệ thống đối chiếu vector cosine similarity với các cụm từ chấp nhận để xếp Level 1 - 4
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setFormAnswerPoints((prev) => [
+                          ...prev,
+                          { description: "", accepted_answer: "", weight: 1.0 },
+                        ])
+                      }
+                      className="rounded-xl text-xs h-8 px-3 border-blue-200 text-blue-700 hover:bg-blue-50"
+                    >
+                      + Thêm tiêu chí
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {formAnswerPoints.map((pt, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-700">
+                            Tiêu chí #{idx + 1}
+                          </span>
+                          {formAnswerPoints.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormAnswerPoints((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                              className="text-xs text-red-500 hover:underline cursor-pointer"
+                            >
+                              Xóa
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                          <div className="sm:col-span-7">
+                            <Input
+                              required
+                              placeholder="Mô tả ý cần đạt (Ví dụ: Nhận diện toan chuyển hóa nặng)"
+                              value={pt.description}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setFormAnswerPoints((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, description: val } : item
+                                  )
+                                );
+                              }}
+                              className="rounded-xl h-9 text-xs border-slate-200 bg-white"
+                            />
+                          </div>
+                          <div className="sm:col-span-4">
+                            <Input
+                              required
+                              placeholder="Từ khóa, cách nhau dấu phẩy (toan chuyển hóa, pH thấp)"
+                              value={pt.accepted_answer}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setFormAnswerPoints((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, accepted_answer: val } : item
+                                  )
+                                );
+                              }}
+                              className="rounded-xl h-9 text-xs border-slate-200 bg-white font-mono"
+                            />
+                          </div>
+                          <div className="sm:col-span-1">
+                            <Input
+                              type="number"
+                              step="0.5"
+                              min="0.5"
+                              value={pt.weight}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value) || 1.0;
+                                setFormAnswerPoints((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, weight: val } : item
+                                  )
+                                );
+                              }}
+                              className="rounded-xl h-9 text-xs border-slate-200 bg-white text-center"
+                              title="Hệ số trọng số (Weight)"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
