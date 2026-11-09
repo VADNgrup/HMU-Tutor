@@ -106,11 +106,8 @@ async def set_status(config_id: str, status: str, actor_id: str):
     if status == "DRAFT" and (document.status != "DRAFT" or document.approved_at):
         raise AssessmentVersionConflictError("A published config cannot return to draft")
     values = {"status": status}
-    if status == "PUBLISHED" and document.mode != "basic":
-        raise AssessmentValidationError("CBD advance mode is not implemented yet")
     if status == "PUBLISHED" and document.approved_at is None:
         record, rubric = await validate_config(document)
-        # Pin source content using the same optimistic lock as session creation.
         for source in (record, rubric):
             query = {"_id": source.id, "is_active": True, "$or": [
                 {"bank_revision": source.bank_revision},

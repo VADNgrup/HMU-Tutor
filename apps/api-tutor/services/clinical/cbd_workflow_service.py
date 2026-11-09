@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
 from models.clinical.enums import AssessmentType, AssessmentPhase, InteractionActor, InteractionType
 from services.clinical import assessment_interaction_service, assessment_session_service, cbd_policy
@@ -11,6 +12,15 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
     assessment_type = AssessmentType.CBD
     policy = cbd_policy
     start_action = CBDAction.START_CBD
+
+    async def _current_question(self, session, config):
+        if config.mode == "advance":
+            from pipelines.clinical.cbd.advance import question_at
+            question = await question_at(session, session.current_question_index)
+            return SimpleNamespace(code=question.metadata["question_code"],
+                                   criterion_codes=question.metadata["target_criterion_codes"])
+        question = config.questions[session.current_question_index]
+        return SimpleNamespace(code=question.code, criterion_codes=[question.criterion_code])
 
     async def _prepare_input(self, *, session, action, content, presentation_values, timed_out):
         config = await load_config(session)
@@ -28,9 +38,9 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
             question_code, answer = values["question_code"], values["content"].strip()
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             raise AssessmentValidationError("A question code and answer are required") from error
-        if not answer or len(answer) > 10000 or session.current_question_index >= len(config.questions):
+        if not answer or len(answer) > 10000 or (config.mode == "basic" and session.current_question_index >= len(config.questions)):
             raise AssessmentValidationError("Invalid CBD answer")
-        question = config.questions[session.current_question_index]
+        question = await self._current_question(session, config)
         if question.code != question_code:
             raise AssessmentVersionConflictError("Answer does not match the current CBD question")
         existing = await ClinicalAssessmentInteraction.find_one({
@@ -50,12 +60,12 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
             return prepared.existing_interaction
         session = reservation.session
         config = await load_config(session)
-        question = config.questions[session.current_question_index]
+        question = await self._current_question(session, config)
         return await assessment_interaction_service.append_interaction(
             session_id=session.id, phase=AssessmentPhase.CASE_DISCUSSION,
             source_type=InteractionActor.LEARNER, source_user_id=actor_id,
             interaction_type=InteractionType.REASONING_ANSWER, content=prepared.content,
-            is_evidence=True, criterion_codes=[question.criterion_code],
+            is_evidence=True, criterion_codes=question.criterion_codes,
             metadata={"question_code": question.code, "question_index": session.current_question_index,
                       "timed_out": timed_out,
                       "case_cbd_config_ref": session.case_cbd_config_ref.model_dump(mode="json")},
@@ -69,6 +79,13 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
         config = await load_config(session)
         index = session.current_question_index + (action == CBDAction.SUBMIT_REASONING_ANSWER)
         finished = index == len(config.questions) or action == CBDAction.FINISH_DISCUSSION
+        if config.mode == "advance":
+            from pipelines.clinical.cbd.advance import history, next_target
+            from services.clinical import assessment_result_service
+            result = await assessment_result_service.get_or_create_result(session)
+            finished = bool(result.criterion_levels) or action == CBDAction.FINISH_DISCUSSION
+            if not finished and action == CBDAction.SUBMIT_REASONING_ANSWER:
+                finished = next_target(config, await history(session))[0] is None
         return await assessment_session_service.complete_transition(
             session_id=str(session.id), expected_version=reservation.reserved_version,
             processing_step=reservation.transition.processing_step,

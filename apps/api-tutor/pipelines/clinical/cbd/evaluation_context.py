@@ -15,6 +15,9 @@ def build_evaluation_input(*, session, config, rubric, interactions, discussion_
             or config.medical_record_version != session.medical_record_version):
         raise ValueError("Pinned CBD sources do not match")
     
+    if config.mode == "advance":
+        return build_advance_input(session, config, rubric, interactions, discussion_timed_out)
+
     ref = session.case_cbd_config_ref.model_dump(mode="json")
     evidence, answers = [], {}
     sequences = set()
@@ -70,12 +73,71 @@ def build_evaluation_input(*, session, config, rubric, interactions, discussion_
 
 async def prepare_criterion(snapshot, criterion):
     answers = [item for item in snapshot.reference_data["answers"]
-               if criterion.is_global or item["question"]["criterion_code"] == criterion.criterion_code]
+               if criterion.is_global or criterion.criterion_code in item["question"].get("criterion_codes", [item["question"].get("criterion_code")])]
     ids = {item["answer_evidence_id"] for item in answers}
     return CriterionInput(
         criterion=criterion, 
         evidence=[item for item in snapshot.evidence if item.evidence_id in ids],
-        reference_data={"answers": answers}, 
+        reference_data={"answers": answers, **{k: v for k, v in snapshot.reference_data.items() if k != "answers"}},
         assessable=criterion.assessable_in_text,
         limitation=None if criterion.assessable_in_text else "Criterion cannot be assessed through text",
     )
+
+
+def build_advance_input(session, config, rubric, interactions, timed_out):
+    from pipelines.clinical.cbd.advance import AdvanceAnalysis, next_target, blueprint
+    ref = session.case_cbd_config_ref.model_dump(mode="json")
+    questions, answers, evidence, sequences = {}, [], [], set()
+    answered = set()
+    for item in sorted(interactions, key=lambda x: x.sequence_number):
+        if item.session_id != session.id or item.sequence_number in sequences:
+            raise ValueError("Invalid CBD interaction identity")
+        sequences.add(item.sequence_number)
+        code = item.metadata.get("question_code")
+        if item.source_type == InteractionActor.AI_ASSESSOR and code:
+            if code in questions or item.metadata.get("case_cbd_config_ref") != ref:
+                raise ValueError("Invalid CBD advance question")
+            questions[code] = item
+        if item.source_type != InteractionActor.LEARNER or item.interaction_type != InteractionType.REASONING_ANSWER:
+            continue
+        if code not in questions or code in answered or item.metadata.get("case_cbd_config_ref") != ref or item.phase != AssessmentPhase.CASE_DISCUSSION:
+            raise ValueError("Invalid CBD advance answer")
+        answered.add(code)
+        question = questions[code]
+        analysis = dict(item.metadata["advance_analysis"])
+        analysis.pop("policy_version", None)
+        AdvanceAnalysis.model_validate(analysis)
+        criterion_codes = list(dict.fromkeys(question.metadata["target_criterion_codes"] +
+                                             [c["criterion_code"] for c in analysis["criteria"]]))
+        evidence_id = f"e{item.sequence_number}"
+        evidence.append(EvaluationEvidence(evidence_id=evidence_id, source_id=str(item.id),
+            source_type=item.source_type.value, content=item.content, citable=True,
+            metadata={"session_id": str(session.id), "question_code": code,
+                      "sequence_number": item.sequence_number}))
+        answers.append({"question": {"code": code, "prompt": question.content,
+            "criterion_codes": criterion_codes},
+            "answer_evidence_id": evidence_id, "analysis": analysis})
+    # Cumulative analysis may quote an earlier answer: include its original evidence too.
+    for answer in answers:
+        for criterion in answer["analysis"]["criteria"]:
+            quotes = [quote for point in criterion["point_findings"] for quote in point["evidence_quotes"]]
+            for related, original in zip(answers, evidence):
+                codes = related["question"]["criterion_codes"]
+                if criterion["criterion_code"] not in codes and any(quote in original.content for quote in quotes):
+                    codes.append(criterion["criterion_code"])
+    for answer in answers:
+        answer["references"] = [q for q in blueprint(config)
+                                if q["criterion_code"] in answer["question"]["criterion_codes"]]
+    _, reason = next_target(config, interactions)
+    if not timed_out and reason is None:
+        raise ValueError("CBD advance stop policy has not been met")
+    return EvaluationInput(
+        session_id=str(session.id), 
+        assessment_type=AssessmentType.CBD,
+        rubric_id=str(rubric.id), 
+        rubric_version=rubric.version, 
+        criteria=rubric.criterias,
+        policy_version="cbd-advance-v1", 
+        input_revision=f"{config.version}:{timed_out}:" + ":".join(x.source_id for x in evidence),
+        evidence=evidence, 
+        reference_data={"case_cbd_config_ref": ref, "answers": answers, "stop_reason": "TIMEOUT" if timed_out else reason, "discussion_timed_out": timed_out})

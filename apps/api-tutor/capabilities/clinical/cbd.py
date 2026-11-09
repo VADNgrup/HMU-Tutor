@@ -44,6 +44,9 @@ class CBDCapability:
             raise
 
     async def _question(self, session, config, index):
+        if config.mode == "advance":
+            from pipelines.clinical.cbd.advance import generate
+            return await generate(self._llm, session, config, index)
         question = config.questions[index]
         existing = await ClinicalAssessmentInteraction.find_one({
             "session_id": session.id, "source_type": InteractionActor.AI_ASSESSOR.value,
@@ -80,6 +83,9 @@ class CBDCapability:
                 feedback=AssessmentFeedback(**result.public_output["feedback"]), action_plan=result.public_output["action_plan"])
             return result
         
+        if config.mode == "advance" and action in {CBDAction.SUBMIT_REASONING_ANSWER, CBDAction.FINISH_DISCUSSION}:
+            return await self._advance_answer(action, session, config, context, stream)
+
         if action == CBDAction.FINISH_DISCUSSION:
             if not context.metadata.get("timed_out") or not is_expired(session):
                 raise ValueError("CBD timeout evaluation requires an expired discussion")
@@ -112,6 +118,32 @@ class CBDCapability:
             return PipelineResult(pipeline_name="cbd_answer", public_output={"question": await self._question(session, config, index)})
         return await self._evaluate(session, config, context, stream)
 
+    async def _advance_answer(self, action, session, config, context, stream):
+        from pipelines.clinical.cbd.advance import analyze, history, next_target, question_at
+        timed_out = action == CBDAction.FINISH_DISCUSSION
+        if timed_out and (not context.metadata.get("timed_out") or not is_expired(session)):
+            raise ValueError("CBD timeout requires an expired discussion")
+        if timed_out:
+            answers = [x for x in await history(session) if x.source_type == InteractionActor.LEARNER
+                       and x.interaction_type == InteractionType.REASONING_ANSWER]
+        else:
+            answer = await ClinicalAssessmentInteraction.get(context.metadata["request_interaction_id"])
+            question = await question_at(session, session.current_question_index)
+            if (answer is None or answer.session_id != session.id or answer.source_type != InteractionActor.LEARNER
+                    or answer.interaction_type != InteractionType.REASONING_ANSWER
+                    or answer.metadata.get("question_code") != question.metadata["question_code"]
+                    or answer.metadata.get("case_cbd_config_ref") != session.case_cbd_config_ref.model_dump(mode="json")):
+                raise ValueError("CBD advance answer does not match current question")
+            answers = [answer]
+        for answer in answers:
+            await analyze(self._llm, session, config, answer)
+        _, reason = next_target(config, await history(session))
+        if timed_out or reason or is_expired(session):
+            return await self._evaluate(session, config, context, stream,
+                                        discussion_timed_out=timed_out or is_expired(session))
+        return PipelineResult(pipeline_name="cbd_answer", public_output={
+            "question": await self._question(session, config, session.current_question_index + 1)})
+
     async def _grade_answer(self, answer, question):
         if "sa_grade" not in answer.metadata:
             from services.theory_test.sa_grading_service import grade_answer, MODEL_NAME
@@ -134,6 +166,8 @@ class CBDCapability:
                                           rubric=rubric, 
                                           interactions=interactions,
                                           discussion_timed_out=discussion_timed_out)
+        if config.mode == "advance":
+            snapshot.reference_data["case_context"] = (await build_case(session)).model_dump(mode="json")
         result = await CBDEvaluationPipeline(self._llm, snapshot).run(context, stream)
         evaluation = validate_evaluation(snapshot=snapshot, evaluations=result.private_output["evaluations"], interactions=interactions)
         await assessment_result_service.save_evaluation_result(

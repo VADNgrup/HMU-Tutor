@@ -9,8 +9,6 @@ async def load_config(session):
     if session.case_cbd_config_ref is None:
         raise AssessmentValidationError("Legacy CBD session: create a new session with case_cbd_config_id")
     config = await load_pinned(session.case_cbd_config_ref)
-    if config.mode != "basic":
-        raise AssessmentValidationError("CBD advance mode is not implemented yet")
     if (config.medical_record_id != session.medical_record_id
             or config.medical_record_version != session.medical_record_version
             or config.rubric_id != session.rubric_id or config.rubric_version != session.rubric_version):
@@ -43,6 +41,9 @@ async def get_case(*, session_id: str, learner_id: str):
         raise AssessmentValidationError("Start CBD before opening the case")
     config = await load_config(session)
     question = (question_response(config, session.current_question_index)
-                if session.phase == AssessmentPhase.CASE_DISCUSSION
+                if config.mode == "basic" and session.phase == AssessmentPhase.CASE_DISCUSSION
                 and session.current_question_index < len(config.questions) else None)
+    if config.mode == "advance" and session.phase == AssessmentPhase.CASE_DISCUSSION:
+        from pipelines.clinical.cbd.advance import question_at, question_response as advance_response
+        question = advance_response(await question_at(session, session.current_question_index), config)
     return CBDCaseStateResponse(session=session, case=await build_case(session), question=question)
