@@ -10,7 +10,8 @@ import {
   listMessages,
   sendChatMessage,
 } from "../services/advisor.api";
-import { streamExecutionEvents } from "@/features/osce/services/mini-cex.api";
+import { streamExecutionEvents } from "@/features/minicex/services/mini-cex.api";
+import { AdvisorLearningPathCard } from "./AdvisorLearningPathCard";
 import {
   RotateCcw,
   Paperclip,
@@ -497,6 +498,9 @@ export function AdvisorView() {
               </div>
             </div>
           </div>
+
+          {/* Lộ trình học tập đề xuất (Learning Path) */}
+          <AdvisorLearningPathCard />
         </div>
       </div>
     </div>

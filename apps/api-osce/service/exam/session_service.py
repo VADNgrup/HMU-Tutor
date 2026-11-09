@@ -134,7 +134,7 @@ class SessionService:
     ) -> Dict[str, Any]:
         session = await self._get_session_or_404(session_id, owner_id)
         if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED):
-            raise HTTPException(status_code=400, detail="Session already submitted")
+            return {"status": session.status, "session_status": session.status, "session_id": str(session.id), "message": "Session already submitted"}
 
         attempt = await self.attempt_helper.get_by_id(attempt_id)
         if not attempt or attempt.session_id != session_id:
@@ -159,7 +159,7 @@ class SessionService:
     ) -> Dict[str, Any]:
         session = await self._get_session_or_404(session_id, owner_id)
         if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED):
-            raise HTTPException(status_code=400, detail="Session already submitted")
+            return {"status": session.status, "session_status": session.status, "session_id": str(session.id), "message": "Session already submitted"}
 
         current = await self._resolve_current(session)
         if current:

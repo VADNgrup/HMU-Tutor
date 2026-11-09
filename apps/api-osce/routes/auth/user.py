@@ -106,6 +106,11 @@ async def sso_callback(
     return redirect_resp
 
 
+@router.get("/ws-token")
+async def get_ws_token(current_user: User = Depends(get_current_user)):
+    return sign_jwt(str(current_user.id))
+
+
 @router.post("/logout")
 async def logout(
     request: Request,

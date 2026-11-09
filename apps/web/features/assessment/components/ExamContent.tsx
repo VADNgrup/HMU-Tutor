@@ -140,7 +140,7 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
   };
 
   const handleConfirmSubmit = async () => {
-    if (!session) return;
+    if (!session || submitting) return;
     setShowConfirmModal(false);
     setSubmitting(true);
     try {

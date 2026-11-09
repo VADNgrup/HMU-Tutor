@@ -17,8 +17,7 @@ import {
   submitSelfAssessment,
   generateFeedback,
   submitActionPlan,
-  submitReflection,
-  submitTeacherReview,
+  submitLearnerFeedback,
   saveMiniCexDraft,
   streamExecutionEvents,
 } from "../services/mini-cex.api";
@@ -95,11 +94,8 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
   const [selfImprove, setSelfImprove] = useState("");
   const [submittingSelf, setSubmittingSelf] = useState(false);
 
-  const [reflectionLearned, setReflectionLearned] = useState("");
-  const [submittingReflection, setSubmittingReflection] = useState(false);
-
-  const [teacherComment, setTeacherComment] = useState("");
-  const [submittingTeacher, setSubmittingTeacher] = useState(false);
+  const [learnerFeedbackComment, setLearnerFeedbackComment] = useState("");
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   const [handlingActionPlan, setHandlingActionPlan] = useState(false);
 
@@ -128,9 +124,6 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
           if (s.drafts.self_assessment.needs_improvement) {
             setSelfImprove(s.drafts.self_assessment.needs_improvement);
           }
-        }
-        if (s.drafts.reflection?.lessons_learned) {
-          setReflectionLearned(s.drafts.reflection.lessons_learned);
         }
       }
 
@@ -166,8 +159,6 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
         s.phase === "SELF_ASSESSMENT" ||
         s.phase === "FEEDBACK" ||
         s.phase === "ACTION_PLAN" ||
-        s.phase === "DOCUMENTATION" ||
-        s.phase === "TEACHER_REVIEW" ||
         s.phase === "COMPLETED"
       ) {
         if (activeTab === "history") {
@@ -377,7 +368,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
   const draftDebounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleDraftSave = (
-    key: "case_presentation" | "self_assessment" | "reflection",
+    key: "case_presentation" | "self_assessment" | "case_discussion",
     values: Record<string, string>
   ) => {
     if (draftDebounceTimerRef.current) {
@@ -488,43 +479,20 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
     }
   };
 
-  const handleReflection = async (e: React.FormEvent) => {
+  const handleLearnerFeedback = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session || !reflectionLearned.trim()) return;
-    setSubmittingReflection(true);
+    if (!session || !learnerFeedbackComment.trim()) return;
+    setSubmittingFeedback(true);
     try {
-      const res = await submitReflection(sessionId, {
-        lessons_learned: reflectionLearned.trim(),
+      const res = await submitLearnerFeedback(sessionId, {
+        comment: learnerFeedbackComment.trim(),
         expected_version: result?.version || 1,
-        session_expected_version: session.version,
       });
       setResult(res);
-      const updatedSession = await fetchSessionDetail(sessionId);
-      setSession(updatedSession);
     } catch {
       //
     } finally {
-      setSubmittingReflection(false);
-    }
-  };
-
-  const handleTeacherReview = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session || !teacherComment.trim()) return;
-    setSubmittingTeacher(true);
-    try {
-      const res = await submitTeacherReview(sessionId, {
-        comment: teacherComment.trim(),
-        expected_version: result?.version || 1,
-        session_expected_version: session.version,
-      });
-      setResult(res);
-      const updatedSession = await fetchSessionDetail(sessionId);
-      setSession(updatedSession);
-    } catch {
-      //
-    } finally {
-      setSubmittingTeacher(false);
+      setSubmittingFeedback(false);
     }
   };
 
@@ -543,8 +511,6 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
     session?.phase === "SELF_ASSESSMENT" ||
     session?.phase === "FEEDBACK" ||
     session?.phase === "ACTION_PLAN" ||
-    session?.phase === "DOCUMENTATION" ||
-    session?.phase === "TEACHER_REVIEW" ||
     session?.phase === "COMPLETED";
 
   return (
@@ -698,15 +664,13 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
               <div className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3 text-xs">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <h4 className="font-bold text-slate-900">Tổng quan kết quả</h4>
-                  <span className="font-mono text-blue-700 font-bold">
-                    {result.final_score !== null && result.final_score !== undefined
-                      ? `${result.final_score} / 10`
-                      : "Đang lượng giá"}
+                  <span className="font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
+                    {result.status}
                   </span>
                 </div>
                 <div className="space-y-1.5 text-slate-600">
-                  <p>Trạng thái: <span className="font-semibold text-slate-800">{result.status}</span></p>
-                  <p>Tiêu chí chấm: <span className="font-semibold text-slate-800">{result.criterion_scores?.length || 0} mục</span></p>
+                  <p>Tiêu chí đã lượng giá: <span className="font-semibold text-slate-800">{result.criterion_levels?.length || 0} mục</span></p>
+                  <p>Điểm quan sát case: <span className="font-semibold text-slate-800">{result.observation_scores?.length || 0} mục</span></p>
                 </div>
               </div>
             )}
@@ -1018,25 +982,21 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
 
                 {activeTab === "evaluation" && (
                   <div className="space-y-6 text-xs sm:text-sm">
-                    {result?.criterion_scores && result.criterion_scores.length > 0 && (
+                    {((result?.criterion_levels && result.criterion_levels.length > 0) ||
+                      (result?.observation_scores && result.observation_scores.length > 0)) && (
                       <div className="space-y-3">
                         <h4 className="font-bold text-slate-900 text-sm">
-                          Bảng điểm Rubric từng tiêu chí
+                          Đánh giá năng lực theo Rubric (Level 1 - 4)
                         </h4>
                         <div className="space-y-2">
-                          {result.criterion_scores.map((c) => {
-                            const scoreVal = c.score !== undefined && c.score !== null ? c.score : c.score_value;
+                          {(result.criterion_levels || result.observation_scores || []).map((c: any) => {
                             const commentText = c.comment || c.feedback;
-                            const levelText =
-                              c.status === "NOT_OBSERVED"
-                                ? "Chưa quan sát"
-                                : c.status === "NOT_ASSESSABLE"
-                                ? "Không đánh giá"
-                                : c.label || (c.level ? `Mức ${c.level}` : "Đạt");
+                            const isUnobserved = c.status === "UNOBSERVED" || c.status === "NOT_OBSERVED";
+                            const levelVal = c.level;
 
                             return (
                               <div
-                                key={c.criterion_code}
+                                key={c.criterion_code || c.observation_code}
                                 className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                               >
                                 <div className="space-y-0.5">
@@ -1048,14 +1008,19 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                                   )}
                                 </div>
                                 <span
-                                  className={`font-bold px-2.5 py-1 rounded-md border shrink-0 text-xs ${
-                                    c.status === "NOT_OBSERVED"
+                                  className={`font-bold px-3 py-1 rounded-md border shrink-0 text-xs ${
+                                    isUnobserved
                                       ? "bg-slate-100 text-slate-500 border-slate-200"
-                                      : "bg-white text-blue-700 border-slate-200"
+                                      : levelVal === 4
+                                      ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                      : levelVal === 3
+                                      ? "bg-blue-50 text-blue-700 border-blue-300"
+                                      : levelVal === 2
+                                      ? "bg-amber-50 text-amber-700 border-amber-300"
+                                      : "bg-rose-50 text-rose-700 border-rose-300"
                                   }`}
                                 >
-                                  {levelText}
-                                  {scoreVal !== null && scoreVal !== undefined ? ` (${scoreVal} đ)` : ""}
+                                  {isUnobserved ? "Chưa quan sát" : levelVal ? `Level ${levelVal}` : "Đạt chuẩn"}
                                 </span>
                               </div>
                             );
@@ -1180,65 +1145,47 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                       </div>
                     )}
 
-                    {session?.phase === "DOCUMENTATION" && (
-                      <form onSubmit={handleReflection} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
-                        <h4 className="font-bold text-slate-900 text-sm">
-                          Ghi chép tự cảm nhận sau lượng giá (Reflection)
-                        </h4>
-                        <textarea
-                          rows={3}
-                          value={reflectionLearned}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setReflectionLearned(val);
-                            handleDraftSave("reflection", { lessons_learned: val });
-                          }}
-                          placeholder="Bài học rút ra sau ca khám và phản hồi của hệ thống..."
-                          className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs"
-                        />
-                        <div className="flex justify-end pt-1">
-                          <Button
-                            type="submit"
-                            disabled={submittingReflection || !reflectionLearned.trim()}
-                            className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 rounded-xl cursor-pointer"
-                          >
-                            {submittingReflection ? "Đang lưu..." : "Hoàn tất phản tư"}
-                          </Button>
+                    {session?.status === "COMPLETED" && (
+                      <div className="space-y-4">
+                        <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 space-y-1 text-xs">
+                          <div className="flex items-center gap-1.5 font-bold text-sm">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                            <span>Phiên khám đã hoàn tất toàn bộ tiến trình</span>
+                          </div>
+                          <p>Toàn bộ hồ sơ tương tác, đánh giá rubric và kế hoạch hành động đã được ghi nhận.</p>
                         </div>
-                      </form>
-                    )}
 
-                    {session?.phase === "TEACHER_REVIEW" && (
-                      <form onSubmit={handleTeacherReview} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
-                        <h4 className="font-bold text-slate-900 text-sm">
-                          Đánh giá từ Giảng viên (Teacher Review)
-                        </h4>
-                        <textarea
-                          rows={3}
-                          value={teacherComment}
-                          onChange={(e) => setTeacherComment(e.target.value)}
-                          placeholder="Nhận xét và đánh giá cuối cùng từ giảng viên phụ trách..."
-                          className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs"
-                        />
-                        <div className="flex justify-end pt-1">
-                          <Button
-                            type="submit"
-                            disabled={submittingTeacher || !teacherComment.trim()}
-                            className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 rounded-xl cursor-pointer"
-                          >
-                            {submittingTeacher ? "Đang lưu..." : "Xác nhận nhận xét"}
-                          </Button>
-                        </div>
-                      </form>
-                    )}
-
-                    {session?.phase === "COMPLETED" && (
-                      <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 space-y-1 text-xs">
-                        <div className="flex items-center gap-1.5 font-bold text-sm">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                          <span>Phiên khám Mini-CEX đã hoàn tất toàn bộ tiến trình</span>
-                        </div>
-                        <p>Toàn bộ điểm số, hồ sơ tương tác và nhận xét đã được lưu trữ vào hệ thống khảo thí.</p>
+                        {result?.learnerfeedback ? (
+                          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1 text-xs">
+                            <span className="font-bold text-slate-800">Ý kiến phản hồi của học viên:</span>
+                            <p className="text-slate-600 italic">{result.learnerfeedback.comment}</p>
+                          </div>
+                        ) : (
+                          <form onSubmit={handleLearnerFeedback} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+                            <h4 className="font-bold text-slate-900 text-sm">
+                              Ý kiến / phản hồi của học viên (Learner Feedback)
+                            </h4>
+                            <p className="text-xs text-slate-500">
+                              Chia sẻ thêm cảm nhận hoặc ý kiến đóng góp sau khi hoàn thành ca khám (phần này không ảnh hưởng đến kết quả đánh giá).
+                            </p>
+                            <textarea
+                              rows={3}
+                              value={learnerFeedbackComment}
+                              onChange={(e) => setLearnerFeedbackComment(e.target.value)}
+                              placeholder="Nhập cảm nhận hoặc ý kiến phản hồi của bạn..."
+                              className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs"
+                            />
+                            <div className="flex justify-end pt-1">
+                              <Button
+                                type="submit"
+                                disabled={submittingFeedback || !learnerFeedbackComment.trim()}
+                                className="bg-[#0A3268] hover:bg-blue-800 text-white text-xs h-9 px-4 rounded-xl cursor-pointer"
+                              >
+                                {submittingFeedback ? "Đang gửi..." : "Gửi ý kiến phản hồi"}
+                              </Button>
+                            </div>
+                          </form>
+                        )}
                       </div>
                     )}
                   </div>

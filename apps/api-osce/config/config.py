@@ -1,11 +1,13 @@
+import os
 from typing import Optional
 
 from pydantic import ConfigDict
 from pydantic_settings import BaseSettings
 
+_ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
 
 class Settings(BaseSettings):
-    model_config = ConfigDict(env_file=".env", extra="ignore")
+    model_config = ConfigDict(env_file=_ENV_PATH, extra="ignore")
     
     DATABASE_URL: Optional[str] = None
     MONGO_URI: Optional[str] = None
@@ -33,6 +35,7 @@ class Settings(BaseSettings):
     MINIO_ROOT_USER: Optional[str] = None
     MINIO_ROOT_PASSWORD: Optional[str] = None
     MINIO_BUCKET: Optional[str] = None
+    MINIO_PUBLIC_URL: Optional[str] = None
 
     AUDIO_STT_BASE_URL: Optional[str] = "https://api.groq.com/openai/v1"
     AUDIO_STT_API_KEY: Optional[str] = None

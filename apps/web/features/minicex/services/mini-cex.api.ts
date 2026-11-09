@@ -2,11 +2,13 @@ import { fetchApi } from "@/lib/api-client";
 import {
   MedicalRecordListResponse,
   MedicalRecordItem,
+  CaseConfigListResponse,
   CASessionDetailResponse,
   CAInteractionListResponse,
   ExecutionResponse,
   CAResultResponse,
   MiniCEXDraftResponse,
+  CBDCaseStateResponse,
 } from "../types/mini-cex.types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -19,12 +21,22 @@ export async function fetchMedicalRecordDetail(recordId: string): Promise<Medica
   return await fetchApi<MedicalRecordItem>(`/api/v1/clinical/medical-records/${recordId}`);
 }
 
+export async function fetchMiniCexConfigs(limit: number = 20): Promise<CaseConfigListResponse> {
+  return await fetchApi<CaseConfigListResponse>(`/api/v1/clinical/case-minicex-configs?limit=${limit}&status=PUBLISHED`);
+}
+
+export async function fetchCBDConfigs(limit: number = 20): Promise<CaseConfigListResponse> {
+  return await fetchApi<CaseConfigListResponse>(`/api/v1/clinical/case-cbd-configs?limit=${limit}&status=PUBLISHED`);
+}
+
 export async function createClinicalAssessmentSession(payload: {
   assessment_type?: "MINI_CEX" | "CBD" | "DOPS";
   assessment_mode?: "AI_SIMULATION" | "HUMAN" | "HYBRID";
   learner_id: string;
-  medical_record_id: string;
-  rubric_id: string;
+  medical_record_id?: string;
+  rubric_id?: string;
+  case_minicex_config_id?: string;
+  case_cbd_config_id?: string;
 }): Promise<CASessionDetailResponse> {
   return await fetchApi<CASessionDetailResponse>("/api/v1/clinical-assessment-sessions", {
     method: "POST",
@@ -34,6 +46,8 @@ export async function createClinicalAssessmentSession(payload: {
       learner_id: payload.learner_id,
       medical_record_id: payload.medical_record_id,
       rubric_id: payload.rubric_id,
+      case_minicex_config_id: payload.case_minicex_config_id,
+      case_cbd_config_id: payload.case_cbd_config_id,
     }),
   });
 }
@@ -42,6 +56,11 @@ export const createMiniCexSession = createClinicalAssessmentSession;
 
 export async function fetchSessionDetail(sessionId: string): Promise<CASessionDetailResponse> {
   return await fetchApi<CASessionDetailResponse>(`/api/v1/clinical-assessment-sessions/${sessionId}`);
+}
+
+export async function fetchClassSessions(classId: string, learnerId?: string): Promise<CASessionDetailResponse[]> {
+  const query = learnerId ? `?class_id=${classId}&learner_id=${learnerId}` : `?class_id=${classId}`;
+  return await fetchApi<CASessionDetailResponse[]>(`/api/v1/clinical-assessment-sessions${query}`);
 }
 
 export async function fetchSessionInteractions(sessionId: string): Promise<CAInteractionListResponse> {
@@ -109,7 +128,7 @@ export async function submitPhysicalExam(
   );
 }
 
-export async function requestInvestigation(
+export async function submitInvestigation(
   sessionId: string,
   investigationName: string,
   expectedVersion: number,
@@ -123,6 +142,26 @@ export async function requestInvestigation(
         investigation_name: investigationName,
         expected_version: expectedVersion,
         client_request_id: clientRequestId,
+      }),
+    }
+  );
+}
+
+export const requestInvestigation = submitInvestigation;
+
+export async function finishEncounter(
+  sessionId: string,
+  expectedVersion: number,
+  clientRequestId?: string
+): Promise<CASessionDetailResponse> {
+  const reqId = clientRequestId || `fin_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  return await fetchApi<CASessionDetailResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/mini-cex/finish-encounter`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        expected_version: expectedVersion,
+        client_request_id: reqId,
       }),
     }
   );
@@ -150,27 +189,11 @@ export async function submitCasePresentation(
 export async function generateFeedback(
   sessionId: string,
   expectedVersion: number,
-  clientRequestId: string
+  clientRequestId: string,
+  assessmentType: "mini-cex" | "cbd" = "mini-cex"
 ): Promise<ExecutionResponse> {
   return await fetchApi<ExecutionResponse>(
-    `/api/v1/clinical-assessment-sessions/${sessionId}/mini-cex/generate-feedback`,
-    {
-      method: "POST",
-      body: JSON.stringify({
-        expected_version: expectedVersion,
-        client_request_id: clientRequestId,
-      }),
-    }
-  );
-}
-
-export async function finishEncounter(
-  sessionId: string,
-  expectedVersion: number,
-  clientRequestId: string
-): Promise<CASessionDetailResponse> {
-  return await fetchApi<CASessionDetailResponse>(
-    `/api/v1/clinical-assessment-sessions/${sessionId}/mini-cex/finish-encounter`,
+    `/api/v1/clinical-assessment-sessions/${sessionId}/${assessmentType}/generate-feedback`,
     {
       method: "POST",
       body: JSON.stringify({
@@ -186,14 +209,13 @@ export async function submitSelfAssessment(
   data: {
     performed_well?: string;
     needs_improvement?: string;
-    missed_points?: string;
-    would_change?: string;
     expected_version: number;
     session_expected_version: number;
-  }
+  },
+  assessmentType: "mini-cex" | "cbd" = "mini-cex"
 ): Promise<CAResultResponse> {
   return await fetchApi<CAResultResponse>(
-    `/api/v1/clinical-assessment-sessions/${sessionId}/mini-cex/self-assessment`,
+    `/api/v1/clinical-assessment-sessions/${sessionId}/${assessmentType}/self-assessment`,
     {
       method: "POST",
       body: JSON.stringify(data),
@@ -209,10 +231,11 @@ export async function submitActionPlan(
     client_request_id: string;
     result_expected_version?: number;
     revised_action_plan?: string;
-  }
+  },
+  assessmentType: "mini-cex" | "cbd" = "mini-cex"
 ): Promise<CASessionDetailResponse> {
   return await fetchApi<CASessionDetailResponse>(
-    `/api/v1/clinical-assessment-sessions/${sessionId}/mini-cex/action-plan`,
+    `/api/v1/clinical-assessment-sessions/${sessionId}/${assessmentType}/action-plan`,
     {
       method: "POST",
       body: JSON.stringify(data),
@@ -220,35 +243,16 @@ export async function submitActionPlan(
   );
 }
 
-export async function submitReflection(
-  sessionId: string,
-  data: {
-    lessons_learned?: string;
-    performed_well?: string;
-    needs_improvement?: string;
-    expected_version: number;
-    session_expected_version: number;
-  }
-): Promise<CAResultResponse> {
-  return await fetchApi<CAResultResponse>(
-    `/api/v1/clinical-assessment-sessions/${sessionId}/mini-cex/reflection`,
-    {
-      method: "POST",
-      body: JSON.stringify(data),
-    }
-  );
-}
-
-export async function submitTeacherReview(
+export async function submitLearnerFeedback(
   sessionId: string,
   data: {
     comment: string;
     expected_version: number;
-    session_expected_version: number;
-  }
+  },
+  assessmentType: "mini-cex" | "cbd" = "mini-cex"
 ): Promise<CAResultResponse> {
   return await fetchApi<CAResultResponse>(
-    `/api/v1/clinical-assessment-sessions/${sessionId}/mini-cex/teacher-review`,
+    `/api/v1/clinical-assessment-sessions/${sessionId}/${assessmentType}/learnerfeedback`,
     {
       method: "POST",
       body: JSON.stringify(data),
@@ -259,16 +263,161 @@ export async function submitTeacherReview(
 export async function saveMiniCexDraft(
   sessionId: string,
   payload: {
-    key: "case_presentation" | "self_assessment" | "reflection";
+    key: "case_presentation" | "self_assessment" | "case_discussion";
+    values: Record<string, string>;
+    expected_revision: number;
+  },
+  assessmentType: "mini-cex" | "cbd" = "mini-cex"
+): Promise<MiniCEXDraftResponse> {
+  return await fetchApi<MiniCEXDraftResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/${assessmentType}/draft`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function fetchCBDCaseState(sessionId: string): Promise<CBDCaseStateResponse> {
+  return await fetchApi<CBDCaseStateResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/cbd/case`
+  );
+}
+
+export async function startCBDSession(
+  sessionId: string,
+  expectedVersion: number,
+  clientRequestId: string
+): Promise<ExecutionResponse> {
+  return await fetchApi<ExecutionResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/cbd/start`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        expected_version: expectedVersion,
+        client_request_id: clientRequestId,
+      }),
+    }
+  );
+}
+
+export async function submitCBDAnswer(
+  sessionId: string,
+  data: {
+    question_code: string;
+    content: string;
+    expected_version: number;
+    client_request_id: string;
+  }
+): Promise<ExecutionResponse> {
+  return await fetchApi<ExecutionResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/cbd/answer`,
+    {
+      method: "POST",
+      body: JSON.stringify(data),
+    }
+  );
+}
+
+export async function submitCBDGenerateFeedback(
+  sessionId: string,
+  expectedVersion: number,
+  clientRequestId: string
+): Promise<ExecutionResponse> {
+  return await fetchApi<ExecutionResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/cbd/generate-feedback`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        expected_version: expectedVersion,
+        client_request_id: clientRequestId,
+      }),
+    }
+  );
+}
+
+export async function submitCBDSelfAssessment(
+  sessionId: string,
+  data: {
+    performed_well?: string;
+    needs_improvement?: string;
+    expected_version: number;
+    session_expected_version: number;
+  }
+): Promise<CAResultResponse> {
+  return await fetchApi<CAResultResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/cbd/self-assessment`,
+    {
+      method: "POST",
+      body: JSON.stringify(data),
+    }
+  );
+}
+
+export async function submitCBDActionPlan(
+  sessionId: string,
+  data: {
+    accepted: boolean;
+    revised_action_plan?: string | null;
+    expected_version: number;
+    result_expected_version?: number;
+  }
+): Promise<CASessionDetailResponse> {
+  return await fetchApi<CASessionDetailResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/cbd/action-plan`,
+    {
+      method: "POST",
+      body: JSON.stringify(data),
+    }
+  );
+}
+
+export async function submitCBDLearnerFeedback(
+  sessionId: string,
+  comment: string
+): Promise<CAResultResponse> {
+  return await fetchApi<CAResultResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/cbd/learnerfeedback`,
+    {
+      method: "POST",
+      body: JSON.stringify({ comment }),
+    }
+  );
+}
+
+export async function saveCBDDraft(
+  sessionId: string,
+  data: {
+    key: "case_discussion" | "self_assessment";
     values: Record<string, string>;
     expected_revision: number;
   }
 ): Promise<MiniCEXDraftResponse> {
   return await fetchApi<MiniCEXDraftResponse>(
-    `/api/v1/clinical-assessment-sessions/${sessionId}/mini-cex/draft`,
+    `/api/v1/clinical-assessment-sessions/${sessionId}/cbd/draft`,
     {
       method: "PUT",
-      body: JSON.stringify(payload),
+      body: JSON.stringify(data),
+    }
+  );
+}
+
+export async function reevaluateAssessment(
+  sessionId: string,
+  data: {
+    expected_version: number;
+    criteria: Array<{
+      criterion_code: string;
+      level: number;
+      detail?: string | null;
+    }>;
+  }
+): Promise<CAResultResponse> {
+  return await fetchApi<CAResultResponse>(
+    `/api/v1/clinical-assessment-sessions/${sessionId}/reevaluation`,
+    {
+      method: "POST",
+      body: JSON.stringify(data),
     }
   );
 }
@@ -315,7 +464,7 @@ export function streamExecutionEvents(
     }
   };
 
-  eventSource.onerror = (err) => {
+  eventSource.onerror = () => {
     callbacks.onError?.(new Error("EventSource failed"));
     eventSource.close();
   };

@@ -26,17 +26,34 @@ export interface MedicalRecordListResponse {
   limit: number;
 }
 
+export interface CaseConfigItem {
+  id: string;
+  code: string;
+  title: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  medical_record_id: string;
+  rubric_id: string;
+  mode?: "basic" | "advance";
+  created_at: string;
+}
+
+export interface CaseConfigListResponse {
+  items: CaseConfigItem[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
 export interface MiniCEXTimingPolicy {
   clinical_encounter_seconds: number;
   case_presentation_seconds: number;
   self_assessment_seconds: number;
-  reflection_seconds: number;
 }
 
 export interface MiniCEXDrafts {
   case_presentation?: Record<string, string>;
   self_assessment?: Record<string, string>;
-  reflection?: Record<string, string>;
+  case_discussion?: Record<string, string>;
 }
 
 export interface MiniCEXDraftResponse {
@@ -57,13 +74,14 @@ export interface CASessionDetailResponse {
     | "PREPARATION"
     | "CLINICAL_ENCOUNTER"
     | "CASE_PRESENTATION"
+    | "CASE_DISCUSSION"
     | "SELF_ASSESSMENT"
     | "FEEDBACK"
     | "ACTION_PLAN"
     | "DOCUMENTATION"
-    | "TEACHER_REVIEW"
     | "COMPLETED";
   step: string;
+  current_question_index?: number;
   started_at?: string | null;
   completed_at?: string | null;
   created_at: string;
@@ -92,7 +110,7 @@ export interface CAInteractionItem {
     | "SELF_ASSESSMENT"
     | "FEEDBACK"
     | "ACTION_PLAN"
-    | "REFLECTION"
+    | "LEARNER_FEEDBACK"
     | "PATIENT_MESSAGE"
     | "SYSTEM_EVENT";
   content?: Record<string, unknown> | string | null;
@@ -114,20 +132,35 @@ export interface ExecutionResponse {
   error?: string | null;
 }
 
-export interface CriterionScoreItem {
+export interface CriterionLevelItem {
+  criterion_code: string;
+  criterion_name: string;
+  topic_codes?: string[];
+  weight?: number;
+  status: "ASSESSED" | "UNOBSERVED" | "NOT_ASSESSABLE" | "FLAGGED";
+  level?: number | null;
+  comment?: string | null;
+  interaction_ids?: string[];
+}
+
+export interface CaseObservationScoreItem {
+  observation_code: string;
   criterion_code: string;
   criterion_name: string;
   weight?: number;
-  status: "ASSESSED" | "NOT_OBSERVED" | "NOT_ASSESSABLE" | "NOT_EVALUATED" | "EVALUATED" | "FLAGGED";
+  status: "ASSESSED" | "UNOBSERVED" | "NOT_ASSESSABLE" | "FLAGGED";
   level?: number | null;
-  score?: number | null;
-  score_level?: number | null;
-  score_value?: number | null;
-  label?: string | null;
   comment?: string | null;
-  feedback?: string | null;
-  observed_evidence?: string[];
-  interaction_ids?: string[];
+}
+
+export interface AssessmentRevisionItem {
+  reviewer_id: string;
+  criterion_code: string;
+  previous_level?: number | null;
+  previous_comment?: string | null;
+  level: number;
+  detail?: string | null;
+  revised_at?: string;
 }
 
 export interface CAResultResponse {
@@ -135,13 +168,13 @@ export interface CAResultResponse {
   session_id: string;
   version?: number;
   status: string;
-  criterion_scores?: CriterionScoreItem[];
-  final_score?: number | null;
+  assessment_type: "MINI_CEX" | "CBD" | "DOPS";
+  criterion_levels?: CriterionLevelItem[];
+  observation_scores?: CaseObservationScoreItem[];
+  revisions?: AssessmentRevisionItem[];
   learner_self_assessment?: {
     performed_well?: string;
     needs_improvement?: string;
-    missed_points?: string;
-    would_change?: string;
     submitted_at?: string;
   } | null;
   feedback?: {
@@ -150,15 +183,36 @@ export interface CAResultResponse {
     areas_for_improvement?: string[];
   } | null;
   action_plan?: string | null;
-  learner_reflection?: {
-    lessons_learned?: string;
-    performed_well?: string;
-    needs_improvement?: string;
-    submitted_at?: string;
+  learnerfeedback?: {
+    comment: string;
+    time: string;
   } | null;
-  teacher_review?: {
-    reviewer_id: string;
-    comment?: string;
-    reviewed_at: string;
-  } | null;
+  finalized_at?: string | null;
+}
+
+export interface CBDQuestionData {
+  code: string;
+  prompt: string;
+  difficulty_level: string;
+  index: number;
+  total: number;
+}
+
+export interface CBDCaseStateResponse {
+  session: CASessionDetailResponse;
+  case: {
+    patient_info: {
+      display_name?: string;
+      age?: number;
+      sex?: string;
+      occupation?: string;
+      general_description?: string;
+    };
+    hpi: {
+      chief_complaint?: string;
+      present_illness?: string;
+    };
+    clinical_examination: Record<string, any>;
+  };
+  question?: CBDQuestionData | null;
 }

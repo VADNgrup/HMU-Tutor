@@ -21,6 +21,7 @@ from service.agent_service.theory_grader import TheoryGrader
 from service.crud.video_checkpoint_station_service import VideoCheckpointStationService
 from service.exam.station_type_handler import StationTypeHandler
 from service.media.media_service import MediaAssetService
+from config.config import Settings
 
 
 class VideoCheckpointStationHandler(StationTypeHandler):
@@ -55,12 +56,10 @@ class VideoCheckpointStationHandler(StationTypeHandler):
         asset = await self.media_helper.get_by_id(station.video_asset_id)
         video_url = ""
         if asset:
-            try:
-                video_url = self.media_service.minio_client.presigned_get_url(
-                    asset.object_key, expires=timedelta(minutes=60)
-                )
-            except Exception:
-                video_url = ""
+            settings = Settings()
+            public_base = settings.MINIO_PUBLIC_URL or f"http://{settings.MINIO_ENDPOINT}"
+            bucket = settings.MINIO_BUCKET or "osce-media"
+            video_url = f"{public_base}/{bucket}/{asset.object_key}"
         return self.station_service.to_exam_view(station, video_url)
 
     async def grade_submission(

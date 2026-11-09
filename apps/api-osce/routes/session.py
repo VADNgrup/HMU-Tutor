@@ -175,7 +175,7 @@ async def _stream_reply_to_client(websocket, attempt, student_message, reply_str
 async def chat_websocket(websocket: WebSocket, session_id: str):
     await websocket.accept()
 
-    token = websocket.query_params.get("token")
+    token = websocket.query_params.get("token") or websocket.cookies.get("session_id")
     user = None
     if token:
         try:
@@ -184,6 +184,17 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
                 user = await user_helper.get_by_id(payload.get("user_id"))
         except Exception:
             user = None
+
+        if not user:
+            from models.token import RefreshToken
+            from datetime import timezone
+            token_record = await RefreshToken.find_one(
+                RefreshToken.token == token,
+                RefreshToken.is_revoked == False,
+                RefreshToken.expires_at > datetime.now(timezone.utc),
+            )
+            if token_record:
+                user = await user_helper.get_by_id(token_record.user_id)
 
     if not user:
         await websocket.close(code=1008)

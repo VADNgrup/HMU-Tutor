@@ -36,6 +36,8 @@ export interface SessionQuestionItem {
   } | null;
   answered_at?: string | null;
   score?: number | null;
+  level?: number | null;
+  similarity?: number | null;
 }
 
 export interface SessionDetailResponse {
