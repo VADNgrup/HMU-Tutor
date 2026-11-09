@@ -248,11 +248,13 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
   };
 
   const handleAcceptActionPlan = async (accepted: boolean) => {
-    if (!caseState) return;
+    if (!caseState || submittingPlan) return;
     setSubmittingPlan(true);
     try {
+      const clientReqId = `plan_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       await submitCBDActionPlan(sessionId, {
         accepted,
+        client_request_id: clientReqId,
         revised_action_plan: accepted ? null : customPlan.trim() || null,
         expected_version: caseState.session.version,
         result_expected_version: result?.version,
@@ -267,10 +269,13 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
   const handleSubmitLearnerFeedback = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!learnerFeedbackText.trim() || submittingFeedback) return;
+    if (!learnerFeedbackText.trim() || submittingFeedback || !result?.version) return;
     setSubmittingFeedback(true);
     try {
-      const updatedRes = await submitCBDLearnerFeedback(sessionId, learnerFeedbackText.trim());
+      const updatedRes = await submitCBDLearnerFeedback(sessionId, {
+        comment: learnerFeedbackText.trim(),
+        expected_version: result.version,
+      });
       setResult(updatedRes);
       setFeedbackSuccess(true);
     } catch {
@@ -1035,7 +1040,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                         <div className="flex justify-end">
                           <Button
                             type="submit"
-                            disabled={!learnerFeedbackText.trim() || submittingFeedback}
+                            disabled={!learnerFeedbackText.trim() || submittingFeedback || !result?.version}
                             className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs h-9 px-5 rounded-xl cursor-pointer"
                           >
                             {submittingFeedback ? "Đang gửi..." : "Gửi ý kiến phản hồi"}

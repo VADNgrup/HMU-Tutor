@@ -360,6 +360,7 @@ export async function submitCBDActionPlan(
     accepted: boolean;
     revised_action_plan?: string | null;
     expected_version: number;
+    client_request_id: string;
     result_expected_version?: number;
   }
 ): Promise<CASessionDetailResponse> {
@@ -374,13 +375,16 @@ export async function submitCBDActionPlan(
 
 export async function submitCBDLearnerFeedback(
   sessionId: string,
-  comment: string
+  data: {
+    comment: string;
+    expected_version: number;
+  }
 ): Promise<CAResultResponse> {
   return await fetchApi<CAResultResponse>(
     `/api/v1/clinical-assessment-sessions/${sessionId}/cbd/learnerfeedback`,
     {
       method: "POST",
-      body: JSON.stringify({ comment }),
+      body: JSON.stringify(data),
     }
   );
 }

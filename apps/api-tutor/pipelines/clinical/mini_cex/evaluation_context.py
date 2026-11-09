@@ -6,7 +6,7 @@ from .context_builder import MiniCEXContextBuilder
 from .clinical_lookup import build_lookup_facts
 
 POLICY_VERSION = "mini-cex-v4-case-config"
-MAX_INPUT_TOKENS = 4500
+MAX_INPUT_TOKENS = 5120
 MAX_OUTPUT_TOKENS = 192
 TIMEOUT_SECONDS = 360
 MAX_ATTEMPTS = 1
