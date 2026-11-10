@@ -1,9 +1,11 @@
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
+from models.clinical.assessment_session import ClinicalAssessmentSession
 from models.clinical.enums import AssessmentType, AssessmentPhase, InteractionActor, InteractionType
 from services.clinical import assessment_interaction_service, assessment_session_service, cbd_policy
-from services.clinical.assessment_workflow_service import AssessmentWorkflowService, WorkflowInput
+from services.clinical.assessment_workflow_service import AssessmentWorkflowService, WorkflowInput, WorkflowReservation
 from services.clinical.cbd_policy import CBDAction
 from services.clinical.cbd_service import load_config
 from services.clinical.errors import AssessmentValidationError, AssessmentVersionConflictError
@@ -11,7 +13,31 @@ from services.clinical.errors import AssessmentValidationError, AssessmentVersio
 class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
     assessment_type = AssessmentType.CBD
     policy = cbd_policy
-    start_action = CBDAction.START_CBD
+    start_action = CBDAction.START_DISCUSSION
+
+    async def begin_evaluation(self, session):
+        updated = await ClinicalAssessmentSession.get_motor_collection().update_one(
+            {"_id": session.id, "version": session.version, "assessment_type": self.assessment_type.value,
+             "phase": AssessmentPhase.CASE_DISCUSSION.value,
+             "step": {"$in": ["GRADING_ANSWER", "EVALUATION_PROCESSING"]}},
+            {"$set": {"step": "EVALUATION_PROCESSING", "updated_at": assessment_session_service.utc_now()}},
+        )
+        if not updated.matched_count:
+            raise AssessmentVersionConflictError("CBD evaluation reservation has changed")
+        session.step = "EVALUATION_PROCESSING"
+
+    async def _load_reservation(self, *, session_id, action, reserved_version):
+        reservation = await super()._load_reservation(
+            session_id=session_id, action=action, reserved_version=reserved_version)
+        if reservation is not None or action != CBDAction.SUBMIT_REASONING_ANSWER:
+            return reservation
+        session = await self._get_session(session_id)
+        if (session.version != reserved_version or session.phase != AssessmentPhase.CASE_DISCUSSION
+                or session.status != cbd_policy.DISCUSSION.status or session.step != "EVALUATION_PROCESSING"):
+            return None
+        transition = self.policy.get_transition(
+            status=session.status, phase=session.phase, step="AWAITING_ANSWER", action=action)
+        return WorkflowReservation(session=session, reserved_version=reserved_version, transition=replace(transition, processing_step="EVALUATION_PROCESSING"))
 
     async def _current_question(self, session, config):
         if config.mode == "advance":
@@ -73,7 +99,7 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
 
     async def complete(self, reservation):
         action = reservation.transition.action
-        if action not in {CBDAction.START_CBD, CBDAction.SUBMIT_REASONING_ANSWER, CBDAction.FINISH_DISCUSSION}:
+        if action not in {CBDAction.START_DISCUSSION, CBDAction.SUBMIT_REASONING_ANSWER, CBDAction.FINISH_DISCUSSION}:
             return await super().complete(reservation)
         session = reservation.session
         config = await load_config(session)

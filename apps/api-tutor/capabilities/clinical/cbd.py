@@ -35,6 +35,10 @@ class CBDCapability:
             if reservation is None:
                 raise ValueError("CBD execution has no active reservation")
             result = await self._run(action, session, context, stream)
+            reservation = await self._workflow._load_reservation(
+                session_id=context.session_id, action=action, reserved_version=version)
+            if reservation is None:
+                raise ValueError("CBD execution reservation has changed")
             session = await self._workflow.complete(reservation)
             result.public_output["session"] = {"phase": session.phase.value, "step": session.step,
                                                "status": session.status.value, "version": session.version}
@@ -64,7 +68,7 @@ class CBDCapability:
 
     async def _run(self, action, session, context, stream):
         config = await load_config(session)
-        if action == CBDAction.START_CBD:
+        if action == CBDAction.START_DISCUSSION:
             return PipelineResult(pipeline_name="cbd_start", public_output={
                 "case": (await build_case(session)).model_dump(mode="json"),
                 "question": await self._question(session, config, 0),
@@ -154,6 +158,7 @@ class CBDCapability:
             await answer.save()
 
     async def _evaluate(self, session, config, context, stream, *, discussion_timed_out=False):
+        await self._workflow.begin_evaluation(session)
         result_document = await assessment_result_service.get_or_create_result(session)
         if result_document.criterion_levels:
             return PipelineResult(pipeline_name="cbd_evaluation", public_output={"status": "evaluation_completed"})
