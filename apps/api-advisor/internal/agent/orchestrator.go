@@ -64,7 +64,7 @@ func (o *OrchestratorAgent) Consult(req *MultiAgentConsultationRequest) (*MultiA
 			SessionID:       req.SessionID,
 			Question:        req.Question,
 			Moderation:      modResult,
-			AdvisorAnalysis: fmt.Sprintf("Yêu cầu bị từ chối: %s", modResult.Reason),
+			AdvisorAnalysis: modResult.Reason,
 			Timestamp:       time.Now().Format(time.RFC3339),
 		}, nil
 	}
@@ -104,7 +104,25 @@ func (o *OrchestratorAgent) Consult(req *MultiAgentConsultationRequest) (*MultiA
 		defer wg.Done()
 		if o.mcpAgent != nil {
 			qLower := strings.ToLower(req.Question)
-			if strings.Contains(qLower, "gãy") || strings.Contains(qLower, "xương") || strings.Contains(qLower, "khớp") {
+			if strings.Contains(qLower, "nghiên cứu") || strings.Contains(qLower, "pubmed") || strings.Contains(qLower, "bài báo") {
+				res, _ := o.mcpAgent.CallTool("search_pubmed_literature", map[string]interface{}{
+					"query": req.Question,
+				})
+				mu.Lock()
+				mcpRes = res
+				mu.Unlock()
+			} else if strings.Contains(qLower, "hội chứng") || strings.Contains(qLower, "định nghĩa") || strings.Contains(qLower, "là gì") || strings.Contains(qLower, "wiki") {
+				searchTopic := req.Question
+				searchTopic = strings.ReplaceAll(searchTopic, "là gì", "")
+				searchTopic = strings.ReplaceAll(searchTopic, "định nghĩa", "")
+				searchTopic = strings.TrimSpace(searchTopic)
+				res, _ := o.mcpAgent.CallTool("search_wikipedia_medical", map[string]interface{}{
+					"query": searchTopic,
+				})
+				mu.Lock()
+				mcpRes = res
+				mu.Unlock()
+			} else if strings.Contains(qLower, "gãy") || strings.Contains(qLower, "xương") || strings.Contains(qLower, "khớp") {
 				res, _ := o.mcpAgent.CallTool("query_pacs_xray_findings", map[string]interface{}{
 					"target": "vùng tổn thương giải phẫu",
 				})
@@ -152,7 +170,8 @@ func (o *OrchestratorAgent) Consult(req *MultiAgentConsultationRequest) (*MultiA
 	}
 
 	if mcpRes != nil && mcpRes.Result != nil {
-		synthesisContext.WriteString(fmt.Sprintf("\n[KẾT QUẢ CẬN LÂM SÀNG TỪ BÊN THỨ BA (MCP PACS)]: %v\n", mcpRes.Result["findings"]))
+		systemName, _ := mcpRes.Result["system"].(string)
+		synthesisContext.WriteString(fmt.Sprintf("\n[DỮ LIỆU BỔ TRỢ TỪ %s]: %v\n", systemName, mcpRes.Result["findings"]))
 	}
 
 	advisorReq := &ReasoningRequest{

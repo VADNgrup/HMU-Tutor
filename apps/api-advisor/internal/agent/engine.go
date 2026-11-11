@@ -52,8 +52,8 @@ func (e *Engine) RunClinicalReasoning(req *ReasoningRequest) (*ReasoningResponse
 	}
 
 	systemPrompt := `Bạn là Trợ lý Cố vấn Lâm sàng AI (Clinical Preceptor) của Đại học Y Hà Nội (HMU).
-Nhiệm vụ của bạn là hỗ trợ bác sĩ nội trú biện luận ca bệnh, chẩn đoán, xử trí dựa trên Y học chứng cứ.
-Khi đưa ra nhận xét hoặc quyết định y khoa, hãy đối chiếu chặt chẽ với phần [TÀI LIỆU Y VĂN / PHÁC ĐỒ THAM CHIẾU] nếu có và trích dẫn rõ ràng nguồn.`
+Nhiệm vụ của bạn là hỗ trợ bác sĩ nội trú biện luận ca bệnh, chẩn đoán, giải phẫu và xử trí dựa trên Y học chứng cứ.
+Tuyệt đối không bịa đặt nguồn tham khảo. Chỉ trích dẫn nguồn khi trong ngữ cảnh cung cấp thực sự có tài liệu hoặc hệ thống tương ứng.`
 
 	userContent := req.Prompt + evidenceContext.String()
 

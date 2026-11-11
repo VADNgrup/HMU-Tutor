@@ -54,7 +54,11 @@ func main() {
 		cfg.ModelName,
 	)
 
-	moderator := agent.NewQuestionModerationAgent()
+	moderator := agent.NewQuestionModerationAgent(
+		cfg.OpenAIBaseURL,
+		cfg.OpenAIAPIKey,
+		cfg.ModelName,
+	)
 	webAgent := agent.NewWebSearchAgent()
 	mcpAgent := agent.NewMCPAgent()
 
