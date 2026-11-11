@@ -56,7 +56,7 @@ func main() {
 
 	moderator := agent.NewQuestionModerationAgent()
 	webAgent := agent.NewWebSearchAgent()
-	mcpAgent := agent.NewThirdPartyMCPAgent()
+	mcpAgent := agent.NewMCPAgent()
 
 	orchestrator := agent.NewOrchestratorAgent(
 		moderator,

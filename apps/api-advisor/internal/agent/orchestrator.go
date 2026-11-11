@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"hmu/api-advisor/internal/graph"
+	"hmu/api-advisor/internal/mcp"
 	"hmu/api-advisor/internal/retrieval"
 )
 
@@ -24,7 +25,7 @@ type MultiAgentConsultationResponse struct {
 	GraphRelations  []graph.GraphRelation    `json:"graph_relations"`
 	DatabaseChunks  []retrieval.SearchResult `json:"database_chunks"`
 	WebSources      []WebSearchResult        `json:"web_sources"`
-	ThirdPartyMCP   *MCPToolResponse         `json:"third_party_mcp,omitempty"`
+	ThirdPartyMCP   *mcp.JSONRPCResponse     `json:"mcp,omitempty"`
 	AdvisorAnalysis string                   `json:"advisor_analysis"`
 	Timestamp       string                   `json:"timestamp"`
 }
@@ -34,7 +35,7 @@ type OrchestratorAgent struct {
 	kgAgent     *graph.KnowledgeGraphAgent
 	retriever   *retrieval.Retriever
 	webAgent    *WebSearchAgent
-	mcpAgent    *ThirdPartyMCPAgent
+	mcpAgent    *MCPAgent
 	advisor     *Engine
 }
 
@@ -43,7 +44,7 @@ func NewOrchestratorAgent(
 	kg *graph.KnowledgeGraphAgent,
 	ret *retrieval.Retriever,
 	web *WebSearchAgent,
-	mcp *ThirdPartyMCPAgent,
+	mcp *MCPAgent,
 	adv *Engine,
 ) *OrchestratorAgent {
 	return &OrchestratorAgent{
@@ -73,7 +74,7 @@ func (o *OrchestratorAgent) Consult(req *MultiAgentConsultationRequest) (*MultiA
 		graphRels  []graph.GraphRelation
 		dbChunks   []retrieval.SearchResult
 		webResults []WebSearchResult
-		mcpRes     *MCPToolResponse
+		mcpRes     *mcp.JSONRPCResponse
 		mu         sync.Mutex
 	)
 
@@ -104,21 +105,21 @@ func (o *OrchestratorAgent) Consult(req *MultiAgentConsultationRequest) (*MultiA
 		if o.mcpAgent != nil {
 			qLower := strings.ToLower(req.Question)
 			if strings.Contains(qLower, "gãy") || strings.Contains(qLower, "xương") || strings.Contains(qLower, "khớp") {
-				res, _ := o.mcpAgent.CallThirdPartyTool("query_pacs_xray_findings", map[string]interface{}{
+				res, _ := o.mcpAgent.CallTool("query_pacs_xray_findings", map[string]interface{}{
 					"target": "vùng tổn thương giải phẫu",
 				})
 				mu.Lock()
 				mcpRes = res
 				mu.Unlock()
 			} else if strings.Contains(qLower, "xét nghiệm") || strings.Contains(qLower, "máu") || strings.Contains(qLower, "men tim") {
-				res, _ := o.mcpAgent.CallThirdPartyTool("get_lab_lis_results", map[string]interface{}{
+				res, _ := o.mcpAgent.CallTool("get_lab_lis_results", map[string]interface{}{
 					"panel": "cardiac_markers",
 				})
 				mu.Lock()
 				mcpRes = res
 				mu.Unlock()
 			} else if strings.Contains(qLower, "mã") || strings.Contains(qLower, "icd") || strings.Contains(qLower, "bệnh") {
-				res, _ := o.mcpAgent.CallThirdPartyTool("lookup_icd10_code", map[string]interface{}{
+				res, _ := o.mcpAgent.CallTool("lookup_icd10_code", map[string]interface{}{
 					"disease": req.Question,
 				})
 				mu.Lock()
