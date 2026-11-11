@@ -19,6 +19,7 @@ class ClassResponse(BaseModel):
     academic_year: str
     specialty_code: str | None = None
     is_active: bool
+    members_count: int = 0
     created_at: datetime
     updated_at: Optional[datetime] = None
 
