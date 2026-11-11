@@ -21,7 +21,6 @@ from service.agent_service.theory_grader import TheoryGrader
 from service.crud.video_checkpoint_station_service import VideoCheckpointStationService
 from service.exam.station_type_handler import StationTypeHandler
 from service.media.media_service import MediaAssetService
-from config.config import Settings
 
 
 class VideoCheckpointStationHandler(StationTypeHandler):
@@ -56,11 +55,26 @@ class VideoCheckpointStationHandler(StationTypeHandler):
         asset = await self.media_helper.get_by_id(station.video_asset_id)
         video_url = ""
         if asset:
-            settings = Settings()
-            public_base = settings.MINIO_PUBLIC_URL or f"http://{settings.MINIO_ENDPOINT}"
-            bucket = settings.MINIO_BUCKET or "osce-media"
-            video_url = f"{public_base}/{bucket}/{asset.object_key}"
+            try:
+                video_url = self.media_service.minio_client.presigned_get_url(
+                    asset.object_key, expires=timedelta(minutes=60)
+                )
+            except Exception:
+                video_url = ""
         return self.station_service.to_exam_view(station, video_url)
+
+    def _parse_options(self, raw_val: Any) -> List[str]:
+        if isinstance(raw_val, str):
+            return [x.strip() for x in raw_val.split(",") if x.strip()]
+        if isinstance(raw_val, list):
+            res = []
+            for item in raw_val:
+                if isinstance(item, str):
+                    res.extend([x.strip() for x in item.split(",") if x.strip()])
+                elif item is not None:
+                    res.append(str(item).strip())
+            return res
+        return []
 
     async def grade_submission(
         self, attempt: StationAttempt, station: VideoCheckpointStation, payload: Dict[str, Any]
@@ -74,11 +88,7 @@ class VideoCheckpointStationHandler(StationTypeHandler):
                 raw_val = raw_answers.get(str(cp.id))
                 is_mcq = cp.question_type in (QuestionType.SINGLE_CHOICE, QuestionType.MULTIPLE_CHOICE)
                 if is_mcq:
-                    selected = (
-                        [raw_val]
-                        if isinstance(raw_val, str) and raw_val
-                        else (raw_val if isinstance(raw_val, list) else [])
-                    )
+                    selected = self._parse_options(raw_val)
                     items.append(
                         VideoCheckpointResultItem(
                             ref_id=cp.id,
@@ -112,11 +122,7 @@ class VideoCheckpointStationHandler(StationTypeHandler):
             if raw_val is not None:
                 is_mcq = item.question_type in (QuestionType.SINGLE_CHOICE, QuestionType.MULTIPLE_CHOICE)
                 if is_mcq:
-                    item.selected_options = (
-                        [raw_val]
-                        if isinstance(raw_val, str) and raw_val
-                        else (raw_val if isinstance(raw_val, list) else [])
-                    )
+                    item.selected_options = self._parse_options(raw_val)
                 else:
                     item.answer_text = raw_val if isinstance(raw_val, str) else None
 
@@ -186,27 +192,22 @@ class VideoCheckpointStationHandler(StationTypeHandler):
             for cp in station.checkpoints:
                 raw_val = raw_answers.get(str(cp.id))
                 if cp.question_type == QuestionType.SINGLE_CHOICE:
-                    selected = (
-                        [raw_val]
-                        if isinstance(raw_val, str) and raw_val
-                        else (raw_val if isinstance(raw_val, list) else [])
-                    )
-                    is_correct = selected == cp.accepted_answers
+                    selected = self._parse_options(raw_val)
+                    expected = [a.strip() for a in cp.accepted_answers if a.strip()]
+                    is_correct = bool(selected and (selected == expected or (len(selected) == 1 and selected[0] in expected)))
                     score = cp.score if is_correct else 0.0
+                    feedback = cp.explanation if cp.explanation else ("Chính xác" if is_correct else "Chưa chính xác")
                     item_grades.append(
-                        VideoCheckpointItemGrade(ref_id=cp.id, is_correct=is_correct, score=score)
+                        VideoCheckpointItemGrade(ref_id=cp.id, is_correct=is_correct, score=score, feedback=feedback)
                     )
                 elif cp.question_type == QuestionType.MULTIPLE_CHOICE:
-                    selected = set(
-                        [raw_val]
-                        if isinstance(raw_val, str) and raw_val
-                        else (raw_val if isinstance(raw_val, list) else [])
-                    )
-                    expected = set(cp.accepted_answers)
-                    is_correct = selected == expected
+                    selected = set(self._parse_options(raw_val))
+                    expected = set(a.strip() for a in cp.accepted_answers if a.strip())
+                    is_correct = bool(selected and selected == expected)
                     score = cp.score if is_correct else 0.0
+                    feedback = cp.explanation if cp.explanation else ("Chính xác" if is_correct else "Chưa chính xác")
                     item_grades.append(
-                        VideoCheckpointItemGrade(ref_id=cp.id, is_correct=is_correct, score=score)
+                        VideoCheckpointItemGrade(ref_id=cp.id, is_correct=is_correct, score=score, feedback=feedback)
                     )
                 else:
                     ai_grade = ai_grades.get((payload.attempt_id, cp.id))

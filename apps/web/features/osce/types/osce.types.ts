@@ -10,7 +10,7 @@ export interface VideoCheckpoint {
   id: string;
   timestamp_seconds: number;
   question_content: string;
-  question_type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT";
+  question_type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "SHORT_ANSWER";
   options?: QuestionOption[];
   score: number;
   explanation?: string;

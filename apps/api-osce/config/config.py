@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings
 
 _ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
 
+
 class Settings(BaseSettings):
     model_config = ConfigDict(env_file=_ENV_PATH, extra="ignore")
     
@@ -20,7 +21,6 @@ class Settings(BaseSettings):
     MODEL_API_KEY: Optional[str] = None
     
 
-    # JWT
     secret_key: str = "secret"
     algorithm: str = "HS256"
 
@@ -35,7 +35,6 @@ class Settings(BaseSettings):
     MINIO_ROOT_USER: Optional[str] = None
     MINIO_ROOT_PASSWORD: Optional[str] = None
     MINIO_BUCKET: Optional[str] = None
-    MINIO_PUBLIC_URL: Optional[str] = None
 
     AUDIO_STT_BASE_URL: Optional[str] = "https://api.groq.com/openai/v1"
     AUDIO_STT_API_KEY: Optional[str] = None
@@ -48,4 +47,5 @@ class Settings(BaseSettings):
     AUDIO_TTS_MODEL: Optional[str] = None
     AUDIO_TTS_VOICE: Optional[str] = None
     AUDIO_TTS_TIMEOUT: float = 60.0
+    ENABLE_VOICE_TTS: bool = True
 

@@ -14,9 +14,18 @@ class StationBankHelper(BeanieBaseHelper[StationBank]):
     async def find_ids(
         self, specialty: str, subject: Optional[str], type: StationType
     ) -> List:
-        filter_dict: Dict[str, Any] = {"specialty": specialty, "type": type}
+        spec_variants = [specialty]
+        if specialty in ("Ngoại khoa", "Ngoai khoa"):
+            spec_variants = ["Ngoại khoa", "Ngoai khoa"]
+        elif specialty in ("Nội khoa", "Noi khoa"):
+            spec_variants = ["Nội khoa", "Noi khoa"]
+
+        filter_dict: Dict[str, Any] = {"specialty": {"$in": spec_variants}, "type": type}
         if subject is not None:
-            filter_dict["subject"] = subject
+            sub_variants = [subject]
+            if subject in ("Thu thuật lâm sàng", "Thu thuat lam sang"):
+                sub_variants = ["Thu thuật lâm sàng", "Thu thuat lam sang"]
+            filter_dict["subject"] = {"$in": sub_variants}
         banks = await self.get_all(filter_dict, limit=1000)
         return [b.id for b in banks]
 

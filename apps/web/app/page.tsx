@@ -8,25 +8,37 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { getGoogleOAuthUrl } from "@/services/auth";
+import { getGoogleOAuthUrl, login } from "@/services/auth";
 import { useAuth } from "@/context/AuthContext";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, refreshUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && user) {
-      router.push("/dashboard");
+      router.push("/osce");
     }
   }, [user, loading, router]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    router.push("/dashboard");
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      await login(email, password);
+      await refreshUser();
+      router.push("/osce");
+    } catch (err: any) {
+      setErrorMsg(err.message || "Tài khoản hoặc mật khẩu không chính xác");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleGoogleLogin = () => {
@@ -115,17 +127,23 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {errorMsg && (
+            <div className="p-3.5 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl">
+              {errorMsg}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2.5">
               <Label htmlFor="email" className="text-base font-semibold text-slate-800">
-                Email
+                Email hoặc Tên đăng nhập
               </Label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                 <Input
                   id="email"
-                  type="email"
-                  placeholder="Nhập email của bạn"
+                  type="text"
+                  placeholder="Nhập email hoặc tên đăng nhập"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-13 rounded-xl border-slate-200 pl-12 text-base shadow-none placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -172,9 +190,10 @@ export default function LoginPage() {
 
             <Button
               type="submit"
-              className="h-13 w-full rounded-xl bg-blue-600 text-base font-semibold text-white shadow-none transition-colors hover:bg-blue-700 cursor-pointer"
+              disabled={submitting}
+              className="h-13 w-full rounded-xl bg-blue-600 text-base font-semibold text-white shadow-none transition-colors hover:bg-blue-700 cursor-pointer disabled:opacity-50"
             >
-              Đăng nhập
+              {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
             </Button>
           </form>
 

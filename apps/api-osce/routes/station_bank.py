@@ -18,6 +18,11 @@ async def create_bank(payload: StationBankCreate, user=Depends(edit_role)):
     return await service.create(payload, user.id)
 
 
+@router.get("/config-options")
+async def get_config_options():
+    return await service.get_config_options()
+
+
 @router.get("", dependencies=[Depends(get_current_user)])
 async def list_banks(
     q: str = "",

@@ -9,8 +9,15 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { startOsceSession, fetchStationBanks } from "../services/osce.api";
+import { startOsceSession, fetchStationConfigOptions } from "../services/osce.api";
 import { OsceStationType } from "../types/osce.types";
+
+interface StationTypeConfig {
+  specialties: string[];
+  subjectsBySpecialty: Record<string, string[]>;
+  counts: Record<string, number>;
+  maxCount: number;
+}
 
 export function OsceLobbyView() {
   const router = useRouter();
@@ -22,33 +29,86 @@ export function OsceLobbyView() {
   const [stationCount, setStationCount] = useState(1);
   const [starting, setStarting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [configOptions, setConfigOptions] = useState<Record<string, StationTypeConfig> | null>(null);
 
-  const bankPresets: Record<OsceStationType, { specialty: string; subject: string; label: string }> = {
+  const bankPresets: Record<OsceStationType, { specialty: string; subject: string }> = {
     VIDEO_CHECKPOINT: {
       specialty: "Ngoại khoa",
       subject: "Thủ thuật lâm sàng",
-      label: "Trạm Video Checkpoint - Thủ thuật lâm sàng ngoại khoa",
     },
     PATIENT_INTERVIEW: {
       specialty: "Nội khoa",
       subject: "Khai thác bệnh sử",
-      label: "Trạm Phỏng vấn bệnh nhân ảo AI - Khai thác bệnh sử",
     },
     THEORY: {
       specialty: "Nội khoa",
       subject: "Tim mạch",
-      label: "Trạm Lý thuyết lâm sàng - Bộ đề Tim mạch",
     },
   };
 
+  useEffect(() => {
+    async function loadConfig() {
+      try {
+        const data = await fetchStationConfigOptions();
+        if (data && typeof data === "object") {
+          setConfigOptions(data);
+          const currentConfig = data[stationType];
+          if (currentConfig && currentConfig.specialties.length > 0) {
+            const defaultSpec = currentConfig.specialties.includes(specialty)
+              ? specialty
+              : currentConfig.specialties[0];
+            setSpecialty(defaultSpec);
+            const subjs = currentConfig.subjectsBySpecialty[defaultSpec] || [];
+            if (subjs.length > 0) {
+              setSubject(subjs.includes(subject) ? subject : subjs[0]);
+            }
+          }
+        }
+      } catch {}
+    }
+    loadConfig();
+  }, []);
+
   const handleStationTypeChange = (type: OsceStationType) => {
     setStationType(type);
-    const preset = bankPresets[type];
-    if (preset) {
-      setSpecialty(preset.specialty);
-      setSubject(preset.subject);
+    if (configOptions && configOptions[type]) {
+      const cfg = configOptions[type];
+      const newSpec = cfg.specialties[0] || "";
+      setSpecialty(newSpec);
+      const subjs = cfg.subjectsBySpecialty[newSpec] || [];
+      const newSubj = subjs[0] || "";
+      setSubject(newSubj);
+      setStationCount(1);
+    } else {
+      const preset = bankPresets[type];
+      if (preset) {
+        setSpecialty(preset.specialty);
+        setSubject(preset.subject);
+        setStationCount(1);
+      }
     }
   };
+
+  const handleSpecialtyChange = (newSpec: string) => {
+    setSpecialty(newSpec);
+    if (configOptions && configOptions[stationType]) {
+      const subjs = configOptions[stationType].subjectsBySpecialty[newSpec] || [];
+      const newSubj = subjs[0] || "";
+      setSubject(newSubj);
+      setStationCount(1);
+    }
+  };
+
+  const currentConfig = configOptions ? configOptions[stationType] : null;
+  const currentSpecialties = currentConfig ? currentConfig.specialties : [specialty];
+  const currentSubjects = currentConfig && currentConfig.subjectsBySpecialty[specialty]
+    ? currentConfig.subjectsBySpecialty[specialty]
+    : [subject];
+
+  const currentCountKey = `${specialty}|${subject}`;
+  const availableStationsCount = currentConfig && currentConfig.counts[currentCountKey] !== undefined
+    ? currentConfig.counts[currentCountKey]
+    : 1;
 
   const handleStartExam = async () => {
     setStarting(true);
@@ -120,35 +180,75 @@ export function OsceLobbyView() {
 
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700">2. Chuyên khoa (specialty)</label>
-            <input
-              type="text"
-              value={specialty}
-              onChange={(e) => setSpecialty(e.target.value)}
-              className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
-            />
+            {currentSpecialties.length > 1 ? (
+              <select
+                value={specialty}
+                onChange={(e) => handleSpecialtyChange(e.target.value)}
+                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
+              >
+                {currentSpecialties.map((spec) => (
+                  <option key={spec} value={spec}>
+                    {spec}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={specialty}
+                onChange={(e) => handleSpecialtyChange(e.target.value)}
+                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
+              />
+            )}
           </div>
 
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-700">3. Bộ môn / Ngân hàng trạm (subject)</label>
-            <input
-              type="text"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
-            />
+            {currentSubjects.length > 0 ? (
+              <select
+                value={subject}
+                onChange={(e) => {
+                  setSubject(e.target.value);
+                  setStationCount(1);
+                }}
+                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
+              >
+                {currentSubjects.map((subj) => {
+                  const key = `${specialty}|${subj}`;
+                  const c = currentConfig?.counts[key] ?? 0;
+                  return (
+                    <option key={subj} value={subj}>
+                      {subj} {c > 0 ? `(${c} trạm có sẵn)` : "(0 trạm)"}
+                    </option>
+                  );
+                })}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
+              />
+            )}
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="font-semibold text-slate-700">4. Số lượng trạm (station_count)</label>
-              <span className="text-[11px] text-slate-400">Tối đa ngân hàng: 3 trạm</span>
+              <span className="text-[11px] text-slate-400">
+                Tối đa khả dụng: {availableStationsCount} trạm
+              </span>
             </div>
             <input
               type="number"
               min={1}
-              max={3}
+              max={Math.max(1, availableStationsCount)}
               value={stationCount}
-              onChange={(e) => setStationCount(Math.max(1, parseInt(e.target.value) || 1))}
+              onChange={(e) => {
+                const val = parseInt(e.target.value) || 1;
+                setStationCount(Math.min(Math.max(1, val), Math.max(1, availableStationsCount)));
+              }}
               className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
             />
           </div>

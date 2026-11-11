@@ -22,6 +22,8 @@ settings = Settings()
 @router.post("/login")
 async def user_login(response: Response, user_credentials: UserSignIn = Body(...)):
     user_exists = await user_helper.get_by_username(user_credentials.username)
+    if not user_exists:
+        user_exists = await user_helper.get_by_email(user_credentials.username)
 
     if user_exists:
         is_password_valid = hash_helper.verify(user_credentials.password, user_exists.password)
