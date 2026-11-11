@@ -36,6 +36,26 @@ type KnowledgeChunk struct {
 	CreatedAt    time.Time `bson:"created_at" json:"created_at"`
 }
 
+type ChatSession struct {
+	ID        string    `bson:"_id" json:"id"`
+	UserID    string    `bson:"user_id" json:"user_id"`
+	Title     string    `bson:"title" json:"title"`
+	CreatedAt time.Time `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
+}
+
+type ChatMessage struct {
+	ID             string                 `bson:"_id" json:"id"`
+	SessionID      string                 `bson:"session_id" json:"session_id"`
+	UserID         string                 `bson:"user_id" json:"user_id"`
+	Sender         string                 `bson:"sender" json:"sender"`
+	Text           string                 `bson:"text" json:"text"`
+	GraphRelations interface{}            `bson:"graph_relations,omitempty" json:"graph_relations,omitempty"`
+	DatabaseChunks interface{}            `bson:"database_chunks,omitempty" json:"database_chunks,omitempty"`
+	MCPFindings    interface{}            `bson:"mcp_findings,omitempty" json:"mcp_findings,omitempty"`
+	CreatedAt      time.Time              `bson:"created_at" json:"created_at"`
+}
+
 func InitMongoDB(uri, dbName string) (*MongoDB, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

@@ -1,3 +1,9 @@
+export interface CompetencyProgressItem {
+  competency_id: string;
+  competency_name?: string;
+  current_level: number;
+}
+
 export interface LearningProfileResponse {
   id: string;
   user_id: string;
@@ -5,6 +11,10 @@ export interface LearningProfileResponse {
     id: string;
     full_name: string;
     role: string;
+  };
+  framework_progress?: {
+    framework_id?: string;
+    competencies?: CompetencyProgressItem[];
   };
   created_at: string;
   updated_at?: string | null;

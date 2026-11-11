@@ -1,10 +1,15 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 
 	"hmu/api-advisor/internal/agent"
 	"hmu/api-advisor/internal/retrieval"
@@ -55,6 +60,9 @@ func (r *Router) setupRoutes() {
 		apiV1.POST("/agent/run", r.handleAgentRun)
 		apiV1.POST("/orchestrator/consult", r.handleOrchestratorConsult)
 		apiV1.GET("/documents", r.handleListDocuments)
+		apiV1.GET("/sessions", r.handleGetOrCreateSession)
+		apiV1.POST("/sessions", r.handleCreateSession)
+		apiV1.GET("/sessions/:session_id/messages", r.handleListSessionMessages)
 	}
 }
 
@@ -105,13 +113,161 @@ func (r *Router) handleOrchestratorConsult(c *gin.Context) {
 		return
 	}
 
+	ctx := c.Request.Context()
+	sessID := req.SessionID
+	if sessID == "" {
+		sessID = fmt.Sprintf("sess_%d", time.Now().UnixNano())
+		req.SessionID = sessID
+	}
+
+	userMsg := storage.ChatMessage{
+		ID:        fmt.Sprintf("msg_%d_user", time.Now().UnixNano()),
+		SessionID: sessID,
+		UserID:    req.UserID,
+		Sender:    "user",
+		Text:      req.Question,
+		CreatedAt: time.Now(),
+	}
+	_, _ = r.mongo.Messages.InsertOne(ctx, userMsg)
+
 	res, err := r.orchestrator.Consult(&req)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
+	aiMsg := storage.ChatMessage{
+		ID:             fmt.Sprintf("msg_%d_ai", time.Now().UnixNano()),
+		SessionID:      sessID,
+		UserID:         req.UserID,
+		Sender:         "ai",
+		Text:           res.AdvisorAnalysis,
+		GraphRelations: res.GraphRelations,
+		DatabaseChunks: res.DatabaseChunks,
+		CreatedAt:      time.Now(),
+	}
+	if res.ThirdPartyMCP != nil && res.ThirdPartyMCP.Result != nil {
+		aiMsg.MCPFindings = res.ThirdPartyMCP.Result["findings"]
+	}
+	_, _ = r.mongo.Messages.InsertOne(ctx, aiMsg)
+
+	now := time.Now()
+	opts := options.Update().SetUpsert(true)
+	_, _ = r.mongo.Sessions.UpdateOne(
+		ctx,
+		bson.M{"_id": sessID},
+		bson.M{
+			"$set": bson.M{
+				"user_id":    req.UserID,
+				"updated_at": now,
+			},
+			"$setOnInsert": bson.M{
+				"title":      req.Question,
+				"created_at": now,
+			},
+		},
+		opts,
+	)
+
 	c.JSON(http.StatusOK, res)
+}
+
+func (r *Router) handleGetOrCreateSession(c *gin.Context) {
+	ctx := c.Request.Context()
+	userID := c.Query("user_id")
+	if userID == "" {
+		userID = "guest_learner"
+	}
+
+	opts := options.FindOne().SetSort(bson.D{{Key: "updated_at", Value: -1}})
+	var session storage.ChatSession
+	err := r.mongo.Sessions.FindOne(ctx, bson.M{"user_id": userID}, opts).Decode(&session)
+	if err == mongo.ErrNoDocuments {
+		now := time.Now()
+		newSession := storage.ChatSession{
+			ID:        fmt.Sprintf("sess_%d", now.UnixNano()),
+			UserID:    userID,
+			Title:     "Tư vấn lâm sàng",
+			CreatedAt: now,
+			UpdatedAt: now,
+		}
+		_, err := r.mongo.Sessions.InsertOne(ctx, newSession)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, newSession)
+		return
+	} else if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, session)
+}
+
+func (r *Router) handleCreateSession(c *gin.Context) {
+	ctx := c.Request.Context()
+	var req struct {
+		UserID string `json:"user_id"`
+		Title  string `json:"title"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if req.UserID == "" {
+		req.UserID = "guest_learner"
+	}
+	if req.Title == "" {
+		req.Title = "Tư vấn lâm sàng mới"
+	}
+
+	now := time.Now()
+	newSession := storage.ChatSession{
+		ID:        fmt.Sprintf("sess_%d", now.UnixNano()),
+		UserID:    req.UserID,
+		Title:     req.Title,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	_, err := r.mongo.Sessions.InsertOne(ctx, newSession)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, newSession)
+}
+
+func (r *Router) handleListSessionMessages(c *gin.Context) {
+	ctx := c.Request.Context()
+	sessID := c.Param("session_id")
+
+	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}})
+	cursor, err := r.mongo.Messages.Find(ctx, bson.M{"session_id": sessID}, opts)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	defer cursor.Close(ctx)
+
+	var msgs []storage.ChatMessage
+	if err := cursor.All(ctx, &msgs); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	if msgs == nil {
+		msgs = []storage.ChatMessage{}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"session_id": sessID,
+		"messages":   msgs,
+		"count":      len(msgs),
+	})
 }
 
 func (r *Router) handleListDocuments(c *gin.Context) {

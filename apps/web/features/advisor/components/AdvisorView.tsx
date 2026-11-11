@@ -3,24 +3,27 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
-import { useAdvisorData } from "../hooks/useAdvisorData";
 import {
-  listConversations,
-  createConversation,
-  listMessages,
-  sendChatMessage,
+  consultAdvisorAgent,
+  getOrCreateAdvisorSession,
+  createNewAdvisorSession,
+  listAdvisorSessionMessages,
 } from "../services/advisor.api";
-import { streamExecutionEvents } from "@/features/minicex/services/mini-cex.api";
+import {
+  MultiAgentConsultResponse,
+  GraphRelationItem,
+  DatabaseChunkCitation,
+} from "../types/advisor.types";
 import { AdvisorLearningPathCard } from "./AdvisorLearningPathCard";
 import {
   RotateCcw,
-  Paperclip,
-  Image as ImageIcon,
   Mic,
   Send,
-  ArrowRight,
-  ChevronRight,
   Loader2,
+  BookOpen,
+  Share2,
+  CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 
 interface DisplayMessage {
@@ -28,68 +31,187 @@ interface DisplayMessage {
   sender: "ai" | "user";
   text: string;
   time?: string;
-  highlight?: boolean;
+  graphRelations?: GraphRelationItem[];
+  databaseChunks?: DatabaseChunkCitation[];
+  mcpFindings?: any;
+}
+
+function renderFormattedMessage(content: string) {
+  const lines = content.split("\n");
+  return (
+    <div className="space-y-1.5 leading-relaxed">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={idx} className="h-1" />;
+        }
+
+        if (trimmed.startsWith("### ")) {
+          const title = trimmed.replace(/^###\s+/, "");
+          return (
+            <h4
+              key={idx}
+              className="font-bold text-slate-900 text-xs sm:text-sm pt-1.5 pb-0.5 border-b border-slate-100"
+            >
+              {renderInlineBold(title)}
+            </h4>
+          );
+        }
+
+        if (trimmed.startsWith("## ")) {
+          const title = trimmed.replace(/^##\s+/, "");
+          return (
+            <h3
+              key={idx}
+              className="font-bold text-slate-900 text-sm sm:text-base pt-2 pb-1 border-b border-slate-200"
+            >
+              {renderInlineBold(title)}
+            </h3>
+          );
+        }
+
+        if (trimmed.startsWith("# ")) {
+          const title = trimmed.replace(/^#\s+/, "");
+          return (
+            <h2
+              key={idx}
+              className="font-extrabold text-slate-900 text-sm sm:text-base pt-2 pb-1"
+            >
+              {renderInlineBold(title)}
+            </h2>
+          );
+        }
+
+        if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+          const bullet = trimmed.replace(/^[-*]\s+/, "");
+          const isNested = line.startsWith("  ") || line.startsWith("\t");
+          return (
+            <div
+              key={idx}
+              className={`flex items-start gap-2 ${isNested ? "pl-4" : "pl-1"}`}
+            >
+              <span className="text-slate-400 mt-1.5 text-[8px] shrink-0">•</span>
+              <div className="flex-1 text-slate-700">
+                {renderInlineBold(bullet)}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <p key={idx} className="text-slate-700">
+            {renderInlineBold(line)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function renderInlineBold(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      const boldText = part.slice(2, -2);
+      return (
+        <strong key={i} className="font-semibold text-slate-900">
+          {boldText}
+        </strong>
+      );
+    }
+    return part;
+  });
 }
 
 export function AdvisorView() {
   const { user } = useAuth();
-  const { paths, competencies, loading } = useAdvisorData();
-
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
-  const [chatLoading, setChatLoading] = useState(true);
-
   const [inputMessage, setInputMessage] = useState("");
   const [isExecuting, setIsExecuting] = useState(false);
-  const [streamingContent, setStreamingContent] = useState("");
-
+  const [loadingHistory, setLoadingHistory] = useState(true);
   const chatEndRef = useRef<HTMLDivElement>(null);
-  const cleanupStreamRef = useRef<(() => void) | null>(null);
 
-  const initChat = async () => {
-    try {
-      setChatLoading(true);
-      const convList = await listConversations(10);
-      let activeConv =
-        convList.items?.find((c) => c.status?.toLowerCase() === "active") ||
-        convList.items?.[0];
+  useEffect(() => {
+    let isMounted = true;
+    const userId = user?.id || "guest_learner";
 
-      if (!activeConv) {
-        activeConv = await createConversation("Tư vấn lâm sàng cá nhân hóa");
-      }
+    async function loadSessionHistory() {
+      try {
+        setLoadingHistory(true);
+        const session = await getOrCreateAdvisorSession(userId);
+        if (!isMounted) return;
+        setSessionId(session.id);
 
-      setConversationId(activeConv.id);
+        const history = await listAdvisorSessionMessages(session.id);
+        if (!isMounted) return;
 
-      const msgList = await listMessages(activeConv.id, 50);
-      const validMessages = (msgList.items || []).filter(
-        (m) => m.content && m.content.trim().length > 0 && m.status?.toLowerCase() !== "failed"
-      );
-
-      if (validMessages.length > 0) {
-        const loadedMessages: DisplayMessage[] = validMessages.map((m) => {
-          const dateStr = m.created_at.endsWith("Z") || m.created_at.includes("+")
-            ? m.created_at
-            : `${m.created_at}Z`;
-          return {
+        if (history.messages && history.messages.length > 0) {
+          const loaded: DisplayMessage[] = history.messages.map((m) => ({
             id: m.id,
-            sender: m.role?.toLowerCase() === "user" ? "user" : "ai",
-            text: m.content,
-            time: new Date(dateStr).toLocaleTimeString("vi-VN", {
+            sender: m.sender,
+            text: m.text,
+            time: new Date(m.created_at).toLocaleTimeString("vi-VN", {
               hour: "2-digit",
               minute: "2-digit",
             }),
-          };
-        });
-        setMessages(loadedMessages);
-      } else {
-        setMessages([
-          {
-            sender: "ai",
-            text: `Chào ${user?.full_name || "bác sĩ"},\nMình là trợ lý học tập vMedTAS. Bạn đang có tình huống lâm sàng hay vấn đề nào cần được giải đáp không?`,
-            time: "Hôm nay",
-          },
-        ]);
+            graphRelations: m.graph_relations,
+            databaseChunks: m.database_chunks,
+            mcpFindings: m.mcp_findings,
+          }));
+          setMessages(loaded);
+        } else {
+          setMessages([
+            {
+              sender: "ai",
+              text: `Chào ${user?.full_name || "bác sĩ"},\nMình là trợ lý học tập vMedTAS. Bạn đang có tình huống lâm sàng hay vấn đề nào cần được giải đáp không?`,
+              time: "Vừa xong",
+            },
+          ]);
+        }
+      } catch {
+        if (isMounted) {
+          setMessages([
+            {
+              sender: "ai",
+              text: `Chào ${user?.full_name || "bác sĩ"},\nMình là trợ lý học tập vMedTAS. Bạn đang có tình huống lâm sàng hay vấn đề nào cần được giải đáp không?`,
+              time: "Vừa xong",
+            },
+          ]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingHistory(false);
+        }
       }
+    }
+
+    loadSessionHistory();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id, user?.full_name]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isExecuting]);
+
+  const handleResetConversation = async () => {
+    const userId = user?.id || "guest_learner";
+    try {
+      const newSession = await createNewAdvisorSession(
+        userId,
+        `Tư vấn lâm sàng ${new Date().toLocaleDateString("vi-VN")}`
+      );
+      setSessionId(newSession.id);
+      setMessages([
+        {
+          sender: "ai",
+          text: `Chào ${user?.full_name || "bác sĩ"},\nMình là trợ lý học tập vMedTAS. Bạn đang có tình huống lâm sàng hay vấn đề nào cần được giải đáp không?`,
+          time: "Vừa xong",
+        },
+      ]);
     } catch {
       setMessages([
         {
@@ -98,41 +220,6 @@ export function AdvisorView() {
           time: "Vừa xong",
         },
       ]);
-    } finally {
-      setChatLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    initChat();
-
-    return () => {
-      if (cleanupStreamRef.current) {
-        cleanupStreamRef.current();
-      }
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, streamingContent]);
-
-  const handleResetConversation = async () => {
-    try {
-      setChatLoading(true);
-      const newConv = await createConversation(`Tư vấn lâm sàng ${new Date().toLocaleDateString("vi-VN")}`);
-      setConversationId(newConv.id);
-      setMessages([
-        {
-          sender: "ai",
-          text: `Chào ${user?.full_name || "bác sĩ"},\nCuộc hội thoại mới đã được thiết lập. Bạn có thắc mắc gì về ca bệnh hoặc định hướng học tập hôm nay không?`,
-          time: "Vừa xong",
-        },
-      ]);
-    } catch {
-      //
-    } finally {
-      setChatLoading(false);
     }
   };
 
@@ -148,93 +235,41 @@ export function AdvisorView() {
       { sender: "user", text: userText, time: "Vừa xong" },
     ]);
 
+    setIsExecuting(true);
+
     try {
-      let currentConvId = conversationId;
-      if (!currentConvId) {
-        const newConv = await createConversation("Tư vấn lâm sàng");
-        currentConvId = newConv.id;
-        setConversationId(newConv.id);
-      }
-
-      setIsExecuting(true);
-      setStreamingContent("");
-
-      const clientMessageId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const turnAccepted = await sendChatMessage(currentConvId, userText, clientMessageId);
-
-      if (cleanupStreamRef.current) {
-        cleanupStreamRef.current();
-      }
-
-      let accumulatedAnswer = "";
-
-      let hasError = false;
-      let errorMessage = "";
-
-      const closeStream = streamExecutionEvents(turnAccepted.execution_id, {
-        onEvent: (event) => {
-          if (event.type === "error") {
-            hasError = true;
-            errorMessage = "Hiện tại không thể kết nối tới hệ thống trợ lý học tập. Vui lòng thử lại sau ít phút.";
-          } else if (event.content) {
-            accumulatedAnswer += event.content;
-            setStreamingContent((prev) => prev + event.content);
-          }
-        },
-        onDone: () => {
-          setIsExecuting(false);
-          const finalAnswer = accumulatedAnswer;
-          setStreamingContent("");
-          if (finalAnswer.trim()) {
-            setMessages((prev) => [
-              ...prev,
-              { sender: "ai", text: finalAnswer, time: "Vừa xong" },
-            ]);
-          } else if (hasError) {
-            setMessages((prev) => [
-              ...prev,
-              {
-                sender: "ai",
-                text: errorMessage || "Hiện tại không thể kết nối tới hệ thống. Vui lòng thử lại sau ít phút.",
-                time: "Vừa xong",
-              },
-            ]);
-          }
-        },
-        onError: () => {
-          setIsExecuting(false);
-          const finalAnswer = accumulatedAnswer;
-          setStreamingContent("");
-          if (finalAnswer.trim()) {
-            setMessages((prev) => [
-              ...prev,
-              { sender: "ai", text: finalAnswer, time: "Vừa xong" },
-            ]);
-          } else {
-            setMessages((prev) => [
-              ...prev,
-              {
-                sender: "ai",
-                text: "Hiện tại kết nối tới hệ thống bị gián đoạn. Vui lòng thử lại sau.",
-                time: "Vừa xong",
-              },
-            ]);
-          }
-        },
+      const response: MultiAgentConsultResponse = await consultAdvisorAgent({
+        question: userText,
+        user_id: user?.id || "guest_learner",
+        session_id: sessionId || `sess_${Date.now()}`,
       });
 
-      cleanupStreamRef.current = closeStream;
-    } catch {
-      setIsExecuting(false);
-      setStreamingContent("");
+      if (response.session_id && response.session_id !== sessionId) {
+        setSessionId(response.session_id);
+      }
+
       setMessages((prev) => [
         ...prev,
         {
           sender: "ai",
-          text: "Hiện tại không thể kết nối tới hệ thống. Vui lòng thử lại sau.",
+          text: response.advisor_analysis || "Hệ thống đã tiếp nhận dữ liệu hội chẩn.",
+          time: "Vừa xong",
+          graphRelations: response.graph_relations || [],
+          databaseChunks: response.database_chunks || [],
+          mcpFindings: response.third_party_mcp?.result?.findings,
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "ai",
+          text: "Hiện tại không thể kết nối tới dịch vụ api-advisor (Cổng 8002). Vui lòng đảm bảo backend Go đang chạy.",
           time: "Vừa xong",
         },
       ]);
+    } finally {
+      setIsExecuting(false);
     }
   };
 
@@ -245,110 +280,106 @@ export function AdvisorView() {
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* CỘT TRÁI: AI Clinical Tutor */}
-        <div className="lg:col-span-5 flex flex-col rounded-none border border-slate-200 bg-white shadow-xs overflow-hidden h-[760px]">
-          {/* Header Chat */}
-          <div className="py-3 px-4 sm:px-4.5 border-b border-slate-100 flex items-center justify-between bg-white">
+        <div className="lg:col-span-5 flex flex-col rounded-none border border-slate-200 bg-white shadow-none overflow-hidden h-[760px]">
+          <div className="py-3 px-4 border-b border-slate-100 flex items-center justify-between bg-white">
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-blue-50/80 p-1 flex items-center justify-center shrink-0 border border-blue-100/60 overflow-hidden">
+              <div className="h-8 w-8 rounded-none bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200">
                 <Image
                   src="/chatbot-v2.png"
                   alt="AI Clinical Tutor"
-                  width={32}
-                  height={32}
+                  width={24}
+                  height={24}
                   className="object-contain"
                 />
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900">AI Clinical Tutor</h3>
+                  <h3 className="text-sm font-bold text-slate-900">AI Cố vấn Lâm sàng</h3>
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 </div>
-                <p className="text-[11px] text-slate-400">
-                  Realtime Clinical Guidance & Feedback
+                <p className="text-[11px] text-slate-500">
+                  Hướng dẫn ca bệnh & Giải đáp chuyên môn
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1 text-slate-400">
-              <button
-                type="button"
-                onClick={handleResetConversation}
-                className="p-1.5 rounded-lg hover:bg-slate-50 hover:text-slate-600 transition-colors cursor-pointer"
-                title="Khởi tạo phiên hội thoại mới"
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleResetConversation}
+              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              title="Làm mới cuộc trò chuyện"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
           </div>
 
-          {/* Nội dung tin nhắn chat */}
-          <div className="flex-1 p-3.5 sm:p-4 overflow-y-auto space-y-3 bg-slate-50/40">
-            {chatLoading ? (
+          <div className="flex-1 p-3.5 sm:p-4 overflow-y-auto space-y-4 bg-slate-50/50">
+            {loadingHistory ? (
               <div className="h-full flex items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                <div className="flex items-center gap-1.5 py-1 px-1">
+                  <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
+                  <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
+                  <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                </div>
               </div>
             ) : (
               messages.map((m, idx) => (
-                <div key={idx} className="space-y-1">
-                  {m.time && (
-                    <div className="text-center text-[11px] text-slate-400 font-medium py-0.5">
-                      {m.time}
+              <div key={idx} className="space-y-1">
+                {m.time && (
+                  <div className="text-center text-[11px] text-slate-400 font-medium py-0.5">
+                    {m.time}
+                  </div>
+                )}
+                <div
+                  className={`flex items-start gap-2.5 ${
+                    m.sender === "user" ? "justify-end" : "justify-start"
+                  }`}
+                >
+                  {m.sender === "ai" && (
+                    <div className="h-7 w-7 rounded-none bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200 mt-0.5">
+                      <Image
+                        src="/chatbot-v2.png"
+                        alt="AI"
+                        width={20}
+                        height={20}
+                        className="object-contain"
+                      />
                     </div>
                   )}
+
                   <div
-                    className={`flex items-end gap-2.5 ${
-                      m.sender === "user" ? "justify-end" : "justify-start"
+                    className={`p-3.5 rounded-none max-w-[88%] text-xs sm:text-sm leading-relaxed ${
+                      m.sender === "user"
+                        ? "bg-[#0A3268] text-white font-normal"
+                        : "bg-white text-slate-800 border border-slate-200"
                     }`}
                   >
-                    {m.sender === "ai" && (
-                      <div className="h-7 w-7 rounded-lg bg-blue-50/80 p-0.5 flex items-center justify-center shrink-0 border border-blue-100/60 overflow-hidden">
-                        <Image
-                          src="/chatbot-v2.png"
-                          alt="AI"
-                          width={24}
-                          height={24}
-                          className="object-contain"
-                        />
-                      </div>
-                    )}
-
-                    <div
-                      className={`p-3 rounded-2xl max-w-[85%] text-xs sm:text-sm leading-relaxed ${
-                        m.sender === "user"
-                          ? "bg-[#0A3268] text-white rounded-br-xs font-normal shadow-2xs"
-                          : "bg-white text-slate-800 rounded-bl-xs border border-slate-200/80 shadow-2xs space-y-1.5"
-                      }`}
-                    >
+                    {m.sender === "ai" ? (
+                      renderFormattedMessage(m.text)
+                    ) : (
                       <p className="whitespace-pre-wrap">{m.text}</p>
-                    </div>
+                    )}
                   </div>
                 </div>
-              ))
-            )}
+              </div>
+            )))}
 
             {isExecuting && (
-              <div className="space-y-1">
-                <div className="flex items-end gap-2.5 justify-start">
-                  <div className="h-7 w-7 rounded-lg bg-blue-50/80 p-0.5 flex items-center justify-center shrink-0 border border-blue-100/60 overflow-hidden">
-                    <Image
-                      src="/chatbot-v2.png"
-                      alt="AI"
-                      width={24}
-                      height={24}
-                      className="object-contain"
-                    />
-                  </div>
-                  <div className="p-3 rounded-2xl max-w-[85%] text-xs sm:text-sm leading-relaxed bg-white text-slate-800 rounded-bl-xs border border-slate-200/80 shadow-2xs">
-                    {streamingContent ? (
-                      <p className="whitespace-pre-wrap">{streamingContent}</p>
-                    ) : (
-                      <div className="flex items-center gap-1.5 py-1 px-1">
-                        <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
-                        <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
-                        <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
-                      </div>
-                    )}
+              <div className="flex items-start gap-2.5 justify-start">
+                <div className="h-7 w-7 rounded-none bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200 mt-0.5">
+                  <Image
+                    src="/chatbot-v2.png"
+                    alt="AI"
+                    width={20}
+                    height={20}
+                    className="object-contain"
+                  />
+                </div>
+                <div className="p-3 rounded-none max-w-[85%] bg-white border border-slate-200">
+                  <div className="flex items-center gap-1.5 py-1 px-1">
+                    <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
+                    <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
+                    <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
                   </div>
                 </div>
               </div>
@@ -357,25 +388,24 @@ export function AdvisorView() {
             <div ref={chatEndRef} />
           </div>
 
-          {/* Quick Prompts Suggestions */}
-          <div className="p-2.5 border-t border-slate-100 bg-white flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="p-2.5 border-t border-slate-100 bg-white flex flex-wrap gap-1.5">
             {[
-              "Đọc phim X-quang khớp gối AP/Lat",
-              "Phân loại Salter-Harris",
-              "Mẹo thi 5 phút OSCE",
+              "Giải phẫu khớp gối và dây chằng chéo trước",
+              "Khí máu động mạch (ABG) toan chuyển hoá",
+              "Phác đồ xử trí sốc phản vệ Adrenaline",
+              "Gãy xương vùng cẳng tay kiểu Monteggia",
             ].map((prompt, i) => (
               <button
                 key={i}
                 type="button"
                 onClick={() => handlePromptClick(prompt)}
-                className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-none whitespace-nowrap transition-colors cursor-pointer"
+                className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-none text-left leading-snug transition-colors cursor-pointer"
               >
                 {prompt}
               </button>
             ))}
           </div>
 
-          {/* Chat Input Bar */}
           <div className="p-3 border-t border-slate-100 bg-white space-y-1.5">
             <form onSubmit={handleSendMessage} className="flex items-center gap-2">
               <input
@@ -383,7 +413,7 @@ export function AdvisorView() {
                 value={inputMessage}
                 disabled={isExecuting}
                 onChange={(e) => setInputMessage(e.target.value)}
-                placeholder="Nhập thắc mắc lâm sàng, tình huống ca bệnh..."
+                placeholder="Nhập thắc mắc lâm sàng, triệu chứng, giải phẫu ca bệnh..."
                 className="flex-1 h-10 px-3.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-none focus:outline-none focus:border-blue-600 focus:bg-white transition-all disabled:bg-slate-100"
               />
               <button
@@ -395,21 +425,19 @@ export function AdvisorView() {
               <button
                 type="submit"
                 disabled={!inputMessage.trim() || isExecuting}
-                className="h-10 w-10 flex items-center justify-center rounded-none bg-[#0A3268] text-white hover:bg-blue-700 disabled:opacity-40 disabled:hover:bg-[#0A3268] transition-colors cursor-pointer shrink-0"
+                className="h-10 w-10 flex items-center justify-center rounded-none bg-[#0A3268] text-white hover:bg-blue-700 disabled:opacity-40 transition-colors cursor-pointer shrink-0"
               >
                 {isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               </button>
             </form>
             <div className="flex items-center justify-end text-[11px] text-slate-400 px-1">
-              <span>Phím tắt Enter để gửi</span>
+              <span>Phím tắt Enter để gửi câu hỏi</span>
             </div>
           </div>
         </div>
 
-        {/* CỘT PHẢI: PHÂN TÍCH NĂNG LỰC */}
         <div className="lg:col-span-7 space-y-4">
-          {/* Card Ma trận năng lực hiện tại */}
-          <div className="p-5 rounded-none border border-slate-200 bg-white shadow-xs space-y-5">
+          <div className="p-5 rounded-none border border-slate-200 bg-white shadow-none space-y-5">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div className="space-y-0.5">
                 <h3 className="text-base sm:text-lg font-bold text-slate-900">
@@ -419,13 +447,12 @@ export function AdvisorView() {
                   Tổng hợp điểm số định lượng qua 18 trạm mô phỏng chuẩn hóa
                 </p>
               </div>
-              <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-none">
+              <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-none border border-slate-200">
                 Kỳ thi: Tháng 10/2026
               </span>
             </div>
 
             <div className="space-y-4">
-              {/* Item 1 */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs sm:text-sm">
                   <div className="flex items-center gap-2 font-bold text-slate-800">
@@ -443,7 +470,6 @@ export function AdvisorView() {
                 </div>
               </div>
 
-              {/* Item 2 */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs sm:text-sm">
                   <div className="flex items-center gap-2 font-bold text-slate-800">
@@ -461,7 +487,6 @@ export function AdvisorView() {
                 </div>
               </div>
 
-              {/* Item 3 */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs sm:text-sm">
                   <div className="flex items-center gap-2 font-bold text-slate-800">
@@ -479,7 +504,6 @@ export function AdvisorView() {
                 </div>
               </div>
 
-              {/* Item 4 */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs sm:text-sm">
                   <div className="flex items-center gap-2 font-bold text-slate-800">
@@ -499,7 +523,6 @@ export function AdvisorView() {
             </div>
           </div>
 
-          {/* Lộ trình học tập đề xuất (Learning Path) */}
           <AdvisorLearningPathCard />
         </div>
       </div>

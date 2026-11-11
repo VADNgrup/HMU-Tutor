@@ -183,21 +183,21 @@ export function TeacherReviewModal({
                         isModified ? "border-blue-400 bg-blue-50/30" : "border-slate-200 bg-slate-50/50"
                       }`}
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
                         <div>
-                          <span className="font-bold text-slate-800 text-sm">{crit.criterion_name}</span>
-                          <span className="text-slate-400 font-mono text-[11px] ml-2">({crit.criterion_code})</span>
+                          <span className="font-semibold text-slate-900 text-sm">{crit.criterion_name}</span>
+                          <span className="text-slate-500 font-mono text-xs ml-2">({crit.criterion_code})</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           {[1, 2, 3, 4].map((lvl) => (
                             <button
                               key={lvl}
                               type="button"
                               onClick={() => handleLevelChange(crit.criterion_code, lvl)}
-                              className={`h-7 px-3 rounded-lg font-bold text-xs transition-all cursor-pointer border ${
+                              className={`h-9 px-4 rounded font-semibold text-xs border transition-colors cursor-pointer ${
                                 currentLevel === lvl
-                                  ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                                  ? "bg-blue-600 text-white border-blue-600"
+                                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
                               }`}
                             >
                               Level {lvl}

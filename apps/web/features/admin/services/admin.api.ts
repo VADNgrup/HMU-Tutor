@@ -152,6 +152,25 @@ export async function copyCaseCbdConfigVersion(id: string) {
   );
 }
 
+export async function addClassMember(classId: string, userId: string, classRole: "TEACHER" | "LEARNER" = "LEARNER") {
+  return await fetchApi(
+    `/api/v1/classes/${classId}/members`,
+    {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId, class_role: classRole }),
+    }
+  );
+}
+
+export async function removeClassMember(classId: string, userId: string) {
+  return await fetchApi(
+    `/api/v1/classes/${classId}/members/${userId}`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
 export async function fetchClassLearningPaths(classId: string) {
   return await fetchApi<import("../types/admin.types").ClassPathAggregateResponse>(
     `/api/v1/learning-paths/class/${classId}`

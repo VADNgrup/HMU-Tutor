@@ -317,22 +317,39 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-8 space-y-6">
             {isSubmitted && (
-              <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="space-y-1 text-center sm:text-left">
-                  <div className="text-slate-900 font-bold text-base">
-                    Đã hoàn thành bài kiểm tra
+              <div className="p-5 border border-slate-300 bg-white space-y-3">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3 border-b border-slate-200">
+                  <div>
+                    <h3 className="text-slate-900 font-bold text-base">
+                      Kết quả kiểm tra lý thuyết
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Điểm trắc nghiệm (MCQ) và đánh giá năng lực tự luận (SA)
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    Phần trắc nghiệm đã được chấm tự động. Các câu tự luận đang chờ giảng viên đánh giá.
-                  </p>
+                  <div className="text-right border border-slate-200 px-4 py-2 bg-slate-50">
+                    <span className="text-xl font-bold text-slate-900">
+                      {session.total_score !== null && session.total_score !== undefined
+                        ? session.total_score
+                        : session.mcq_score || 0}
+                    </span>
+                    <span className="text-xs text-slate-600"> / {session.total_max_score} điểm</span>
+                  </div>
                 </div>
-                <div className="text-center sm:text-right bg-slate-50 px-5 py-3 rounded-xl border border-slate-200">
-                  <span className="text-2xl font-bold text-slate-900">
-                    {session.total_score !== null && session.total_score !== undefined
-                      ? session.total_score
-                      : session.mcq_score || 0}
-                  </span>
-                  <span className="text-sm font-normal text-slate-500"> / {session.total_max_score} đ</span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 border border-slate-200 bg-slate-50 flex items-center justify-between">
+                    <span className="font-medium text-slate-700">Điểm trắc nghiệm (MCQ):</span>
+                    <span className="font-bold text-slate-900">
+                      {session.mcq_score ?? 0} / {session.mcq_max_score} đ
+                    </span>
+                  </div>
+                  <div className="p-3 border border-slate-200 bg-slate-50 flex items-center justify-between">
+                    <span className="font-medium text-slate-700">Câu hỏi tự luận (SA):</span>
+                    <span className="font-bold text-slate-900">
+                      {session.items?.filter((i) => i.type === "SA" && i.level).length || 0} câu đã chấm Level
+                    </span>
+                  </div>
                 </div>
               </div>
             )}
@@ -404,8 +421,8 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
 
                     {isSA && (
                       <div className="space-y-2 pt-2">
-                        <label className="text-xs font-medium text-slate-600">
-                          Nhập câu trả lời tự luận của bạn:
+                        <label className="text-xs font-medium text-slate-700 block">
+                          Nhập câu trả lời tự luận:
                         </label>
                         <textarea
                           rows={4}
@@ -417,8 +434,15 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
                             setSaAnswers((prev) => ({ ...prev, [item.item_id]: val }));
                           }}
                           onBlur={(e) => handleBlurSA(item.item_id, e.target.value)}
-                          className="w-full rounded-xl border border-slate-200 p-3.5 text-sm leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 disabled:bg-slate-50 disabled:text-slate-500 resize-y"
+                          className="w-full border border-slate-300 p-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600 resize-y"
                         />
+
+                        {isSubmitted && item.level && (
+                          <div className="p-2.5 border border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+                            <span className="text-slate-600">Đánh giá mức độ năng lực:</span>
+                            <span className="font-bold text-blue-900">Level {item.level}</span>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

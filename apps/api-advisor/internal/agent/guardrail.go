@@ -20,9 +20,12 @@ func NewQuestionModerationAgent() *QuestionModerationAgent {
 			"bệnh", "liệt", "gãy", "xương", "thần kinh", "chẩn đoán", "điều trị", "giải phẫu",
 			"mạch máu", "cơ", "tim", "phổi", "gan", "thận", "thuốc", "khám", "triệu chứng",
 			"huyết áp", "ecg", "xquang", "pacs", "osce", "suy tim", "đau", "nhồi máu",
+			"chào", "hello", "hi", "tư vấn", "hỏi", "bác sĩ", "giảng viên", "học", "ôn tập",
+			"hướng dẫn", "giúp", "case", "ca bệnh", "bệnh án", "nội khoa", "ngoại khoa",
 		},
 		blockedKeywords: []string{
 			"giá vàng", "chứng khoán", "cá độ", "lô đề", "đánh bài", "thời tiết", "mua sắm",
+			"bán hàng", "hack", "tấn công", "tự tử",
 		},
 	}
 }
@@ -32,7 +35,7 @@ func (g *QuestionModerationAgent) Moderate(question string) GuardrailResult {
 	if len(trimmed) == 0 {
 		return GuardrailResult{
 			Allowed: false,
-			Reason:  "Câu hỏi rỗng, vui lòng nhập nội dung ca bệnh hoặc tình huống lâm sàng.",
+			Reason:  "Câu hỏi rỗng, vui lòng nhập nội dung bạn cần hỗ trợ.",
 		}
 	}
 
@@ -47,24 +50,8 @@ func (g *QuestionModerationAgent) Moderate(question string) GuardrailResult {
 		}
 	}
 
-	for _, med := range g.medicalKeywords {
-		if strings.Contains(lower, med) {
-			return GuardrailResult{
-				Allowed: true,
-				Reason:  "Câu hỏi y khoa hợp lệ.",
-			}
-		}
-	}
-
-	if len([]rune(trimmed)) >= 10 {
-		return GuardrailResult{
-			Allowed: true,
-			Reason:  "Câu hỏi được tiếp nhận để phân tích lâm sàng.",
-		}
-	}
-
 	return GuardrailResult{
-		Allowed: false,
-		Reason:  "Vui lòng cung cấp thêm ngữ cảnh hoặc triệu chứng lâm sàng chi tiết hơn.",
+		Allowed: true,
+		Reason:  "Yêu cầu hợp lệ.",
 	}
 }

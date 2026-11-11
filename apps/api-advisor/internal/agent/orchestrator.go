@@ -3,6 +3,7 @@ package agent
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"hmu/api-advisor/internal/graph"
@@ -67,28 +68,70 @@ func (o *OrchestratorAgent) Consult(req *MultiAgentConsultationRequest) (*MultiA
 		}, nil
 	}
 
-	var graphRels []graph.GraphRelation
-	if o.kgAgent != nil {
-		graphRels, _ = o.kgAgent.MultiHopSearch(req.Question)
-	}
+	var (
+		wg         sync.WaitGroup
+		graphRels  []graph.GraphRelation
+		dbChunks   []retrieval.SearchResult
+		webResults []WebSearchResult
+		mcpRes     *MCPToolResponse
+		mu         sync.Mutex
+	)
 
-	var dbChunks []retrieval.SearchResult
-	if o.retriever != nil {
-		dbChunks, _ = o.retriever.Search(req.Question, 3)
-	}
+	wg.Add(3)
 
-	var webResults []WebSearchResult
+	go func() {
+		defer wg.Done()
+		if o.kgAgent != nil {
+			rels, _ := o.kgAgent.MultiHopSearch(req.Question)
+			mu.Lock()
+			graphRels = rels
+			mu.Unlock()
+		}
+	}()
+
+	go func() {
+		defer wg.Done()
+		if o.retriever != nil {
+			chunks, _ := o.retriever.Search(req.Question, 3)
+			mu.Lock()
+			dbChunks = chunks
+			mu.Unlock()
+		}
+	}()
+
+	go func() {
+		defer wg.Done()
+		if o.mcpAgent != nil {
+			qLower := strings.ToLower(req.Question)
+			if strings.Contains(qLower, "gãy") || strings.Contains(qLower, "xương") || strings.Contains(qLower, "khớp") {
+				res, _ := o.mcpAgent.CallThirdPartyTool("query_pacs_xray_findings", map[string]interface{}{
+					"target": "vùng tổn thương giải phẫu",
+				})
+				mu.Lock()
+				mcpRes = res
+				mu.Unlock()
+			} else if strings.Contains(qLower, "xét nghiệm") || strings.Contains(qLower, "máu") || strings.Contains(qLower, "men tim") {
+				res, _ := o.mcpAgent.CallThirdPartyTool("get_lab_lis_results", map[string]interface{}{
+					"panel": "cardiac_markers",
+				})
+				mu.Lock()
+				mcpRes = res
+				mu.Unlock()
+			} else if strings.Contains(qLower, "mã") || strings.Contains(qLower, "icd") || strings.Contains(qLower, "bệnh") {
+				res, _ := o.mcpAgent.CallThirdPartyTool("lookup_icd10_code", map[string]interface{}{
+					"disease": req.Question,
+				})
+				mu.Lock()
+				mcpRes = res
+				mu.Unlock()
+			}
+		}
+	}()
+
+	wg.Wait()
+
 	if len(dbChunks) == 0 && o.webAgent != nil {
 		webResults, _ = o.webAgent.Search(req.Question, 2)
-	}
-
-	var mcpRes *MCPToolResponse
-	if o.mcpAgent != nil {
-		if strings.Contains(strings.ToLower(req.Question), "gãy") || strings.Contains(strings.ToLower(req.Question), "xương") {
-			mcpRes, _ = o.mcpAgent.CallThirdPartyTool("query_pacs_xray_findings", map[string]interface{}{
-				"target": "vùng tổn thương giải phẫu",
-			})
-		}
 	}
 
 	var synthesisContext strings.Builder
