@@ -15,6 +15,18 @@ export async function fetchStationBanks() {
   return await res.json();
 }
 
+export async function fetchStationConfigOptions() {
+  const res = await fetch(`${OSCE_BASE_URL}/station-banks/config-options`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+  if (!res.ok) {
+    return null;
+  }
+  return await res.json();
+}
+
 export async function getWebSocketToken(): Promise<string> {
   const res = await fetch(`${OSCE_BASE_URL}/api/v1/auth/ws-token`, {
     method: "GET",
@@ -111,6 +123,9 @@ export async function submitStation(sessionId: string, payload: {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
+    if (err.detail === "Session already submitted" || res.status === 400) {
+      return { is_finished: true, status: "COMPLETED" };
+    }
     throw new Error(err.detail || `Không thể nộp bài trạm thi (${res.status})`);
   }
 
@@ -130,6 +145,9 @@ export async function finishOsceSession(sessionId: string): Promise<void> {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
+    if (err.detail === "Session already submitted") {
+      return;
+    }
     throw new Error(err.detail || `Không thể kết thúc bài thi (${res.status})`);
   }
 }

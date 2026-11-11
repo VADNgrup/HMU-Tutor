@@ -51,10 +51,14 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const [loading, setLoading] = useState(true);
   const [stationData, setStationData] = useState<CurrentStationData | null>(null);
   const [timeLeft, setTimeLeft] = useState<number>(300);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [checkpointOptions, setCheckpointOptions] = useState<Record<string, string[]>>({});
+  const [checkpointTexts, setCheckpointTexts] = useState<Record<string, string>>({});
   const [isFinished, setIsFinished] = useState(false);
   const [resultData, setResultData] = useState<OsceEvaluationResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
+  const [earlySubmitOpen, setEarlySubmitOpen] = useState(false);
+  const [finishSubmitOpen, setFinishSubmitOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -73,6 +77,8 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const [theoryAnswers, setTheoryAnswers] = useState<Record<string, string>>({});
   const [selectedTheoryQIndex, setSelectedTheoryQIndex] = useState(0);
 
+  const isLastStation = !!(stationData && stationData.station_index >= stationData.total_stations);
+
   useEffect(() => {
     let isMounted = true;
     async function load() {
@@ -83,42 +89,6 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
         if (isMounted) {
           setStationData(data);
           setTimeLeft(data.time_limit_seconds || 300);
-
-          if (data.station_type === "PATIENT_INTERVIEW") {
-            try {
-              const wsToken = await getWebSocketToken();
-              const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-              const wsUrl = `${wsProtocol}//127.0.0.1:8001/sessions/${sessionId}/current-station/chat?token=${wsToken}`;
-              const ws = new WebSocket(wsUrl);
-
-              ws.onmessage = (event) => {
-                try {
-                  const payload = JSON.parse(event.data);
-                  if (payload.event === "history" && Array.isArray(payload.messages)) {
-                    const formatted = payload.messages.map((m: any) => ({
-                      sender: m.sender === "STUDENT" || m.sender === "USER" ? "USER" : "AI",
-                      text: m.text,
-                    }));
-                    setMessages(formatted);
-                  } else if (payload.event === "reply_start") {
-                    setChatStreaming(true);
-                  } else if (payload.event === "reply_end" && payload.message) {
-                    setMessages((prev) => [
-                      ...prev,
-                      { sender: "AI", text: payload.message.text },
-                    ]);
-                    setChatStreaming(false);
-                  } else if (payload.event === "reply_error") {
-                    setChatStreaming(false);
-                  }
-                } catch {}
-              };
-
-              wsRef.current = ws;
-            } catch (err: any) {
-              console.error("WS error:", err);
-            }
-          }
         }
       } catch (err: any) {
         if (isMounted) {
@@ -132,26 +102,85 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
 
     return () => {
       isMounted = false;
-      if (wsRef.current) {
-        wsRef.current.close();
-      }
     };
   }, [sessionId]);
 
   useEffect(() => {
+    if (stationData?.station_type !== "PATIENT_INTERVIEW" || !stationData?.attempt_id) {
+      return;
+    }
+
+    let isMounted = true;
+    let ws: WebSocket | null = null;
+
+    async function initWs() {
+      try {
+        const wsToken = await getWebSocketToken();
+        if (!isMounted) return;
+        const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const wsUrl = `${wsProtocol}//127.0.0.1:8001/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
+        ws = new WebSocket(wsUrl);
+
+        ws.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload.event === "history" && Array.isArray(payload.messages)) {
+              const formatted = payload.messages.map((m: any) => ({
+                sender: m.sender === "STUDENT" || m.sender === "USER" ? "USER" : "AI",
+                text: m.text,
+              }));
+              setMessages(formatted);
+            } else if (payload.event === "reply_start") {
+              setChatStreaming(true);
+            } else if (payload.event === "reply_end" && payload.message) {
+              setMessages((prev) => [
+                ...prev,
+                { sender: "AI", text: payload.message.text },
+              ]);
+              setChatStreaming(false);
+            } else if (payload.event === "reply_error") {
+              setChatStreaming(false);
+            }
+          } catch {}
+        };
+
+        wsRef.current = ws;
+      } catch (err: any) {
+        console.error("WS error:", err);
+      }
+    }
+
+    initWs();
+
+    return () => {
+      isMounted = false;
+      if (ws) {
+        ws.close();
+      }
+      if (wsRef.current === ws) {
+        wsRef.current = null;
+      }
+    };
+  }, [sessionId, stationData?.attempt_id, stationData?.station_type]);
+
+  useEffect(() => {
     if (isFinished || timeLeft <= 0) return;
     const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleFinishExam();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(timer);
   }, [isFinished, timeLeft]);
+
+  useEffect(() => {
+    if (timeLeft === 0 && !isFinished && !loading && stationData) {
+      const isLast = stationData.station_index >= stationData.total_stations;
+      if (isLast) {
+        handleSubmitExam();
+      } else {
+        handleNextStation();
+      }
+    }
+  }, [timeLeft, isFinished, loading, stationData]);
 
   const formatTimer = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -177,8 +206,23 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
     }
   };
 
-  const handleSelectOption = (checkpointId: string, optionId: string) => {
-    setAnswers((prev) => ({ ...prev, [checkpointId]: optionId }));
+  const handleToggleOption = (checkpointId: string, optionId: string, isMultiple: boolean) => {
+    setCheckpointOptions((prev) => {
+      const current = prev[checkpointId] || [];
+      if (isMultiple) {
+        if (current.includes(optionId)) {
+          return { ...prev, [checkpointId]: current.filter((id) => id !== optionId) };
+        } else {
+          return { ...prev, [checkpointId]: [...current, optionId] };
+        }
+      } else {
+        return { ...prev, [checkpointId]: [optionId] };
+      }
+    });
+  };
+
+  const handleCheckpointTextChange = (checkpointId: string, text: string) => {
+    setCheckpointTexts((prev) => ({ ...prev, [checkpointId]: text }));
   };
 
   const handleConfirmCheckpointAnswer = () => {
@@ -204,43 +248,30 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
     }
   };
 
-  const handleNextStation = async () => {
-    if (!stationData || submitting || isFinished) return;
-    setSubmitting(true);
-    try {
-      let answersPayload: Array<{ question_id: string; answer_text: string }> = [];
-
-      if (stationData.station_type === "VIDEO_CHECKPOINT") {
-        answersPayload = Object.entries(answers).map(([qid, ans]) => ({
-          question_id: qid,
-          answer_text: ans,
-        }));
-      } else if (stationData.station_type === "THEORY") {
-        answersPayload = Object.entries(theoryAnswers).map(([qid, ans]) => ({
-          question_id: qid,
-          answer_text: ans,
-        }));
-      }
-
-      await submitStation(sessionId, {
-        attempt_id: stationData.attempt_id,
-        answers: answersPayload,
-      });
-
-      await handleFinishExam();
-    } catch (err: any) {
-      if (err.message && err.message.includes("Session already submitted")) {
-        await handleFinishExam();
-      } else {
-        setErrorMsg(err.message || "Lỗi khi nộp bài");
-      }
-    } finally {
-      setSubmitting(false);
+  const collectAnswersPayload = () => {
+    let answersPayload: Array<{ question_id: string; answer_text: string }> = [];
+    if (stationData?.station_type === "VIDEO_CHECKPOINT") {
+      const optionItems = Object.entries(checkpointOptions).map(([qid, opts]) => ({
+        question_id: qid,
+        answer_text: opts.join(","),
+      }));
+      const textItems = Object.entries(checkpointTexts).map(([qid, text]) => ({
+        question_id: qid,
+        answer_text: text.trim(),
+      }));
+      answersPayload = [...optionItems, ...textItems];
+    } else if (stationData?.station_type === "THEORY") {
+      answersPayload = Object.entries(theoryAnswers).map(([qid, ans]) => ({
+        question_id: qid,
+        answer_text: ans,
+      }));
     }
+    return answersPayload;
   };
 
   const handleFinishExam = async () => {
     if (isFinished) return;
+    setIsFinalizing(true);
     setSubmitting(true);
     try {
       try {
@@ -256,6 +287,93 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
     } catch (err: any) {
       setErrorMsg(err.message || "Không thể chấm kết quả bài thi");
     } finally {
+      setIsFinalizing(false);
+      setSubmitting(false);
+    }
+  };
+
+  const handleNextStation = async () => {
+    if (!stationData || submitting || isFinished || isFinalizing) return;
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const answersPayload = collectAnswersPayload();
+      const res = await submitStation(sessionId, {
+        attempt_id: stationData.attempt_id,
+        answers: answersPayload,
+      });
+
+      if (res.is_finished) {
+        await handleSubmitExam();
+        return;
+      }
+
+      const nextData = await fetchCurrentStation(sessionId);
+      setCheckpointOptions({});
+      setCheckpointTexts({});
+      setTheoryAnswers({});
+      setMessages([]);
+      setSelectedTheoryQIndex(0);
+      setActiveCheckpoint(null);
+      setAnsweredCheckpoints([]);
+      setIsPlaying(false);
+      setCurrentTime(0);
+
+      setStationData(nextData);
+      setTimeLeft(nextData.time_limit_seconds || 300);
+    } catch (err: any) {
+      if (err.message && err.message.includes("Session already submitted")) {
+        await handleSubmitExam();
+      } else {
+        setErrorMsg(err.message || "Lỗi khi chuyển trạm thi");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitExam = async () => {
+    if (!stationData || submitting || isFinished || isFinalizing) return;
+    setSubmitting(true);
+    setIsFinalizing(true);
+    setErrorMsg(null);
+    try {
+      const answersPayload = collectAnswersPayload();
+      try {
+        await submitStation(sessionId, {
+          attempt_id: stationData.attempt_id,
+          answers: answersPayload,
+        });
+      } catch (err: any) {
+        if (!err.message || !err.message.includes("Session already submitted")) {
+          throw err;
+        }
+      }
+      await handleFinishExam();
+    } catch (err: any) {
+      setErrorMsg(err.message || "Không thể chấm kết quả bài thi");
+      setIsFinalizing(false);
+      setSubmitting(false);
+    }
+  };
+
+  const handleEarlySubmit = async () => {
+    if (!stationData || submitting || isFinished || isFinalizing) return;
+    setSubmitting(true);
+    setIsFinalizing(true);
+    setErrorMsg(null);
+    try {
+      const answersPayload = collectAnswersPayload();
+      try {
+        await submitStation(sessionId, {
+          attempt_id: stationData.attempt_id,
+          answers: answersPayload,
+        });
+      } catch {}
+      await handleFinishExam();
+    } catch (err: any) {
+      setErrorMsg(err.message || "Không thể nộp bài sớm");
+      setIsFinalizing(false);
       setSubmitting(false);
     }
   };
@@ -439,6 +557,43 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col antialiased">
+      {isFinalizing && (
+        <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center animate-in fade-in duration-200">
+          <div className="bg-white border border-slate-200 max-w-md w-full p-8 shadow-2xl space-y-6 flex flex-col items-center">
+            <div className="relative flex items-center justify-center">
+              <div className="w-16 h-16 rounded-full border-4 border-slate-100 border-t-[#0A3268] animate-spin" />
+              <Activity className="w-7 h-7 text-[#0A3268] absolute animate-pulse" />
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 uppercase tracking-wide">
+                Hệ thống OSCE AI đang xử lý
+              </span>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                Đang nộp bài & Tổng hợp kết quả
+              </h3>
+              <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
+                Hội đồng giám khảo AI đang phân tích dữ liệu lượng giá lâm sàng và tính toán điểm số chuẩn hóa. Quá trình này có thể mất từ 5 – 15 giây, vui lòng không tắt hoặc tải lại trang.
+              </p>
+            </div>
+
+            <div className="w-full bg-slate-50 border border-slate-200 p-3.5 space-y-2.5 text-left">
+              <div className="flex items-center gap-2.5 text-xs text-slate-700">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Ghi nhận dữ liệu các trạm thi</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-xs text-slate-700 font-semibold">
+                <Loader2 className="w-4 h-4 text-blue-600 animate-spin shrink-0" />
+                <span>AI đối chiếu tiêu chí và rubric chuyên môn</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-xs text-slate-400">
+                <div className="w-4 h-4 rounded-full border border-slate-300 shrink-0 flex items-center justify-center text-[9px] font-mono">3</div>
+                <span>Hoàn tất bảng điểm và nhận xét chi tiết</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 bg-[#0A3268] text-white flex items-center justify-center font-bold text-xs">
@@ -510,26 +665,123 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
               </span>
             </div>
 
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleNextStation}
-              className="px-4 py-2 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang xử lý...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{stationData?.station_index === stationData?.total_stations ? "Nộp bài thi" : "Trạm tiếp theo"}</span>
-                </>
-              )}
-            </button>
+            {!isLastStation ? (
+              <>
+                <button
+                  type="button"
+                  disabled={submitting || isFinalizing}
+                  onClick={() => setEarlySubmitOpen(true)}
+                  className="px-3 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Nộp bài sớm</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submitting || isFinalizing}
+                  onClick={handleNextStation}
+                  className="px-4 py-2 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  {submitting && !isFinalizing ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang chuyển trạm...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                      <span>Chuyển trạm tiếp theo</span>
+                    </>
+                  )}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={submitting || isFinalizing}
+                onClick={() => setFinishSubmitOpen(true)}
+                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                {isFinalizing ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang xử lý...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Nộp bài thi</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
+
+        {earlySubmitOpen && !isFinalizing && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+            <div className="bg-white border border-slate-300 max-w-sm w-full p-5 space-y-4 shadow-2xl rounded-xl">
+              <div className="space-y-1">
+                <h3 className="font-bold text-slate-900 text-base">Xác nhận nộp bài sớm</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Bạn đang ở trạm {stationData?.station_index}/{stationData?.total_stations}. Bạn có chắc chắn muốn nộp bài sớm và kết thúc toàn bộ bài thi ngay bây giờ? Các trạm chưa hoàn thành sẽ không được tính điểm.
+                </p>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEarlySubmitOpen(false)}
+                  className="px-3.5 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                >
+                  Làm bài tiếp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEarlySubmitOpen(false);
+                    handleEarlySubmit();
+                  }}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                >
+                  Xác nhận nộp bài sớm
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {finishSubmitOpen && !isFinalizing && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+            <div className="bg-white border border-slate-300 max-w-sm w-full p-5 space-y-4 shadow-2xl rounded-xl">
+              <div className="space-y-1">
+                <h3 className="font-bold text-slate-900 text-base">Xác nhận nộp bài thi</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Bạn đang ở trạm thi cuối cùng. Bạn có chắc chắn muốn nộp bài và hoàn thành đánh giá OSCE?
+                </p>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setFinishSubmitOpen(false)}
+                  className="px-3.5 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                >
+                  Xem lại bài
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFinishSubmitOpen(false);
+                    handleSubmitExam();
+                  }}
+                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                >
+                  Xác nhận nộp bài
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {stationData?.station_type === "VIDEO_CHECKPOINT" && (
           <div className="relative bg-black border border-slate-300 w-full aspect-video overflow-hidden shadow-md flex items-center justify-center">
@@ -607,53 +859,98 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
               </div>
             </div>
 
-            {activeCheckpoint && (
-              <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-                <div className="bg-white border border-slate-300 max-w-lg w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                    <span className="text-xs font-bold text-amber-700 uppercase bg-amber-50 px-2 py-0.5 border border-amber-200">
-                      Checkpoint {formatTimer(activeCheckpoint.timestamp_seconds)} • {activeCheckpoint.score} Điểm
-                    </span>
-                    <span className="text-xs text-slate-400">Dừng bắt buộc</span>
-                  </div>
+            {activeCheckpoint && (() => {
+              const isShort = activeCheckpoint.question_type === "SHORT_ANSWER" || activeCheckpoint.question_type === "TEXT" || !activeCheckpoint.options || activeCheckpoint.options.length === 0;
+              const isMultiple = activeCheckpoint.question_type === "MULTIPLE_CHOICE";
+              const currentSelected = checkpointOptions[activeCheckpoint.id] || [];
+              const currentText = checkpointTexts[activeCheckpoint.id] || "";
+              const canConfirm = isShort ? currentText.trim().length > 0 : currentSelected.length > 0;
 
-                  <p className="text-sm font-bold text-slate-900 leading-snug">
-                    {activeCheckpoint.question_content}
-                  </p>
-
-                  <div className="space-y-2">
-                    {activeCheckpoint.options?.map((opt) => {
-                      const isSelected = answers[activeCheckpoint.id] === opt.id || answers[activeCheckpoint.id] === opt.label;
-                      return (
-                        <div
-                          key={opt.id}
-                          onClick={() => handleSelectOption(activeCheckpoint.id, opt.id)}
-                          className={`p-3 border text-xs cursor-pointer flex items-center gap-3 transition-colors ${
-                            isSelected
-                              ? "bg-blue-50/80 border-blue-600 text-blue-900 font-semibold"
-                              : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                          }`}
-                        >
-                          <span className={`w-5 h-5 flex items-center justify-center font-bold text-[11px] border ${isSelected ? "bg-blue-600 text-white border-blue-600" : "bg-slate-100 text-slate-600 border-slate-300"}`}>
-                            {opt.label}
+              return (
+                <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                  <div className="bg-white border border-slate-300 max-w-lg w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-amber-700 uppercase bg-amber-50 px-2 py-0.5 border border-amber-200">
+                          Checkpoint {formatTimer(activeCheckpoint.timestamp_seconds)} • {activeCheckpoint.score} Điểm
+                        </span>
+                        {isMultiple && (
+                          <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5">
+                            Chọn nhiều đáp án
                           </span>
-                          <span>{opt.text}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        )}
+                        {!isMultiple && !isShort && (
+                          <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5">
+                            Chọn 1 đáp án
+                          </span>
+                        )}
+                        {isShort && (
+                          <span className="text-[11px] font-bold text-amber-800 bg-amber-100/70 border border-amber-300 px-2 py-0.5">
+                            Tự luận ngắn
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-slate-400">Dừng bắt buộc</span>
+                    </div>
 
-                  <button
-                    type="button"
-                    disabled={!answers[activeCheckpoint.id]}
-                    onClick={handleConfirmCheckpointAnswer}
-                    className="w-full py-2.5 bg-[#0A3268] hover:bg-blue-800 disabled:opacity-50 text-white font-bold text-xs uppercase cursor-pointer transition-colors"
-                  >
-                    Xác nhận đáp án & Tiếp tục video
-                  </button>
+                    <p className="text-sm font-bold text-slate-900 leading-snug">
+                      {activeCheckpoint.question_content}
+                    </p>
+
+                    {isShort ? (
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-600">
+                          Nhập câu trả lời của bạn:
+                        </label>
+                        <textarea
+                          rows={4}
+                          value={currentText}
+                          onChange={(e) => handleCheckpointTextChange(activeCheckpoint.id, e.target.value)}
+                          placeholder="Nhập câu trả lời chuyên môn..."
+                          className="w-full p-3 border border-slate-300 text-xs focus:outline-none focus:border-[#0A3268] resize-none"
+                          autoFocus
+                        />
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {activeCheckpoint.options?.map((opt) => {
+                          const isSelected = currentSelected.includes(opt.id) || currentSelected.includes(opt.label);
+                          return (
+                            <div
+                              key={opt.id}
+                              onClick={() => handleToggleOption(activeCheckpoint.id, opt.id, isMultiple)}
+                              className={`p-3 border text-xs cursor-pointer flex items-center gap-3 transition-colors ${
+                                isSelected
+                                  ? "bg-blue-50/80 border-blue-600 text-blue-900 font-semibold"
+                                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                              }`}
+                            >
+                              <span className={`w-5 h-5 flex items-center justify-center font-bold text-[11px] border shrink-0 ${
+                                isMultiple ? "rounded-xs" : "rounded-full"
+                              } ${
+                                isSelected ? "bg-blue-600 text-white border-blue-600" : "bg-slate-100 text-slate-600 border-slate-300"
+                              }`}>
+                                {isMultiple && isSelected ? "✓" : opt.label}
+                              </span>
+                              <span className="flex-1">{opt.text}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={!canConfirm}
+                      onClick={handleConfirmCheckpointAnswer}
+                      className="w-full py-2.5 bg-[#0A3268] hover:bg-blue-800 disabled:opacity-50 text-white font-bold text-xs uppercase cursor-pointer transition-colors"
+                    >
+                      Xác nhận đáp án & Tiếp tục video
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
 
@@ -700,7 +997,6 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
                 <span className="text-xs font-bold text-slate-800">
                   Hội thoại khám bệnh trực tiếp với AI Patient
                 </span>
-                <span className="text-[11px] text-slate-500">Giao tiếp trực tiếp qua WebSocket</span>
               </div>
 
               <div className="flex-1 p-4 overflow-y-auto space-y-3">

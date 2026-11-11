@@ -296,6 +296,7 @@ class MessageService:
         dialog.append({"role": "user", "content": text})
 
         context = prompts.format_interview_context(patient, station, dialog)
-        reply_stream = self.patient_agent.stream_reply(prompts.PATIENT_ROLEPLAY_SYSTEM_PROMPT, context)
+        llm_messages = prompts.format_interview_messages(patient, station, dialog)
+        reply_stream = self.patient_agent.stream_reply(llm_messages, context=context)
 
         return student_message, reply_stream

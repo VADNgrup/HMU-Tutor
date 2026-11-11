@@ -21,6 +21,7 @@ class QuestionType(str, Enum):
 
 class UserRole(str, Enum):
     SYSTEM_ADMIN = "SYSTEM_ADMIN"
+    TEACHER = "TEACHER"
     RESIDENT = "RESIDENT"
     STUDENT = "STUDENT"
 

@@ -134,8 +134,16 @@ class VideoCheckpointStationService:
                 saved = result_by_id.get(cp.id)
                 is_mcq = cp.question_type in (QuestionType.SINGLE_CHOICE, QuestionType.MULTIPLE_CHOICE)
 
-                selected_options = saved.selected_options if (saved and is_mcq) else None
-                correct_options = cp.accepted_answers if is_mcq else None
+                selected_options = None
+                if saved and is_mcq and saved.selected_options is not None:
+                    opts = []
+                    for s in saved.selected_options:
+                        if isinstance(s, str):
+                            opts.extend([x.strip() for x in s.split(",") if x.strip()])
+                        elif s is not None:
+                            opts.append(str(s).strip())
+                    selected_options = opts
+                correct_options = [a.strip() for a in cp.accepted_answers if a.strip()] if is_mcq else None
 
                 answer_text = saved.answer_text if (saved and not is_mcq) else None
                 accepted_answers = cp.accepted_answers if not is_mcq else None

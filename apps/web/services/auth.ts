@@ -5,6 +5,13 @@ export async function getCurrentUser(): Promise<User> {
   return fetchApi<User>("/api/v1/users/me");
 }
 
+export async function login(username: string, password: string): Promise<any> {
+  return fetchApi("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
 export async function logout(): Promise<{ message: string }> {
   return fetchApi<{ message: string }>("/api/v1/auth/logout", {
     method: "POST",
@@ -14,10 +21,12 @@ export async function logout(): Promise<{ message: string }> {
 export function getGoogleOAuthUrl(): string {
   const clientId =
     process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
-    "333831660438-kqmlkbrfsoihfpk7a7hdhs2hn9b6qo2j.apps.googleusercontent.com";
+    "475860324353-2mvle9e92vs06s5kks9bt215r5qnjjj3.apps.googleusercontent.com";
+  const apiBaseUrl =
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
   const redirectUri =
     process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI ||
-    "http://localhost:8000/api/v1/auth/sso/callback";
+    `${apiBaseUrl}/api/v1/auth/sso/callback`;
   const scope = "openid email profile";
 
   const params = new URLSearchParams({

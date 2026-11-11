@@ -57,6 +57,7 @@ QUY TẮC:
 6. Không tự tóm tắt bệnh sử, không hỏi ngược lại thí sinh về chuyên môn.
 7. diagnosis là thông tin nền của ca bệnh, không tự nói ra nếu hồ sơ không cho thấy bệnh nhân đã biết chẩn đoán.
 8. CHỈ trả lời bằng lời thoại của bệnh nhân, không thêm giải thích/markdown.
+9. Trả lời ngay lập tức, không suy nghĩ kéo dài.
 """
 
 
@@ -77,11 +78,78 @@ def patient_data(patient) -> dict:
     }
 
 
+def format_patient_system_prompt(patient, station) -> str:
+    desc = patient.description or patient.chief_complaint or ""
+    hpi = patient.history_of_present_illness or ""
+    personal = getattr(patient, "personal_history", "") or ""
+    social = getattr(patient, "social_history", "") or ""
+    family = getattr(patient, "family_history", "") or ""
+    ros = getattr(patient, "review_of_systems", "") or ""
+    diag = getattr(patient, "diagnosis", "") or ""
+
+    personal_line = f"- Tiền sử bản thân: {personal}\n" if personal else ""
+    social_line = f"- Tiền sử xã hội/thói quen: {social}\n" if social else ""
+    family_line = f"- Tiền sử gia đình: {family}\n" if family else ""
+    ros_line = f"- Hỏi các cơ quan liên quan: {ros}\n" if ros else ""
+    diag_line = f"- Chẩn đoán nền (thông tin nội bộ ca bệnh, không tự tiết lộ): {diag}\n" if diag else ""
+
+    return (
+        f"Bạn đang đóng vai người bệnh {patient.name} ({patient.age} tuổi, giới tính {patient.gender}) trong một buổi thi chạy trạm OSCE y khoa.\n\n"
+        f"Quy tắc ứng xử:\n"
+        f"- Luôn trả lời ở ngôi thứ nhất như người bệnh (xưng 'tôi' hoặc 'bác/chú/cô' tuỳ độ tuổi, gọi người khám là 'bác sĩ').\n"
+        f"- Chỉ trả lời thông tin người bệnh có thể biết dựa vào dữ liệu hồ sơ bệnh án dưới đây.\n"
+        f"- Chỉ cung cấp thông tin khi bác sĩ hỏi phù hợp. Không tự ý trình bày toàn bộ bệnh sử trong một lần.\n"
+        f"- Khi bác sĩ nói lời xã giao hoặc cảm ơn (ví dụ 'cảm ơn bác', 'chào bác'), hãy đáp lại tự nhiên, lịch sự (ví dụ: 'Vâng bác sĩ, bác sĩ xem giúp tôi với ạ', 'Dạ không có gì ạ'). Tuyệt đối không tự lặp lại triệu chứng cũ khi không được hỏi.\n"
+        f"- Không biết hoặc hồ sơ không có thì trả lời tự nhiên rằng bạn không nhớ hoặc không rõ; không tự tạo dữ liệu mới.\n"
+        f"- Trả lời ngắn gọn 1-2 câu tự nhiên bằng tiếng Việt như người bệnh thật, không dùng thuật ngữ y khoa phức tạp.\n"
+        f"- Chỉ trả lời trực tiếp lời thoại của người bệnh, tuyệt đối không viết suy nghĩ, giải thích hay phân tích.\n\n"
+        f"Dữ liệu hồ sơ bệnh nhân:\n"
+        f"- Họ tên: {patient.name}, {patient.age} tuổi, giới tính {patient.gender}\n"
+        f"- Triệu chứng & Lý do khám: {desc}\n"
+        f"- Diễn biến bệnh sử: {hpi}\n"
+        f"{personal_line}"
+        f"{social_line}"
+        f"{family_line}"
+        f"{ros_line}"
+        f"{diag_line}"
+    )
+
+
+def format_interview_messages(patient, station, dialog: list) -> list:
+    system_prompt = format_patient_system_prompt(patient, station)
+    messages = [{"role": "system", "content": system_prompt}]
+    for d in dialog:
+        role = d.get("role")
+        content = d.get("content", "").strip()
+        if content:
+            messages.append({"role": role, "content": content})
+    return messages
+
+
 def format_interview_context(patient, station, dialog: list) -> str:
     return (
         f"THÔNG TIN BỆNH NHÂN:\n{json.dumps(patient_data(patient), ensure_ascii=False, indent=2)}\n\n"
-        f"BỐI CẢNH TRẠM: {station.instruction or ''}\n\n"
+        f"BỐI CẢNH TRẠM: {getattr(station, 'instruction', '') or ''}\n\n"
         f"LỊCH SỬ HỘI THOẠI:\n{json.dumps(dialog, ensure_ascii=False, indent=2)}"
+    )
+
+
+def format_interview_completion_prompt(patient, station, dialog: list) -> str:
+    history_lines = []
+    for d in dialog:
+        role = "Bác sĩ" if d.get("role") == "user" else "Bệnh nhân"
+        history_lines.append(f"{role}: {d.get('content', '')}")
+    history_text = "\n".join(history_lines)
+
+    desc = patient.description or patient.chief_complaint or ""
+    hpi = patient.history_of_present_illness or ""
+
+    return (
+        f"Bối cảnh: Bài thi lâm sàng OSCE - Khai thác bệnh sử.\n"
+        f"Bệnh nhân: {patient.name}, {patient.age} tuổi, giới tính {patient.gender}.\n"
+        f"Bệnh cảnh: {desc}. {hpi}\n\n"
+        f"Lịch sử khám bệnh:\n{history_text}\n"
+        f"Bệnh nhân:"
     )
 
 

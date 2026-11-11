@@ -2,6 +2,7 @@ import asyncio
 import base64
 import json
 import logging
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import uuid4
 
@@ -10,8 +11,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSock
 
 from auth.current_user import get_current_user, require_role
 from auth.jwt_handler import decode_jwt
-from helpers import UserHelper
+from config.config import Settings
+from helpers import StationAttemptHelper, UserHelper
 from models.enums import UserRole
+from models.token import RefreshToken
 from models.user import User
 from schemas.session import StartSessionRequest, SubmitStationRequest
 from service.exam.evaluation_service import EvaluationService
@@ -35,6 +38,7 @@ service = SessionService()
 evaluation_service = EvaluationService()
 message_service = MessageService()
 user_helper = UserHelper()
+attempt_helper = StationAttemptHelper()
 
 
 def _owner_filter(user: User) -> Optional[PydanticObjectId]:
@@ -136,30 +140,46 @@ def _message_json(msg) -> dict:
     }
 
 
-async def _stream_reply_to_client(websocket, attempt, student_message, reply_stream):
+async def _stream_reply_to_client(websocket, attempt, student_message, reply_stream, enable_voice: bool = False):
     await websocket.send_json({"event": "message", "message": _message_json(student_message)})
     turn_id = uuid4().hex
     await websocket.send_json({"event": "reply_start", "turn_id": turn_id})
 
     reply_parts = []
+    index = 0
     try:
-        async for item in message_service.stream_voice_reply(reply_stream):
-            reply_parts.append(item["text"])
-            audio = item["audio"]
-            await websocket.send_json({
-                "event": "reply_segment",
-                "turn_id": turn_id,
-                "index": item["index"],
-                "text": item["text"],
-                "mime_type": "audio/mpeg" if audio else None,
-                "audio_base64": base64.b64encode(audio).decode() if audio else None,
-            })
+        if enable_voice:
+            async for item in message_service.stream_voice_reply(reply_stream):
+                reply_parts.append(item["text"])
+                audio = item["audio"]
+                await websocket.send_json({
+                    "event": "reply_segment",
+                    "turn_id": turn_id,
+                    "index": item["index"],
+                    "text": item["text"],
+                    "mime_type": "audio/mpeg" if audio else None,
+                    "audio_base64": base64.b64encode(audio).decode() if audio else None,
+                })
+        else:
+            async for chunk in reply_stream:
+                if not chunk:
+                    continue
+                reply_parts.append(chunk)
+                await websocket.send_json({
+                    "event": "reply_segment",
+                    "turn_id": turn_id,
+                    "index": index,
+                    "text": chunk,
+                    "mime_type": None,
+                    "audio_base64": None,
+                })
+                index += 1
     except Exception as e:
         logger.error("Patient agent stream failed: %s", e)
         await websocket.send_json({"event": "reply_error", "turn_id": turn_id, "detail": str(e)})
         return
 
-    full_reply = " ".join(reply_parts)
+    full_reply = (" ".join(reply_parts) if enable_voice else "".join(reply_parts)).strip()
     if not full_reply:
         await websocket.send_json({"event": "reply_error", "turn_id": turn_id, "detail": "Empty reply"})
         return
@@ -175,26 +195,27 @@ async def _stream_reply_to_client(websocket, attempt, student_message, reply_str
 async def chat_websocket(websocket: WebSocket, session_id: str):
     await websocket.accept()
 
-    token = websocket.query_params.get("token") or websocket.cookies.get("session_id")
+    token = websocket.query_params.get("token")
     user = None
     if token:
         try:
-            payload = decode_jwt(token)
-            if payload:
-                user = await user_helper.get_by_id(payload.get("user_id"))
-        except Exception:
-            user = None
-
-        if not user:
-            from models.token import RefreshToken
-            from datetime import timezone
             token_record = await RefreshToken.find_one(
                 RefreshToken.token == token,
                 RefreshToken.is_revoked == False,
                 RefreshToken.expires_at > datetime.now(timezone.utc),
             )
             if token_record:
-                user = await user_helper.get_by_id(token_record.user_id)
+                user = await User.find_one({"_id": token_record.user_id})
+        except Exception:
+            user = None
+
+        if not user:
+            try:
+                payload = decode_jwt(token)
+                if payload:
+                    user = await user_helper.get_by_id(payload.get("user_id"))
+            except Exception:
+                user = None
 
     if not user:
         await websocket.close(code=1008)
@@ -206,15 +227,33 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
         await websocket.close(code=1008)
         return
 
-    try:
-        attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
-    except HTTPException as e:
-        await websocket.send_json({"event": "error", "detail": e.detail})
-        await websocket.close(code=1008)
-        return
+    attempt_id_param = websocket.query_params.get("attempt_id")
+    attempt = None
+    if attempt_id_param:
+        try:
+            req_att_id = PydanticObjectId(attempt_id_param)
+            target_attempt = await attempt_helper.get_by_id(req_att_id)
+            if target_attempt and target_attempt.session_id == session_obj_id:
+                attempt = target_attempt
+        except Exception:
+            attempt = None
+
+    if not attempt:
+        try:
+            attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
+        except HTTPException as e:
+            await websocket.send_json({"event": "error", "detail": e.detail})
+            await websocket.close(code=1008)
+            return
 
     history = await message_service.history(attempt.id)
     await websocket.send_json({"event": "history", "messages": [_message_json(m) for m in history]})
+
+    ws_voice_param = websocket.query_params.get("enable_voice")
+    if ws_voice_param is not None:
+        default_voice = ws_voice_param.strip().lower() in ("true", "1")
+    else:
+        default_voice = Settings().ENABLE_VOICE_TTS
 
     audio_buffer = None
     audio_size = 0
@@ -255,6 +294,8 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
                 data = {"type": "text", "text": raw}
 
             msg_type = data.get("type", "text")
+            msg_voice = data.get("enable_voice")
+            active_voice = bool(msg_voice) if msg_voice is not None else default_voice
 
             if msg_type == "text":
                 text = data.get("text", "")
@@ -262,15 +303,16 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
                     continue
 
                 async with turn_lock:
-                    try:
-                        attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
-                    except HTTPException as e:
-                        await websocket.send_json({"event": "error", "detail": e.detail})
-                        continue
+                    if not attempt:
+                        try:
+                            attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
+                        except HTTPException as e:
+                            await websocket.send_json({"event": "error", "detail": e.detail})
+                            continue
 
                     try:
                         student_message, reply_stream = await message_service.send_message(attempt, text)
-                        await _stream_reply_to_client(websocket, attempt, student_message, reply_stream)
+                        await _stream_reply_to_client(websocket, attempt, student_message, reply_stream, enable_voice=active_voice)
                     except HTTPException as e:
                         await websocket.send_json({"event": "error", "detail": e.detail})
                     except Exception as e:
@@ -289,19 +331,23 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
                     continue
 
                 async with turn_lock:
-                    try:
-                        attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
-                    except HTTPException as e:
-                        await websocket.send_json({"event": "error", "detail": e.detail})
-                        continue
+                    if not attempt:
+                        try:
+                            attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
+                        except HTTPException as e:
+                            await websocket.send_json({"event": "error", "detail": e.detail})
+                            continue
 
                     try:
                         student_message, reply_stream = await message_service.send_audio_message(
                             attempt, media_asset_id
                         )
-                        await _stream_reply_to_client(websocket, attempt, student_message, reply_stream)
+                        await _stream_reply_to_client(websocket, attempt, student_message, reply_stream, enable_voice=active_voice)
                     except HTTPException as e:
                         await websocket.send_json({"event": "error", "detail": e.detail})
+                    except Exception as e:
+                        logger.error("Failed to process audio message: %s", e)
+                        await websocket.send_json({"event": "error", "detail": str(e)})
                     except Exception as e:
                         logger.error("Failed to process audio message: %s", e)
                         await websocket.send_json({"event": "error", "detail": str(e)})
@@ -350,18 +396,19 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
                 audio_size = 0
 
                 async with turn_lock:
-                    try:
-                        attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
-                    except HTTPException as e:
-                        await websocket.send_json({"event": "error", "detail": e.detail})
-                        continue
+                    if not attempt:
+                        try:
+                            attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
+                        except HTTPException as e:
+                            await websocket.send_json({"event": "error", "detail": e.detail})
+                            continue
 
                     await websocket.send_json({"event": "transcription_start"})
                     try:
                         student_message, reply_stream = await message_service.send_audio_bytes(
                             attempt, audio_bytes, mime_type
                         )
-                        await _stream_reply_to_client(websocket, attempt, student_message, reply_stream)
+                        await _stream_reply_to_client(websocket, attempt, student_message, reply_stream, enable_voice=active_voice)
                     except HTTPException as e:
                         await websocket.send_json({"event": "error", "detail": e.detail})
                     except Exception as e:
