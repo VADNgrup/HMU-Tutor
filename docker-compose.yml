@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  api-tutor:
+    build:
+      context: ./apps/api-tutor
+      dockerfile: Dockerfile
+    container_name: hmu-api-tutor
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - ADVISOR_API_URL=http://api-advisor:8002
+      - MONGO_URI=mongodb://mongo:27017/hmu
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+  api-osce:
+    build:
+      context: ./apps/api-osce
+      dockerfile: Dockerfile
+    container_name: hmu-api-osce
+    ports:
+      - "8001:8001"
+    environment:
+      - PORT=8001
+      - MONGO_URI=mongodb://mongo:27017/hmu
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+  api-advisor:
+    build:
+      context: ./apps/api-advisor
+      dockerfile: Dockerfile
+    container_name: hmu-api-advisor
+    ports:
+      - "8002:8002"
+    environment:
+      - PORT=8002
+      - GIN_MODE=release
+      - MONGO_URI=mongodb://mongo:27017
+      - MONGO_DB_NAME=hmu
+      - STORAGE_PATH=/app/data/files
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7.0
+    container_name: hmu-mongodb
+    ports:
+      - "33034:27017"
+    volumes:
+      - mongo_data:/data/db
+    restart: always
+
+volumes:
+  mongo_data:

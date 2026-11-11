@@ -1,0 +1,86 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"hmu/api-advisor/config"
+	"hmu/api-advisor/internal/agent"
+	"hmu/api-advisor/internal/api"
+	"hmu/api-advisor/internal/graph"
+	"hmu/api-advisor/internal/retrieval"
+	"hmu/api-advisor/internal/storage"
+)
+
+func main() {
+	cfg := config.LoadConfig()
+
+	gin.SetMode(cfg.GinMode)
+
+	mongoStorage, err := storage.InitMongoDB(cfg.MongoURI, cfg.MongoDBName)
+	if err != nil {
+		log.Fatalf("Failed to initialize MongoDB: %v", err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = mongoStorage.Client.Disconnect(ctx)
+	}()
+
+	retriever := retrieval.NewRetriever(mongoStorage)
+
+	kgAgent, err := graph.NewKnowledgeGraphAgent(cfg.Neo4jURI, cfg.Neo4jUser, cfg.Neo4jPassword)
+	if err != nil {
+		log.Printf("Warning: Neo4j not connected: %v", err)
+	} else {
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = kgAgent.Close(ctx)
+		}()
+	}
+
+	clinicalAdvisor := agent.NewEngine(
+		retriever,
+		cfg.OpenAIBaseURL,
+		cfg.OpenAIAPIKey,
+		cfg.ModelName,
+	)
+
+	moderator := agent.NewQuestionModerationAgent()
+	webAgent := agent.NewWebSearchAgent()
+	mcpAgent := agent.NewThirdPartyMCPAgent()
+
+	orchestrator := agent.NewOrchestratorAgent(
+		moderator,
+		kgAgent,
+		retriever,
+		webAgent,
+		mcpAgent,
+		clinicalAdvisor,
+	)
+
+	router := api.NewRouter(retriever, clinicalAdvisor, orchestrator, mongoStorage)
+
+	addr := fmt.Sprintf(":%s", cfg.Port)
+	log.Printf("api-advisor starting on port %s", cfg.Port)
+
+	go func() {
+		if err := router.Run(addr); err != nil {
+			log.Fatalf("Server failed to run: %v", err)
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+
+	log.Println("Shutting down api-advisor...")
+}
