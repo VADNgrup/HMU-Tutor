@@ -5,7 +5,7 @@ from services.clinical.assessment_policy import TransitionSpec, WorkflowState
 from services.clinical import mini_cex_policy
 
 class CBDAction(str, Enum):
-    START_CBD = "START_CBD"
+    START_DISCUSSION = "START_DISCUSSION"
     SUBMIT_REASONING_ANSWER = "SUBMIT_REASONING_ANSWER"
     FINISH_DISCUSSION = "FINISH_DISCUSSION"
     SUBMIT_SELF_ASSESSMENT = "SUBMIT_SELF_ASSESSMENT"
@@ -19,7 +19,7 @@ DISCUSSION = WorkflowState(SessionStatus.IN_PROGRESS, AssessmentPhase.CASE_DISCU
 
 TRANSITIONS = {}
 for action, source, processing in (
-    (CBDAction.START_CBD, READY, "STARTING_CBD"),
+    (CBDAction.START_DISCUSSION, READY, "STARTING_DISCUSSION"),
     (CBDAction.SUBMIT_REASONING_ANSWER, DISCUSSION, "GRADING_ANSWER"),
 ):
     spec = TransitionSpec(action, source, processing, DISCUSSION, True, LEARNER)

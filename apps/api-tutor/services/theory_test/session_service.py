@@ -51,10 +51,9 @@ async def start(test_id: str, user_id: str) -> TheoryTestSession:
         mcq_max_score=sum(
             item.max_score for item in test.questions if item.question_snapshot.type == QuestionType.MCQ
         ),
-        total_max_score=sum(item.max_score for item in test.questions),
         started_at=now,
         expires_at=now + timedelta(seconds=test.time_limit_seconds) if test.time_limit_seconds else None,
-        created_at=now, updated_at=now,
+        updated_at=now,
     )
     try:
         await session.insert()
@@ -109,9 +108,6 @@ async def grade(session: TheoryTestSession, now: datetime) -> None:
     session.status = SessionStatus.SUBMITTED
     session.grading_status = GradingStatus.PENDING if pending else GradingStatus.GRADED
     session.mcq_score = sum(item.score or 0 for item in session.items)
-    session.total_score = None if any(
-        item.question_snapshot.type == QuestionType.SA for item in session.items
-    ) else session.mcq_score
     session.submitted_at = session.expires_at if is_expired(session, now) else now
     session.graded_at = None if pending else now
 
@@ -126,7 +122,7 @@ async def _persist(
     if require_unexpired:
         query["$or"] = [{"expires_at": None}, {"expires_at": {"$gt": now}}]
     values = session.model_dump(include={
-        "items", "status", "grading_status", "mcq_score", "total_score", "submitted_at", "graded_at",
+        "items", "status", "grading_status", "mcq_score", "submitted_at", "graded_at",
     })
     values["updated_at"] = now
     updated = await TheoryTestSession.get_motor_collection().find_one_and_update(

@@ -18,6 +18,19 @@ class CBDTimingPolicy(BaseModel):
     self_assessment_seconds: int = Field(default=180, ge=60, le=14400, strict=True)
 
 
+class CBDAdvancePolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    min_questions_per_criterion: int = Field(default=2, ge=1, le=3)
+    max_questions_per_criterion: int = Field(default=3, ge=1, le=6)
+    max_total_questions: int = Field(default=10, ge=1, le=30)
+
+    @model_validator(mode="after")
+    def validate_limits(self):
+        if self.min_questions_per_criterion > self.max_questions_per_criterion:
+            raise ValueError("Minimum questions cannot exceed maximum")
+        return self
+
+
 class CBDQuestion(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
@@ -46,6 +59,7 @@ class ClinicalCaseCBDConfig(Document):
     rubric_id: PydanticObjectId
     rubric_version: str
     mode: Literal["basic", "advance"] = "basic"
+    advance_policy: CBDAdvancePolicy = Field(default_factory=CBDAdvancePolicy)
     topic_codes: list[str] = Field(default_factory=list)
     timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
     questions: list[CBDQuestion] = Field(min_length=1)

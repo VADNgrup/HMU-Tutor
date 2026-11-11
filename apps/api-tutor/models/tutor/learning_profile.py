@@ -30,7 +30,6 @@ class CompetencyProgress(BaseModel):
     competency_code: str
     level: int | None = None
     topic_progress: list[CompetencyTopicProgress] = Field(default_factory=list)
-    direct_evidence: list[LearningEvidence] = Field(default_factory=list)
 
 class DomainCompetencyProgress(BaseModel):
     domain_code: str

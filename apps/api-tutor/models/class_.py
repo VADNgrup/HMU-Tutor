@@ -24,5 +24,9 @@ class Class(Document):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime | None = None
 
+    @property
+    def members_count(self) -> int:
+        return len(self.members)
+
     class Settings:
         name = "classes"

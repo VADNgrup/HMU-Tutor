@@ -21,10 +21,10 @@ async def get_document(model, document_id: str):
         raise TheoryError("Document not found", 404)
     return document
 
-async def list_documents(model, query: dict, offset: int, limit: int):
+async def list_documents(model, query: dict, offset: int, limit: int, *, sort_field: str = "created_at"):
     total = await model.find(query).count()
     items = await model.find(query).sort(
-        [("created_at", -1), ("_id", -1)]
+        [(sort_field, -1), ("_id", -1)]
     ).skip(offset).limit(limit).to_list()
     return {"items": items, "total": total, "offset": offset, "limit": limit}
 

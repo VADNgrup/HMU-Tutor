@@ -49,8 +49,8 @@ async def create_session(
     if request.assessment_type == AssessmentType.CBD:
         from services.clinical.case_cbd_config_service import get_by_id
         config = await get_by_id(request.case_cbd_config_id)
-        if config.status != "PUBLISHED" or config.approved_at is None or config.mode != "basic":
-            raise AssessmentValidationError("CBD requires a published basic config")
+        if config.status != "PUBLISHED" or config.approved_at is None:
+            raise AssessmentValidationError("CBD requires a published config")
         
         if ((request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id)
                 or (request.rubric_id and require_object_id(request.rubric_id) != config.rubric_id)):

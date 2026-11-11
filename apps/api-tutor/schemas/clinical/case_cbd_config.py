@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 from beanie import PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from models.clinical.case_cbd_config import CBDQuestion, CBDTimingPolicy
+from models.clinical.case_cbd_config import CBDQuestion, CBDTimingPolicy, CBDAdvancePolicy
 
 ConfigStatus = Literal["DRAFT", "PUBLISHED", "ARCHIVED"]
 
@@ -15,6 +15,7 @@ class CaseCBDConfigContent(BaseModel):
     rubric_id: PydanticObjectId
     rubric_version: str = Field(min_length=1)
     mode: Literal["basic", "advance"] = "basic"
+    advance_policy: CBDAdvancePolicy = Field(default_factory=CBDAdvancePolicy)
     topic_codes: list[str] = Field(default_factory=list)
     timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
     questions: list[CBDQuestion] = Field(min_length=1)

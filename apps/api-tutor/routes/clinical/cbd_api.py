@@ -90,7 +90,7 @@ async def _start_execution(session_id, action, request, user, orchestrator, cont
 
 @router.post("/start", response_model=ExecutionResponse, status_code=202)
 async def start(session_id: str, request: CBDCommandRequest, user: User = Depends(get_current_user), orchestrator: ExecutionOrchestrator = Depends(get_execution_orchestrator)):
-    return await _start_execution(session_id, CBDAction.START_CBD, request, user, orchestrator)
+    return await _start_execution(session_id, CBDAction.START_DISCUSSION, request, user, orchestrator)
 
 
 @router.get("/case", response_model=CBDCaseStateResponse)
