@@ -102,7 +102,7 @@ class SessionService:
     ) -> Dict[str, Any]:
         session = await self._get_session_or_404(session_id, owner_id)
 
-        if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED):
+        if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED, SessionStatus.CANCELLED):
             return {
                 "status": session.status,
                 "session_status": session.status,
@@ -133,7 +133,7 @@ class SessionService:
         sync_eval: Optional[bool] = None,
     ) -> Dict[str, Any]:
         session = await self._get_session_or_404(session_id, owner_id)
-        if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED):
+        if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED, SessionStatus.CANCELLED):
             return {"status": session.status, "session_status": session.status, "session_id": str(session.id), "message": "Session already submitted"}
 
         attempt = await self.attempt_helper.get_by_id(attempt_id)
@@ -158,7 +158,7 @@ class SessionService:
         sync_eval: Optional[bool] = None,
     ) -> Dict[str, Any]:
         session = await self._get_session_or_404(session_id, owner_id)
-        if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED):
+        if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED, SessionStatus.CANCELLED):
             return {"status": session.status, "session_status": session.status, "session_id": str(session.id), "message": "Session already submitted"}
 
         current = await self._resolve_current(session)
@@ -171,6 +171,44 @@ class SessionService:
                 await self.attempt_helper.update(attempt.id, {"status": AttemptStatus.SKIPPED})
 
         return await self._finalize(session_id, sync_eval=sync_eval)
+
+    async def cancel_session(
+        self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None
+    ) -> Dict[str, Any]:
+        session = await self._get_session_or_404(session_id, owner_id)
+        if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED, SessionStatus.CANCELLED):
+            return {
+                "status": session.status,
+                "session_status": session.status,
+                "session_id": str(session_id),
+                "message": "Session already closed",
+            }
+
+        now = datetime.utcnow()
+        await self.session_helper.update(
+            session_id,
+            {"status": SessionStatus.CANCELLED, "finished_at": now, "total_score": 0.0},
+        )
+        session.status = SessionStatus.CANCELLED
+        session.finished_at = now
+        session.total_score = 0.0
+
+        attempts = await self.attempt_helper.list_by_session(session_id)
+        for attempt in attempts:
+            if attempt.status in (AttemptStatus.NOT_STARTED, AttemptStatus.ACTIVE, AttemptStatus.PENDING_GRADING):
+                await self.attempt_helper.update(
+                    attempt.id,
+                    {"status": AttemptStatus.SKIPPED, "finished_at": now},
+                )
+
+        return {
+            "status": SessionStatus.CANCELLED,
+            "session_status": SessionStatus.CANCELLED,
+            "session_id": str(session_id),
+            "message": "Session cancelled",
+        }
+
+    abandon_session = cancel_session
 
     async def auto_save(
         self, session_id: PydanticObjectId, attempt_id: PydanticObjectId, payload: Dict[str, Any],

@@ -47,13 +47,21 @@ class TheoryStationHandler(StationTypeHandler):
         raw_answers = payload or {}
         result = await self.result_helper.get_by_attempt(attempt.id)
 
+        has_any_answer = any(bool(raw_answers.get(str(q.id))) for q in station.theory_questions)
         if not result:
+            status = ResultStatus.PENDING if has_any_answer else ResultStatus.GRADED
             result = TheoryResult(
                 attempt_id=attempt.id,
                 session_id=attempt.session_id,
-                status=ResultStatus.PENDING,
+                status=status,
                 items=[
-                    TheoryResultItem(ref_id=q.id, answer_text=raw_answers.get(str(q.id)))
+                    TheoryResultItem(
+                        ref_id=q.id,
+                        answer_text=raw_answers.get(str(q.id)),
+                        score=0.0 if not has_any_answer else None,
+                        is_correct=False if not has_any_answer else None,
+                        feedback="Không có câu trả lời." if not has_any_answer else None,
+                    )
                     for q in station.theory_questions
                 ],
             )

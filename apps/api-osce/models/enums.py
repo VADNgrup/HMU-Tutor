@@ -37,6 +37,7 @@ class SessionStatus(str, Enum):
     IN_PROGRESS = "IN_PROGRESS"
     FINALIZING = "FINALIZING"
     COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
 
 
 class AttemptStatus(str, Enum):

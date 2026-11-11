@@ -95,11 +95,16 @@ class InterviewStationHandler(StationTypeHandler):
         if existing:
             return existing
 
+        messages = await self.message_helper.list_by_attempt(attempt.id)
+        has_student_messages = any(m.sender == MessageSender.STUDENT for m in messages)
+        status = ResultStatus.PENDING if has_student_messages else ResultStatus.GRADED
         result = InterviewResult(
             attempt_id=attempt.id,
             session_id=attempt.session_id,
-            status=ResultStatus.PENDING,
+            status=status,
             max_score=station.max_score,
+            awarded_score=0.0 if not has_student_messages else None,
+            feedback="Thí sinh chưa thực hiện hỏi bệnh." if not has_student_messages else None,
         )
         return await self.result_helper.create(result)
 
