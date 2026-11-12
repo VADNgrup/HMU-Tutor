@@ -6,6 +6,8 @@ from schemas.clinical.case_cbd_config import (
     CaseCBDConfigResponse, CaseCBDConfigListResponse, ConfigStatus,
 )
 from services.clinical import case_cbd_config_service as service
+from schemas.tutor.learning_irt import IRTItemConfigRequest
+from services.learning import irt_config_service
 from services.clinical.errors import ClinicalAssessmentError
 from .common import clinical_http_error
 
@@ -48,6 +50,11 @@ async def replace(config_id: str, request: CaseCBDConfigReplaceRequest, user: Us
         raise clinical_http_error(error) from error
 
 
+@router.patch("/{config_id}/criterias/{criterion_code}/irt")
+async def configure_criterion_irt(config_id: str, criterion_code: str, request: IRTItemConfigRequest, user: User = Depends(admin)):
+    return await irt_config_service.configure("cbd_criterion", config_id, request, node_code=criterion_code)
+
+
 @router.patch("/{config_id}/status", response_model=CaseCBDConfigResponse)
 async def set_status(config_id: str, request: CaseCBDConfigStatusRequest, user: User = Depends(admin)):
     try:
@@ -65,7 +72,7 @@ async def copy_version(config_id: str, user: User = Depends(admin)):
 
 
 @router.delete("/{config_id}", status_code=204)
-async def delete(config_id: str):
+async def delete(config_id: str, user: User = Depends(admin)):
     try:
         await service.delete(config_id)
         return Response(status_code=204)

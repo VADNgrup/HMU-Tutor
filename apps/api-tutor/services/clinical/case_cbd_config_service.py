@@ -133,11 +133,15 @@ async def set_status(config_id: str, status: str, actor_id: str):
         if not any(criterion.questions for criterion in document.criterias):
             raise AssessmentValidationError("Published CBD config requires at least one question")
         record, rubric, _ = await validate_config(document)
+        if rubric.status != "PUBLISHED":
+            raise AssessmentValidationError("Publishing config requires a PUBLISHED rubric")
         for source in (record, rubric):
             query = {"_id": source.id, "is_active": True, "$or": [
                 {"bank_revision": source.bank_revision},
                 *([{"bank_revision": {"$exists": False}}] if source.bank_revision == 0 else []),
             ]}
+            if source is rubric:
+                query["status"] = "PUBLISHED"
             result = await source.get_motor_collection().update_one(query, {"$set": {"is_used": True}, "$inc": {"bank_revision": 1}})
             if not result.matched_count:
                 raise AssessmentVersionConflictError("Case or rubric changed while publishing config")

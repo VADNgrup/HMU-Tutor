@@ -55,12 +55,6 @@ async def get_tree(framework_id):
     framework = await get_document(TrainingCompetencyFramework, framework_id)
     ref = {"framework_id": framework.id, "framework_version": framework.version}
     topics = await TrainingKnowledgeTopic.find({"competency_refs": {"$elemMatch": ref}}).sort("code").to_list()
-    questions = await TheoryQuestion.find({"topic_codes": {"$in": [t.code for t in topics]}}).sort("code").to_list()
-    cases = []
-    for kind, model in [("minicex_criterion", ClinicalCaseMiniCEXConfig), ("cbd_criterion", ClinicalCaseCBDConfig)]:
-        configs = await model.find({"criterias": {"$elemMatch": {
-            "competency_refs": {"$elemMatch": ref}}}}).sort([("code", 1), ("version", 1)]).to_list()
-        cases.extend((kind, config) for config in configs)
     domains = []
     for domain in framework.domain_competencies:
         competencies = []
@@ -71,20 +65,15 @@ async def get_tree(framework_id):
                 relation = next((ref for ref in topic.competency_refs if competency_key(ref) == key), None)
                 if relation is None:
                     continue
-                leaves = []
-                for question in questions:
-                    if topic.code in question.topic_codes and key in {competency_key(r) for r in question.competency_refs}:
-                        leaves.append(tree_node("question", question, question.code, question.content.stem, question.irt))
-                for kind, config in cases:
-                    for criterion in config.criterias:
-                        if (not criterion.is_global and topic.code in criterion.topic_codes
-                                and key in {competency_key(r) for r in criterion.competency_refs}):
-                            leaves.append(tree_node(kind, config, criterion.criterion_code, criterion.name,
-                                                    criterion.irt, source_code=config.code))
-                topic_nodes.append(tree_node("topic", topic, topic.code, topic.name, relation.irt, leaves,
-                                             competency_ref={"framework_id": str(relation.framework_id),
-                                                             "framework_version": relation.framework_version,
-                                                             "competency_code": relation.competency_code}))
+                topic_nodes.append(
+                    tree_node("topic", topic, topic.code, topic.name, relation.irt,
+                                competency_ref={
+                                    "framework_id": str(relation.framework_id),
+                                    "framework_version": relation.framework_version,
+                                    "competency_code": relation.competency_code
+                                    }
+                            )
+                        )
             competencies.append(tree_node("competency", framework, competency.code, competency.name, competency.irt, topic_nodes))
         domains.append(tree_node("domain", framework, domain.code, domain.name, domain.irt, competencies))
     return tree_node("framework", framework, framework.code, framework.name, framework.irt, domains)
@@ -138,7 +127,6 @@ async def configure(kind, document_id, request, node_code=None):
     if target is document:
         changes["irt"] = value
     else:
-        # Update only the target parameter, not the entire embedded array.
         if kind == "domain":
             index = document.domain_competencies.index(target)
             path = f"domain_competencies.{index}.irt"
@@ -161,9 +149,14 @@ async def configure(kind, document_id, request, node_code=None):
     )
     if not result.matched_count:
         raise HTTPException(409, "Configuration changed or was published; retry on a DRAFT document")
-    return {"document_id": str(document.id), "node_code": node_code, "irt": value,
-            **({"competency_ref": request.competency_ref.model_dump(mode="json")} if kind == "topic" else {}),
-            "status": "DRAFT", "updated_at": stamp}
+    return {
+        "document_id": str(document.id), 
+        "node_code": node_code, 
+        "irt": value,
+        **({"competency_ref": request.competency_ref.model_dump(mode="json")} if kind == "topic" else {}),
+        "status": "DRAFT", 
+        "updated_at": stamp
+    }
 
 
 async def set_status(kind, document_id, status):
@@ -201,7 +194,6 @@ async def copy_version(kind, document_id, request):
     elif kind == "question":
         values["version"] = 1
     else:
-        # A copied topic must not silently introduce reciprocal similarity edges.
         values.update(graph_version=1, similars=[])
     values.update(code=code, status="DRAFT", created_at=datetime.now(timezone.utc), updated_at=None)
     if kind == "question":

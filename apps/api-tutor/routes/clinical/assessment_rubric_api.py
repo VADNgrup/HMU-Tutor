@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query, Response
 from core.dependencies import require_role
 from models.user import User, UserRole
+from models.learning_irt import ContentStatus
 from models.clinical.enums import AssessmentType
 from schemas.clinical.assessment_rubric import (
     CARubricCreateRequest, CARubricReplaceRequest, CARubricStatusUpdateRequest,
@@ -8,7 +9,7 @@ from schemas.clinical.assessment_rubric import (
 )
 from services.clinical import assessment_rubric_service as service
 from services.clinical.errors import ClinicalAssessmentError
-from schemas.tutor.learning_irt import IRTItemConfigRequest, ContentStatusRequest, CopyVersionRequest
+from schemas.tutor.learning_irt import ContentStatusRequest, CopyVersionRequest
 from services.learning import irt_config_service
 from .common import clinical_http_error
 
@@ -27,13 +28,14 @@ async def list(
     q: str | None = None,
     assessment_type: AssessmentType | None = None,
     is_active: bool | None = None,
+    status: ContentStatus | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     current_user: User = Depends(require_role(UserRole.TEACHER)),
 ):
     items, total = await service.list(
         q=q, assessment_type=assessment_type,
-        is_active=is_active, offset=offset, limit=limit,
+        is_active=is_active, status=status, offset=offset, limit=limit,
     )
     return {"items": items, "total": total, "offset": offset, "limit": limit}
 
@@ -60,12 +62,6 @@ async def set_active(rubric_id: str, request: CARubricStatusUpdateRequest, curre
         return document.model_dump(mode="json")
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
-
-
-@router.patch("/{rubric_id}/criterias/{criterion_code}/irt")
-async def configure_criterion_irt(rubric_id: str, criterion_code: str, request: IRTItemConfigRequest,
-                                current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))):
-    return await irt_config_service.configure("criterion", rubric_id, request, node_code=criterion_code)
 
 
 @router.patch("/{rubric_id}/status", response_model=CARubricDetailResponse)

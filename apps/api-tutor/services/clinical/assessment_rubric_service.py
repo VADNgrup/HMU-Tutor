@@ -3,6 +3,7 @@ import re
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from pydantic import ValidationError
+from models.learning_irt import ContentStatus
 from models import ClinicalAssessmentRubric, ClinicalAssessmentSession, AssessmentType
 from schemas.clinical.assessment_rubric import CARubricCreateRequest, CARubricReplaceRequest
 from services.clinical.assessment_session_service import require_object_id
@@ -24,6 +25,7 @@ async def list(
     q: str | None = None,
     assessment_type: AssessmentType | None = None,
     is_active: bool | None = None,
+    status: ContentStatus | None = None,
     offset: int = 0,
     limit: int = 20,
 ) -> tuple[list[ClinicalAssessmentRubric], int]:
@@ -37,6 +39,8 @@ async def list(
         query["assessment_type"] = assessment_type.value
     if is_active is not None:
         query["is_active"] = is_active
+    if status is not None:
+        query["status"] = status
     total = await ClinicalAssessmentRubric.find(query).count()
     items = await ClinicalAssessmentRubric.find(query).sort(
         [("created_at", -1), ("_id", -1)]
