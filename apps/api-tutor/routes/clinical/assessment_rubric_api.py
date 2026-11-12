@@ -8,7 +8,7 @@ from schemas.clinical.assessment_rubric import (
 )
 from services.clinical import assessment_rubric_service as service
 from services.clinical.errors import ClinicalAssessmentError
-from schemas.tutor.learning_irt import ContentStatusRequest, CopyVersionRequest
+from schemas.tutor.learning_irt import IRTItemConfigRequest, ContentStatusRequest, CopyVersionRequest
 from services.learning import irt_config_service
 from .common import clinical_http_error
 
@@ -60,6 +60,12 @@ async def set_active(rubric_id: str, request: CARubricStatusUpdateRequest, curre
         return document.model_dump(mode="json")
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
+
+
+@router.patch("/{rubric_id}/criterias/{criterion_code}/irt")
+async def configure_criterion_irt(rubric_id: str, criterion_code: str, request: IRTItemConfigRequest,
+                                current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))):
+    return await irt_config_service.configure("criterion", rubric_id, request, node_code=criterion_code)
 
 
 @router.patch("/{rubric_id}/status", response_model=CARubricDetailResponse)

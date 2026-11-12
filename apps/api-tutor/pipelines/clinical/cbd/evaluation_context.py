@@ -65,7 +65,7 @@ def build_evaluation_input(*, session, config, rubric, interactions, discussion_
         rubric_version=rubric.version,
         input_revision=f"{config.version}:{discussion_timed_out}:" + ":".join(item.source_id for item in evidence),
         policy_version=POLICY_VERSION,
-        criteria=config.criterias,
+        criteria=rubric.criterias,
         evidence=evidence,
         reference_data={"case_cbd_config_ref": ref, "answers": list(answers.values()), "discussion_timed_out": discussion_timed_out},
     )
@@ -136,7 +136,7 @@ def build_advance_input(session, config, rubric, interactions, timed_out):
         assessment_type=AssessmentType.CBD,
         rubric_id=str(rubric.id),
         rubric_version=rubric.version,
-        criteria=config.criterias,
+        criteria=rubric.criterias,
         policy_version="cbd-advance-v1",
         input_revision=f"{config.version}:{timed_out}:" + ":".join(x.source_id for x in evidence),
         evidence=evidence,

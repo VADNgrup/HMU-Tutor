@@ -1,4 +1,4 @@
-from models.learning_irt import ContentStatus
+from models.learning_irt import ContentStatus, IRTItem
 from models.training.competency_framework import CompetencyRef
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -30,6 +30,7 @@ class AssessmentCriterionPayload(BaseModel):
     is_global: bool = False
     assessable_in_text: bool = True
     question_addressable: bool = False
+    irt: IRTItem | None = None
     competency_refs: list[CompetencyRef] = Field(default_factory=list)
     focus_areas: list[str] = Field(default_factory=list)
     evidence_requirements: list[EvidenceRequirementPayload] = Field(

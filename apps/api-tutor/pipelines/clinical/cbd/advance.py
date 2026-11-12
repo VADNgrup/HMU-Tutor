@@ -174,7 +174,7 @@ async def analyze(llm, session, config, answer):
 
     payload = {"case": (await build_case(session)).model_dump(mode="json"), "question": question.content,
         "targets": list(targets), "blueprint": blueprint(config),
-        "rubric": [c.model_dump(mode="json") for c in config.criterias if c.criterion_code in points_by_criterion],
+        "rubric": [c.model_dump(mode="json") for c in rubric.criterias if c.criterion_code in points_by_criterion],
         "history": [{"actor": x.source_type.value, "content": x.content} for x in interactions],
         "current_answer": answer.content}
     result = await llm.generate_structured(request(session,

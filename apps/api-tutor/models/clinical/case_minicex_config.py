@@ -4,7 +4,7 @@ from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pymongo import IndexModel
 from models.clinical.assessment_rubric import PerformanceLevel
-from models.clinical.case_criterion import CaseCriterion, CaseCriterionRequest, CaseCriteriaMixin
+from models.learning_irt import IRTItem
 
 class MiniCEXTimingPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -29,7 +29,9 @@ class CaseAction(BaseModel):
 class CaseObservation(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
+    criterion_code: str = Field(min_length=1)
     description: str = Field(min_length=1)
+    irt: IRTItem | None = None
     weight: float = Field(default=1, gt=0, allow_inf_nan=False)
     required_in_presentation: bool = False
     levels: list[PerformanceLevel] = Field(min_length=1)
@@ -48,26 +50,7 @@ class CaseGradingReference(BaseModel):
     red_flags: list[str] = Field(default_factory=list)
     management_principles: list[str] = Field(default_factory=list)
 
-
-class CaseMiniCEXCriterion(CaseCriterion):
-    observations: list[CaseObservation] | None = None
-
-
-class CaseMiniCEXCriterionRequest(CaseCriterionRequest):
-    observations: list[CaseObservation] | None = None
-
-
-class BoundCaseObservation(CaseObservation):
-    criterion_code: str
-
-
-class MiniCEXCriteriaMixin(CaseCriteriaMixin):
-    @property
-    def observations(self):
-        return [BoundCaseObservation(**item.model_dump(), criterion_code=criterion.criterion_code)
-                for criterion in self.criterias for item in criterion.observations or []]
-
-class ClinicalCaseMiniCEXConfig(MiniCEXCriteriaMixin, Document):
+class ClinicalCaseMiniCEXConfig(Document):
     code: str
     version: int = Field(default=1, ge=1)
     title: str
@@ -76,10 +59,11 @@ class ClinicalCaseMiniCEXConfig(MiniCEXCriteriaMixin, Document):
     rubric_id: PydanticObjectId
     rubric_version: str
     difficulty_level: str = "Medium"
+    topic_codes: list[str] = Field(default_factory=list)
     timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
     actions: list[CaseAction] = Field(default_factory=list)
     grading_reference: CaseGradingReference = Field(default_factory=CaseGradingReference)
-    criterias: list[CaseMiniCEXCriterion] = Field(default_factory=list)
+    observations: list[CaseObservation] = Field(default_factory=list)
     status: Literal["DRAFT", "PUBLISHED", "ARCHIVED"] = "DRAFT"
     bank_revision: int = 0
     is_used: bool = False

@@ -1,13 +1,14 @@
-from services.clinical.case_criterion_service import copy_criteria, validate_criteria
 from datetime import datetime, timezone
 import re
+from math import isfinite
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from core.objectid import parse_object_id
-from models.clinical.case_minicex_config import CaseMiniCEXCriterion, CaseMiniCEXCriterionRequest, ClinicalCaseMiniCEXConfig, CaseMiniCEXConfigRef
+from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig, CaseMiniCEXConfigRef
 from models.clinical.medical_record import ClinicalMedicalRecord
 from models.clinical.assessment_rubric import ClinicalAssessmentRubric
 from models.clinical.enums import AssessmentType
+from models.training.knowledge_topic import TrainingKnowledgeTopic
 from schemas.clinical.case_minicex_config import CaseMiniCEXConfigCreateRequest, CaseMiniCEXConfigReplaceRequest
 from services.clinical.errors import AssessmentNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
 
@@ -30,34 +31,32 @@ async def load_pinned(ref: CaseMiniCEXConfigRef) -> ClinicalCaseMiniCEXConfig:
     return document
 
 async def validate_config(config):
+    if not config.observations:
+        raise AssessmentValidationError("Mini-CEX config requires case observations")
     record = await ClinicalMedicalRecord.get(config.medical_record_id)
     rubric = await ClinicalAssessmentRubric.get(config.rubric_id)
     if record is None or not record.is_active or record.version != config.medical_record_version:
         raise AssessmentValidationError("Config requires the specified active medical record version")
     if (rubric is None or not rubric.is_active or rubric.version != config.rubric_version
             or rubric.assessment_type != AssessmentType.MINI_CEX):
-        raise AssessmentValidationError("Config requires the specified active rubric version/type")
-    await validate_criteria(config, rubric)
-    codes = [item.code for item in config.observations]
-    if len(codes) != len(set(codes)):
-        raise AssessmentValidationError("Duplicate observation code")
-    for criterion in config.criterias:
-        children = criterion.observations
-        if children and criterion.is_global:
-            raise AssessmentValidationError("Observations require a non-global criterion")
+        raise AssessmentValidationError("Config requires the specified active Mini-CEX rubric version")
+    from services.clinical.assessment_rubric_service import validate_competency_refs
+    await validate_competency_refs(rubric.criterias)
+    topics = await TrainingKnowledgeTopic.find({"code": {"$in": config.topic_codes}, "is_active": True}).to_list()
+    if {topic.code for topic in topics} != set(config.topic_codes):
+        raise AssessmentValidationError("Config topics must exist and be active")
+    criteria = {item.criterion_code: item for item in rubric.criterias}
+    for item in config.observations:
+        criterion = criteria.get(item.criterion_code)
+        if criterion is None or criterion.is_global or item.code in criteria:
+            raise AssessmentValidationError("Observation must reference a non-global rubric criterion with its own code")
+        if not isfinite(criterion.weight) or criterion.weight < 0 or not criterion.levels:
+            raise AssessmentValidationError("Observation parent requires valid weights and levels")
     return record, rubric
 
-
-async def config_values(request):
-    values = request.model_dump(exclude={"criterias"})
-    values["criterias"] = await copy_criteria(request, CaseMiniCEXCriterion, AssessmentType.MINI_CEX)
-    await validate_config(ClinicalCaseMiniCEXConfig.model_construct(**values))
-    values["criterias"] = [criterion.model_dump() for criterion in values["criterias"]]
-    return values
-
 async def create(request: CaseMiniCEXConfigCreateRequest, created_by: str):
-    values = await config_values(request)
-    document = ClinicalCaseMiniCEXConfig(**values, created_by=object_id(created_by))
+    await validate_config(request)
+    document = ClinicalCaseMiniCEXConfig(**request.model_dump(), created_by=object_id(created_by))
     try:
         await document.insert()
     except DuplicateKeyError as error:
@@ -90,8 +89,8 @@ async def mutate(document, values, *, draft_only=False):
 
 async def replace(config_id: str, request: CaseMiniCEXConfigReplaceRequest):
     document = await get_by_id(config_id)
-    values = await config_values(request)
-    return await mutate(document, values, draft_only=True)
+    await validate_config(request)
+    return await mutate(document, request.model_dump(), draft_only=True)
 
 async def set_status(config_id: str, status: str, actor_id: str):
     document = await get_by_id(config_id)
@@ -117,7 +116,6 @@ async def copy_version(config_id: str, created_by: str):
     latest = await ClinicalCaseMiniCEXConfig.find({"code": source.code}).sort([("version", -1)]).first_or_none()
     fields = CaseMiniCEXConfigCreateRequest.model_fields
     payload = source.model_dump(include=set(fields))
-    payload["criterias"] = [c.model_dump(include=set(CaseMiniCEXCriterionRequest.model_fields)) for c in source.criterias]
     payload["version"] = latest.version + 1
     return await create(CaseMiniCEXConfigCreateRequest(**payload), created_by)
 

@@ -210,15 +210,7 @@ async def reevaluation(result, request, reviewer_id):
     rubric = await ClinicalAssessmentRubric.get(result.rubric_id)
     if rubric is None or rubric.version != result.rubric_version:
         raise AssessmentValidationError("Pinned rubric not found")
-    if result.case_minicex_config_ref:
-        from services.clinical.case_minicex_config_service import load_pinned
-        config = await load_pinned(result.case_minicex_config_ref)
-    elif result.case_cbd_config_ref:
-        from services.clinical.case_cbd_config_service import load_pinned
-        config = await load_pinned(result.case_cbd_config_ref)
-    else:
-        raise AssessmentValidationError("Assessment requires a pinned case config")
-    definitions = {item.criterion_code: item for item in config.criterias}
+    definitions = {item.criterion_code: item for item in rubric.criterias}
     criteria = {item.criterion_code: item.model_copy(deep=True) for item in result.criterion_levels}
     if len({item.criterion_code for item in request.criteria}) != len(request.criteria):
         raise AssessmentValidationError("Duplicate criterion")

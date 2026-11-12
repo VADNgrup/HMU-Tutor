@@ -6,6 +6,7 @@ from services.learning.profile_service import get_profiles_by_class_id
 from models.theory_test.test import TheoryTest
 from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig
 from models.clinical.case_cbd_config import ClinicalCaseCBDConfig
+from models.clinical.assessment_rubric import ClinicalAssessmentRubric
 from services.learning.profile_calculator import competency_key
 
 LEARNING_PATH_N = 1
@@ -65,13 +66,24 @@ async def generate_learning_path(profile, graph):
         tests = await TheoryTest.find({
             "is_active": True, "questions": {"$elemMatch": match},
         }).sort("code").to_list()
-        criterion_match = {**match, "is_global": False}
-        minicex = await ClinicalCaseMiniCEXConfig.find({
-            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
-        }).sort([("code", 1), ("version", 1)]).to_list()
-        cbd = await ClinicalCaseCBDConfig.find({
-            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
-        }).sort([("code", 1), ("version", 1)]).to_list()
+        rubrics = await ClinicalAssessmentRubric.find({
+            "is_active": True, "criterias": {"$elemMatch": {
+                "competency_refs": {"$elemMatch": ref}, "is_global": False,
+            }},
+        }).to_list()
+        minicex, cbd = [], []
+        for rubric in rubrics:
+            criterion_codes = [criterion.criterion_code for criterion in rubric.criterias
+                               if not criterion.is_global and any(
+                                   competency_key(value) == (framework.framework_id, framework.framework_version, competency.competency_code)
+                                   for value in criterion.competency_refs)]
+            for model, children, target in [(ClinicalCaseMiniCEXConfig, "observations", minicex),
+                                            (ClinicalCaseCBDConfig, "questions", cbd)]:
+                target.extend(await model.find({
+                    "status": "PUBLISHED", "rubric_id": rubric.id, "rubric_version": rubric.version,
+                    "topic_codes": {"$in": topic_codes},
+                    children: {"$elemMatch": {"criterion_code": {"$in": criterion_codes}}},
+                }).sort([("code", 1), ("version", 1)]).to_list())
 
         def summary(document, kind):
             return {"id": str(document.id), "code": document.code, "title": document.title,

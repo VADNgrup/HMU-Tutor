@@ -9,8 +9,6 @@ from models.training.competency_framework import TrainingCompetencyFramework
 from models.training.knowledge_topic import TrainingKnowledgeTopic
 from models.theory_test.question import TheoryQuestion, QuestionType
 from models.clinical.assessment_rubric import ClinicalAssessmentRubric
-from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig
-from models.clinical.case_cbd_config import ClinicalCaseCBDConfig
 from services.learning.profile_calculator import competency_key
 
 
@@ -20,8 +18,7 @@ MODELS = {
     "competency": TrainingCompetencyFramework, 
     "topic": TrainingKnowledgeTopic,
     "question": TheoryQuestion, 
-    "minicex_criterion": ClinicalCaseMiniCEXConfig,
-    "cbd_criterion": ClinicalCaseCBDConfig,
+    "criterion": ClinicalAssessmentRubric,
     "rubric": ClinicalAssessmentRubric,
 }
 
@@ -56,11 +53,8 @@ async def get_tree(framework_id):
     ref = {"framework_id": framework.id, "framework_version": framework.version}
     topics = await TrainingKnowledgeTopic.find({"competency_refs": {"$elemMatch": ref}}).sort("code").to_list()
     questions = await TheoryQuestion.find({"topic_codes": {"$in": [t.code for t in topics]}}).sort("code").to_list()
-    cases = []
-    for kind, model in [("minicex_criterion", ClinicalCaseMiniCEXConfig), ("cbd_criterion", ClinicalCaseCBDConfig)]:
-        configs = await model.find({"criterias": {"$elemMatch": {
-            "competency_refs": {"$elemMatch": ref}}}}).sort([("code", 1), ("version", 1)]).to_list()
-        cases.extend((kind, case) for case in configs)
+    rubrics = await ClinicalAssessmentRubric.find({"criterias": {"$elemMatch": {
+        "competency_refs": {"$elemMatch": ref}}}}).sort("code").to_list()
     domains = []
     for domain in framework.domain_competencies:
         competencies = []
@@ -74,15 +68,13 @@ async def get_tree(framework_id):
                 for question in questions:
                     if topic.code in question.topic_codes and key in {competency_key(r) for r in question.competency_refs}:
                         leaves.append(tree_node("question", question, question.code, question.content.stem, question.irt))
-                for kind, case in cases:
-                    for criterion in case.criterias:
-                        if (not criterion.is_global and topic.code in (criterion.topic_codes or [])
-                                and key in {competency_key(r) for r in criterion.competency_refs or []}):
-                            children = criterion.observations if kind == "minicex_criterion" else criterion.questions
-                            leaves.append(tree_node(kind, case, criterion.criterion_code, criterion.name, criterion.irt,
-                                [tree_node("observation" if kind == "minicex_criterion" else "cbd_question", case,
-                                           item.code, item.description if kind == "minicex_criterion" else item.prompt, None)
-                                 for item in children or []], source_code=case.code))
+                for rubric in rubrics:
+                    for criterion in rubric.criterias:
+                        if (not criterion.is_global
+                                and key in {competency_key(r) for r in criterion.competency_refs}
+                                and (criterion.irt is None or criterion.irt.measurement_topic_code == topic.code)):
+                            leaves.append(tree_node("criterion", rubric, criterion.criterion_code,
+                                                    criterion.name, criterion.irt, source_code=rubric.code))
                 primary = topic.measurement_competency_ref
                 topic_nodes.append(tree_node("topic", topic, topic.code, topic.name, topic.irt, leaves,
                                              measurement_competency_ref=primary.model_dump(mode="json") if primary else None))
@@ -94,7 +86,7 @@ async def configure(kind, document_id, request, node_code=None):
     node_code = node_code or getattr(request, "node_code", None)
     document = await get_document(MODELS[kind], document_id)
     require_draft(document)
-    parameter_type = IRTPolicy if kind == "framework" else IRTItem if kind in ("question", "minicex_criterion", "cbd_criterion") else IRTNode
+    parameter_type = IRTPolicy if kind == "framework" else IRTItem if kind in ("question", "criterion") else IRTNode
     if request.irt is not None and not isinstance(request.irt, parameter_type):
         raise HTTPException(422, f"{kind} requires {parameter_type.__name__}")
     value = request.irt.model_dump() if request.irt else None
@@ -104,7 +96,7 @@ async def configure(kind, document_id, request, node_code=None):
         nodes = document.domain_competencies if kind == "domain" else [c for d in document.domain_competencies for c in d.competencies]
         target = next((node for node in nodes if node.code == node_code), None)
         field = "domain_competencies"
-    elif kind in ("minicex_criterion", "cbd_criterion"):
+    elif kind == "criterion":
         field = "criterias"
         target = next((node for node in document.criterias if node.criterion_code == node_code), None)
     if target is None:
@@ -117,7 +109,7 @@ async def configure(kind, document_id, request, node_code=None):
             levels = [1, 2, 3, 4] if expected_model == "gpcm" else []
         else:
             expected_model = "gpcm"
-            topics = target.topic_codes or []
+            topics = None
             levels = sorted(level.level for level in target.levels)
         if item.model != expected_model or (item.model == "gpcm" and item.score_values != levels):
             raise HTTPException(422, "IRT model or score_values do not match the item scale")
@@ -150,9 +142,6 @@ async def configure(kind, document_id, request, node_code=None):
     changes["updated_at"] = stamp
     query = {"_id": document.id, "status": "DRAFT", "updated_at": document.updated_at}
     update = {"$set": changes}
-    if kind in ("minicex_criterion", "cbd_criterion"):
-        query.update(bank_revision=document.bank_revision, approved_at=None, is_used=False)
-        update["$inc"] = {"bank_revision": 1}
     result = await MODELS[kind].get_motor_collection().update_one(
         query, update,
     )
