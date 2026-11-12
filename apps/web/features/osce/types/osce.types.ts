@@ -34,6 +34,8 @@ export interface PatientProfile {
 }
 
 export interface CurrentStationData {
+  status?: string;
+  session_status?: string;
   attempt_id: string;
   session_id: string;
   station_type: OsceStationType;

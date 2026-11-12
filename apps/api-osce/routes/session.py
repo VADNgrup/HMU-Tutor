@@ -89,6 +89,15 @@ async def finish_session(
     return await service.finish_session(session_id, _owner_filter(user), sync_eval=sync_eval)
 
 
+@router.post("/{session_id}/cancel")
+@router.post("/{session_id}/abandon", include_in_schema=False)
+async def cancel_session(
+    session_id: PydanticObjectId,
+    user: User = Depends(get_current_user),
+):
+    return await service.cancel_session(session_id, _owner_filter(user))
+
+
 @router.post("/{session_id}/current-station/auto-save")
 async def auto_save(
     session_id: PydanticObjectId, payload: SubmitStationRequest, user: User = Depends(get_current_user)

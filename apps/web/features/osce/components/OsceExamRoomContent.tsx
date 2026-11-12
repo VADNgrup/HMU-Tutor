@@ -27,23 +27,13 @@ import {
   finishOsceSession,
   fetchOsceResult,
   getWebSocketToken,
+  cancelOsceSession,
 } from "../services/osce.api";
 import {
   CurrentStationData,
   OsceEvaluationResult,
   VideoCheckpoint,
 } from "../types/osce.types";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 
 export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const router = useRouter();
@@ -59,6 +49,8 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [earlySubmitOpen, setEarlySubmitOpen] = useState(false);
   const [finishSubmitOpen, setFinishSubmitOpen] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -78,6 +70,28 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const [selectedTheoryQIndex, setSelectedTheoryQIndex] = useState(0);
 
   const isLastStation = !!(stationData && stationData.station_index >= stationData.total_stations);
+
+  const stopStationResources = () => {
+    if (videoRef.current) {
+      try {
+        videoRef.current.pause();
+        videoRef.current.removeAttribute("src");
+        videoRef.current.load();
+      } catch {}
+    }
+    if (wsRef.current) {
+      try {
+        wsRef.current.close();
+        wsRef.current = null;
+      } catch {}
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      stopStationResources();
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -273,6 +287,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
     if (isFinished) return;
     setIsFinalizing(true);
     setSubmitting(true);
+    stopStationResources();
     try {
       try {
         await finishOsceSession(sessionId);
@@ -296,6 +311,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
     if (!stationData || submitting || isFinished || isFinalizing) return;
     setSubmitting(true);
     setErrorMsg(null);
+    stopStationResources();
     try {
       const answersPayload = collectAnswersPayload();
       const res = await submitStation(sessionId, {
@@ -398,6 +414,27 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
             className="w-full py-2 bg-[#0A3268] text-white text-xs font-bold"
           >
             Quay về danh sách trạm
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (stationData?.session_status === "CANCELLED") {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
+        <div className="bg-white border border-slate-200 p-6 max-w-md w-full space-y-4 text-center shadow-sm">
+          <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto" />
+          <h2 className="text-base font-bold text-slate-900">Phiên thi đã bị hủy bỏ</h2>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Phiên thi này đã được ghi nhận hủy bỏ và không được chấm điểm. Bạn có thể quay lại sảnh thi để bắt đầu phiên luyện tập mới.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push("/chay-tram")}
+            className="w-full py-2 bg-[#0A3268] text-white text-xs font-bold hover:bg-blue-800 transition-colors cursor-pointer"
+          >
+            Quay về sảnh thi
           </button>
         </div>
       </div>
@@ -605,34 +642,14 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
           </div>
         </div>
 
-        <AlertDialog>
-          <AlertDialogTrigger render={
-            <button
-              type="button"
-              className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1.5 font-medium cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Thoát phòng thi</span>
-            </button>
-          } />
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Xác nhận thoát phòng thi</AlertDialogTitle>
-              <AlertDialogDescription>
-                Bạn có chắc chắn muốn rời khỏi phòng thi OSCE? Tiến trình và kết quả phiên thi hiện tại sẽ không được bảo lưu.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Ở lại làm tiếp</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => router.push("/chay-tram")}
-              >
-                Rời phòng thi
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <button
+          type="button"
+          onClick={() => setCancelModalOpen(true)}
+          className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1.5 font-medium cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Thoát phòng thi</span>
+        </button>
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-4 flex flex-col">
@@ -708,6 +725,49 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
             )}
           </div>
         </div>
+
+        {cancelModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+            <div className="bg-white border border-slate-300 max-w-sm w-full p-5 space-y-4 shadow-2xl rounded-xl">
+              <div className="space-y-1">
+                <h3 className="font-bold text-slate-900 text-base">Xác nhận hủy bài thi & rời phòng</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Bạn đang trong phòng thi. Nếu thoát về màn hình chính bây giờ, phiên thi sẽ bị hủy bỏ và hoàn toàn không được chấm điểm. Bạn có chắc chắn muốn thoát?
+                </p>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={isCancelling}
+                  onClick={() => setCancelModalOpen(false)}
+                  className="px-3.5 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Ở lại làm tiếp
+                </button>
+                <button
+                  type="button"
+                  disabled={isCancelling}
+                  onClick={async () => {
+                    setIsCancelling(true);
+                    stopStationResources();
+                    try {
+                      await cancelOsceSession(sessionId);
+                    } catch (e) {
+                      console.error("Failed to cancel session:", e);
+                    } finally {
+                      setCancelModalOpen(false);
+                      router.push("/chay-tram");
+                    }
+                  }}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {isCancelling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isCancelling ? "Đang hủy..." : "Hủy bài thi & Rời phòng"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {earlySubmitOpen && !isFinalizing && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">

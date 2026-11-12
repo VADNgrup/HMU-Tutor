@@ -81,6 +81,8 @@ export async function fetchCurrentStation(sessionId: string): Promise<CurrentSta
   const st = data.station || {};
 
   return {
+    status: data.status,
+    session_status: data.session_status,
     attempt_id: data.attempt_id,
     session_id: sessionId,
     station_type: data.station_type,
@@ -222,3 +224,18 @@ export async function fetchOsceResult(sessionId: string): Promise<OsceEvaluation
     station_results: formattedStations,
   };
 }
+
+export async function cancelOsceSession(sessionId: string): Promise<{ status: string; message: string }> {
+  const res = await fetch(`${OSCE_BASE_URL}/sessions/${sessionId}/cancel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Không thể hủy phiên thi");
+  }
+  return await res.json();
+}
+
+export const abandonOsceSession = cancelOsceSession;
