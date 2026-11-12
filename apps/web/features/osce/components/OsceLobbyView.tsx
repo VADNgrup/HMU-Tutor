@@ -120,7 +120,7 @@ export function OsceLobbyView() {
         station_type: stationType,
         station_count: stationCount,
       });
-      router.push(`/osce/${res.id || res._id}`);
+      router.push(`/chay-tram/${res.id || res._id}`);
     } catch (err: any) {
       setErrorMsg(err.message || "Không thể kết nối phòng thi OSCE");
     } finally {
@@ -261,15 +261,9 @@ export function OsceLobbyView() {
           className="w-full py-3 bg-[#0A3268] hover:bg-blue-800 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50"
         >
           {starting ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin text-white" />
-              <span>Đang kết nối phòng thi thực tế...</span>
-            </>
+            <Loader2 className="w-5 h-5 animate-spin text-white" />
           ) : (
-            <>
-              <span>Bắt đầu làm bài thi</span>
-              <ArrowRight className="w-4 h-4" />
-            </>
+            <span>Bắt đầu làm bài thi</span>
           )}
         </button>
       </div>

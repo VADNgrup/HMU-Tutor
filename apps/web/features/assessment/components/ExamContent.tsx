@@ -175,7 +175,7 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
           <h2 className="text-xl font-bold text-slate-800">Không thể vào phòng thi</h2>
           <p className="text-sm text-slate-500">{errorMsg || "Phiên thi không tồn tại hoặc đã bị hủy."}</p>
           <Link
-            href="/assessment"
+            href="/danh-gia"
             className="inline-flex items-center justify-center w-full bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm h-10 px-4 rounded-xl transition-colors"
           >
             Rời khỏi phòng thi
@@ -287,7 +287,7 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
 
             {isSubmitted ? (
               <Link
-                href="/assessment"
+                href="/danh-gia"
                 className="inline-flex items-center justify-center bg-white text-blue-900 hover:bg-slate-100 font-semibold text-xs h-9 px-4 rounded-xl shadow-none transition-colors"
               >
                 <LogOut className="mr-1.5 h-3.5 w-3.5" />

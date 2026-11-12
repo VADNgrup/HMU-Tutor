@@ -35,7 +35,7 @@ export function CompetencyMatrix({ competencies, loading }: CompetencyMatrixProp
             </p>
             <div className="pt-2">
               <Link
-                href="/assessment"
+                href="/danh-gia"
                 className="inline-flex items-center text-xs font-semibold text-blue-600 hover:text-blue-700 bg-white px-3.5 py-1.5 rounded-lg border border-slate-200 shadow-2xs hover:bg-slate-50 transition-colors"
               >
                 Làm bài kiểm tra lý thuyết ngay

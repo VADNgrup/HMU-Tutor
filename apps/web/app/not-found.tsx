@@ -27,7 +27,7 @@ export default function NotFound() {
 
         <div className="flex items-center justify-center pt-2">
           <Link
-            href="/dashboard"
+            href="/trang-chu"
             className="inline-flex items-center justify-center gap-2 rounded-none bg-[#0A3268] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-blue-800 transition-colors"
           >
             <Home className="h-4 w-4" />

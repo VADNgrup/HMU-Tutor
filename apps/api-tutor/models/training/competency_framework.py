@@ -4,24 +4,24 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo import IndexModel
 
 class Milestone(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
     level: str = Field(min_length=1)
     description: str = Field(min_length=1)
 
 class Competency(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
     milestones: list[Milestone] = Field(default_factory=list)
 
 class DomainCompetency(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
     competencies: list[Competency] = Field(default_factory=list)
 
 class CompetencyRef(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
     framework_id: PydanticObjectId
     framework_version: int = Field(ge=1)
     competency_code: str = Field(min_length=1)

@@ -26,7 +26,7 @@ export function LearningPathCard({ steps, loading }: LearningPathCardProps) {
           </div>
         </div>
         <Link
-          href="/assessment"
+          href="/danh-gia"
           className="text-xs text-blue-600 font-medium hover:underline"
         >
           Xem tất cả

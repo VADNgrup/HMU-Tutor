@@ -13,7 +13,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.push("/dashboard");
+      router.push("/trang-chu");
     }
   }, [user, loading, router]);
 

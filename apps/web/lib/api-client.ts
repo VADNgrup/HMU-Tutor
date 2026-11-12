@@ -19,6 +19,12 @@ export async function fetchApi<T = unknown>(
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      if (typeof window !== "undefined" && window.location.pathname !== "/") {
+        window.location.href = "/";
+      }
+    }
+
     let errorDetail = "Đã xảy ra lỗi";
     try {
       const errorJson = await response.json();

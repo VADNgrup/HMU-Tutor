@@ -46,6 +46,42 @@ function renderFormattedMessage(content: string) {
           return <div key={idx} className="h-1" />;
         }
 
+        if (trimmed.startsWith("###### ")) {
+          const title = trimmed.replace(/^######\s+/, "");
+          return (
+            <h6
+              key={idx}
+              className="font-bold text-slate-800 text-xs pt-1 pb-0.5"
+            >
+              {renderInlineBold(title)}
+            </h6>
+          );
+        }
+
+        if (trimmed.startsWith("##### ")) {
+          const title = trimmed.replace(/^#####\s+/, "");
+          return (
+            <h5
+              key={idx}
+              className="font-bold text-slate-800 text-xs pt-1 pb-0.5"
+            >
+              {renderInlineBold(title)}
+            </h5>
+          );
+        }
+
+        if (trimmed.startsWith("#### ")) {
+          const title = trimmed.replace(/^####\s+/, "");
+          return (
+            <h4
+              key={idx}
+              className="font-bold text-slate-900 text-xs sm:text-sm pt-1.5 pb-0.5"
+            >
+              {renderInlineBold(title)}
+            </h4>
+          );
+        }
+
         if (trimmed.startsWith("### ")) {
           const title = trimmed.replace(/^###\s+/, "");
           return (
@@ -264,7 +300,7 @@ export function AdvisorView() {
         ...prev,
         {
           sender: "ai",
-          text: "Hiện tại không thể kết nối tới dịch vụ api-advisor (Cổng 8002). Vui lòng đảm bảo backend Go đang chạy.",
+          text: "Hiện tại không thể kết nối AI cố vấn. Vui lòng thử lại sau.",
           time: "Vừa xong",
         },
       ]);

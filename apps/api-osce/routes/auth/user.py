@@ -93,7 +93,7 @@ async def sso_callback(
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"SSO failed: {str(e)}")
 
-    target_url = redirect_to or state or (settings.ALLOWED_ORIGINS.split(",")[0] + "/dashboard")
+    target_url = redirect_to or state or (settings.ALLOWED_ORIGINS.split(",")[0] + "/trang-chu")
     separator = "&" if "?" in target_url else "?"
     redirect_with_token = f"{target_url}{separator}session_id={session_token}"
     redirect_resp = RedirectResponse(url=redirect_with_token, status_code=status.HTTP_302_FOUND)

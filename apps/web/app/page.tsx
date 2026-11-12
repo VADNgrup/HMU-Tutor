@@ -22,7 +22,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.push("/osce");
+      router.push("/chay-tram");
     }
   }, [user, loading, router]);
 
@@ -33,7 +33,7 @@ export default function LoginPage() {
     try {
       await login(email, password);
       await refreshUser();
-      router.push("/osce");
+      router.push("/chay-tram");
     } catch (err: any) {
       setErrorMsg(err.message || "Tài khoản hoặc mật khẩu không chính xác");
     } finally {

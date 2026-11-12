@@ -23,11 +23,11 @@ import {
 } from "@/components/ui/sheet";
 
 const navItems = [
-  { label: "Trang chủ", href: "/dashboard" },
-  { label: "Cố vấn ảo", href: "/advisor" },
-  { label: "Đánh giá và ôn luyện", href: "/assessment" },
-  { label: "Kho tài liệu", href: "/resources" },
-  { label: "Ôn tập OSCE", href: "/osce" },
+  { label: "Trang chủ", href: "/trang-chu" },
+  { label: "Cố vấn ảo", href: "/co-van" },
+  { label: "Đánh giá và ôn luyện", href: "/danh-gia" },
+  { label: "Kho tài liệu", href: "/tai-lieu" },
+  { label: "Ôn tập OSCE", href: "/chay-tram" },
 ];
 
 const roleLabelMap: Record<string, string> = {
@@ -103,7 +103,7 @@ export function Header() {
             </SheetContent>
           </Sheet>
 
-          <Link href="/dashboard" className="flex items-center gap-2.5 select-none">
+          <Link href="/trang-chu" className="flex items-center gap-2.5 select-none">
             <Image
               src="/hmu-logo.svg"
               alt="HMU Logo"
@@ -186,7 +186,7 @@ export function Header() {
             >
               {(user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER") && (
                 <DropdownMenuItem
-                  onClick={() => router.push("/admin")}
+                  onClick={() => router.push("/quan-tri")}
                   className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:text-blue-700 hover:bg-blue-50/70 transition-colors cursor-pointer"
                 >
                   <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0" />

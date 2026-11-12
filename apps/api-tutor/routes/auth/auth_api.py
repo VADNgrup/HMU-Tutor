@@ -46,7 +46,7 @@ async def sso_callback(
         return res
 
     from fastapi.responses import RedirectResponse
-    default_redirect_url = settings.ALLOWED_ORIGINS.split(",")[0] + "/dashboard"
+    default_redirect_url = settings.ALLOWED_ORIGINS.split(",")[0] + "/trang-chu"
     res = RedirectResponse(url=default_redirect_url)
     res.set_cookie(
         key=settings.SESSION_COOKIE_NAME,

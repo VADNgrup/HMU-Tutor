@@ -25,7 +25,7 @@ const MOCK_LEARNING_PATH: LearningPathItem[] = [
     estimatedHours: "45 phút",
     status: "IN_PROGRESS",
     description: "Khắc phục lỗ hổng tính Anion Gap và nhận diện toan chuyển hóa qua ca bệnh mô phỏng.",
-    actionUrl: "/assessment",
+    actionUrl: "/danh-gia",
   },
   {
     id: "step-2",
@@ -36,14 +36,13 @@ const MOCK_LEARNING_PATH: LearningPathItem[] = [
     estimatedHours: "30 phút",
     status: "RECOMMENDED",
     description: "Thực hành phản xạ cấp cứu trạm OSCE 5 phút theo phác đồ Thông tư 51/2017/TT-BYT.",
-    actionUrl: "/osce",
+    actionUrl: "/chay-tram",
   },
 ];
 
 export function AdvisorLearningPathCard() {
   return (
     <div className="p-5 rounded-none border border-slate-200 bg-white shadow-xs space-y-4">
-      {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2.5">
           <Compass className="w-5 h-5 text-[#0A3268]" />
@@ -52,7 +51,7 @@ export function AdvisorLearningPathCard() {
           </h3>
         </div>
         <Link
-          href="/assessment"
+          href="/danh-gia"
           className="text-xs sm:text-sm text-blue-700 hover:underline font-semibold"
         >
           Xem tất cả
