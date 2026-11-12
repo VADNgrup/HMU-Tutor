@@ -1,3 +1,5 @@
+from models.learning_irt import ContentStatus
+from models.learning_irt import IRTNode, IRTPolicy
 from datetime import datetime, timezone
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,12 +11,14 @@ class Milestone(BaseModel):
     description: str = Field(min_length=1)
 
 class Competency(BaseModel):
+    irt: IRTNode | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
     milestones: list[Milestone] = Field(default_factory=list)
 
 class DomainCompetency(BaseModel):
+    irt: IRTNode | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
@@ -27,6 +31,8 @@ class CompetencyRef(BaseModel):
     competency_code: str = Field(min_length=1)
     
 class TrainingCompetencyFramework(Document):
+    status: ContentStatus = "DRAFT"
+    irt: IRTPolicy | None = None
     code: str
     name: str
     version: int = Field(default=1, ge=1)

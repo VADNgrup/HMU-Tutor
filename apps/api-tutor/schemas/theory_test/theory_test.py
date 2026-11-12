@@ -1,3 +1,5 @@
+from models.learning_irt import ContentStatus
+from models.learning_irt import IRTItem
 from datetime import datetime, timezone
 from math import isfinite
 from beanie import PydanticObjectId
@@ -8,6 +10,7 @@ from models.theory_test.test import TestItem
 from models.training.competency_framework import CompetencyRef
 
 class QuestionCreateRequest(BaseModel):
+    irt: IRTItem | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     code: str = Field(min_length=1, max_length=100)
@@ -20,6 +23,7 @@ class QuestionReplaceRequest(QuestionCreateRequest):
     expected_version: int = Field(ge=1)
 
 class QuestionResponse(QuestionCreateRequest):
+    status: ContentStatus
     model_config = ConfigDict(from_attributes=True)
 
     id: PydanticObjectId

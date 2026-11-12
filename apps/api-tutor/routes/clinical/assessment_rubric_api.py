@@ -8,6 +8,8 @@ from schemas.clinical.assessment_rubric import (
 )
 from services.clinical import assessment_rubric_service as service
 from services.clinical.errors import ClinicalAssessmentError
+from schemas.tutor.learning_irt import ContentStatusRequest, CopyVersionRequest
+from services.learning import irt_config_service
 from .common import clinical_http_error
 
 router = APIRouter(prefix="/api/v1/clinical/assessment-rubrics", tags=["Assessment Rubrics"])
@@ -51,13 +53,25 @@ async def replace(rubric_id: str, request: CARubricReplaceRequest, current_user:
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
 
-@router.patch("/{rubric_id}/status", response_model=CARubricDetailResponse)
+@router.patch("/{rubric_id}/active", response_model=CARubricDetailResponse)
 async def set_active(rubric_id: str, request: CARubricStatusUpdateRequest, current_user: User = Depends(require_role(UserRole.TEACHER))):
     try:
         document = await service.set_active(rubric_id, request.is_active)
         return document.model_dump(mode="json")
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
+
+
+@router.patch("/{rubric_id}/status", response_model=CARubricDetailResponse)
+async def set_status(rubric_id: str, request: ContentStatusRequest,
+                     current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))):
+    return await irt_config_service.set_status("rubric", rubric_id, request.status)
+
+
+@router.post("/{rubric_id}/copy-version", response_model=CARubricDetailResponse, status_code=201)
+async def copy_version(rubric_id: str, request: CopyVersionRequest,
+                       current_user: User = Depends(require_role(UserRole.SYSTEM_ADMIN))):
+    return await irt_config_service.copy_version("rubric", rubric_id, request)
 
 @router.delete("/{rubric_id}", status_code=204)
 async def delete(rubric_id: str, current_user: User = Depends(require_role(UserRole.TEACHER))):

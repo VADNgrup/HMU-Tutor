@@ -71,7 +71,7 @@ async def create_session(
         raise AssessmentValidationError("Rubric assessment type does not match session type")
 
     from services.clinical.assessment_rubric_service import validate_competency_refs
-    await validate_competency_refs(rubric.criterias)
+    await validate_competency_refs(config.criterias if config else rubric.criterias)
     if config:
         if request.assessment_type == AssessmentType.CBD:
             from services.clinical.case_cbd_config_service import validate_config

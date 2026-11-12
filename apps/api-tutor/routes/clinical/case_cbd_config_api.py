@@ -1,3 +1,5 @@
+from schemas.tutor.learning_irt import IRTItemConfigRequest
+from services.learning import irt_config_service
 from fastapi import APIRouter, Depends, Query, Response
 from core.dependencies import get_current_user, require_role
 from models.user import User, UserRole
@@ -46,6 +48,12 @@ async def replace(config_id: str, request: CaseCBDConfigReplaceRequest, user: Us
         return await service.replace(config_id, request)
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
+
+
+@router.patch("/{config_id}/criterias/{criterion_code}/irt")
+async def configure_criterion_irt(config_id: str, criterion_code: str, request: IRTItemConfigRequest,
+                                  user: User = Depends(admin)):
+    return await irt_config_service.configure("cbd_criterion", config_id, request, node_code=criterion_code)
 
 
 @router.patch("/{config_id}/status", response_model=CaseCBDConfigResponse)

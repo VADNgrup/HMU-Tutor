@@ -6,14 +6,18 @@ from services.learning.profile_service import get_profiles_by_class_id
 from models.theory_test.test import TheoryTest
 from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig
 from models.clinical.case_cbd_config import ClinicalCaseCBDConfig
-from models.clinical.assessment_rubric import ClinicalAssessmentRubric
 from services.learning.profile_calculator import competency_key
 
 LEARNING_PATH_N = 1
 LEARNING_PATH_LEVEL_THRESHOLD = 3
 
+def assessed_level(node):
+    if node.estimate.status == "below_first_milestone":
+        return 0
+    return node.level
+
 async def generate_learning_path(profile, graph):
-    if not any(competency.level is not None
+    if not any(assessed_level(competency) is not None
                for framework in profile.framework_progress
                for domain in framework.domain_competencies
                for competency in domain.competencies):
@@ -26,11 +30,12 @@ async def generate_learning_path(profile, graph):
                 topics = [topic for topic in competency.topic_progress
                           if topic.topic_code in graph.topics
                           and graph.topics[topic.topic_code].is_active
-                          and (topic.level or 0) < LEARNING_PATH_LEVEL_THRESHOLD
+                          and assessed_level(topic) is not None
+                          and assessed_level(topic) < LEARNING_PATH_LEVEL_THRESHOLD
                           and (not profile.specialty_code
                                or graph.topics[topic.topic_code].specialty_code == profile.specialty_code)]
                 if topics:
-                    weakest = min(topics, key=lambda topic: (topic.level or 0, topic.topic_code))
+                    weakest = min(topics, key=lambda topic: (assessed_level(topic), topic.topic_code))
                     candidates.append((framework, competency, weakest))
     candidates.sort(key=lambda item: (
         item[1].level or 0, item[2].level or 0,
@@ -51,37 +56,22 @@ async def generate_learning_path(profile, graph):
                     prerequisites.add(code)
                     pending.append(code)
         codes.update(prerequisites)
-        levels = {topic.topic_code: topic.level for topic in competency.topic_progress}
+        levels = {topic.topic_code: assessed_level(topic) for topic in competency.topic_progress}
         topic_codes = [code for code in graph.topological_order
-                       if code in codes and (levels.get(code) or 0) < LEARNING_PATH_LEVEL_THRESHOLD]
+                       if code in codes and levels.get(code) is not None
+                       and levels[code] < LEARNING_PATH_LEVEL_THRESHOLD]
         match = {"topic_codes": {"$in": topic_codes},
                  "competency_refs": {"$elemMatch": ref}}
         tests = await TheoryTest.find({
             "is_active": True, "questions": {"$elemMatch": match},
         }).sort("code").to_list()
+        criterion_match = {**match, "is_global": False}
         minicex = await ClinicalCaseMiniCEXConfig.find({
-            "status": "PUBLISHED", "observations": {"$elemMatch": match},
+            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
         }).sort([("code", 1), ("version", 1)]).to_list()
-        rubrics = await ClinicalAssessmentRubric.find({
-            "is_active": True, "criterias": {"$elemMatch": {
-                "competency_refs": {"$elemMatch": ref}, "is_global": False,
-            }},
-        }).to_list()
-        cbd = []
-        for rubric in rubrics:
-            criterion_codes = [
-                criterion.criterion_code for criterion in rubric.criterias
-                    if not criterion.is_global
-                       and any(competency_key(value) == (framework.framework_id, framework.framework_version, competency.competency_code)
-                            for value in criterion.competency_refs)
-            ]
-
-            cbd.extend(await ClinicalCaseCBDConfig.find({
-                "status": "PUBLISHED", "rubric_id": rubric.id,
-                "rubric_version": rubric.version,
-                "topic_codes": {"$in": topic_codes},
-                "questions": {"$elemMatch": {"criterion_code": {"$in": criterion_codes}}},
-            }).sort([("code", 1), ("version", 1)]).to_list())
+        cbd = await ClinicalCaseCBDConfig.find({
+            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
+        }).sort([("code", 1), ("version", 1)]).to_list()
 
         def summary(document, kind):
             return {"id": str(document.id), "code": document.code, "title": document.title,

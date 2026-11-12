@@ -1,3 +1,5 @@
+from models.learning_irt import ContentStatus
+from models.learning_irt import IRTNode
 from datetime import datetime
 from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -5,6 +7,8 @@ from models.training.knowledge_topic import TopicPrerequisite, TopicSimilar
 from models.training.competency_framework import CompetencyRef
 
 class KnowledgeTopicContent(BaseModel):
+    irt: IRTNode | None = None
+    measurement_competency_ref: CompetencyRef | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
@@ -37,6 +41,7 @@ class KnowledgeTopicReplaceRequest(KnowledgeTopicContent):
     pass
 
 class KnowledgeTopicDetailResponse(KnowledgeTopicContent):
+    status: ContentStatus
     model_config = ConfigDict(from_attributes=True)
     id: str
     created_by: str

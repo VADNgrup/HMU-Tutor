@@ -1,3 +1,4 @@
+from models.learning_irt import ContentStatus
 from pydantic import BaseModel, Field
 from beanie import Document, PydanticObjectId
 from pymongo import IndexModel
@@ -34,6 +35,7 @@ class AssessmentCriterion(BaseModel):
 
 
 class ClinicalAssessmentRubric(Document):
+    status: ContentStatus = "DRAFT"
     code: str
     bank_revision: int = 0
     is_used: bool = False

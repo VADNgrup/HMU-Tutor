@@ -5,8 +5,10 @@ from bson import BSON
 from models.user import User
 from models.tutor.learning_profile import LearningProfile, LearningPathStep
 from beanie import PydanticObjectId
+from beanie.odm.utils.encoder import Encoder
 from models.training.competency_framework import TrainingCompetencyFramework
 from services.training.topic_graph_service import TopicGraphService
+from services.learning.evidence_parameters import attach_parameters
 from services.learning.profile_calculator import calculate_framework_progress, competency_key, utc
 
 def read_evidence(profile: LearningProfile):
@@ -17,11 +19,11 @@ def read_evidence(profile: LearningProfile):
                 items = [item for topic in competency.topic_progress for item in topic.evidence]
                 for item in items:
                     item.assessed_at = utc(item.assessed_at)
-                    evidence[(item.evidence_code, item.assessed_at)] = item
+                    evidence[(item.assessment_id, item.evidence_code)] = item
     return list(evidence.values())
 
 def _same_progress(stored, progress):
-    return BSON.encode({"progress": stored}) == BSON.encode({"progress": [item.model_dump() for item in progress]})
+    return BSON.encode({"progress": stored}) == BSON.encode({"progress": Encoder().encode(progress)})
 
 
 class LearningProfileUpdater:
@@ -57,9 +59,12 @@ class LearningProfileUpdater:
             evidence = read_evidence(profile)
             if batch is not None:
                 existing = [item for item in evidence if item.assessment_id == batch.assessment_id]
-                if not existing or max(item.source_version for item in existing) <= batch.source_version:
+                version = profile.assessment_versions.get(str(batch.assessment_id), 0)
+                if version <= batch.source_version:
+                    profile.assessment_versions[str(batch.assessment_id)] = batch.source_version
                     previous = {item.evidence_code: item.assessed_at for item in existing}
                     for item in batch.evidence:
+                        item.source_version = batch.source_version
                         item.assessed_at = utc(previous.get(item.evidence_code, item.assessed_at))
                     evidence = [item for item in evidence if item.assessment_id != batch.assessment_id] + batch.evidence
             evidence = sorted(evidence, key=lambda item: (utc(item.assessed_at), item.evidence_code))
@@ -78,11 +83,15 @@ class LearningProfileUpdater:
                         if allowed and any(competency_key(ref) not in allowed for ref in item.competency_refs):
                             raise HTTPException(status_code=422, detail=f"Competency is not linked to topic: {code}")
                         
+            # Recompute p(Theta | E_K) from the hierarchy prior and the new window,
+            # never use the previous posterior as a prior for overlapping evidence.
+            await attach_parameters(evidence)
             progress = calculate_framework_progress(profile, evidence, graph, frameworks)
             profile.framework_progress = progress
             paths = await generate_learning_path(profile, graph)
             same_path = [step.content for step in profile.path_steps] == paths
-            if _same_progress(raw.get("framework_progress", []), progress) and same_path:
+            if (_same_progress(raw.get("framework_progress", []), progress) and same_path
+                    and raw.get("assessment_versions", {}) == profile.assessment_versions):
                 return profile
             if not same_path:
                 profile.path_steps = [LearningPathStep(
@@ -90,10 +99,11 @@ class LearningProfileUpdater:
                 ) for index, path in enumerate(paths, start=1)]
             
             guard = {key: raw[key] if key in raw else {"$exists": False}
-                     for key in ("framework_progress", "specialty_code", "path_steps")}
+                     for key in ("framework_progress", "specialty_code", "path_steps", "assessment_versions")}
             result = await collection.update_one(
                 {"_id": profile.id, **guard},
-                {"$set": {"framework_progress": [item.model_dump() for item in progress],
+                {"$set": {"framework_progress": Encoder().encode(progress),
+                          "assessment_versions": profile.assessment_versions,
                           "path_steps": [step.model_dump() for step in profile.path_steps],
                           "updated_at": datetime.now(timezone.utc)}},
             )

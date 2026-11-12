@@ -1,3 +1,4 @@
+from models.learning_irt import ContentStatus
 from models.training.competency_framework import CompetencyRef
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -95,6 +96,7 @@ class CARubricReplaceRequest(CARubricContent):
 # ---------------------------------------------------------------------
 
 class CARubricSummaryResponse(BaseModel):
+    status: ContentStatus
     model_config = ConfigDict(from_attributes=True)
 
     id: str
@@ -113,6 +115,7 @@ class CARubricSummaryResponse(BaseModel):
         return str(value) if value is not None else value
 
 class CARubricDetailResponse(CARubricContent):
+    status: ContentStatus
     model_config = ConfigDict(from_attributes=True)
 
     id: str

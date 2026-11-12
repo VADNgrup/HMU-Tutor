@@ -1,3 +1,5 @@
+from models.learning_irt import ContentStatus
+from models.learning_irt import IRTNode
 from datetime import datetime, timezone
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,6 +17,9 @@ class TopicSimilar(TopicPrerequisite):
     pass
 
 class TrainingKnowledgeTopic(Document):
+    status: ContentStatus = "DRAFT"
+    irt: IRTNode | None = None
+    measurement_competency_ref: CompetencyRef | None = None
     code: str
     name: str
     specialty_code: str

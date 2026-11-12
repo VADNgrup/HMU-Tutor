@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pymongo import IndexModel
 from models.theory_test.question import SAAnswerPoint
 from math import isfinite
+from models.clinical.case_criterion import CaseCriterion, CaseCriterionRequest, CaseCriteriaMixin
 
 
 class CaseCBDConfigRef(BaseModel):
@@ -36,7 +37,6 @@ class CBDQuestion(BaseModel):
     code: str = Field(min_length=1)
     prompt: str = Field(min_length=1, max_length=10000)
     difficulty_level: str = Field(default="Medium", min_length=1)
-    criterion_code: str = Field(min_length=1)
     reference_answer: str = Field(min_length=1, max_length=20000)
     answer_points: list[SAAnswerPoint] = Field(min_length=1)
 
@@ -50,7 +50,26 @@ class CBDQuestion(BaseModel):
         return self
 
 
-class ClinicalCaseCBDConfig(Document):
+class CaseCBDCriterion(CaseCriterion):
+    questions: list[CBDQuestion] | None = None
+
+
+class CaseCBDCriterionRequest(CaseCriterionRequest):
+    questions: list[CBDQuestion] | None = None
+
+
+class BoundCBDQuestion(CBDQuestion):
+    criterion_code: str
+
+
+class CBDCriteriaMixin(CaseCriteriaMixin):
+    @property
+    def questions(self):
+        return [BoundCBDQuestion(**item.model_dump(), criterion_code=criterion.criterion_code)
+                for criterion in self.criterias for item in criterion.questions or []]
+
+
+class ClinicalCaseCBDConfig(CBDCriteriaMixin, Document):
     code: str
     version: int = Field(default=1, ge=1)
     title: str
@@ -60,9 +79,8 @@ class ClinicalCaseCBDConfig(Document):
     rubric_version: str
     mode: Literal["basic", "advance"] = "basic"
     advance_policy: CBDAdvancePolicy = Field(default_factory=CBDAdvancePolicy)
-    topic_codes: list[str] = Field(default_factory=list)
     timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
-    questions: list[CBDQuestion] = Field(min_length=1)
+    criterias: list[CaseCBDCriterion] = Field(default_factory=list)
     status: Literal["DRAFT", "PUBLISHED", "ARCHIVED"] = "DRAFT"
     bank_revision: int = 0
     is_used: bool = False

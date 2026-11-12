@@ -67,9 +67,11 @@ def _revision_filter(document: ClinicalAssessmentRubric) -> dict:
 
 async def replace(document_id: str, request: CARubricReplaceRequest) -> ClinicalAssessmentRubric:
     document = await get_by_id(document_id)
+    if document.status != "DRAFT":
+        raise AssessmentVersionConflictError("Only DRAFT rubrics can be edited; copy a new version")
     await _require_unused(document)
     await validate_competency_refs(request.criterias)
-    query = {**_revision_filter(document), "is_used": {"$ne": True}}
+    query = {**_revision_filter(document), "is_used": {"$ne": True}, "status": "DRAFT"}
     values = request.model_dump()
     values["updated_at"] = datetime.now(timezone.utc)
     updated = await ClinicalAssessmentRubric.get_motor_collection().find_one_and_update(
@@ -103,9 +105,11 @@ async def set_active(document_id: str, is_active: bool) -> ClinicalAssessmentRub
 
 async def delete(document_id: str) -> None:
     document = await get_by_id(document_id)
+    if document.status != "DRAFT":
+        raise AssessmentVersionConflictError("Only DRAFT rubrics can be deleted")
     await _require_unused(document)
     deleted = await ClinicalAssessmentRubric.get_motor_collection().delete_one(
-        {**_revision_filter(document), "is_used": {"$ne": True}}
+        {**_revision_filter(document), "is_used": {"$ne": True}, "status": "DRAFT"}
     )
     if deleted.deleted_count == 0:
         raise AssessmentVersionConflictError("Document changed or was reserved by a session")
@@ -115,7 +119,7 @@ async def validate_competency_refs(criteria) -> None:
     frameworks = {}
     for criterion in criteria:
         seen = set()
-        for ref in criterion.competency_refs:
+        for ref in criterion.competency_refs or []:
             key = (ref.framework_id, ref.framework_version, ref.competency_code)
             if key in seen:
                 raise AssessmentValidationError("Duplicate competency reference within criterion")

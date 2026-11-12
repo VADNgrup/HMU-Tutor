@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from copy import deepcopy
-from models import AssessmentPhase, AssessmentType, InteractionActor, InteractionType as T, AssessmentCriterion
+from models import AssessmentPhase, AssessmentType, InteractionActor, InteractionType as T
+from models.clinical.case_criterion import CaseCriterion
 from pipelines.clinical.evaluation.contracts import EvaluationEvidence, EvaluationInput, CriterionInput
 from .context_builder import MiniCEXContextBuilder
 from .clinical_lookup import build_lookup_facts
@@ -40,7 +41,9 @@ def build_evaluation_input(*, session, rubric, record, interactions, case_config
         or session.medical_record_id != record.id or session.medical_record_version != record.version
     ):
         raise ValueError("Pinned rubric or medical record version does not match")
-    criteria = rubric.criterias
+    if case_config is None:
+        raise ValueError("Mini-CEX requires a pinned case config")
+    criteria = case_config.criterias
     for criterion in criteria:
         require_policy(criterion.criterion_code)
     config_ref = getattr(session, "case_minicex_config_ref", None)
@@ -54,14 +57,14 @@ def build_evaluation_input(*, session, rubric, record, interactions, case_config
         for criterion in criteria:
             items = [item for item in case_config.observations if item.criterion_code == criterion.criterion_code]
             if not items:
-                effective.append(criterion.model_copy(update={"weight": 1}))
+                effective.append(criterion.model_copy(deep=True))
             for item in items:
                 definitions[item.code] = item.model_dump(mode="json")
                 effective.append(criterion.model_copy(update={
+                    "irt": None,
                     "criterion_code": item.code, "name": item.description,
                     "description": criterion.description + "\n" + item.description,
                     "levels": item.levels, "weight": item.weight,
-                    "competency_refs": item.competency_refs or criterion.competency_refs,
                 }))
         criteria = effective
 
@@ -116,14 +119,14 @@ def build_evaluation_input(*, session, rubric, record, interactions, case_config
         reference_data={"medical_record_id": str(record.id), "medical_record_version": record.version,
                         "case_minicex_config_ref": config_ref.model_dump(mode="json") if config_ref else None,
                         "case_observations": definitions,
-                        "rubric_criteria": [item.model_dump(mode="json") for item in rubric.criterias],
+                        "case_criteria": [item.model_dump(mode="json") for item in case_config.criterias],
                         "grading_reference": case_config.grading_reference.model_dump() if case_config else {},
                         "presentation_submitted": current is not None,
                         "base_actions": base_actions,
                         "case": case},
     )
 
-async def prepare_criterion(snapshot: EvaluationInput, criterion: AssessmentCriterion) -> CriterionInput:
+async def prepare_criterion(snapshot: EvaluationInput, criterion: CaseCriterion) -> CriterionInput:
     observation = snapshot.reference_data.get("case_observations", {}).get(criterion.criterion_code, {})
     parent_code = observation.get("criterion_code", criterion.criterion_code)
     policy = require_policy(parent_code)

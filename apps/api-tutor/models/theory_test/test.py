@@ -1,3 +1,4 @@
+from models.learning_irt import IRTItem
 from datetime import datetime, timezone
 from typing import Annotated
 from beanie import Document, Indexed, PydanticObjectId
@@ -7,6 +8,7 @@ from pymongo import IndexModel
 from models.theory_test.question import QuestionContent
 
 class TestItem(BaseModel):
+    irt: IRTItem | None = None
     question_id: PydanticObjectId
     question_version: int
     topic_codes: list[str] = Field(default_factory=list)
