@@ -24,9 +24,9 @@ def calculate_framework_progress(profile, evidence, graph, frameworks):
             for ref in topic.competency_refs:
                 groups[competency_key(ref)][topic.code]
     for item in unique.values():
-        for ref in item.competency_refs:
-            for code in item.topic_codes:
-                groups[competency_key(ref)][code].append(item)
+        for key in {competency_key(ref) for ref in item.competency_refs}:
+            for code in set(item.topic_codes):
+                groups[key][code].append(item)
 
     order = {code: i for i, code in enumerate(graph.topological_order)}
     progress = []
@@ -46,20 +46,15 @@ def calculate_framework_progress(profile, evidence, graph, frameworks):
                     competency_output.topic_progress.append(topic_output)
                     if not topic or not topic.is_active:
                         continue
-                    refs = [r for r in topic.competency_refs
-                            if r.framework_id == framework.id and r.framework_version == framework.version]
-                    primary = getattr(topic, "measurement_competency_ref", None)
-                    if primary is None and len(refs) == 1:
-                        primary = refs[0]
-                    if primary is None or competency_key(primary) != key or not policy:
+                    relation = next((ref for ref in topic.competency_refs if competency_key(ref) == key), None)
+                    if relation is None or not policy:
                         continue
                     eligible = [e for e in values if e.irt
                                 and e.irt.model_version == policy.model_version
-                                and e.irt.measurement_topic_code == code
                                 and log_likelihood(e.irt, e.result, np.array([0.0])) is not None]
                     selected = sorted(eligible, key=lambda e: (utc(e.assessed_at), str(e.assessment_id), e.evidence_code),
                                       reverse=True)[:policy.k]
-                    parent.children.append(Node(topic.irt, topic_output, selected))
+                    parent.children.append(Node(relation.irt, topic_output, selected))
                 root.children.append(parent)
                 output.competencies.append(competency_output)
             if policy:

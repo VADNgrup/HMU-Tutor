@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 import numpy as np
 from models.learning_irt import IRTItem, IRTNode, IRTPolicy, IRTEstimate
+from models.tutor.learning_profile import CompetencyTopicProgress
 
 
 def log_likelihood(item: IRTItem, result: dict, grid):
@@ -62,7 +63,9 @@ def infer(root: Node, policy: IRTPolicy, points=161):
         cdf = np.cumsum(posterior) - posterior / 2
         probabilities = [float(1 - np.interp(c, grid, cdf, left=0, right=1)) for c in node.config.cutpoints]
         status = "estimated"
-        if state["count"] < policy.min_evidence:
+        # A prior alone cannot assign a level; N_min only gates topic nodes.
+        if state["count"] == 0 or (
+                isinstance(node.output, CompetencyTopicProgress) and state["count"] < policy.min_evidence):
             status = "insufficient_evidence"
         elif not probabilities:
             status = "uncalibrated"

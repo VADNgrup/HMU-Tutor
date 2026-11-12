@@ -16,8 +16,9 @@ async def load_config(session):
     return config
 
 def question_response(config, index):
-    question = config.questions[index]
-    return CBDQuestionResponse(code=question.code, prompt=question.prompt, difficulty_level=question.difficulty_level, index=index, total=len(config.questions))
+    questions = [question for criterion in config.criterias for question in criterion.questions or []]
+    question = questions[index]
+    return CBDQuestionResponse(code=question.code, prompt=question.prompt, difficulty_level=question.difficulty_level, index=index, total=len(questions))
 
 async def build_case(session: ClinicalAssessmentSession) -> CBDCaseResponse:
     record = await ClinicalMedicalRecord.get(session.medical_record_id)
@@ -42,7 +43,7 @@ async def get_case(*, session_id: str, learner_id: str):
     config = await load_config(session)
     question = (question_response(config, session.current_question_index)
                 if config.mode == "basic" and session.phase == AssessmentPhase.CASE_DISCUSSION
-                and session.current_question_index < len(config.questions) else None)
+                and session.current_question_index < sum(len(criterion.questions or []) for criterion in config.criterias) else None)
     if config.mode == "advance" and session.phase == AssessmentPhase.CASE_DISCUSSION:
         from pipelines.clinical.cbd.advance import question_at, question_response as advance_response
         question = advance_response(await question_at(session, session.current_question_index), config)

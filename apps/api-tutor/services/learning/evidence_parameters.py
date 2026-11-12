@@ -1,6 +1,7 @@
 from beanie import PydanticObjectId
 from models.theory_test.question import TheoryQuestion
-from models.clinical.assessment_rubric import ClinicalAssessmentRubric
+from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig
+from models.clinical.case_cbd_config import ClinicalCaseCBDConfig
 
 async def attach_parameters(evidence):
     documents = {}
@@ -19,9 +20,10 @@ async def attach_parameters(evidence):
             question = await load(TheoryQuestion, parts[1])
             if question and question.version == item.result.get("question_version"):
                 item.irt = question.irt
-        elif parts[0] == "rubric" and len(parts) == 3:
-            rubric = await load(ClinicalAssessmentRubric, parts[1])
-            if rubric and rubric.version == item.result.get("rubric_version"):
-                criterion = next((c for c in rubric.criterias if c.criterion_code == parts[2]), None)
+        elif parts[0] in ("mini_cex", "cbd") and len(parts) == 3:
+            model = ClinicalCaseMiniCEXConfig if parts[0] == "mini_cex" else ClinicalCaseCBDConfig
+            config = await load(model, parts[1])
+            if config and config.version == item.result.get("case_version"):
+                criterion = next((c for c in config.criterias if c.criterion_code == parts[2]), None)
                 if criterion:
                     item.irt = criterion.irt

@@ -1,8 +1,7 @@
-from models.learning_irt import ContentStatus, IRTItem
+from models.learning_irt import ContentStatus
 from pydantic import BaseModel, Field
 from beanie import Document, PydanticObjectId
 from pymongo import IndexModel
-from models.training.competency_framework import CompetencyRef
 from datetime import datetime, timezone
 from models.clinical.enums import InteractionType, AssessmentType
 
@@ -28,8 +27,6 @@ class AssessmentCriterion(BaseModel):
     is_global: bool = False            # Đánh giá tổng thể #new
     assessable_in_text: bool = True    # Có chấm được qua text không #new
     question_addressable: bool = False # Có được hỏi trực tiếp để bổ sung bằng chứng không
-    irt: IRTItem | None = None
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
     focus_areas: list[str] = Field(default_factory=list)
     evidence_requirements: list[EvidenceRequirement] = Field(default_factory=list) #new
     levels: list[PerformanceLevel] = Field(default_factory=list)

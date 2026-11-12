@@ -80,7 +80,7 @@ class LearningProfileUpdater:
                         if topic is None:
                             raise HTTPException(status_code=422, detail=f"Unknown evidence topic: {code}")
                         allowed = {competency_key(ref) for ref in topic.competency_refs}
-                        if allowed and any(competency_key(ref) not in allowed for ref in item.competency_refs):
+                        if allowed and item.competency_refs and not any(competency_key(ref) in allowed for ref in item.competency_refs):
                             raise HTTPException(status_code=422, detail=f"Competency is not linked to topic: {code}")
                         
             # Recompute p(Theta | E_K) from the hierarchy prior and the new window,

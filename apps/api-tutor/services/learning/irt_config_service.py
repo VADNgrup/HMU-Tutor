@@ -9,6 +9,8 @@ from models.training.competency_framework import TrainingCompetencyFramework
 from models.training.knowledge_topic import TrainingKnowledgeTopic
 from models.theory_test.question import TheoryQuestion, QuestionType
 from models.clinical.assessment_rubric import ClinicalAssessmentRubric
+from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig
+from models.clinical.case_cbd_config import ClinicalCaseCBDConfig
 from services.learning.profile_calculator import competency_key
 
 
@@ -18,7 +20,8 @@ MODELS = {
     "competency": TrainingCompetencyFramework, 
     "topic": TrainingKnowledgeTopic,
     "question": TheoryQuestion, 
-    "criterion": ClinicalAssessmentRubric,
+    "minicex_criterion": ClinicalCaseMiniCEXConfig,
+    "cbd_criterion": ClinicalCaseCBDConfig,
     "rubric": ClinicalAssessmentRubric,
 }
 
@@ -53,8 +56,11 @@ async def get_tree(framework_id):
     ref = {"framework_id": framework.id, "framework_version": framework.version}
     topics = await TrainingKnowledgeTopic.find({"competency_refs": {"$elemMatch": ref}}).sort("code").to_list()
     questions = await TheoryQuestion.find({"topic_codes": {"$in": [t.code for t in topics]}}).sort("code").to_list()
-    rubrics = await ClinicalAssessmentRubric.find({"criterias": {"$elemMatch": {
-        "competency_refs": {"$elemMatch": ref}}}}).sort("code").to_list()
+    cases = []
+    for kind, model in [("minicex_criterion", ClinicalCaseMiniCEXConfig), ("cbd_criterion", ClinicalCaseCBDConfig)]:
+        configs = await model.find({"criterias": {"$elemMatch": {
+            "competency_refs": {"$elemMatch": ref}}}}).sort([("code", 1), ("version", 1)]).to_list()
+        cases.extend((kind, config) for config in configs)
     domains = []
     for domain in framework.domain_competencies:
         competencies = []
@@ -62,31 +68,34 @@ async def get_tree(framework_id):
             key = framework.id, framework.version, competency.code
             topic_nodes = []
             for topic in topics:
-                if key not in {competency_key(r) for r in topic.competency_refs}:
+                relation = next((ref for ref in topic.competency_refs if competency_key(ref) == key), None)
+                if relation is None:
                     continue
                 leaves = []
                 for question in questions:
                     if topic.code in question.topic_codes and key in {competency_key(r) for r in question.competency_refs}:
                         leaves.append(tree_node("question", question, question.code, question.content.stem, question.irt))
-                for rubric in rubrics:
-                    for criterion in rubric.criterias:
-                        if (not criterion.is_global
-                                and key in {competency_key(r) for r in criterion.competency_refs}
-                                and (criterion.irt is None or criterion.irt.measurement_topic_code == topic.code)):
-                            leaves.append(tree_node("criterion", rubric, criterion.criterion_code,
-                                                    criterion.name, criterion.irt, source_code=rubric.code))
-                primary = topic.measurement_competency_ref
-                topic_nodes.append(tree_node("topic", topic, topic.code, topic.name, topic.irt, leaves,
-                                             measurement_competency_ref=primary.model_dump(mode="json") if primary else None))
+                for kind, config in cases:
+                    for criterion in config.criterias:
+                        if (not criterion.is_global and topic.code in criterion.topic_codes
+                                and key in {competency_key(r) for r in criterion.competency_refs}):
+                            leaves.append(tree_node(kind, config, criterion.criterion_code, criterion.name,
+                                                    criterion.irt, source_code=config.code))
+                topic_nodes.append(tree_node("topic", topic, topic.code, topic.name, relation.irt, leaves,
+                                             competency_ref={"framework_id": str(relation.framework_id),
+                                                             "framework_version": relation.framework_version,
+                                                             "competency_code": relation.competency_code}))
             competencies.append(tree_node("competency", framework, competency.code, competency.name, competency.irt, topic_nodes))
         domains.append(tree_node("domain", framework, domain.code, domain.name, domain.irt, competencies))
     return tree_node("framework", framework, framework.code, framework.name, framework.irt, domains)
 
 async def configure(kind, document_id, request, node_code=None):
     node_code = node_code or getattr(request, "node_code", None)
+    if kind not in MODELS:
+        raise HTTPException(422, "Unsupported IRT resource; clinical IRT belongs to a case config")
     document = await get_document(MODELS[kind], document_id)
     require_draft(document)
-    parameter_type = IRTPolicy if kind == "framework" else IRTItem if kind in ("question", "criterion") else IRTNode
+    parameter_type = IRTPolicy if kind == "framework" else IRTItem if kind in ("question", "minicex_criterion", "cbd_criterion") else IRTNode
     if request.irt is not None and not isinstance(request.irt, parameter_type):
         raise HTTPException(422, f"{kind} requires {parameter_type.__name__}")
     value = request.irt.model_dump() if request.irt else None
@@ -96,7 +105,14 @@ async def configure(kind, document_id, request, node_code=None):
         nodes = document.domain_competencies if kind == "domain" else [c for d in document.domain_competencies for c in d.competencies]
         target = next((node for node in nodes if node.code == node_code), None)
         field = "domain_competencies"
-    elif kind == "criterion":
+    elif kind == "topic":
+        ref = request.competency_ref
+        if ref is None:
+            raise HTTPException(422, "Topic IRT requires competency_ref")
+        field = "competency_refs"
+        target = next((relation for relation in document.competency_refs
+                       if competency_key(relation) == competency_key(ref)), None)
+    elif kind in ("minicex_criterion", "cbd_criterion"):
         field = "criterias"
         target = next((node for node in document.criterias if node.criterion_code == node_code), None)
     if target is None:
@@ -109,7 +125,7 @@ async def configure(kind, document_id, request, node_code=None):
             levels = [1, 2, 3, 4] if expected_model == "gpcm" else []
         else:
             expected_model = "gpcm"
-            topics = None
+            topics = target.topic_codes
             levels = sorted(level.level for level in target.levels)
         if item.model != expected_model or (item.model == "gpcm" and item.score_values != levels):
             raise HTTPException(422, "IRT model or score_values do not match the item scale")
@@ -119,11 +135,6 @@ async def configure(kind, document_id, request, node_code=None):
         refs = target.competency_refs or []
         if not {competency_key(r) for r in topic.competency_refs} & {competency_key(r) for r in refs}:
             raise HTTPException(422, "Measurement topic and item must share a competency")
-    if kind == "topic" and "measurement_competency_ref" in request.model_fields_set:
-        primary = request.measurement_competency_ref
-        if primary and competency_key(primary) not in {competency_key(r) for r in document.competency_refs}:
-            raise HTTPException(422, "Measurement competency must be linked to the topic")
-        changes["measurement_competency_ref"] = Encoder().encode(primary) if primary else None
     if target is document:
         changes["irt"] = value
     else:
@@ -142,12 +153,16 @@ async def configure(kind, document_id, request, node_code=None):
     changes["updated_at"] = stamp
     query = {"_id": document.id, "status": "DRAFT", "updated_at": document.updated_at}
     update = {"$set": changes}
+    if kind in ("minicex_criterion", "cbd_criterion"):
+        query.update(bank_revision=document.bank_revision, approved_at=None, is_used=False)
+        update["$inc"] = {"bank_revision": 1}
     result = await MODELS[kind].get_motor_collection().update_one(
         query, update,
     )
     if not result.matched_count:
         raise HTTPException(409, "Configuration changed or was published; retry on a DRAFT document")
     return {"document_id": str(document.id), "node_code": node_code, "irt": value,
+            **({"competency_ref": request.competency_ref.model_dump(mode="json")} if kind == "topic" else {}),
             "status": "DRAFT", "updated_at": stamp}
 
 

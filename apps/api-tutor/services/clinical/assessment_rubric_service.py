@@ -9,7 +9,6 @@ from services.clinical.assessment_session_service import require_object_id
 from services.clinical.errors import AssessmentRubricNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
 
 async def create(request: CARubricCreateRequest, created_by: str) -> ClinicalAssessmentRubric:
-    await validate_competency_refs(request.criterias)
     document = ClinicalAssessmentRubric(
         **request.model_dump(),
         created_by=require_object_id(created_by),
@@ -70,7 +69,6 @@ async def replace(document_id: str, request: CARubricReplaceRequest) -> Clinical
     if document.status != "DRAFT":
         raise AssessmentVersionConflictError("Only DRAFT rubrics can be edited; copy a new version")
     await _require_unused(document)
-    await validate_competency_refs(request.criterias)
     query = {**_revision_filter(document), "is_used": {"$ne": True}, "status": "DRAFT"}
     values = request.model_dump()
     values["updated_at"] = datetime.now(timezone.utc)

@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import re
 from beanie.exceptions import RevisionIdWasChanged
+from beanie.odm.utils.encoder import Encoder
 from pymongo.errors import DuplicateKeyError
 from core.objectid import parse_object_id
 from models.training.knowledge_topic import TrainingKnowledgeTopic
@@ -72,7 +73,7 @@ async def replace(document_id: str, request: KnowledgeTopicReplaceRequest) -> Tr
     try:
         updated = await TrainingKnowledgeTopic.get_motor_collection().find_one_and_update(
             {"_id": document.id, "status": "DRAFT", "updated_at": document.updated_at},
-            {"$set": {**request.model_dump(), "updated_at": datetime.now(timezone.utc)}},
+            {"$set": {**Encoder().encode(request), "updated_at": datetime.now(timezone.utc)}},
             return_document=ReturnDocument.AFTER,
         )
     except (DuplicateKeyError, RevisionIdWasChanged) as error:

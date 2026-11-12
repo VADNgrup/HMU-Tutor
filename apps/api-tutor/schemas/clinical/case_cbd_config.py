@@ -2,9 +2,21 @@ from datetime import datetime
 from typing import Literal
 from beanie import PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from models.clinical.case_cbd_config import CBDQuestion, CBDTimingPolicy, CBDAdvancePolicy
+from models.learning_irt import IRTItem
+from models.training.competency_framework import CompetencyRef
+from models.clinical.case_cbd_config import CaseCBDCriterion, CBDQuestion, CBDTimingPolicy, CBDAdvancePolicy
 
 ConfigStatus = Literal["DRAFT", "PUBLISHED", "ARCHIVED"]
+
+
+class CaseCBDCriterionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    criterion_code: str = Field(min_length=1)
+    description: str | None = None
+    questions: list[CBDQuestion] | None = None
+    topic_codes: list[str] = Field(default_factory=list)
+    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    irt: IRTItem | None = None
 
 
 class CaseCBDConfigContent(BaseModel):
@@ -16,13 +28,12 @@ class CaseCBDConfigContent(BaseModel):
     rubric_version: str = Field(min_length=1)
     mode: Literal["basic", "advance"] = "basic"
     advance_policy: CBDAdvancePolicy = Field(default_factory=CBDAdvancePolicy)
-    topic_codes: list[str] = Field(default_factory=list)
     timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
-    questions: list[CBDQuestion] = Field(min_length=1)
+    criterias: list[CaseCBDCriterionRequest] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_codes(self):
-        for codes in (self.topic_codes, [item.code for item in self.questions]):
+        for codes in ([item.criterion_code for item in self.criterias], [item.code for criterion in self.criterias for item in criterion.questions or []]):
             if len(codes) != len(set(codes)) or any(not code.strip() for code in codes):
                 raise ValueError("Config codes must be non-blank and unique")
         return self
@@ -43,6 +54,7 @@ class CaseCBDConfigStatusRequest(BaseModel):
 
 
 class CaseCBDConfigResponse(CaseCBDConfigContent):
+    criterias: list[CaseCBDCriterion] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)
     id: PydanticObjectId
     code: str

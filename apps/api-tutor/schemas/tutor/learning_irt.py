@@ -6,7 +6,7 @@ from models.training.competency_framework import CompetencyRef
 class IRTConfigRequest(BaseModel):
     node_code: str | None = None
     irt: IRTPolicy | IRTNode | None
-    measurement_competency_ref: CompetencyRef | None = None
+    competency_ref: CompetencyRef | None = None
 
 
 class IRTItemConfigRequest(BaseModel):

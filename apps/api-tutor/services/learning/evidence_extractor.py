@@ -18,6 +18,9 @@ class EvidenceExtractor:
     def clinical(self, result: ClinicalAssessmentResult) -> EvidenceBatch:
         if result.status not in (ResultStatus.AWAITING_REVIEW, ResultStatus.FINALIZED):
             raise ValueError("Clinical evidence requires a submitted assessment")
+        config_ref = result.case_minicex_config_ref or result.case_cbd_config_ref
+        if config_ref is None:
+            raise ValueError("Clinical evidence requires a pinned case config")
         reviewed_codes = {item.criterion_code for item in result.revisions}
         evidence = []
         for item in result.criterion_levels:
@@ -26,12 +29,13 @@ class EvidenceExtractor:
                     or (not item.interaction_ids and item.criterion_code not in reviewed_codes)):
                 continue
             evidence.append(LearningEvidence(
-                evidence_code=f"rubric:{result.rubric_id}:{item.criterion_code}",
+                evidence_code=f"{result.assessment_type.value.lower()}:{config_ref.config_id}:{item.criterion_code}",
                 assessed_at=result.created_at, assessment_id=result.id,
                 source_type=result.assessment_type.value.lower(), source_version=result.version,
                 irt=item.irt,
-                competency_refs=item.competency_refs, topic_codes=sorted(set(item.topic_codes or result.topic_codes)),
+                competency_refs=item.competency_refs, topic_codes=sorted(set(item.topic_codes)),
                 result={
+                    "case_version": config_ref.version,
                     "rubric_id": str(result.rubric_id),
                     "rubric_version": result.rubric_version,
                     "level": item.level,

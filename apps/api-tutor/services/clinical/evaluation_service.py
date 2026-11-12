@@ -1,7 +1,9 @@
+from models.clinical.case_minicex_config import CaseMiniCEXCriterion
+from models.clinical.case_cbd_config import CaseCBDCriterion
 from math import isfinite
 from dataclasses import dataclass, field
 from beanie import PydanticObjectId
-from models import CriterionLevel, AssessmentCriterion, CriterionLevelStatus, InteractionActor
+from models import CriterionLevel, CriterionLevelStatus, InteractionActor
 from services.clinical.errors import AssessmentValidationError
 from pipelines.clinical.evaluation.contracts import EvaluationInput, EvaluationOutput
 from models.clinical.assessment_result import CaseObservationScore
@@ -63,11 +65,14 @@ def nearest_level(value: float, levels) -> int:
 
 def aggregate_levels(snapshot: EvaluationInput, evaluation: EvaluationResult) -> EvaluationResult:
     definitions = snapshot.reference_data["case_observations"]
-    parents = [AssessmentCriterion.model_validate(item) for item in snapshot.reference_data["rubric_criteria"]]
+    parents = [CaseMiniCEXCriterion.model_validate(item) for item in snapshot.reference_data["case_criteria"]]
     criteria, observations = [], []
     for parent in parents:
         children = [item for item in evaluation.criterion_levels
                     if definitions.get(item.criterion_code, {}).get("criterion_code", item.criterion_code) == parent.criterion_code]
+        if not any(item.criterion_code in definitions for item in children):
+            criteria.extend(children)
+            continue
         assessed = [item for item in children if item.status == CriterionLevelStatus.ASSESSED and item.level is not None]
         weight = sum(item.weight for item in assessed)
         level = nearest_level(sum(item.level * item.weight for item in assessed) / weight, parent.levels) if weight > 0 else None
@@ -77,18 +82,16 @@ def aggregate_levels(snapshot: EvaluationInput, evaluation: EvaluationResult) ->
         criteria.append(CriterionLevel(
             irt=parent.irt,
             criterion_code=parent.criterion_code, criterion_name=parent.name,
-            competency_refs=parent.competency_refs, weight=parent.weight, is_global=parent.is_global,
+            topic_codes=parent.topic_codes, competency_refs=parent.competency_refs, weight=parent.weight, is_global=parent.is_global,
             status=status, level=level,
             interaction_ids=list(dict.fromkeys(identifier for item in assessed for identifier in item.interaction_ids)),
             comment="; ".join(item.comment for item in children if item.comment) or None,
-            topic_codes=sorted({code for item in children for code in definitions.get(item.criterion_code, {}).get("topic_codes", [])}),
         ))
         observation_weight = weight or sum(item.weight for item in children)
         for item in children:
-            definition = definitions.get(item.criterion_code, {})
             observations.append(CaseObservationScore(**{
                 **item.model_dump(), "observation_code": item.criterion_code,
-                "criterion_code": parent.criterion_code, "topic_codes": definition.get("topic_codes", []),
+                "criterion_code": parent.criterion_code, "topic_codes": parent.topic_codes, "irt": None,
                 "weight": parent.weight * item.weight / observation_weight if observation_weight > 0 else 0,
             }))
     return EvaluationResult(criterion_levels=criteria, observation_scores=observations)
@@ -96,7 +99,7 @@ def aggregate_levels(snapshot: EvaluationInput, evaluation: EvaluationResult) ->
 
 def validate_assessment(
     *,
-    criteria: list[AssessmentCriterion],
+    criteria: list[CaseMiniCEXCriterion | CaseCBDCriterion],
     evaluations: list[CriterionEvaluationDraft],
     interaction_ids_by_sequence: dict[int, PydanticObjectId],
 ) -> EvaluationResult:
@@ -189,6 +192,7 @@ def validate_assessment(
         criterion_levels.append(
             CriterionLevel(
                 irt=criterion.irt,
+                topic_codes=criterion.topic_codes,
                 criterion_code=criterion.criterion_code,
                 criterion_name=criterion.name,
                 competency_refs=[ref.model_copy(deep=True) for ref in criterion.competency_refs],

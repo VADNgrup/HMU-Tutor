@@ -1,14 +1,10 @@
 from models.learning_irt import ContentStatus
-from models.learning_irt import IRTNode
 from datetime import datetime
 from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from models.training.knowledge_topic import TopicPrerequisite, TopicSimilar
-from models.training.competency_framework import CompetencyRef
+from models.training.knowledge_topic import TopicPrerequisite, TopicSimilar, TopicCompetencyRef
 
 class KnowledgeTopicContent(BaseModel):
-    irt: IRTNode | None = None
-    measurement_competency_ref: CompetencyRef | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
@@ -16,7 +12,7 @@ class KnowledgeTopicContent(BaseModel):
     specialty_code: str
     description: str = ""
     keywords: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    competency_refs: list[TopicCompetencyRef] = Field(default_factory=list)
     prerequisites: list[TopicPrerequisite] = Field(default_factory=list)
     similars: list[TopicSimilar] = Field(default_factory=list)
     graph_version: int = Field(default=1, ge=1)
