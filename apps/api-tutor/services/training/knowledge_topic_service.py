@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import re
 from beanie.exceptions import RevisionIdWasChanged
+from beanie.odm.utils.encoder import Encoder
 from pymongo.errors import DuplicateKeyError
 from core.objectid import parse_object_id
 from models.training.knowledge_topic import TrainingKnowledgeTopic
@@ -8,6 +9,7 @@ from schemas.training.knowledge_topic import KnowledgeTopicCreateRequest, Knowle
 from fastapi import HTTPException
 from services.training.topic_graph_service import TopicGraphService
 from models.training.competency_framework import TrainingCompetencyFramework
+from pymongo import ReturnDocument
 
 
 async def validate_competency_refs(refs):
@@ -63,23 +65,35 @@ async def get_by_id(document_id: str) -> TrainingKnowledgeTopic:
 
 async def replace(document_id: str, request: KnowledgeTopicReplaceRequest) -> TrainingKnowledgeTopic:
     document = await get_by_id(document_id)
+    if document.status != "DRAFT":
+        raise HTTPException(409, "Only DRAFT topics can be edited; copy a new version")
     await validate_competency_refs(request.competency_refs)
     candidate = TrainingKnowledgeTopic.model_validate({**document.model_dump(), **request.model_dump()})
     peers = await TopicGraphService().prepare_change(candidate, document.code)
     try:
-        await document.set({**request.model_dump(), "updated_at": datetime.now(timezone.utc)})
+        updated = await TrainingKnowledgeTopic.get_motor_collection().find_one_and_update(
+            {"_id": document.id, "status": "DRAFT", "updated_at": document.updated_at},
+            {"$set": {**Encoder().encode(request), "updated_at": datetime.now(timezone.utc)}},
+            return_document=ReturnDocument.AFTER,
+        )
     except (DuplicateKeyError, RevisionIdWasChanged) as error:
         raise HTTPException(status_code=409, detail="KnowledgeTopic code already exists") from error
+    if updated is None:
+        raise HTTPException(409, "Topic changed or was published")
     await TopicGraphService().save_peers(peers)
-    return document
+    return TrainingKnowledgeTopic.model_validate(updated)
 
 
 async def delete(document_id: str) -> None:
     document = await get_by_id(document_id)
+    if document.status != "DRAFT":
+        raise HTTPException(409, "Only DRAFT topics can be deleted")
     references = await TrainingKnowledgeTopic.find_one({"$or": [
         {"prerequisites.topic_code": document.code},
         {"similars.topic_code": document.code},
     ]})
     if references is not None:
         raise HTTPException(status_code=409, detail="Topic is referenced by the graph")
-    await document.delete()
+    result = await TrainingKnowledgeTopic.get_motor_collection().delete_one({"_id": document.id, "status": "DRAFT"})
+    if not result.deleted_count:
+        raise HTTPException(409, "Topic changed or was published")

@@ -1,3 +1,4 @@
+from models.learning_irt import IRTItem, IRTEstimate
 from datetime import datetime, timezone
 from typing import Annotated
 from beanie import Document, Indexed, PydanticObjectId
@@ -12,6 +13,7 @@ class LearningPathStep(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class LearningEvidence(BaseModel):
+    irt: IRTItem | None = None
     evidence_code: str
     assessed_at: datetime
     assessment_id: PydanticObjectId
@@ -22,21 +24,25 @@ class LearningEvidence(BaseModel):
     result: dict = Field(default_factory=dict)
 
 class CompetencyTopicProgress(BaseModel):
+    estimate: IRTEstimate = Field(default_factory=IRTEstimate)
     topic_code: str
     level: int | None = None
     evidence: list[LearningEvidence] = Field(default_factory=list)
 
 class CompetencyProgress(BaseModel):
+    estimate: IRTEstimate = Field(default_factory=IRTEstimate)
     competency_code: str
     level: int | None = None
     topic_progress: list[CompetencyTopicProgress] = Field(default_factory=list)
 
 class DomainCompetencyProgress(BaseModel):
+    estimate: IRTEstimate = Field(default_factory=IRTEstimate)
     domain_code: str
     level: int | None = None
     competencies: list[CompetencyProgress] = Field(default_factory=list)
 
 class FrameworkProgress(BaseModel):
+    model_version: str | None = None
     framework_id: PydanticObjectId
     framework_version: int
     domain_competencies: list[DomainCompetencyProgress] = Field(default_factory=list)
@@ -44,6 +50,7 @@ class FrameworkProgress(BaseModel):
 class LearningProfile(Document):
     user_id: Annotated[PydanticObjectId, Indexed(unique=True)]
     specialty_code: str | None = None
+    assessment_versions: dict[str, int] = Field(default_factory=dict)
     framework_progress: list[FrameworkProgress] = Field(default_factory=list)
     path_steps: list[LearningPathStep] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

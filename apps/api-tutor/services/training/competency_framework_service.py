@@ -6,6 +6,7 @@ from core.objectid import parse_object_id
 from models.training.competency_framework import TrainingCompetencyFramework
 from schemas.training.competency_framework import CompetencyFrameworkCreateRequest, CompetencyFrameworkReplaceRequest
 from fastapi import HTTPException
+from pymongo import ReturnDocument
 
 
 async def create(request: CompetencyFrameworkCreateRequest, created_by: str) -> TrainingCompetencyFramework:
@@ -65,16 +66,28 @@ async def _require_unreferenced(document: TrainingCompetencyFramework) -> None:
 
 async def replace(document_id: str, request: CompetencyFrameworkReplaceRequest) -> TrainingCompetencyFramework:
     document = await get_by_id(document_id)
+    if document.status != "DRAFT":
+        raise HTTPException(409, "Only DRAFT frameworks can be edited; copy a new version")
     await _require_unreferenced(document)
     try:
-        await document.set({**request.model_dump(), "updated_at": datetime.now(timezone.utc)})
+        updated = await TrainingCompetencyFramework.get_motor_collection().find_one_and_update(
+            {"_id": document.id, "status": "DRAFT", "updated_at": document.updated_at},
+            {"$set": {**request.model_dump(), "updated_at": datetime.now(timezone.utc)}},
+            return_document=ReturnDocument.AFTER,
+        )
 
     except (DuplicateKeyError, RevisionIdWasChanged) as error:
         raise HTTPException(status_code=409, detail="CompetencyFramework code/version already exists") from error
-    return document
+    if updated is None:
+        raise HTTPException(409, "Framework changed or was published")
+    return TrainingCompetencyFramework.model_validate(updated)
 
 
 async def delete(document_id: str) -> None:
     document = await get_by_id(document_id)
+    if document.status != "DRAFT":
+        raise HTTPException(409, "Only DRAFT frameworks can be deleted")
     await _require_unreferenced(document)
-    await document.delete()
+    result = await TrainingCompetencyFramework.get_motor_collection().delete_one({"_id": document.id, "status": "DRAFT"})
+    if not result.deleted_count:
+        raise HTTPException(409, "Framework changed or was published")

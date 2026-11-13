@@ -18,28 +18,30 @@ class EvidenceExtractor:
     def clinical(self, result: ClinicalAssessmentResult) -> EvidenceBatch:
         if result.status not in (ResultStatus.AWAITING_REVIEW, ResultStatus.FINALIZED):
             raise ValueError("Clinical evidence requires a submitted assessment")
-        parents = {item.criterion_code: item for item in result.criterion_levels}
+        config_ref = result.case_minicex_config_ref or result.case_cbd_config_ref
+        if config_ref is None:
+            raise ValueError("Clinical evidence requires a pinned case config")
         reviewed_codes = {item.criterion_code for item in result.revisions}
         evidence = []
-        scores = list(result.observation_scores or result.criterion_levels)
-        covered = {item.criterion_code for item in scores}
-        scores += [parents[code] for code in sorted(reviewed_codes - covered)]
-        for item in scores:
-            effective = parents[item.criterion_code] if item.criterion_code in reviewed_codes else item
-            if (effective.status != CriterionLevelStatus.ASSESSED or effective.level is None
+        for item in result.criterion_levels:
+            if (item.status != CriterionLevelStatus.ASSESSED or item.level is None
                     or item.is_global or item.weight <= 0
-                    or (not effective.interaction_ids and item.criterion_code not in reviewed_codes)):
+                    or (not item.interaction_ids and item.criterion_code not in reviewed_codes)):
                 continue
             evidence.append(LearningEvidence(
-                evidence_code=f"rubric:{result.rubric_id}:{item.criterion_code}:{getattr(item, 'observation_code', item.criterion_code)}",
+                evidence_code=f"{result.assessment_type.value.lower()}:{config_ref.config_id}:{item.criterion_code}",
                 assessed_at=result.created_at, assessment_id=result.id,
                 source_type=result.assessment_type.value.lower(), source_version=result.version,
+                irt=item.irt,
                 competency_refs=item.competency_refs, topic_codes=sorted(set(item.topic_codes)),
                 result={
-                    "level": effective.level, 
+                    "case_version": config_ref.version,
+                    "rubric_id": str(result.rubric_id),
+                    "rubric_version": result.rubric_version,
+                    "level": item.level,
                     "weight": item.weight, 
-                    "comment": effective.comment,
-                    "interaction_ids": [str(identifier) for identifier in effective.interaction_ids]},
+                    "comment": item.comment,
+                    "interaction_ids": [str(identifier) for identifier in item.interaction_ids]},
             ))
         return EvidenceBatch(result.id, result.version, evidence)
 
@@ -73,6 +75,7 @@ class EvidenceExtractor:
             evidence.append(LearningEvidence(
                 evidence_code=f"question:{item.question_id}", assessed_at=session.submitted_at,
                 assessment_id=session.id, source_type=kind.value.lower(), source_version=session.version,
+                irt=item.irt,
                 competency_refs=item.competency_refs, topic_codes=sorted(set(item.topic_codes)), result=result,
             ))
         return EvidenceBatch(session.id, session.version, evidence)

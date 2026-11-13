@@ -36,11 +36,14 @@ async def _insert(document):
     return document
 
 async def _replace(model, document_id: str, expected_version: int, values: dict):
-    await get_document(model, document_id)
+    document = await get_document(model, document_id)
+    if model is TheoryQuestion and document.status != "DRAFT":
+        raise TheoryError("Only DRAFT questions can be edited; copy a new version", 409)
     values["updated_at"] = datetime.now(timezone.utc)
     try:
         updated = await model.get_motor_collection().find_one_and_update(
-            {"_id": require_object_id(document_id), "version": expected_version},
+            {"_id": require_object_id(document_id), "version": expected_version,
+             **({"status": "DRAFT"} if model is TheoryQuestion else {})},
             {"$set": values, "$inc": {"version": 1}},
             return_document=ReturnDocument.AFTER,
         )
@@ -88,6 +91,7 @@ async def _test_values(request: TestCreateRequest) -> dict:
         TestItem(
             question_id=item.question_id,
             question_version=by_id[item.question_id].version,
+            irt=by_id[item.question_id].irt,
             topic_codes=list(by_id[item.question_id].topic_codes),
             competency_refs=[ref.model_copy(deep=True) for ref in by_id[item.question_id].competency_refs],
             question_snapshot=by_id[item.question_id].content.model_copy(deep=True),

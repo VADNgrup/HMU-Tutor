@@ -1,8 +1,11 @@
+from models.learning_irt import ContentStatus
+from models.learning_irt import IRTPolicy
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from models.training.competency_framework import DomainCompetency
 
 class CompetencyFrameworkContent(BaseModel):
+    irt: IRTPolicy | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
@@ -34,6 +37,7 @@ class CompetencyFrameworkReplaceRequest(CompetencyFrameworkContent):
     pass
 
 class CompetencyFrameworkDetailResponse(CompetencyFrameworkContent):
+    status: ContentStatus
     model_config = ConfigDict(from_attributes=True)
     id: str
     created_by: str

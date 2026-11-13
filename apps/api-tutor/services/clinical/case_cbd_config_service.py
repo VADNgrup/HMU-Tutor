@@ -1,15 +1,17 @@
 from datetime import datetime, timezone
 import re
 from math import isfinite
+from beanie.odm.utils.encoder import Encoder
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from core.objectid import parse_object_id
-from models.clinical.case_cbd_config import ClinicalCaseCBDConfig, CaseCBDConfigRef
+from models.clinical.case_cbd_config import CaseCBDCriterion, ClinicalCaseCBDConfig, CaseCBDConfigRef
 from models.clinical.medical_record import ClinicalMedicalRecord
 from models.clinical.assessment_rubric import ClinicalAssessmentRubric
 from models.clinical.enums import AssessmentType
 from models.training.knowledge_topic import TrainingKnowledgeTopic
-from schemas.clinical.case_cbd_config import CaseCBDConfigCreateRequest, CaseCBDConfigReplaceRequest
+from services.learning.profile_calculator import competency_key
+from schemas.clinical.case_cbd_config import CaseCBDCriterionRequest, CaseCBDConfigCreateRequest, CaseCBDConfigReplaceRequest
 from services.clinical.errors import AssessmentNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
 
 def object_id(value):
@@ -31,41 +33,60 @@ async def load_pinned(ref: CaseCBDConfigRef) -> ClinicalCaseCBDConfig:
     return document
 
 async def validate_config(config):
-    if not config.questions:
-        raise AssessmentValidationError("CBD config requires questions")
     record = await ClinicalMedicalRecord.get(config.medical_record_id)
     rubric = await ClinicalAssessmentRubric.get(config.rubric_id)
     if record is None or not record.is_active or record.version != config.medical_record_version:
         raise AssessmentValidationError("Config requires the specified active medical record version")
     if (rubric is None or not rubric.is_active or rubric.version != config.rubric_version
             or rubric.assessment_type != AssessmentType.CBD):
-        raise AssessmentValidationError("Config requires the specified active CBD rubric version")
+        raise AssessmentValidationError("Config requires the specified active rubric version/type")
+    requested = {item.criterion_code: item for item in config.criterias}
+    definitions = {item.criterion_code: item for item in rubric.criterias}
+    if len(requested) != len(config.criterias) or not requested.keys() <= definitions.keys():
+        raise AssessmentValidationError("Duplicate or unknown rubric criterion code")
+    if isinstance(config, ClinicalCaseCBDConfig) and requested.keys() != definitions.keys():
+        raise AssessmentValidationError("Config must contain all criteria of the pinned rubric")
+    criteria = []
+    for definition in rubric.criterias:
+        if not isfinite(definition.weight) or definition.weight < 0 or not definition.levels:
+            raise AssessmentValidationError("Rubric requires finite weights and grading levels")
+        values = definition.model_dump()
+        override = requested.get(definition.criterion_code)
+        if override is not None:
+            values.update(override.model_dump(include=set(CaseCBDCriterionRequest.model_fields), exclude={"description"}))
+            if override.description is not None:
+                values["description"] = override.description
+        values["questions"] = values.get("questions") or None
+        criterion = CaseCBDCriterion(**values)
+        if criterion.questions and (criterion.is_global or not criterion.assessable_in_text):
+            raise AssessmentValidationError("Children require an eligible non-global criterion")
+        criteria.append(criterion)
+    codes = [item.code for criterion in criteria for item in criterion.questions or []]
+    if len(codes) != len(set(codes)):
+        raise AssessmentValidationError("Duplicate child code across criteria")
     from services.clinical.assessment_rubric_service import validate_competency_refs
-    await validate_competency_refs(rubric.criterias)
-    topics = await TrainingKnowledgeTopic.find({"code": {"$in": config.topic_codes}, "is_active": True}).to_list()
-    if {topic.code for topic in topics} != set(config.topic_codes):
+    await validate_competency_refs(criteria)
+    topic_codes = {code for criterion in criteria for code in criterion.topic_codes}
+    topics = await TrainingKnowledgeTopic.find({"code": {"$in": sorted(topic_codes)}, "is_active": True}).to_list()
+    if {topic.code for topic in topics} != topic_codes:
         raise AssessmentValidationError("Config topics must exist and be active")
-    if not rubric.criterias:
-        raise AssessmentValidationError("CBD rubric requires criteria")
-    for criterion in rubric.criterias:
-        if (not isfinite(criterion.weight) or criterion.weight < 0
-                or (criterion.assessable_in_text and not criterion.levels)):
-            raise AssessmentValidationError("CBD rubric requires finite weights and levels")
-    criteria = {item.criterion_code: item for item in rubric.criterias}
-    covered = set()
-    for question in config.questions:
-        criterion = criteria.get(question.criterion_code)
-        if criterion is None or criterion.is_global or not criterion.assessable_in_text:
-            raise AssessmentValidationError("Question must reference an assessable non-global CBD criterion")
-        covered.add(criterion.criterion_code)
-    required = {item.criterion_code for item in rubric.criterias if item.assessable_in_text and not item.is_global}
-    if required - covered:
-        raise AssessmentValidationError("CBD questions must cover all assessable rubric criteria")
-    return record, rubric
+    for criterion in criteria:
+        item = criterion.irt
+        if item is None:
+            continue
+        if (item.model != "gpcm" or item.score_values != sorted(level.level for level in criterion.levels)
+                or item.measurement_topic_code not in criterion.topic_codes):
+            raise AssessmentValidationError("IRT must match criterion topics and grading scale")
+        topic = next(topic for topic in topics if topic.code == item.measurement_topic_code)
+        if not {competency_key(ref) for ref in topic.competency_refs} & {competency_key(ref) for ref in criterion.competency_refs}:
+            raise AssessmentValidationError("Measurement topic and item must share a competency")
+    return record, rubric, criteria
 
 async def create(request: CaseCBDConfigCreateRequest, created_by: str):
-    await validate_config(request)
-    document = ClinicalCaseCBDConfig(**request.model_dump(), created_by=object_id(created_by))
+    _, _, criteria = await validate_config(request)
+    values = Encoder().encode(request)
+    values["criterias"] = Encoder().encode(criteria)
+    document = ClinicalCaseCBDConfig(**values, created_by=object_id(created_by))
     try:
         await document.insert()
     except DuplicateKeyError as error:
@@ -98,8 +119,10 @@ async def mutate(document, values, *, draft_only=False):
 
 async def replace(config_id: str, request: CaseCBDConfigReplaceRequest):
     document = await get_by_id(config_id)
-    await validate_config(request)
-    return await mutate(document, request.model_dump(), draft_only=True)
+    _, _, criteria = await validate_config(request)
+    values = Encoder().encode(request)
+    values["criterias"] = Encoder().encode(criteria)
+    return await mutate(document, values, draft_only=True)
 
 async def set_status(config_id: str, status: str, actor_id: str):
     document = await get_by_id(config_id)
@@ -107,12 +130,18 @@ async def set_status(config_id: str, status: str, actor_id: str):
         raise AssessmentVersionConflictError("A published config cannot return to draft")
     values = {"status": status}
     if status == "PUBLISHED" and document.approved_at is None:
-        record, rubric = await validate_config(document)
+        if not any(criterion.questions for criterion in document.criterias):
+            raise AssessmentValidationError("Published CBD config requires at least one question")
+        record, rubric, _ = await validate_config(document)
+        if rubric.status != "PUBLISHED":
+            raise AssessmentValidationError("Publishing config requires a PUBLISHED rubric")
         for source in (record, rubric):
             query = {"_id": source.id, "is_active": True, "$or": [
                 {"bank_revision": source.bank_revision},
                 *([{"bank_revision": {"$exists": False}}] if source.bank_revision == 0 else []),
             ]}
+            if source is rubric:
+                query["status"] = "PUBLISHED"
             result = await source.get_motor_collection().update_one(query, {"$set": {"is_used": True}, "$inc": {"bank_revision": 1}})
             if not result.matched_count:
                 raise AssessmentVersionConflictError("Case or rubric changed while publishing config")
@@ -124,6 +153,7 @@ async def copy_version(config_id: str, created_by: str):
     latest = await ClinicalCaseCBDConfig.find({"code": source.code}).sort([("version", -1)]).first_or_none()
     fields = CaseCBDConfigCreateRequest.model_fields
     payload = source.model_dump(include=set(fields))
+    payload["criterias"] = [item.model_dump(include=set(CaseCBDCriterionRequest.model_fields)) for item in source.criterias]
     payload["version"] = latest.version + 1
     return await create(CaseCBDConfigCreateRequest(**payload), created_by)
 

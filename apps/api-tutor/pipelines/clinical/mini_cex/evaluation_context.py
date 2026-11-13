@@ -61,7 +61,7 @@ def build_evaluation_input(*, session, rubric, record, interactions, case_config
                     "criterion_code": item.code, "name": item.description,
                     "description": criterion.description + "\n" + item.description,
                     "levels": item.levels, "weight": item.weight,
-                    "competency_refs": item.competency_refs or criterion.competency_refs,
+                    "irt": None,
                 }))
         criteria = effective
 

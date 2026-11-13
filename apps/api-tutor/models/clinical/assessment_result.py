@@ -7,8 +7,10 @@ from models.clinical.enums import CriterionLevelStatus, AssessmentType, ResultSt
 from models.clinical.case_cbd_config import CaseCBDConfigRef
 from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
 from models.training.competency_framework import CompetencyRef
+from models.learning_irt import IRTItem
 
 class CriterionLevel(BaseModel):
+    irt: IRTItem | None = None
     criterion_code: str
     topic_codes: list[str] = Field(default_factory=list)
     competency_refs: list[CompetencyRef] = Field(default_factory=list)

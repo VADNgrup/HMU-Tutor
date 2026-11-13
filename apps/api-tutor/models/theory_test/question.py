@@ -1,3 +1,5 @@
+from models.learning_irt import ContentStatus
+from models.learning_irt import IRTItem
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Annotated
@@ -36,6 +38,8 @@ class QuestionContent(BaseModel):
     explanation: str | None = Field(default=None, max_length=10000)
 
 class TheoryQuestion(Document):
+    status: ContentStatus = "DRAFT"
+    irt: IRTItem | None = None
     code: Annotated[str, Indexed(unique=True)]
     topic_codes: list[str] = Field(default_factory=list)
     competency_refs: list[CompetencyRef] = Field(default_factory=list)

@@ -3,13 +3,13 @@ import re
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from pydantic import ValidationError
+from models.learning_irt import ContentStatus
 from models import ClinicalAssessmentRubric, ClinicalAssessmentSession, AssessmentType
 from schemas.clinical.assessment_rubric import CARubricCreateRequest, CARubricReplaceRequest
 from services.clinical.assessment_session_service import require_object_id
 from services.clinical.errors import AssessmentRubricNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
 
 async def create(request: CARubricCreateRequest, created_by: str) -> ClinicalAssessmentRubric:
-    await validate_competency_refs(request.criterias)
     document = ClinicalAssessmentRubric(
         **request.model_dump(),
         created_by=require_object_id(created_by),
@@ -25,6 +25,7 @@ async def list(
     q: str | None = None,
     assessment_type: AssessmentType | None = None,
     is_active: bool | None = None,
+    status: ContentStatus | None = None,
     offset: int = 0,
     limit: int = 20,
 ) -> tuple[list[ClinicalAssessmentRubric], int]:
@@ -38,6 +39,8 @@ async def list(
         query["assessment_type"] = assessment_type.value
     if is_active is not None:
         query["is_active"] = is_active
+    if status is not None:
+        query["status"] = status
     total = await ClinicalAssessmentRubric.find(query).count()
     items = await ClinicalAssessmentRubric.find(query).sort(
         [("created_at", -1), ("_id", -1)]
@@ -67,9 +70,10 @@ def _revision_filter(document: ClinicalAssessmentRubric) -> dict:
 
 async def replace(document_id: str, request: CARubricReplaceRequest) -> ClinicalAssessmentRubric:
     document = await get_by_id(document_id)
+    if document.status != "DRAFT":
+        raise AssessmentVersionConflictError("Only DRAFT rubrics can be edited; copy a new version")
     await _require_unused(document)
-    await validate_competency_refs(request.criterias)
-    query = {**_revision_filter(document), "is_used": {"$ne": True}}
+    query = {**_revision_filter(document), "is_used": {"$ne": True}, "status": "DRAFT"}
     values = request.model_dump()
     values["updated_at"] = datetime.now(timezone.utc)
     updated = await ClinicalAssessmentRubric.get_motor_collection().find_one_and_update(
@@ -103,9 +107,11 @@ async def set_active(document_id: str, is_active: bool) -> ClinicalAssessmentRub
 
 async def delete(document_id: str) -> None:
     document = await get_by_id(document_id)
+    if document.status != "DRAFT":
+        raise AssessmentVersionConflictError("Only DRAFT rubrics can be deleted")
     await _require_unused(document)
     deleted = await ClinicalAssessmentRubric.get_motor_collection().delete_one(
-        {**_revision_filter(document), "is_used": {"$ne": True}}
+        {**_revision_filter(document), "is_used": {"$ne": True}, "status": "DRAFT"}
     )
     if deleted.deleted_count == 0:
         raise AssessmentVersionConflictError("Document changed or was reserved by a session")
@@ -115,7 +121,7 @@ async def validate_competency_refs(criteria) -> None:
     frameworks = {}
     for criterion in criteria:
         seen = set()
-        for ref in criterion.competency_refs:
+        for ref in criterion.competency_refs or []:
             key = (ref.framework_id, ref.framework_version, ref.competency_code)
             if key in seen:
                 raise AssessmentValidationError("Duplicate competency reference within criterion")

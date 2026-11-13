@@ -1,3 +1,5 @@
+from models.learning_irt import ContentStatus
+from models.learning_irt import IRTNode
 from datetime import datetime, timezone
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field
@@ -14,13 +16,17 @@ class TopicPrerequisite(BaseModel):
 class TopicSimilar(TopicPrerequisite):
     pass
 
+class TopicCompetencyRef(CompetencyRef):
+    irt: IRTNode | None = None
+
 class TrainingKnowledgeTopic(Document):
+    status: ContentStatus = "DRAFT"
     code: str
     name: str
     specialty_code: str
     description: str = ""
     keywords: list[str] = Field(default_factory=list)
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    competency_refs: list[TopicCompetencyRef] = Field(default_factory=list)
     prerequisites: list[TopicPrerequisite] = Field(default_factory=list)
     similars: list[TopicSimilar] = Field(default_factory=list)
     is_active: bool = True
