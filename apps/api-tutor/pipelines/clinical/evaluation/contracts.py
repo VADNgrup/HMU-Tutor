@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field, model_validator
-from models.clinical.assessment_rubric import AssessmentCriterion
+from models.clinical.case_minicex_config import CaseMiniCEXCriterion
+from models.clinical.case_cbd_config import CaseCBDCriterion
 from models.clinical.enums import AssessmentType, CriterionLevelStatus
 
 class EvaluationEvidence(BaseModel): # Một đơn vị bằng chứng đã được chuẩn hóa
@@ -17,7 +18,7 @@ class EvaluationInput(BaseModel): # Snapshot hoàn chỉnh của một lần ch�
     rubric_version: str
     input_revision: str
     policy_version: str
-    criteria: list[AssessmentCriterion] = Field(default_factory=list)
+    criteria: list[CaseMiniCEXCriterion | CaseCBDCriterion] = Field(default_factory=list)
     evidence: list[EvaluationEvidence] = Field(default_factory=list)
     reference_data: dict = Field(default_factory=dict)
 
@@ -36,7 +37,7 @@ class EvaluationInput(BaseModel): # Snapshot hoàn chỉnh của một lần ch�
         return self
 
 class CriterionInput(BaseModel): #Dữ liệu dành riêng cho một criterion
-    criterion: AssessmentCriterion
+    criterion: CaseMiniCEXCriterion | CaseCBDCriterion
     evidence: list[EvaluationEvidence] = Field(default_factory=list)
     reference_data: dict = Field(default_factory=dict)
     rule_findings: dict = Field(default_factory=dict) #Các kết luận deterministic

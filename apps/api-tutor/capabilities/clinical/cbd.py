@@ -51,7 +51,7 @@ class CBDCapability:
         if config.mode == "advance":
             from pipelines.clinical.cbd.advance import generate
             return await generate(self._llm, session, config, index)
-        question = config.questions[index]
+        question = [q for c in config.criterias for q in c.questions or []][index]
         existing = await ClinicalAssessmentInteraction.find_one({
             "session_id": session.id, "source_type": InteractionActor.AI_ASSESSOR.value,
             "metadata.question_code": question.code,
@@ -97,7 +97,7 @@ class CBDCapability:
                 "session_id": session.id, "source_type": InteractionActor.LEARNER.value,
                 "interaction_type": InteractionType.REASONING_ANSWER.value,
             }).to_list()
-            questions = {question.code: question for question in config.questions}
+            questions = {q.code: q for c in config.criterias for q in c.questions or []}
             for answer in answers:
                 question = questions.get(answer.metadata.get("question_code"))
                 if question is None:
@@ -107,7 +107,7 @@ class CBDCapability:
         
         if action != CBDAction.SUBMIT_REASONING_ANSWER:
             raise ValueError("Unsupported CBD executable action")
-        question = config.questions[session.current_question_index]
+        question = [q for c in config.criterias for q in c.questions or []][session.current_question_index]
         answer = await ClinicalAssessmentInteraction.get(context.metadata["request_interaction_id"])
         if (answer is None or answer.session_id != session.id or answer.source_type != InteractionActor.LEARNER
                 or answer.interaction_type != InteractionType.REASONING_ANSWER
@@ -116,7 +116,7 @@ class CBDCapability:
             raise ValueError("CBD answer does not match current question")
         await self._grade_answer(answer, question)
         index = session.current_question_index + 1
-        if index < len(config.questions):
+        if index < sum(len(c.questions or []) for c in config.criterias):
             if is_expired(session):
                 return PipelineResult(pipeline_name="cbd_answer", public_output={"status": "discussion_time_expired"})
             return PipelineResult(pipeline_name="cbd_answer", public_output={"question": await self._question(session, config, index)})

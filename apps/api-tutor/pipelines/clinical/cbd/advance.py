@@ -36,9 +36,9 @@ class GeneratedQuestion(BaseModel):
     source_question_codes: list[str] = Field(min_length=1)
 
 def blueprint(config):
-    return [{**q.model_dump(mode="json"), "points": {
+    return [{**q.model_dump(mode="json"), "criterion_code": c.criterion_code, "points": {
         f"{q.code}:AP{i + 1}": point.model_dump(mode="json")
-        for i, point in enumerate(q.answer_points)}} for q in config.questions]
+        for i, point in enumerate(q.answer_points)}} for c in config.criterias for q in c.questions or []]
 
 async def history(session):
     return await ClinicalAssessmentInteraction.find({"session_id": session.id}).sort("sequence_number").to_list()
@@ -64,7 +64,7 @@ def question_response(question, config):
     )
 
 def next_target(config, interactions):
-    codes = list(dict.fromkeys(q.criterion_code for q in config.questions))
+    codes = [c.criterion_code for c in config.criterias if c.questions]
     counts = dict.fromkeys(codes, 0)
     sufficient = dict.fromkeys(codes, False)
     answers = [x for x in interactions if x.interaction_type == InteractionType.REASONING_ANSWER
@@ -99,7 +99,7 @@ async def generate(llm, session, config, index):
     target, reason = next_target(config, interactions)
     if target is None:
         raise ValueError(f"No next CBD question: {reason}")
-    sources = [q for q in config.questions if q.criterion_code == target]
+    sources = [q for c in config.criterias if c.criterion_code == target for q in c.questions or []]
     allowed = {q.code for q in sources}
     previous = {x.content.strip().casefold() for x in interactions if x.source_type == InteractionActor.AI_ASSESSOR}
 
@@ -174,7 +174,7 @@ async def analyze(llm, session, config, answer):
 
     payload = {"case": (await build_case(session)).model_dump(mode="json"), "question": question.content,
         "targets": list(targets), "blueprint": blueprint(config),
-        "rubric": [c.model_dump(mode="json") for c in rubric.criterias if c.criterion_code in points_by_criterion],
+        "rubric": [c.model_dump(mode="json") for c in config.criterias if c.criterion_code in points_by_criterion],
         "history": [{"actor": x.source_type.value, "content": x.content} for x in interactions],
         "current_answer": answer.content}
     result = await llm.generate_structured(request(session,

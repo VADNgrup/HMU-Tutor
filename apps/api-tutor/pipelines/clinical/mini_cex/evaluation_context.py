@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from models.clinical.case_minicex_config import CaseMiniCEXCriterion
 from copy import deepcopy
 from models import AssessmentPhase, AssessmentType, InteractionActor, InteractionType as T, AssessmentCriterion
 from pipelines.clinical.evaluation.contracts import EvaluationEvidence, EvaluationInput, CriterionInput
@@ -40,7 +41,7 @@ def build_evaluation_input(*, session, rubric, record, interactions, case_config
         or session.medical_record_id != record.id or session.medical_record_version != record.version
     ):
         raise ValueError("Pinned rubric or medical record version does not match")
-    criteria = rubric.criterias
+    criteria = [CaseMiniCEXCriterion(**c.model_dump()) for c in rubric.criterias]
     for criterion in criteria:
         require_policy(criterion.criterion_code)
     config_ref = getattr(session, "case_minicex_config_ref", None)
@@ -50,18 +51,12 @@ def build_evaluation_input(*, session, rubric, record, interactions, case_config
                 or case_config.medical_record_id != record.id or case_config.medical_record_version != record.version
                 or case_config.rubric_id != rubric.id or case_config.rubric_version != rubric.version):
             raise ValueError("Pinned Mini-CEX case config does not match session sources")
+        criteria = case_config.criterias
         effective = []
         for criterion in criteria:
-            matching_criterion = next(
-                (c for c in getattr(case_config, "criterias", []) if c.criterion_code == criterion.criterion_code),
-                None
-            )
-            items = getattr(matching_criterion, "observations", None) or getattr(case_config, "observations", None) or []
-            if not isinstance(items, list):
-                items = []
-            obs_for_criterion = [item for item in items if getattr(item, "criterion_code", criterion.criterion_code) == criterion.criterion_code]
+            obs_for_criterion = criterion.observations or []
             if not obs_for_criterion:
-                effective.append(criterion.model_copy(update={"weight": 1}))
+                effective.append(criterion)
             for item in obs_for_criterion:
                 item_dict = item.model_dump(mode="json")
                 item_dict["criterion_code"] = criterion.criterion_code
@@ -125,7 +120,7 @@ def build_evaluation_input(*, session, rubric, record, interactions, case_config
         reference_data={"medical_record_id": str(record.id), "medical_record_version": record.version,
                         "case_minicex_config_ref": config_ref.model_dump(mode="json") if config_ref else None,
                         "case_observations": definitions,
-                        "rubric_criteria": [item.model_dump(mode="json") for item in rubric.criterias],
+                        "case_criteria": [item.model_dump(mode="json") for item in case_config.criterias] if case_config else [],
                         "grading_reference": case_config.grading_reference.model_dump() if case_config else {},
                         "presentation_submitted": current is not None,
                         "base_actions": base_actions,

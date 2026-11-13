@@ -22,7 +22,7 @@ def build_evaluation_input(*, session, config, rubric, interactions, discussion_
     evidence, answers = [], {}
     sequences = set()
 
-    questions = {question.code: question for question in config.questions}
+    questions = {q.code: (c.criterion_code, q) for c in config.criterias for q in c.questions or []}
     for item in sorted(interactions, key=lambda item: item.sequence_number):
         if item.session_id != session.id or item.sequence_number in sequences:
             raise ValueError("Invalid CBD interaction session or sequence")
@@ -33,7 +33,7 @@ def build_evaluation_input(*, session, config, rubric, interactions, discussion_
         if (code not in questions or code in answers or item.phase != AssessmentPhase.CASE_DISCUSSION
                 or item.metadata.get("case_cbd_config_ref") != ref):
             raise ValueError("Invalid CBD answer identity")
-        question = questions[code]
+        criterion_code, question = questions[code]
         grade = SAGradingResponse.model_validate(item.metadata.get("sa_grade"))
         if len(grade.answer_points) != len(question.answer_points):
             raise ValueError("CBD grade does not match answer points")
@@ -45,15 +45,15 @@ def build_evaluation_input(*, session, config, rubric, interactions, discussion_
                       "phase": item.phase.value, "interaction_type": item.interaction_type.value,
                       "question_code": code},
         ))
-        answers[code] = {"question": question.model_dump(mode="json"), "answer_evidence_id": evidence_id,
+        answers[code] = {"question": {**question.model_dump(mode="json"), "criterion_code": criterion_code}, "answer_evidence_id": evidence_id,
                          "sa_grade": grade.model_dump(mode="json"),
                          "grading_policy": item.metadata.get("grading_policy")}
     if set(answers) != set(questions) and not discussion_timed_out:
         raise ValueError("CBD evaluation requires a graded answer for every configured question")
-    for code, question in questions.items():
+    for code, (criterion_code, question) in questions.items():
         if code not in answers:
             answers[code] = {
-                "question": question.model_dump(mode="json"), "answer_evidence_id": None,
+                "question": {**question.model_dump(mode="json"), "criterion_code": criterion_code}, "answer_evidence_id": None,
                 "status": "unanswered_at_timeout",
                 "sa_grade": {"level": 1, "similarity": 0, "status": "empty",
                              "answer_points": [{"similarity": 0} for _ in question.answer_points]},
@@ -65,7 +65,7 @@ def build_evaluation_input(*, session, config, rubric, interactions, discussion_
         rubric_version=rubric.version,
         input_revision=f"{config.version}:{discussion_timed_out}:" + ":".join(item.source_id for item in evidence),
         policy_version=POLICY_VERSION,
-        criteria=rubric.criterias,
+        criteria=config.criterias,
         evidence=evidence,
         reference_data={"case_cbd_config_ref": ref, "answers": list(answers.values()), "discussion_timed_out": discussion_timed_out},
     )
@@ -136,7 +136,7 @@ def build_advance_input(session, config, rubric, interactions, timed_out):
         assessment_type=AssessmentType.CBD,
         rubric_id=str(rubric.id),
         rubric_version=rubric.version,
-        criteria=rubric.criterias,
+        criteria=config.criterias,
         policy_version="cbd-advance-v1",
         input_revision=f"{config.version}:{timed_out}:" + ":".join(x.source_id for x in evidence),
         evidence=evidence,
