@@ -40,6 +40,38 @@ export async function createAdminQuestion(payload: {
   });
 }
 
+export async function updateAdminQuestion(
+  questionId: string,
+  payload: {
+    code: string;
+    expected_version: number;
+    content: {
+      type: "MCQ" | "SA";
+      stem: string;
+      options?: Array<{ key: string; text: string }>;
+      correct_key?: string;
+      rubric_guide?: string;
+      reference_answer?: string;
+      answer_points?: Array<{
+        description: string;
+        accepted_answer: string[];
+        weight: number;
+      }>;
+    };
+    is_active?: boolean;
+  }
+): Promise<AdminQuestionItem> {
+  return await fetchApi<AdminQuestionItem>(`/api/v1/admin/theory/questions/${questionId}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      code: payload.code,
+      expected_version: payload.expected_version,
+      content: payload.content,
+      is_active: payload.is_active ?? true,
+    }),
+  });
+}
+
 export async function deleteAdminQuestion(questionId: string): Promise<void> {
   await fetchApi<void>(`/api/v1/admin/theory/questions/${questionId}`, {
     method: "DELETE",
@@ -63,6 +95,34 @@ export async function createAdminTest(payload: {
     method: "POST",
     body: JSON.stringify({
       ...payload,
+      is_active: payload.is_active ?? true,
+    }),
+  });
+}
+
+export async function updateAdminTest(
+  testId: string,
+  payload: {
+    code: string;
+    expected_version: number;
+    title: string;
+    topic_code: string;
+    topic_name: string;
+    questions: Array<{ question_id: string; max_score: number }>;
+    time_limit_seconds?: number;
+    is_active?: boolean;
+  }
+): Promise<AdminTestItem> {
+  return await fetchApi<AdminTestItem>(`/api/v1/admin/theory/tests/${testId}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      code: payload.code,
+      expected_version: payload.expected_version,
+      title: payload.title,
+      topic_code: payload.topic_code,
+      topic_name: payload.topic_name,
+      questions: payload.questions,
+      time_limit_seconds: payload.time_limit_seconds,
       is_active: payload.is_active ?? true,
     }),
   });
@@ -112,6 +172,16 @@ export async function fetchCaseMiniCexConfigs(limit = 50, offset = 0) {
   );
 }
 
+export async function updateCaseMiniCexConfig(id: string, payload: Partial<import("../types/admin.types").CaseMiniCEXConfigItem>) {
+  return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>(
+    `/api/v1/clinical/case-minicex-configs/${id}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
 export async function setCaseMiniCexConfigStatus(id: string, status: import("../types/admin.types").ClinicalCaseConfigStatus) {
   return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>(
     `/api/v1/clinical/case-minicex-configs/${id}/status`,
@@ -129,9 +199,26 @@ export async function copyCaseMiniCexConfigVersion(id: string) {
   );
 }
 
+export async function deleteCaseMiniCexConfig(id: string) {
+  return await fetchApi<void>(
+    `/api/v1/clinical/case-minicex-configs/${id}`,
+    { method: "DELETE" }
+  );
+}
+
 export async function fetchCaseCbdConfigs(limit = 50, offset = 0) {
   return await fetchApi<{ items: import("../types/admin.types").CaseCBDConfigItem[]; total: number }>(
     `/api/v1/clinical/case-cbd-configs/?limit=${limit}&offset=${offset}`
+  );
+}
+
+export async function updateCaseCbdConfig(id: string, payload: Partial<import("../types/admin.types").CaseCBDConfigItem>) {
+  return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>(
+    `/api/v1/clinical/case-cbd-configs/${id}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
   );
 }
 
@@ -149,6 +236,13 @@ export async function copyCaseCbdConfigVersion(id: string) {
   return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>(
     `/api/v1/clinical/case-cbd-configs/${id}/copy-version`,
     { method: "POST" }
+  );
+}
+
+export async function deleteCaseCbdConfig(id: string) {
+  return await fetchApi<void>(
+    `/api/v1/clinical/case-cbd-configs/${id}`,
+    { method: "DELETE" }
   );
 }
 

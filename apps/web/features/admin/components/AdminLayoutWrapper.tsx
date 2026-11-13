@@ -128,7 +128,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             <Link
               href="/quan-tri/cau-hoi"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
+              className={`flex items-center gap-3.5 px-3.5 py-3 rounded-none text-base transition-colors ${
                 pathname === "/quan-tri/cau-hoi"
                   ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
                   : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
@@ -141,7 +141,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             <Link
               href="/quan-tri/de-thi"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
+              className={`flex items-center gap-3.5 px-3.5 py-3 rounded-none text-base transition-colors ${
                 pathname === "/quan-tri/de-thi"
                   ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
                   : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
@@ -154,7 +154,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             <Link
               href="/quan-tri/ca-benh"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
+              className={`flex items-center gap-3.5 px-3.5 py-3 rounded-none text-base transition-colors ${
                 pathname === "/quan-tri/ca-benh"
                   ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
                   : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
@@ -167,7 +167,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             <Link
               href="/quan-tri/cay-nang-luc"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
+              className={`flex items-center gap-3.5 px-3.5 py-3 rounded-none text-base transition-colors ${
                 pathname === "/quan-tri/cay-nang-luc"
                   ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
                   : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
@@ -189,7 +189,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             <Link
               href="/quan-tri/lop-hoc"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
+              className={`flex items-center gap-3.5 px-3.5 py-3 rounded-none text-base transition-colors ${
                 pathname === "/quan-tri/lop-hoc"
                   ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
                   : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
@@ -202,7 +202,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             <Link
               href="/quan-tri/nguoi-dung"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
+              className={`flex items-center gap-3.5 px-3.5 py-3 rounded-none text-base transition-colors ${
                 pathname === "/quan-tri/nguoi-dung"
                   ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
                   : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"

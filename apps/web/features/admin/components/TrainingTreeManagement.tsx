@@ -11,9 +11,6 @@ import {
   Copy,
   CheckCircle2,
   AlertCircle,
-  FileCode,
-  Tag,
-  ShieldCheck,
   RotateCw,
 } from "lucide-react";
 import {
@@ -30,6 +27,17 @@ import {
   IRTNodeConfig,
   IRTPolicyConfig,
 } from "../types/admin.types";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/common/Spinner";
 
 export function TrainingTreeManagement() {
@@ -46,6 +54,7 @@ export function TrainingTreeManagement() {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [copying, setCopying] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
+  const [showConfigModal, setShowConfigModal] = useState(false);
 
   const [policyForm, setPolicyForm] = useState<IRTPolicyConfig>({
     model_version: "v1.0",
@@ -99,84 +108,87 @@ export function TrainingTreeManagement() {
     }
   };
 
-  const toggleCollapse = (nodeKey: string) => {
-    setCollapsedNodes((prev) => ({ ...prev, [nodeKey]: !prev[nodeKey] }));
-  };
-
-  const handleSelectNode = (node: TrainingTreeNode, nodeKey: string) => {
+  const handleSelectNode = (node: TrainingTreeNode, key: string) => {
     setSelectedNode(node);
-    setSelectedNodeKey(nodeKey);
-    setMessage(null);
-    if (node.kind === "framework") {
-      const pol = node.irt as IRTPolicyConfig | null;
+    setSelectedNodeKey(key);
+
+    if (node.kind === "framework" && node.irt) {
+      const pol = node.irt as IRTPolicyConfig;
       setPolicyForm({
-        model_version: pol?.model_version || "v1.0",
-        k: pol?.k ?? 30,
-        min_evidence: pol?.min_evidence ?? 5,
-        q: pol?.q ?? 0.8,
-        max_sd: pol?.max_sd ?? 1.0,
+        model_version: pol.model_version || "v1.0",
+        k: pol.k ?? 30,
+        min_evidence: pol.min_evidence ?? 5,
+        q: pol.q ?? 0.8,
+        max_sd: pol.max_sd ?? 1.0,
+      });
+    } else if (node.irt) {
+      const irtNode = node.irt as IRTNodeConfig;
+      setNodeForm({
+        loading: irtNode.loading ?? 1.0,
+        mean: irtNode.mean ?? 0.0,
+        sd: irtNode.sd ?? 1.0,
+        cutpoints:
+          irtNode.cutpoints && irtNode.cutpoints.length === 5
+            ? irtNode.cutpoints
+            : [-1.5, -0.75, 0.0, 0.75, 1.5],
       });
     } else {
-      const irtNode = node.irt as IRTNodeConfig | null;
       setNodeForm({
-        loading: irtNode?.loading ?? 1.0,
-        mean: irtNode?.mean ?? 0.0,
-        sd: irtNode?.sd ?? 1.0,
-        cutpoints: irtNode?.cutpoints && irtNode.cutpoints.length === 5 ? irtNode.cutpoints : [-1.5, -0.75, 0.0, 0.75, 1.5],
+        loading: 1.0,
+        mean: 0.0,
+        sd: 1.0,
+        cutpoints: [-1.5, -0.75, 0.0, 0.75, 1.5],
       });
     }
   };
 
+  const handleOpenConfig = (node: TrainingTreeNode, key: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    handleSelectNode(node, key);
+    setShowConfigModal(true);
+  };
+
+  const toggleCollapse = (nodeKey: string) => {
+    setCollapsedNodes((prev) => ({
+      ...prev,
+      [nodeKey]: !prev[nodeKey],
+    }));
+  };
+
   const handleSaveParams = async () => {
-    if (!selectedNode || !treeData) return;
+    if (!selectedNode) return;
     try {
       setSaving(true);
       setMessage(null);
 
-      let payloadIrt: any;
-      if (selectedNode.kind === "framework") {
-        payloadIrt = {
-          model_version: policyForm.model_version,
-          k: Number(policyForm.k),
-          min_evidence: Number(policyForm.min_evidence),
-          q: Number(policyForm.q),
-          max_sd: Number(policyForm.max_sd),
-        };
-      } else {
-        payloadIrt = {
-          loading: Number(nodeForm.loading),
-          mean: Number(nodeForm.mean),
-          sd: Number(nodeForm.sd),
-          cutpoints: (nodeForm.cutpoints || []).map(Number),
-        };
-      }
+      const irtData = selectedNode.kind === "framework" ? policyForm : nodeForm;
 
       await updateIRTConfig(selectedNode.kind, selectedNode.document_id, {
         node_code: selectedNode.code,
-        irt: payloadIrt,
-        competency_ref: selectedNode.competency_ref,
+        irt: irtData,
+        competency_ref: selectedNode.competency_ref || null,
       });
 
-      setMessage({ text: "Cập nhật tham số IRT thành công!", type: "success" });
+      setMessage({ text: "Cập nhật tham số đo lường IRT thành công!", type: "success" });
+      setShowConfigModal(false);
       await loadTree(selectedFrameworkId);
     } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi cập nhật tham số IRT", type: "error" });
+      setMessage({ text: err.message || "Lỗi lưu cấu hình IRT", type: "error" });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleUpdateStatus = async (newStatus: ContentStatus) => {
+  const handleUpdateStatus = async (status: ContentStatus) => {
     if (!selectedNode || (selectedNode.kind !== "framework" && selectedNode.kind !== "topic")) return;
     try {
       setStatusUpdating(true);
       setMessage(null);
-      await updateContentStatus(selectedNode.kind, selectedNode.document_id, newStatus);
-      setMessage({ text: `Đã đổi trạng thái sang ${newStatus}!`, type: "success" });
+      await updateContentStatus(selectedNode.kind, selectedNode.document_id, status);
+      setMessage({ text: `Đã chuyển trạng thái sang ${status}!`, type: "success" });
       await loadTree(selectedFrameworkId);
-      await loadFrameworks();
     } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi chuyển trạng thái tài liệu", type: "error" });
+      setMessage({ text: err.message || "Lỗi cập nhật trạng thái", type: "error" });
     } finally {
       setStatusUpdating(false);
     }
@@ -204,10 +216,10 @@ export function TrainingTreeManagement() {
     const hasChildren = node.children && node.children.length > 0;
 
     const kindBadgeColors: Record<string, string> = {
-      framework: "bg-blue-100 text-blue-800 border-blue-200",
-      domain: "bg-indigo-100 text-indigo-800 border-indigo-200",
-      competency: "bg-teal-100 text-teal-800 border-teal-200",
-      topic: "bg-amber-100 text-amber-800 border-amber-200",
+      framework: "bg-blue-100 text-blue-900 border-blue-300",
+      domain: "bg-indigo-100 text-indigo-900 border-indigo-300",
+      competency: "bg-teal-100 text-teal-900 border-teal-300",
+      topic: "bg-amber-100 text-amber-900 border-amber-300",
     };
 
     const kindLabels: Record<string, string> = {
@@ -218,17 +230,17 @@ export function TrainingTreeManagement() {
     };
 
     return (
-      <div key={key} className="select-none text-xs">
+      <div key={key} className="select-none text-sm">
         <div
           onClick={() => handleSelectNode(node, key)}
-          style={{ paddingLeft: `${depth * 18 + 8}px` }}
-          className={`flex items-center justify-between py-2 pr-3 cursor-pointer border-b border-slate-100 transition-colors ${
+          style={{ paddingLeft: `${depth * 28 + 16}px` }}
+          className={`flex items-center justify-between py-4 pr-5 cursor-pointer border-b border-slate-100 transition-colors ${
             isSelected
-              ? "bg-blue-50 font-semibold text-blue-900 border-l-4 border-l-blue-600"
-              : "hover:bg-slate-50 text-slate-700"
+              ? "bg-blue-50/80 font-bold text-blue-950 border-l-4 border-l-blue-700"
+              : "hover:bg-slate-50/80 text-slate-800"
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             {hasChildren ? (
               <button
                 type="button"
@@ -236,34 +248,55 @@ export function TrainingTreeManagement() {
                   e.stopPropagation();
                   toggleCollapse(key);
                 }}
-                className="p-1 hover:bg-slate-200 rounded text-slate-500"
+                className="p-1.5 hover:bg-slate-200 rounded text-slate-600 transition-colors"
               >
-                {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
             ) : (
-              <span className="w-5" />
+              <span className="w-7" />
             )}
-            <span className={`text-[10px] uppercase font-bold px-1.5 py-0.5 border rounded-none ${kindBadgeColors[node.kind]}`}>
+
+            <span
+              className={`text-xs uppercase font-extrabold px-2.5 py-1 border rounded-none shrink-0 ${
+                kindBadgeColors[node.kind]
+              }`}
+            >
               {kindLabels[node.kind] || node.kind}
             </span>
-            <span className="font-mono text-slate-500 font-bold">{node.code}</span>
-            <span className="truncate max-w-[220px] text-slate-800">{node.name}</span>
+
+            <span className="font-mono text-slate-600 font-bold text-sm shrink-0">
+              {node.code}
+            </span>
+
+            <span className="text-sm font-semibold text-slate-900 truncate">
+              {node.name}
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             {node.status && (
               <span
-                className={`text-[9px] px-1.5 py-0.2 border uppercase font-bold ${
+                className={`text-xs px-2.5 py-1 border uppercase font-extrabold rounded-none ${
                   node.status === "PUBLISHED"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-300"
                     : node.status === "DRAFT"
-                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                    : "bg-slate-50 text-slate-500 border-slate-200"
+                    ? "bg-amber-50 text-amber-800 border-amber-300"
+                    : "bg-slate-100 text-slate-600 border-slate-300"
                 }`}
               >
                 {node.status}
               </span>
             )}
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={(e) => handleOpenConfig(node, key, e)}
+              className="h-9 px-3 text-xs font-bold rounded-none border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300 flex items-center gap-1.5 cursor-pointer shadow-2xs"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Chỉnh sửa IRT</span>
+            </Button>
           </div>
         </div>
 
@@ -278,15 +311,15 @@ export function TrainingTreeManagement() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <GitFork className="h-6 w-6 text-[#0A3268]" />
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+          <div className="flex items-center gap-2.5">
+            <GitFork className="w-6 h-6 text-[#0A3268]" />
+            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
               Quản trị Cây Đào tạo & Cấu hình IRT
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 mt-1">
             Mô hình hóa năng lực đa tầng và tinh chỉnh tham số đo lường chuẩn hóa IRT (Item Response Theory)
           </p>
         </div>
@@ -298,286 +331,298 @@ export function TrainingTreeManagement() {
               setSelectedFrameworkId(e.target.value);
               loadTree(e.target.value);
             }}
-            disabled={loadingList || loadingTree}
-            className="h-10 px-3 border border-slate-300 text-xs font-semibold rounded-none bg-white text-slate-800 outline-none focus:border-blue-600 max-w-xs truncate"
+            className="h-11 px-3 text-sm font-semibold border border-slate-300 bg-white rounded-none cursor-pointer focus:ring-2 focus:ring-blue-600"
           >
             {frameworks.map((fw) => (
               <option key={fw.id} value={fw.id}>
-                {fw.code} - {fw.name} ({fw.status || "DRAFT"})
+                {fw.code} — {fw.name} (v{fw.version})
               </option>
             ))}
           </select>
 
-          <button
-            type="button"
+          <Button
+            variant="outline"
             onClick={() => loadTree(selectedFrameworkId)}
             disabled={loadingTree}
-            className="h-10 px-3.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="rounded-none h-11 px-4 text-sm font-semibold gap-2 border-slate-300 hover:bg-slate-50 cursor-pointer"
           >
-            <RotateCw className={`w-3.5 h-3.5 ${loadingTree ? "animate-spin" : ""}`} />
+            <RotateCw className={`w-4 h-4 ${loadingTree ? "animate-spin" : ""}`} />
             <span>Tải lại</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       {message && (
         <div
-          className={`p-3 text-xs flex items-center gap-2 border ${
+          className={`p-4 text-sm flex items-center gap-2 border rounded-none ${
             message.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-rose-50 text-rose-800 border-rose-200"
+              ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+              : "bg-rose-50 text-rose-800 border-rose-300"
           }`}
         >
           {message.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
           ) : (
-            <AlertCircle className="w-4 h-4 shrink-0" />
+            <AlertCircle className="w-5 h-5 shrink-0 text-rose-600" />
           )}
-          <span>{message.text}</span>
+          <span className="font-semibold">{message.text}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-6 bg-white border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-slate-700" />
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                Cấu trúc phân cấp Cây Đào tạo
-              </span>
-            </div>
-            <span className="text-[11px] text-slate-500 font-medium">
-              Click vào node để xem & chỉnh sửa IRT
+      {/* Cấu trúc phân cấp Cây Đào tạo toàn màn hình */}
+      <Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
+        <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <Layers className="w-5 h-5 text-slate-700" />
+            <span className="text-sm font-bold uppercase tracking-wider text-slate-900">
+              Cấu trúc phân cấp Cây Đào tạo Toàn diện
             </span>
           </div>
-
-          <div className="max-h-[720px] overflow-y-auto divide-y divide-slate-100">
-            {loadingTree ? (
-              <div className="py-20 flex flex-col items-center justify-center">
-                <Spinner size={32} />
-              </div>
-            ) : treeData ? (
-              renderNode(treeData)
-            ) : (
-              <div className="p-8 text-center text-xs text-slate-500">
-                Không có dữ liệu cây đào tạo cho khung năng lực này.
-              </div>
-            )}
-          </div>
+          <span className="text-xs text-slate-500 font-medium">
+            Bấm "Chỉnh sửa IRT" trên từng cấp bậc (Khung, Lĩnh vực, Năng lực, Chuyên đề) để cấu hình tham số
+          </span>
         </div>
 
-        <div className="lg:col-span-6 bg-white border border-slate-200 shadow-2xs p-5 space-y-6">
-          <div className="border-b border-slate-200 pb-3 flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-blue-600" />
-                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900">
-                  Thông số IRT & Thiết lập Node
-                </h3>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {selectedNode ? `${selectedNode.code} — ${selectedNode.name}` : "Chọn một node bên trái"}
-              </p>
+        <div className="max-h-[820px] overflow-y-auto divide-y divide-slate-100">
+          {loadingTree ? (
+            <div className="py-24 flex flex-col items-center justify-center">
+              <Spinner size={36} />
+              <p className="text-sm text-slate-500 mt-3 font-medium">Đang tải cấu trúc cây phân cấp...</p>
             </div>
-
-            {selectedNode && (
-              <span
-                className={`text-[10px] px-2 py-0.5 uppercase font-bold border ${
-                  selectedNode.status === "PUBLISHED"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    : selectedNode.status === "DRAFT"
-                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                    : "bg-slate-50 text-slate-500 border-slate-200"
-                }`}
-              >
-                {selectedNode.status || "DRAFT"}
-              </span>
-            )}
-          </div>
-
-          {!selectedNode ? (
-            <div className="py-16 text-center text-xs text-slate-400">
-              Vui lòng chọn một node trong cây phân cấp để cấu hình tham số.
-            </div>
-          ) : selectedNode.kind === "framework" ? (
-            <div className="space-y-4">
-              <div className="p-3 bg-blue-50/70 border border-blue-200 text-xs text-blue-900 space-y-1">
-                <span className="font-bold">Chính sách đo lường tổng thể (IRTPolicy):</span>
-                <p className="text-[11px] leading-relaxed">
-                  Áp dụng cho toàn bộ khung năng lực để suy diễn Level theo EAP (Expected A Posteriori) và kiểm soát ngưỡng tin cậy posterior.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Model Version</label>
-                  <input
-                    type="text"
-                    value={policyForm.model_version}
-                    onChange={(e) => setPolicyForm({ ...policyForm, model_version: e.target.value })}
-                    className="w-full h-9 px-3 border border-slate-300 text-xs rounded-none bg-white"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">K Evidence gần nhất (k)</label>
-                  <input
-                    type="number"
-                    value={policyForm.k}
-                    onChange={(e) => setPolicyForm({ ...policyForm, k: Number(e.target.value) })}
-                    className="w-full h-9 px-3 border border-slate-300 text-xs rounded-none bg-white"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Min Evidence (min_evidence)</label>
-                  <input
-                    type="number"
-                    value={policyForm.min_evidence}
-                    onChange={(e) => setPolicyForm({ ...policyForm, min_evidence: Number(e.target.value) })}
-                    className="w-full h-9 px-3 border border-slate-300 text-xs rounded-none bg-white"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Ngưỡng xác suất q (0.5 - 1.0)</label>
-                  <input
-                    type="number"
-                    step="0.05"
-                    value={policyForm.q}
-                    onChange={(e) => setPolicyForm({ ...policyForm, q: Number(e.target.value) })}
-                    className="w-full h-9 px-3 border border-slate-300 text-xs rounded-none bg-white"
-                  />
-                </div>
-                <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-bold text-slate-700">SD Posterior tối đa (max_sd)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={policyForm.max_sd}
-                    onChange={(e) => setPolicyForm({ ...policyForm, max_sd: Number(e.target.value) })}
-                    className="w-full h-9 px-3 border border-slate-300 text-xs rounded-none bg-white"
-                  />
-                </div>
-              </div>
-            </div>
+          ) : treeData ? (
+            renderNode(treeData)
           ) : (
-            <div className="space-y-4">
-              <div className="p-3 bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
-                <span className="font-bold">Tham số Latent IRT (IRTNode):</span>
-                <p className="text-[11px] leading-relaxed">
-                  Công thức: <code className="font-mono text-blue-700 font-bold">&theta;_con = &lambda; &times; &theta;_cha + &epsilon;</code> với <code className="font-mono text-blue-700">&epsilon; ~ N(&mu;, &sigma;&sup2;)</code>.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Loading (&lambda;)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={nodeForm.loading}
-                    onChange={(e) => setNodeForm({ ...nodeForm, loading: Number(e.target.value) })}
-                    className="w-full h-9 px-3 border border-slate-300 text-xs rounded-none bg-white"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Mean (&mu;)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={nodeForm.mean}
-                    onChange={(e) => setNodeForm({ ...nodeForm, mean: Number(e.target.value) })}
-                    className="w-full h-9 px-3 border border-slate-300 text-xs rounded-none bg-white"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">SD (&sigma;)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={nodeForm.sd}
-                    onChange={(e) => setNodeForm({ ...nodeForm, sd: Number(e.target.value) })}
-                    className="w-full h-9 px-3 border border-slate-300 text-xs rounded-none bg-white"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2">
-                <label className="text-xs font-bold text-slate-700">
-                  5 Ngưỡng Milestone Cutpoints (c1 &lt; c2 &lt; c3 &lt; c4 &lt; c5)
-                </label>
-                <div className="grid grid-cols-5 gap-2">
-                  {[0, 1, 2, 3, 4].map((idx) => (
-                    <div key={idx} className="space-y-1">
-                      <span className="text-[10px] text-slate-500 font-mono">c{idx + 1}</span>
-                      <input
-                        type="number"
-                        step="0.25"
-                        value={nodeForm.cutpoints?.[idx] ?? 0}
-                        onChange={(e) => {
-                          const nextCut = [...(nodeForm.cutpoints || [0, 0, 0, 0, 0])];
-                          nextCut[idx] = Number(e.target.value);
-                          setNodeForm({ ...nodeForm, cutpoints: nextCut });
-                        }}
-                        className="w-full h-8 px-2 border border-slate-300 text-xs font-mono rounded-none bg-white"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <div className="p-12 text-center text-sm text-slate-500">
+              Không có dữ liệu cây đào tạo cho khung năng lực này.
             </div>
           )}
+        </div>
+      </Card>
+
+      {/* Modal Chỉnh sửa Thông số IRT & Thiết lập Node */}
+      <Dialog open={showConfigModal} onOpenChange={setShowConfigModal}>
+        <DialogContent className="sm:max-w-4xl w-[95vw] rounded-none p-6 sm:p-8 bg-white border border-slate-200 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <SlidersHorizontal className="w-5 h-5 text-blue-700" />
+                <DialogTitle className="text-xl font-bold text-slate-900 uppercase">
+                  Cấu hình Tham số IRT & Thiết lập Node
+                </DialogTitle>
+              </div>
+
+              {selectedNode && (
+                <span
+                  className={`text-xs px-2.5 py-1 uppercase font-bold border rounded-none ${
+                    selectedNode.status === "PUBLISHED"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : selectedNode.status === "DRAFT"
+                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                      : "bg-slate-50 text-slate-500 border-slate-200"
+                  }`}
+                >
+                  {selectedNode.status || "DRAFT"}
+                </span>
+              )}
+            </div>
+
+            <DialogDescription className="text-sm text-slate-600 pt-1 font-medium">
+              {selectedNode ? `${selectedNode.code} — ${selectedNode.name}` : ""}
+            </DialogDescription>
+          </DialogHeader>
 
           {selectedNode && (
-            <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                {(selectedNode.kind === "framework" || selectedNode.kind === "topic") && (
-                  <>
-                    {selectedNode.status === "DRAFT" ? (
-                      <button
-                        type="button"
-                        disabled={statusUpdating}
-                        onClick={() => handleUpdateStatus("PUBLISHED")}
-                        className="h-9 px-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-none cursor-pointer disabled:opacity-50"
-                      >
-                        {statusUpdating ? "Đang xử lý..." : "Ban hành (PUBLISHED)"}
-                      </button>
-                    ) : selectedNode.status === "PUBLISHED" ? (
-                      <button
-                        type="button"
-                        disabled={statusUpdating}
-                        onClick={() => handleUpdateStatus("ARCHIVED")}
-                        className="h-9 px-3 bg-slate-600 hover:bg-slate-700 text-white text-xs font-semibold rounded-none cursor-pointer disabled:opacity-50"
-                      >
-                        {statusUpdating ? "Đang xử lý..." : "Lưu trữ (ARCHIVED)"}
-                      </button>
-                    ) : null}
+            <div className="space-y-6 pt-3">
+              {selectedNode.kind === "framework" ? (
+                <div className="space-y-4">
+                  <div className="p-3.5 bg-blue-50/80 border border-blue-200 text-sm text-blue-950 space-y-1">
+                    <span className="font-bold">Chính sách đo lường tổng thể (IRTPolicy):</span>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Áp dụng cho toàn bộ khung năng lực để suy diễn Level theo EAP (Expected A Posteriori) và kiểm soát ngưỡng tin cậy posterior.
+                    </p>
+                  </div>
 
-                    <button
-                      type="button"
-                      disabled={copying}
-                      onClick={handleCopyVersion}
-                      className="h-9 px-3 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>{copying ? "Đang tạo..." : "Nhân bản version mới"}</span>
-                    </button>
-                  </>
-                )}
-              </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-800">Model Version</label>
+                      <input
+                        type="text"
+                        value={policyForm.model_version}
+                        onChange={(e) => setPolicyForm({ ...policyForm, model_version: e.target.value })}
+                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-800">K Evidence gần nhất (k)</label>
+                      <input
+                        type="number"
+                        value={policyForm.k}
+                        onChange={(e) => setPolicyForm({ ...policyForm, k: Number(e.target.value) })}
+                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-800">Min Evidence (min_evidence)</label>
+                      <input
+                        type="number"
+                        value={policyForm.min_evidence}
+                        onChange={(e) => setPolicyForm({ ...policyForm, min_evidence: Number(e.target.value) })}
+                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-800">Ngưỡng xác suất q (0.5 - 1.0)</label>
+                      <input
+                        type="number"
+                        step="0.05"
+                        value={policyForm.q}
+                        onChange={(e) => setPolicyForm({ ...policyForm, q: Number(e.target.value) })}
+                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5 col-span-2">
+                      <label className="text-xs font-bold text-slate-800">SD Posterior tối đa (max_sd)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={policyForm.max_sd}
+                        onChange={(e) => setPolicyForm({ ...policyForm, max_sd: Number(e.target.value) })}
+                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  <div className="p-3.5 bg-slate-50 border border-slate-200 text-sm space-y-1 text-slate-800">
+                    <span className="font-bold">Tham số Latent IRT (IRTNode):</span>
+                    <p className="text-xs text-slate-500 font-mono">
+                      Công thức: θ_con = λ × θ_cha + ε với ε ~ N(μ, σ²).
+                    </p>
+                  </div>
 
-              <button
-                type="button"
-                disabled={saving || (selectedNode.status && selectedNode.status !== "DRAFT")}
-                onClick={handleSaveParams}
-                className="h-9 px-4 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                title={selectedNode.status && selectedNode.status !== "DRAFT" ? "Chỉ tài liệu DRAFT mới có thể sửa" : ""}
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{saving ? "Đang lưu..." : "Lưu thay đổi tham số IRT"}</span>
-              </button>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-800">Loading (λ)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={nodeForm.loading}
+                        onChange={(e) => setNodeForm({ ...nodeForm, loading: Number(e.target.value) })}
+                        className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-800">Mean (μ)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={nodeForm.mean}
+                        onChange={(e) => setNodeForm({ ...nodeForm, mean: Number(e.target.value) })}
+                        className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-800">SD (σ)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={nodeForm.sd}
+                        onChange={(e) => setNodeForm({ ...nodeForm, sd: Number(e.target.value) })}
+                        className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-800 block">
+                      5 Ngưỡng Milestone Cutpoints (c1 &lt; c2 &lt; c3 &lt; c4 &lt; c5)
+                    </label>
+                    <div className="grid grid-cols-5 gap-2">
+                      {nodeForm.cutpoints?.map((cut, idx) => (
+                        <div key={idx} className="space-y-1">
+                          <span className="text-[11px] font-mono font-semibold text-slate-500">c{idx + 1}</span>
+                          <input
+                            type="number"
+                            step="0.25"
+                            value={cut}
+                            onChange={(e) => {
+                              const nextCut = [...(nodeForm.cutpoints || [0, 0, 0, 0, 0])];
+                              nextCut[idx] = Number(e.target.value);
+                              setNodeForm({ ...nodeForm, cutpoints: nextCut });
+                            }}
+                            className="w-full h-9 px-2 border border-slate-300 text-xs font-mono rounded-none bg-white"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <DialogFooter className="pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  {(selectedNode.kind === "framework" || selectedNode.kind === "topic") && (
+                    <>
+                      {selectedNode.status === "DRAFT" ? (
+                        <Button
+                          type="button"
+                          disabled={statusUpdating}
+                          onClick={() => handleUpdateStatus("PUBLISHED")}
+                          className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-none cursor-pointer disabled:opacity-50"
+                        >
+                          {statusUpdating ? "Đang xử lý..." : "Ban hành (PUBLISHED)"}
+                        </Button>
+                      ) : selectedNode.status === "PUBLISHED" ? (
+                        <Button
+                          type="button"
+                          disabled={statusUpdating}
+                          onClick={() => handleUpdateStatus("ARCHIVED")}
+                          className="h-10 px-4 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-none cursor-pointer disabled:opacity-50"
+                        >
+                          {statusUpdating ? "Đang xử lý..." : "Lưu trữ (ARCHIVED)"}
+                        </Button>
+                      ) : null}
+
+                      <Button
+                        type="button"
+                        disabled={copying}
+                        onClick={handleCopyVersion}
+                        className="h-10 px-4 border border-blue-300 bg-blue-50/70 hover:bg-blue-100 text-blue-900 text-xs font-bold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Copy className="w-4 h-4 text-blue-700" />
+                        <span>{copying ? "Đang nhân bản..." : "Nhân bản version mới"}</span>
+                      </Button>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowConfigModal(false)}
+                    className="h-10 px-5 text-xs font-semibold rounded-none border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer"
+                  >
+                    Đóng
+                  </Button>
+
+                  <Button
+                    type="button"
+                    disabled={saving || (selectedNode.status && selectedNode.status !== "DRAFT")}
+                    onClick={handleSaveParams}
+                    className="h-10 px-6 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors shadow-xs"
+                    title={selectedNode.status && selectedNode.status !== "DRAFT" ? "Chỉ tài liệu DRAFT mới có thể sửa" : ""}
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{saving ? "Đang lưu..." : "Lưu thay đổi tham số"}</span>
+                  </Button>
+                </div>
+              </DialogFooter>
             </div>
           )}
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
