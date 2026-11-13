@@ -1,3 +1,39 @@
+export interface IRTEstimate {
+  theta?: number | null;
+  sd?: number | null;
+  evidence_count?: number;
+  milestone_probabilities?: number[];
+  status?: "uncalibrated" | "insufficient_evidence" | "insufficient_precision" | "below_first_milestone" | "estimated";
+}
+
+export interface CompetencyTopicProgress {
+  topic_code: string;
+  level?: number | null;
+  estimate?: IRTEstimate;
+}
+
+export interface CompetencyProgress {
+  competency_code: string;
+  level?: number | null;
+  estimate?: IRTEstimate;
+  topic_progress?: CompetencyTopicProgress[];
+}
+
+export interface DomainCompetencyProgress {
+  domain_code: string;
+  level?: number | null;
+  estimate?: IRTEstimate;
+  competencies?: CompetencyProgress[];
+}
+
+export interface FrameworkProgress {
+  framework_id: string;
+  framework_version: number;
+  model_version?: string | null;
+  domain_competencies?: DomainCompetencyProgress[];
+  competencies?: CompetencyProgressItem[];
+}
+
 export interface CompetencyProgressItem {
   competency_id: string;
   competency_name?: string;
@@ -7,12 +43,13 @@ export interface CompetencyProgressItem {
 export interface LearningProfileResponse {
   id: string;
   user_id: string;
+  specialty_code?: string | null;
   user_info: {
     id: string;
     full_name: string;
     role: string;
   };
-  framework_progress?: {
+  framework_progress?: FrameworkProgress[] | {
     framework_id?: string;
     competencies?: CompetencyProgressItem[];
   };

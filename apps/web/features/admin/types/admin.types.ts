@@ -191,3 +191,57 @@ export interface ClassPathAggregateResponse {
     }>;
   }>;
 }
+
+export type ContentStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+
+export interface IRTNodeConfig {
+  loading?: number;
+  mean?: number;
+  sd?: number;
+  cutpoints?: number[];
+}
+
+export interface IRTPolicyConfig {
+  model_version: string;
+  k?: number;
+  min_evidence?: number;
+  q?: number;
+  max_sd?: number;
+}
+
+export interface TrainingTreeNode {
+  kind: "framework" | "domain" | "competency" | "topic";
+  document_id: string;
+  code: string;
+  name: string;
+  version?: number;
+  updated_at?: string | null;
+  status?: ContentStatus;
+  irt?: IRTNodeConfig | IRTPolicyConfig | null;
+  children?: TrainingTreeNode[];
+  competency_ref?: {
+    framework_id: string;
+    framework_version: number;
+    competency_code: string;
+  };
+}
+
+export interface CompetencyFrameworkSummary {
+  id: string;
+  code: string;
+  name: string;
+  version: number;
+  major_specialty: string;
+  status?: ContentStatus;
+  is_active: boolean;
+}
+
+export interface UpdateIRTConfigRequest {
+  node_code?: string | null;
+  irt: IRTNodeConfig | IRTPolicyConfig | null;
+  competency_ref?: {
+    framework_id: string;
+    framework_version: number;
+    competency_code: string;
+  } | null;
+}

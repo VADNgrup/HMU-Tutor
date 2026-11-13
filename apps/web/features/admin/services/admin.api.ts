@@ -176,3 +176,57 @@ export async function fetchClassLearningPaths(classId: string) {
     `/api/v1/learning-paths/class/${classId}`
   );
 }
+
+export async function fetchCompetencyFrameworks(limit: number = 50, offset: number = 0) {
+  return await fetchApi<{ items: import("../types/admin.types").CompetencyFrameworkSummary[]; total: number }>(
+    `/api/v1/training/competency-frameworks/?limit=${limit}&offset=${offset}`
+  );
+}
+
+export async function fetchTrainingTree(frameworkId: string) {
+  return await fetchApi<import("../types/admin.types").TrainingTreeNode>(
+    `/api/v1/admin/training-tree/frameworks/${frameworkId}/tree`
+  );
+}
+
+export async function updateIRTConfig(
+  kind: "framework" | "domain" | "competency" | "topic",
+  documentId: string,
+  payload: import("../types/admin.types").UpdateIRTConfigRequest
+) {
+  return await fetchApi(
+    `/api/v1/admin/training-tree/${kind}/${documentId}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function updateContentStatus(
+  kind: "framework" | "topic",
+  documentId: string,
+  status: import("../types/admin.types").ContentStatus
+) {
+  return await fetchApi(
+    `/api/v1/admin/training-tree/${kind}/${documentId}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }
+  );
+}
+
+export async function copyTrainingTreeVersion(
+  kind: "framework" | "topic",
+  documentId: string,
+  payload: { code?: string; version?: number | string } = {}
+) {
+  return await fetchApi(
+    `/api/v1/admin/training-tree/${kind}/${documentId}/copy-version`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}

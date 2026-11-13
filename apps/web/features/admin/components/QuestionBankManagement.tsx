@@ -33,7 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/common/Spinner";
-import { Plus, Trash2, Search, FileQuestion, Filter, CheckCircle2 } from "lucide-react";
+import { Plus, Trash2, Search, FileQuestion, Filter, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 
 export function QuestionBankManagement() {
   const [questions, setQuestions] = useState<AdminQuestionItem[]>([]);
@@ -42,6 +42,8 @@ export function QuestionBankManagement() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   const [formCode, setFormCode] = useState("");
   const [formType, setFormType] = useState<"MCQ" | "SA">("MCQ");
@@ -149,6 +151,12 @@ export function QuestionBankManagement() {
     return matchSearch && matchType;
   });
 
+  const totalPages = Math.ceil(filteredQuestions.length / pageSize) || 1;
+  const paginatedQuestions = filteredQuestions.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -177,12 +185,21 @@ export function QuestionBankManagement() {
             <Input
               placeholder="Tìm kiếm theo mã câu hỏi hoặc nội dung dẫn..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               className="pl-10 h-11 rounded-xl text-sm border-slate-200 focus-visible:ring-blue-600"
             />
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Select value={typeFilter} onValueChange={(val) => setTypeFilter(val || "ALL")}>
+            <Select
+              value={typeFilter}
+              onValueChange={(val) => {
+                setTypeFilter(val || "ALL");
+                setCurrentPage(1);
+              }}
+            >
               <SelectTrigger className="h-11 rounded-xl border-slate-200 text-sm font-medium w-full sm:w-48">
                 <SelectValue placeholder="Loại câu hỏi" />
               </SelectTrigger>
@@ -209,96 +226,134 @@ export function QuestionBankManagement() {
           </p>
         </Card>
       ) : (
-        <Card className="rounded-2xl border-slate-200/80 bg-white shadow-xs overflow-hidden">
-          <Table>
-            <TableHeader className="bg-slate-50/70">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[140px] text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Mã câu
-                </TableHead>
-                <TableHead className="w-[120px] text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Định dạng
-                </TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Nội dung câu hỏi & Các phương án
-                </TableHead>
-                <TableHead className="w-[110px] text-xs font-bold text-slate-700 uppercase tracking-wider text-center">
-                  Trạng thái
-                </TableHead>
-                <TableHead className="w-[80px] text-right text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Thao tác
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-slate-100">
-              {filteredQuestions.map((q) => {
-                const isMcq = q.content.type === "MCQ";
-                return (
-                  <TableRow key={q.id} className="hover:bg-slate-50/60 transition-colors">
-                    <TableCell className="font-mono font-bold text-blue-700 text-sm align-top pt-4">
-                      {q.code}
-                    </TableCell>
-                    <TableCell className="align-top pt-4">
-                      <Badge
-                        variant="secondary"
-                        className={`text-xs font-semibold py-0.5 px-2.5 rounded-md ${
-                          isMcq
-                            ? "bg-blue-50 text-blue-800 border-blue-200"
-                            : "bg-purple-50 text-purple-800 border-purple-200"
-                        }`}
-                      >
-                        {isMcq ? "MCQ" : "Tự luận SA"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="align-top pt-4 space-y-3">
-                      <p className="text-sm font-semibold text-slate-900 leading-relaxed">
-                        {q.content.stem}
-                      </p>
-                      {isMcq && q.content.options && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                          {q.content.options.map((opt) => (
-                            <div
-                              key={opt.key}
-                              className={`p-2.5 rounded-xl border transition-colors ${
-                                opt.key === q.content.correct_key
-                                  ? "border-emerald-300 bg-emerald-50/80 font-bold text-emerald-900 shadow-2xs"
-                                  : "border-slate-200/70 bg-slate-50/70 text-slate-700"
-                              }`}
-                            >
-                              <span className="inline-block w-5 font-bold mr-1">{opt.key}.</span>
-                              <span>{opt.text}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center align-top pt-4">
-                      {q.is_active ? (
-                        <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-semibold">
-                          Hoạt động
+        <Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
+          <div className="overflow-x-auto">
+            <Table className="w-full table-fixed">
+              <TableHeader className="bg-slate-50 border-b border-slate-200">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-36 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Mã câu
+                  </TableHead>
+                  <TableHead className="w-28 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Định dạng
+                  </TableHead>
+                  <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Nội dung câu hỏi & Các phương án
+                  </TableHead>
+                  <TableHead className="w-28 text-xs font-bold text-slate-700 uppercase tracking-wider text-center">
+                    Trạng thái
+                  </TableHead>
+                  <TableHead className="w-24 text-right text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Thao tác
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-slate-100">
+                {paginatedQuestions.map((q) => {
+                  const isMcq = q.content.type === "MCQ";
+
+                  return (
+                    <TableRow key={q.id} className="hover:bg-slate-50/70 transition-colors">
+                      <TableCell className="font-mono font-bold text-blue-700 text-xs align-top py-3.5">
+                        {q.code}
+                      </TableCell>
+                      <TableCell className="align-top py-3.5">
+                        <Badge
+                          variant="secondary"
+                          className={`text-[10px] font-bold py-0.5 px-2 rounded-none border ${
+                            isMcq
+                              ? "bg-blue-50 text-blue-800 border-blue-200"
+                              : "bg-purple-50 text-purple-800 border-purple-200"
+                          }`}
+                        >
+                          {isMcq ? "MCQ" : "Tự luận SA"}
                         </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-slate-400 text-xs">
-                          Ngừng dùng
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right align-top pt-4">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(q.id)}
-                        className="h-9 w-9 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
-                        title="Xóa câu hỏi khỏi ngân hàng"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                      </TableCell>
+                      <TableCell className="align-top py-3.5 space-y-2.5">
+                        <p className="text-xs font-medium text-slate-900 leading-relaxed break-words whitespace-normal">
+                          {q.content.stem}
+                        </p>
+
+                        {isMcq && q.content.options && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-xs pt-1">
+                            {q.content.options.map((opt) => (
+                              <div
+                                key={opt.key}
+                                className={`p-2 border transition-colors ${
+                                  opt.key === q.content.correct_key
+                                    ? "border-emerald-300 bg-emerald-50/80 font-bold text-emerald-950"
+                                    : "border-slate-200/80 bg-slate-50/60 text-slate-700"
+                                }`}
+                              >
+                                <span className="inline-block w-4 font-bold text-slate-500 mr-1">{opt.key}.</span>
+                                <span className="break-words">{opt.text}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-center align-top py-3.5">
+                        {q.is_active ? (
+                          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold rounded-none">
+                            Hoạt động
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-slate-400 text-[10px] font-medium rounded-none">
+                            Ngừng dùng
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right align-top py-3.5">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(q.id)}
+                          className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
+                          title="Xóa câu hỏi khỏi ngân hàng"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
+          <div className="px-5 py-3.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <span className="text-slate-600 font-medium">
+              Hiển thị <span className="font-bold text-slate-900">{filteredQuestions.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}</span> – <span className="font-bold text-slate-900">{Math.min(currentPage * pageSize, filteredQuestions.length)}</span> trên tổng số <span className="font-bold text-slate-900">{filteredQuestions.length}</span> câu hỏi
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="h-8 px-2.5 rounded-none border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer gap-1"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Trước</span>
+              </Button>
+
+              <div className="flex items-center px-2 font-mono font-bold text-slate-800">
+                {currentPage} / {totalPages}
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+                className="h-8 px-2.5 rounded-none border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer gap-1"
+              >
+                <span>Sau</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
         </Card>
       )}
 

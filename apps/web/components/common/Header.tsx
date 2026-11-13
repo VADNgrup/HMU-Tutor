@@ -182,25 +182,29 @@ export function Header() {
             <DropdownMenuContent
               align="end"
               sideOffset={8}
-              className="w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg ring-0 space-y-1"
+              className="w-48 rounded-none border border-slate-200 bg-white p-1 shadow-md ring-0 divide-y divide-slate-100"
             >
               {(user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER") && (
-                <DropdownMenuItem
-                  onClick={() => router.push("/quan-tri")}
-                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:text-blue-700 hover:bg-blue-50/70 transition-colors cursor-pointer"
-                >
-                  <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0" />
-                  <span>Khu vực Quản trị</span>
-                </DropdownMenuItem>
+                <div className="pb-1">
+                  <DropdownMenuItem
+                    onClick={() => router.push("/quan-tri")}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-none text-xs font-semibold text-slate-700 hover:text-blue-900 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-blue-700 shrink-0" />
+                    <span>Khu vực Quản trị</span>
+                  </DropdownMenuItem>
+                </div>
               )}
 
-              <DropdownMenuItem
-                onClick={logout}
-                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50/80 transition-colors cursor-pointer"
-              >
-                <LogOut className="h-5 w-5 text-rose-500 shrink-0" />
-                <span>Đăng xuất tài khoản</span>
-              </DropdownMenuItem>
+              <div className={user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER" ? "pt-1" : ""}>
+                <DropdownMenuItem
+                  onClick={logout}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-none text-xs font-semibold text-rose-700 hover:text-rose-900 hover:bg-rose-50 transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4 text-rose-600 shrink-0" />
+                  <span>Đăng xuất</span>
+                </DropdownMenuItem>
+              </div>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

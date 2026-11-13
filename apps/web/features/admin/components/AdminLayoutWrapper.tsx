@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Spinner } from "@/components/common/Spinner";
@@ -14,6 +15,7 @@ import {
   LayoutDashboard,
   Layers,
   Activity,
+  GitFork,
   ArrowLeft,
   ShieldAlert,
   LogOut,
@@ -34,6 +36,7 @@ const adminNavItems = [
   { label: "Ngân hàng Câu hỏi", href: "/quan-tri/cau-hoi", icon: FileQuestion },
   { label: "Quản lý Đề thi", href: "/quan-tri/de-thi", icon: Layers },
   { label: "Ca bệnh Lâm sàng", href: "/quan-tri/ca-benh", icon: Activity },
+  { label: "Cây Đào tạo & IRT", href: "/quan-tri/cay-nang-luc", icon: GitFork },
   { label: "Quản lý Lớp học", href: "/quan-tri/lop-hoc", icon: GraduationCap },
   { label: "Người dùng", href: "/quan-tri/nguoi-dung", icon: Users },
 ];
@@ -79,31 +82,43 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
   const sidebarContent = (
     <div className="flex flex-col h-full justify-between">
       <div className="space-y-6">
-        <div className="px-3 py-1">
-          <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-            Quản trị Khảo thí
-          </h2>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Đại học Y Hà Nội
-          </p>
+        <div className="px-2 pb-5 border-b border-slate-200">
+          <Link href="/quan-tri" className="flex items-center gap-3 select-none">
+            <Image
+              src="/hmu-logo.svg"
+              alt="HMU Logo"
+              width={40}
+              height={40}
+              className="h-10 w-10 object-contain shrink-0"
+              priority
+            />
+            <div className="flex flex-col">
+              <span className="text-lg font-extrabold tracking-tight text-slate-900 leading-tight">
+                vMedTAS
+              </span>
+              <span className="text-xs text-slate-500 font-semibold leading-tight mt-0.5">
+                Trang quản trị
+              </span>
+            </div>
+          </Link>
         </div>
 
         <Link
           href="/quan-tri"
           onClick={() => setMobileMenuOpen(false)}
-          className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl text-base transition-all ${
+          className={`flex items-center gap-3.5 px-3.5 py-3 rounded-none text-base transition-colors ${
             pathname === "/quan-tri"
-              ? "bg-blue-50 text-blue-600 font-bold"
-              : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-900"
+              ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
+              : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
           }`}
         >
-          <LayoutDashboard className={`h-5 w-5 ${pathname === "/quan-tri" ? "text-blue-600" : "text-slate-500"}`} />
+          <LayoutDashboard className={`h-5 w-5 shrink-0 ${pathname === "/quan-tri" ? "text-blue-700" : "text-slate-500"}`} />
           <span>Tổng quan</span>
         </Link>
 
-        <Separator className="bg-slate-200/70" />
+        <Separator className="bg-slate-200/80" />
 
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-400">
             <span>NỘI DUNG HỌC TẬP</span>
             <ChevronDown className="h-4 w-4 text-slate-400" />
@@ -113,45 +128,58 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             <Link
               href="/quan-tri/cau-hoi"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl text-base transition-all ${
+              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
                 pathname === "/quan-tri/cau-hoi"
-                  ? "bg-blue-50 text-blue-600 font-bold"
-                  : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
+                  : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
-              <FileQuestion className={`h-5 w-5 ${pathname === "/quan-tri/cau-hoi" ? "text-blue-600" : "text-slate-500"}`} />
+              <FileQuestion className={`h-5 w-5 shrink-0 ${pathname === "/quan-tri/cau-hoi" ? "text-blue-700" : "text-slate-500"}`} />
               <span>Ngân hàng Câu hỏi</span>
             </Link>
 
             <Link
               href="/quan-tri/de-thi"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl text-base transition-all ${
+              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
                 pathname === "/quan-tri/de-thi"
-                  ? "bg-blue-50 text-blue-600 font-bold"
-                  : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
+                  : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
-              <Layers className={`h-5 w-5 ${pathname === "/quan-tri/de-thi" ? "text-blue-600" : "text-slate-500"}`} />
+              <Layers className={`h-5 w-5 shrink-0 ${pathname === "/quan-tri/de-thi" ? "text-blue-700" : "text-slate-500"}`} />
               <span>Quản lý Đề thi</span>
             </Link>
 
             <Link
               href="/quan-tri/ca-benh"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl text-base transition-all ${
+              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
                 pathname === "/quan-tri/ca-benh"
-                  ? "bg-blue-50 text-blue-600 font-bold"
-                  : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
+                  : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
-              <Activity className={`h-5 w-5 ${pathname === "/quan-tri/ca-benh" ? "text-blue-600" : "text-slate-500"}`} />
+              <Activity className={`h-5 w-5 shrink-0 ${pathname === "/quan-tri/ca-benh" ? "text-blue-700" : "text-slate-500"}`} />
               <span>Ca bệnh Lâm sàng</span>
+            </Link>
+
+            <Link
+              href="/quan-tri/cay-nang-luc"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
+                pathname === "/quan-tri/cay-nang-luc"
+                  ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
+                  : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
+              }`}
+            >
+              <GitFork className={`h-5 w-5 shrink-0 ${pathname === "/quan-tri/cay-nang-luc" ? "text-blue-700" : "text-slate-500"}`} />
+              <span>Cây Đào tạo & IRT</span>
             </Link>
           </nav>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-400">
             <span>DỊCH VỤ NGƯỜI DÙNG</span>
             <ChevronDown className="h-4 w-4 text-slate-400" />
@@ -161,26 +189,26 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             <Link
               href="/quan-tri/lop-hoc"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl text-base transition-all ${
+              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
                 pathname === "/quan-tri/lop-hoc"
-                  ? "bg-blue-50 text-blue-600 font-bold"
-                  : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
+                  : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
-              <GraduationCap className={`h-5 w-5 ${pathname === "/quan-tri/lop-hoc" ? "text-blue-600" : "text-slate-500"}`} />
+              <GraduationCap className={`h-5 w-5 shrink-0 ${pathname === "/quan-tri/lop-hoc" ? "text-blue-700" : "text-slate-500"}`} />
               <span>Quản lý Lớp học</span>
             </Link>
 
             <Link
               href="/quan-tri/nguoi-dung"
               onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl text-base transition-all ${
+              className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-none text-sm transition-colors ${
                 pathname === "/quan-tri/nguoi-dung"
-                  ? "bg-blue-50 text-blue-600 font-bold"
-                  : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-blue-50 text-blue-700 font-bold border-l-4 border-blue-700"
+                  : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
-              <Users className={`h-5 w-5 ${pathname === "/quan-tri/nguoi-dung" ? "text-blue-600" : "text-slate-500"}`} />
+              <Users className={`h-5 w-5 shrink-0 ${pathname === "/quan-tri/nguoi-dung" ? "text-blue-700" : "text-slate-500"}`} />
               <span>Người dùng</span>
             </Link>
           </nav>
@@ -249,7 +277,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
           </Link>
         </header>
 
-        <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-10 space-y-8">
+        <main className="flex-1 w-full p-4 sm:p-6 lg:p-8 space-y-6">
           {children}
         </main>
       </div>

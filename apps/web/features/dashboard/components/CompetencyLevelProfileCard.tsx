@@ -22,16 +22,28 @@ export function CompetencyLevelProfileCard({
     );
   }
 
-  const framework = profile?.framework_progress;
-  const competencies: CompetencyProgressItem[] = framework?.competencies || [];
-
   const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
-  competencies.forEach((c) => {
-    const lvl = c.current_level || 1;
-    if (counts[lvl] !== undefined) {
-      counts[lvl] += 1;
-    }
-  });
+
+  const rawFramework = profile?.framework_progress;
+  if (Array.isArray(rawFramework)) {
+    rawFramework.forEach((fw) => {
+      fw.domain_competencies?.forEach((dom) => {
+        dom.competencies?.forEach((comp) => {
+          const lvl = comp.level;
+          if (typeof lvl === "number" && counts[lvl] !== undefined) {
+            counts[lvl] += 1;
+          }
+        });
+      });
+    });
+  } else if (rawFramework?.competencies) {
+    rawFramework.competencies.forEach((c) => {
+      const lvl = c.current_level;
+      if (typeof lvl === "number" && counts[lvl] !== undefined) {
+        counts[lvl] += 1;
+      }
+    });
+  }
 
   const levelConfigs = [
     { level: 1, name: "Level 1", desc: "Cần giám sát", count: counts[1] },
