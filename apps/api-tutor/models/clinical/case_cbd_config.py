@@ -52,6 +52,10 @@ class CBDQuestion(BaseModel):
         return self
 
 
+class BoundCBDQuestion(CBDQuestion):
+    criterion_code: str
+
+
 class CaseCBDCriterion(AssessmentCriterion):
     questions: list[CBDQuestion] | None = None
     topic_codes: list[str] = Field(default_factory=list)
@@ -79,6 +83,13 @@ class ClinicalCaseCBDConfig(Document):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime | None = None
     approved_at: datetime | None = None
+
+    @property
+    def questions(self) -> list[BoundCBDQuestion]:
+        return [
+            BoundCBDQuestion(**item.model_dump(), criterion_code=criterion.criterion_code)
+            for criterion in self.criterias for item in criterion.questions or []
+        ]
 
     class Settings:
         name = "clinical_case_cbd_config"

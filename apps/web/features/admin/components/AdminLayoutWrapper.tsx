@@ -96,7 +96,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               <span className="text-lg font-extrabold tracking-tight text-slate-900 leading-tight">
                 vMedTAS
               </span>
-              <span className="text-xs text-slate-500 font-semibold leading-tight mt-0.5">
+              <span className="text-xs text-slate-500 font-normal leading-tight mt-0.5">
                 Trang quản trị
               </span>
             </div>

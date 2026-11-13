@@ -92,6 +92,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
   const [feedbackSuccess, setFeedbackSuccess] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"discussion" | "case_detail" | "evaluation">("discussion");
+  const isStartingCbdRef = useRef(false);
   const draftRevisionRef = useRef<number>(0);
   const cleanupStreamRef = useRef<(() => void) | null>(null);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
@@ -102,21 +103,22 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
   const loadData = async () => {
     try {
-      let currentSession = await fetchSessionDetail(sessionId);
+      const currentSession = await fetchSessionDetail(sessionId);
 
-      if (currentSession.status === "DRAFT" || (currentSession.phase === "PREPARATION" && currentSession.step === "READY")) {
+      if (
+        (currentSession.status === "DRAFT" ||
+          (currentSession.phase === "PREPARATION" && currentSession.step === "READY")) &&
+        !isStartingCbdRef.current
+      ) {
+        isStartingCbdRef.current = true;
         try {
           const clientReqId = `start_cbd_${Date.now()}`;
           const exec = await startCBDSession(sessionId, currentSession.version, clientReqId);
-          subscribeToExecution(exec.execution_id).catch(() => {});
-          
-          for (let i = 0; i < 15; i++) {
-            await new Promise((r) => setTimeout(r, 600));
-            currentSession = await fetchSessionDetail(sessionId);
-            if (currentSession.status !== "DRAFT") break;
-          }
+          await subscribeToExecution(exec.execution_id);
         } catch {
           //
+        } finally {
+          isStartingCbdRef.current = false;
         }
       }
 
@@ -126,7 +128,9 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
       const [interRes, resData] = await Promise.allSettled([
         fetchSessionInteractions(sessionId),
-        fetchSessionResult(sessionId),
+        state.session.phase !== "PREPARATION" && state.session.phase !== "CASE_DISCUSSION"
+          ? fetchSessionResult(sessionId)
+          : Promise.reject(new Error("Not ready")),
       ]);
 
       if (interRes.status === "fulfilled") setInteractions(interRes.value.items || []);
@@ -172,7 +176,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [caseState?.session?.phase_expires_at, caseState?.session?.phase]);
+  }, [caseState?.session?.phase_expires_at]);
 
   const formatTimer = (seconds: number | null) => {
     if (seconds === null) return null;
@@ -207,10 +211,9 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
           setExecutingStep(null);
           setStreamingContent("");
           try {
-            const [st, inter, res] = await Promise.allSettled([
+            const [st, inter] = await Promise.allSettled([
               fetchCBDCaseState(sessionId),
               fetchSessionInteractions(sessionId),
-              fetchSessionResult(sessionId),
             ]);
             if (st.status === "fulfilled") {
               setCaseState(st.value);
@@ -221,10 +224,12 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                 st.value.session.phase === "COMPLETED"
               ) {
                 setActiveTab("evaluation");
+                fetchSessionResult(sessionId)
+                  .then((res) => setResult(res))
+                  .catch(() => {});
               }
             }
             if (inter.status === "fulfilled") setInteractions(inter.value.items || []);
-            if (res.status === "fulfilled") setResult(res.value);
           } catch {
             //
           }
