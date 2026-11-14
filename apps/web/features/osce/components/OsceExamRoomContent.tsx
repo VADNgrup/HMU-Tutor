@@ -131,8 +131,10 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
       try {
         const wsToken = await getWebSocketToken();
         if (!isMounted) return;
-        const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        const wsUrl = `${wsProtocol}//127.0.0.1:8001/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
+        //const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        //const wsUrl = `${wsProtocol}//127.0.0.1:8001/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
+        const wsBaseUrl = process.env.NEXT_PUBLIC_OSCE_WS_URL || "ws://127.0.0.1:8001";
+        const wsUrl = `${wsBaseUrl}/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
         ws = new WebSocket(wsUrl);
 
         ws.onmessage = (event) => {

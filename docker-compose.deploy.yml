@@ -1,0 +1,62 @@
+name: hmu
+
+services:
+  web:
+    image: ghcr.io/vadngrup/hmumedu-web:${WEB_IMAGE_TAG:?Missing WEB_IMAGE_TAG}
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    networks:
+      - hmu
+
+  api-tutor:
+    image: ghcr.io/vadngrup/hmumedu-api-tutor:${TUTOR_IMAGE_TAG:?Missing TUTOR_IMAGE_TAG}
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./env/api-tutor.env
+    environment:
+      PORT: "8000"
+      ADVISOR_API_URL: http://api-advisor:8002
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    networks:
+      - hmu
+
+  api-osce:
+    image: ghcr.io/vadngrup/hmumedu-api-osce:${OSCE_IMAGE_TAG:?Missing OSCE_IMAGE_TAG}
+    ports:
+      - "8001:8001"
+    env_file:
+      - ./env/api-osce.env
+    environment:
+      PORT: "8001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    networks:
+      - hmu
+
+  api-advisor:
+    image: ghcr.io/vadngrup/hmumedu-api-advisor:${ADVISOR_IMAGE_TAG:?Missing ADVISOR_IMAGE_TAG}
+    ports:
+      - "8002:8002"
+    env_file:
+      - ./env/api-advisor.env
+    environment:
+      PORT: "8002"
+      GIN_MODE: release
+      STORAGE_PATH: /app/data/files
+    volumes:
+      - ./data/advisor-files:/app/data/files
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    networks:
+      - hmu
+
+networks:
+  hmu:
+    name: hmu-network
+    driver: bridge

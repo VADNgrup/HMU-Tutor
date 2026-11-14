@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+.git
+*.log
+coverage
+.vercel
+.env
+.env.*
+!.env.production
