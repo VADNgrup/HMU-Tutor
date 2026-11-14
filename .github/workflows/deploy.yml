@@ -66,29 +66,23 @@ jobs:
           username: nvietanh1909
           password: ${{ secrets.GHCR_TOKEN }}
 
-      - name: Build all images
+      - name: Build and push images without loading into runner Docker
         shell: bash
         run: |
           set -euo pipefail
           for service in web api-tutor api-osce api-advisor; do
-            docker buildx build --load \
+            docker buildx build --push \
               --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
               --tag "$IMAGE_PREFIX-$service:$GITHUB_SHA" "apps/$service"
+            # Each image is already in GHCR; release local build cache before the next build.
+            docker buildx prune --all --force
           done
 
       - name: Test Tutor clinical suite
         run: |
           docker run --rm --entrypoint sh "$IMAGE_PREFIX-api-tutor:$GITHUB_SHA" -ec \
             'pip install pytest pytest-asyncio mongomock-motor && python tests/run_clinical_tests.py'
-
-      - name: Push all images after checks pass
-        shell: bash
-        run: |
-          set -euo pipefail
-          for service in web api-tutor api-osce api-advisor; do
-            docker push "$IMAGE_PREFIX-$service:$GITHUB_SHA"
-          done
 
       - name: Prepare server configuration
         shell: bash
