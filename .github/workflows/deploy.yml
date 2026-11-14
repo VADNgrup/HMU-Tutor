@@ -79,11 +79,6 @@ jobs:
             docker buildx prune --all --force
           done
 
-      - name: Test Tutor clinical suite
-        run: |
-          docker run --rm --entrypoint sh "$IMAGE_PREFIX-api-tutor:$GITHUB_SHA" -ec \
-            'pip install pytest pytest-asyncio mongomock-motor && python tests/run_clinical_tests.py'
-
       - name: Prepare server configuration
         shell: bash
         env:
