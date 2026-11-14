@@ -41,7 +41,6 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const [loading, setLoading] = useState(true);
   const [stationData, setStationData] = useState<CurrentStationData | null>(null);
   const [timeLeft, setTimeLeft] = useState<number>(300);
-  const [checkpointOptions, setCheckpointOptions] = useState<Record<string, string[]>>({});
   const [checkpointTexts, setCheckpointTexts] = useState<Record<string, string>>({});
   const [isFinished, setIsFinished] = useState(false);
   const [resultData, setResultData] = useState<OsceEvaluationResult | null>(null);
@@ -220,21 +219,6 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
     }
   };
 
-  const handleToggleOption = (checkpointId: string, optionId: string, isMultiple: boolean) => {
-    setCheckpointOptions((prev) => {
-      const current = prev[checkpointId] || [];
-      if (isMultiple) {
-        if (current.includes(optionId)) {
-          return { ...prev, [checkpointId]: current.filter((id) => id !== optionId) };
-        } else {
-          return { ...prev, [checkpointId]: [...current, optionId] };
-        }
-      } else {
-        return { ...prev, [checkpointId]: [optionId] };
-      }
-    });
-  };
-
   const handleCheckpointTextChange = (checkpointId: string, text: string) => {
     setCheckpointTexts((prev) => ({ ...prev, [checkpointId]: text }));
   };
@@ -265,15 +249,10 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const collectAnswersPayload = () => {
     let answersPayload: Array<{ question_id: string; answer_text: string }> = [];
     if (stationData?.station_type === "VIDEO_CHECKPOINT") {
-      const optionItems = Object.entries(checkpointOptions).map(([qid, opts]) => ({
-        question_id: qid,
-        answer_text: opts.join(","),
-      }));
-      const textItems = Object.entries(checkpointTexts).map(([qid, text]) => ({
+      answersPayload = Object.entries(checkpointTexts).map(([qid, text]) => ({
         question_id: qid,
         answer_text: text.trim(),
       }));
-      answersPayload = [...optionItems, ...textItems];
     } else if (stationData?.station_type === "THEORY") {
       answersPayload = Object.entries(theoryAnswers).map(([qid, ans]) => ({
         question_id: qid,
@@ -325,7 +304,6 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
       }
 
       const nextData = await fetchCurrentStation(sessionId);
-      setCheckpointOptions({});
       setCheckpointTexts({});
       setTheoryAnswers({});
       setMessages([]);
@@ -920,11 +898,8 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
             </div>
 
             {activeCheckpoint && (() => {
-              const isShort = activeCheckpoint.question_type === "SHORT_ANSWER" || activeCheckpoint.question_type === "TEXT" || !activeCheckpoint.options || activeCheckpoint.options.length === 0;
-              const isMultiple = activeCheckpoint.question_type === "MULTIPLE_CHOICE";
-              const currentSelected = checkpointOptions[activeCheckpoint.id] || [];
               const currentText = checkpointTexts[activeCheckpoint.id] || "";
-              const canConfirm = isShort ? currentText.trim().length > 0 : currentSelected.length > 0;
+              const canConfirm = currentText.trim().length > 0;
 
               return (
                 <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
@@ -934,21 +909,9 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
                         <span className="text-xs font-bold text-amber-700 uppercase bg-amber-50 px-2 py-0.5 border border-amber-200">
                           Checkpoint {formatTimer(activeCheckpoint.timestamp_seconds)} • {activeCheckpoint.score} Điểm
                         </span>
-                        {isMultiple && (
-                          <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5">
-                            Chọn nhiều đáp án
-                          </span>
-                        )}
-                        {!isMultiple && !isShort && (
-                          <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5">
-                            Chọn 1 đáp án
-                          </span>
-                        )}
-                        {isShort && (
-                          <span className="text-[11px] font-bold text-amber-800 bg-amber-100/70 border border-amber-300 px-2 py-0.5">
-                            Tự luận ngắn
-                          </span>
-                        )}
+                        <span className="text-[11px] font-bold text-amber-800 bg-amber-100/70 border border-amber-300 px-2 py-0.5">
+                          Tự luận ngắn
+                        </span>
                       </div>
                       <span className="text-xs text-slate-400">Dừng bắt buộc</span>
                     </div>
@@ -957,47 +920,19 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
                       {activeCheckpoint.question_content}
                     </p>
 
-                    {isShort ? (
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-600">
-                          Nhập câu trả lời của bạn:
-                        </label>
-                        <textarea
-                          rows={4}
-                          value={currentText}
-                          onChange={(e) => handleCheckpointTextChange(activeCheckpoint.id, e.target.value)}
-                          placeholder="Nhập câu trả lời chuyên môn..."
-                          className="w-full p-3 border border-slate-300 text-xs focus:outline-none focus:border-[#0A3268] resize-none"
-                          autoFocus
-                        />
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {activeCheckpoint.options?.map((opt) => {
-                          const isSelected = currentSelected.includes(opt.id) || currentSelected.includes(opt.label);
-                          return (
-                            <div
-                              key={opt.id}
-                              onClick={() => handleToggleOption(activeCheckpoint.id, opt.id, isMultiple)}
-                              className={`p-3 border text-xs cursor-pointer flex items-center gap-3 transition-colors ${
-                                isSelected
-                                  ? "bg-blue-50/80 border-blue-600 text-blue-900 font-semibold"
-                                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                              }`}
-                            >
-                              <span className={`w-5 h-5 flex items-center justify-center font-bold text-[11px] border shrink-0 ${
-                                isMultiple ? "rounded-xs" : "rounded-full"
-                              } ${
-                                isSelected ? "bg-blue-600 text-white border-blue-600" : "bg-slate-100 text-slate-600 border-slate-300"
-                              }`}>
-                                {isMultiple && isSelected ? "✓" : opt.label}
-                              </span>
-                              <span className="flex-1">{opt.text}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-600">
+                        Nhập câu trả lời chuyên môn của bạn:
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={currentText}
+                        onChange={(e) => handleCheckpointTextChange(activeCheckpoint.id, e.target.value)}
+                        placeholder="Nhập câu trả lời chuyên môn..."
+                        className="w-full p-3 border border-slate-300 text-xs focus:outline-none focus:border-[#0A3268] resize-none"
+                        autoFocus
+                      />
+                    </div>
 
                     <button
                       type="button"

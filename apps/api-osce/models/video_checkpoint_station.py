@@ -8,18 +8,11 @@ from pydantic import BaseModel, Field
 from models.enums import QuestionType, RecordStatus
 
 
-class QuestionOption(BaseModel):
-    id: str
-    label: str
-    text: str
-
-
 class VideoCheckpointItem(BaseModel):
     id: PydanticObjectId = Field(default_factory=PydanticObjectId, alias="_id")
     timestamp_seconds: int = Field(ge=0)
     question_content: str
-    question_type: QuestionType
-    options: Optional[List[QuestionOption]] = None
+    question_type: QuestionType = QuestionType.SHORT_ANSWER
     accepted_answers: List[str] = Field(default_factory=list)
     score: float = Field(gt=0)
     time_limit_seconds: Optional[int] = None
