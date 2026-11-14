@@ -33,8 +33,8 @@ async def user_login(response: Response, user_credentials: UserSignIn = Body(...
                 key=settings.SESSION_COOKIE_NAME,
                 value=session_token,
                 httponly=True,
-                secure=False,
-                samesite="lax",
+                secure=True,
+                samesite="none",
                 max_age=settings.SESSION_EXPIRE_HOURS * 3600,
             )
             jwt_data = sign_jwt(str(user_exists.id))
@@ -101,8 +101,8 @@ async def sso_callback(
         key=settings.SESSION_COOKIE_NAME,
         value=session_token,
         httponly=True,
-        secure=False,
-        samesite="lax",
+        secure=True,
+        samesite="none",
         max_age=settings.SESSION_EXPIRE_HOURS * 3600,
     )
     return redirect_resp
@@ -157,8 +157,8 @@ async def refresh(
         key=settings.SESSION_COOKIE_NAME,
         value=new_token_str,
         httponly=True,
-        secure=False,
-        samesite="lax",
+        secure=True,
+        samesite="none",
         max_age=settings.SESSION_EXPIRE_HOURS * 3600,
     )
     return {"session_id": new_token_str, "expires_at": expiry.isoformat()}
