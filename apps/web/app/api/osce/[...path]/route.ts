@@ -19,6 +19,12 @@ async function proxy(request: NextRequest, { params }: { params: Promise<{ path:
   const cookie = request.headers.get("cookie");
   if (cookie) {
     headers.set("cookie", cookie);
+    if (!headers.has("x-user-id")) {
+      const match = cookie.match(/(?:^|;\s*)osce_user_id=([^;]+)/);
+      if (match) {
+        headers.set("x-user-id", decodeURIComponent(match[1].trim()));
+      }
+    }
   }
 
   const method = request.method;
