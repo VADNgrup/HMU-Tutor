@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/v1/training/knowledge-topics", tags=["Training K
 async def create(request: KnowledgeTopicCreateRequest, current_user: User = Depends(admin)):
     return await service.create(request, str(current_user.id))
 
-@router.get("/", response_model=KnowledgeTopicListResponse)
+@router.get("", response_model=KnowledgeTopicListResponse)
 async def list(q: str | None = None, specialty_code: str | None = None,
                is_active: bool | None = None,
                offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100)):

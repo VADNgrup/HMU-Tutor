@@ -23,7 +23,7 @@ async def create(request: CaseMiniCEXConfigCreateRequest, user: User = Depends(a
         raise clinical_http_error(error) from error
 
 
-@router.get("/", response_model=CaseMiniCEXConfigListResponse)
+@router.get("", response_model=CaseMiniCEXConfigListResponse)
 async def list(q: str | None = None, medical_record_id: str | None = None, status: ConfigStatus | None = None,
                offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
                user: User = Depends(get_current_user)):

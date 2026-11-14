@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/v1/training/competency-frameworks", tags=["Train
 async def create(request: CompetencyFrameworkCreateRequest, current_user: User = Depends(admin)):
     return await service.create(request, str(current_user.id))
 
-@router.get("/", response_model=CompetencyFrameworkListResponse)
+@router.get("", response_model=CompetencyFrameworkListResponse)
 async def list(q: str | None = None, 
             major_specialty: str | None = None,
             is_active: bool | None = None,

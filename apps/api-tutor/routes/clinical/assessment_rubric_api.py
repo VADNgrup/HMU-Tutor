@@ -23,7 +23,7 @@ async def create(request: CARubricCreateRequest, current_user: User = Depends(re
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
 
-@router.get("/", response_model=CARubricListResponse)
+@router.get("", response_model=CARubricListResponse)
 async def list(
     q: str | None = None,
     assessment_type: AssessmentType | None = None,
