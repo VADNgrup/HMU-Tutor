@@ -238,7 +238,7 @@ export async function updateAdminUser(userId: string, payload: Partial<AdminUser
 
 export async function fetchCaseMiniCexConfigs(limit = 50, offset = 0) {
   return await fetchApi<{ items: import("../types/admin.types").CaseMiniCEXConfigItem[]; total: number }>(
-    `/api/v1/clinical/case-minicex-configs/?limit=${limit}&offset=${offset}`
+    `/api/v1/clinical/case-minicex-configs?limit=${limit}&offset=${offset}`
   );
 }
 
@@ -278,7 +278,7 @@ export async function deleteCaseMiniCexConfig(id: string) {
 
 export async function fetchCaseCbdConfigs(limit = 50, offset = 0) {
   return await fetchApi<{ items: import("../types/admin.types").CaseCBDConfigItem[]; total: number }>(
-    `/api/v1/clinical/case-cbd-configs/?limit=${limit}&offset=${offset}`
+    `/api/v1/clinical/case-cbd-configs?limit=${limit}&offset=${offset}`
   );
 }
 
@@ -343,7 +343,7 @@ export async function fetchClassLearningPaths(classId: string) {
 
 export async function fetchCompetencyFrameworks(limit: number = 50, offset: number = 0) {
   return await fetchApi<{ items: import("../types/admin.types").CompetencyFrameworkSummary[]; total: number }>(
-    `/api/v1/training/competency-frameworks/?limit=${limit}&offset=${offset}`
+    `/api/v1/training/competency-frameworks?limit=${limit}&offset=${offset}`
   );
 }
 
