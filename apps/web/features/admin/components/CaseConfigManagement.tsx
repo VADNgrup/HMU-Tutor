@@ -58,6 +58,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Spinner } from "@/components/common/Spinner";
 import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
+import {
   Stethoscope,
   HelpCircle,
   Copy,
@@ -243,25 +249,60 @@ export function CaseConfigManagement() {
   const totalPages = Math.ceil(filteredList.length / pageSize) || 1;
   const paginatedList = filteredList.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
+  const formatDifficulty = (diff?: string) => {
+    switch ((diff || "").toLowerCase()) {
+      case "easy":
+        return "Dễ";
+      case "hard":
+        return "Khó";
+      case "medium":
+      default:
+        return "Trung bình";
+    }
+  };
+
+  const formatMode = (mode?: string) => {
+    switch ((mode || "").toLowerCase()) {
+      case "advance":
+      case "advanced":
+        return "Nâng cao";
+      case "basic":
+      default:
+        return "Cơ bản";
+    }
+  };
+
+  const formatStatus = (status: ClinicalCaseConfigStatus) => {
+    switch (status) {
+      case "PUBLISHED":
+        return "Đã ban hành";
+      case "DRAFT":
+        return "Bản nháp";
+      case "ARCHIVED":
+      default:
+        return "Đã lưu trữ";
+    }
+  };
+
   const renderStatusBadge = (status: ClinicalCaseConfigStatus) => {
     switch (status) {
       case "PUBLISHED":
         return (
           <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold rounded-none py-0.5 px-2.5">
-            PUBLISHED
+            Đã ban hành
           </Badge>
         );
       case "DRAFT":
         return (
           <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-xs font-bold rounded-none py-0.5 px-2.5">
-            DRAFT
+            Bản nháp
           </Badge>
         );
       case "ARCHIVED":
       default:
         return (
           <Badge variant="outline" className="text-slate-500 text-xs font-medium rounded-none py-0.5 px-2.5">
-            ARCHIVED
+            Đã lưu trữ
           </Badge>
         );
     }
@@ -296,7 +337,7 @@ export function CaseConfigManagement() {
             setActiveTab("minicex");
             setCurrentPage(1);
           }}
-          className={`flex items-center gap-2 px-5 py-3 rounded-none text-sm font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold transition-colors cursor-pointer ${
             activeTab === "minicex"
               ? "bg-[#0A3268] text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -311,7 +352,7 @@ export function CaseConfigManagement() {
             setActiveTab("cbd");
             setCurrentPage(1);
           }}
-          className={`flex items-center gap-2 px-5 py-3 rounded-none text-sm font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold transition-colors cursor-pointer ${
             activeTab === "cbd"
               ? "bg-[#0A3268] text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -332,7 +373,7 @@ export function CaseConfigManagement() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="pl-10 h-11 rounded-none text-sm border-slate-200 focus-visible:ring-[#0A3268]"
+            className="pl-10 h-10 rounded-none text-xs border-slate-200 focus-visible:ring-[#0A3268]"
           />
         </div>
       </Card>
@@ -348,149 +389,228 @@ export function CaseConfigManagement() {
           <p className="text-sm text-slate-500 mt-1">Chưa có ca bệnh khớp với từ khóa tìm kiếm.</p>
         </Card>
       ) : (
-        <Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
+        <TooltipProvider delay={100}>
+          <Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
           <div className="overflow-x-auto">
             <Table className="w-full">
+              <colgroup>
+                <col className="w-14" />
+                <col className="w-60" />
+                <col />
+                <col className="w-20" />
+                <col className="w-28" />
+                <col className="w-32" />
+                <col className="w-36" />
+              </colgroup>
               <TableHeader className="bg-slate-50 border-b border-slate-200">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-64 min-w-[220px] text-sm font-bold text-slate-800 uppercase tracking-wider py-4">
+                  <TableHead className="w-14 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    STT
+                  </TableHead>
+                  <TableHead className="w-60 text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
                     Mã ca bệnh
                   </TableHead>
-                  <TableHead className="min-w-[320px] text-sm font-bold text-slate-800 uppercase tracking-wider py-4">
+                  <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
                     Tiêu đề ca lâm sàng
                   </TableHead>
-                  <TableHead className="w-24 text-sm font-bold text-slate-800 uppercase tracking-wider text-center py-4">
+                  <TableHead className="w-20 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
                     Version
                   </TableHead>
-                  <TableHead className="w-32 text-sm font-bold text-slate-800 uppercase tracking-wider text-center py-4">
+                  <TableHead className="w-28 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
                     {activeTab === "minicex" ? "Độ khó" : "Chế độ"}
                   </TableHead>
-                  <TableHead className="w-36 text-sm font-bold text-slate-800 uppercase tracking-wider text-center py-4">
+                  <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
                     Trạng thái
                   </TableHead>
-                  <TableHead className="w-60 text-right text-sm font-bold text-slate-800 uppercase tracking-wider py-4">
+                  <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
                     Thao tác
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="divide-y divide-slate-100">
-                {paginatedList.map((c: any) => (
-                  <TableRow key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                    <TableCell className="font-mono text-sm font-bold text-blue-800 align-top py-4 whitespace-normal break-all">
-                      {c.code}
-                    </TableCell>
-                    <TableCell className="align-top py-4 space-y-1">
-                      <p className="text-sm font-bold text-slate-900 leading-snug break-words">
-                        {c.title}
-                      </p>
-                      {c.topic_codes && c.topic_codes.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pt-0.5">
-                          {c.topic_codes.map((tc: string) => (
-                            <span
-                              key={tc}
-                              className="text-xs font-mono text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-none"
-                            >
-                              {tc}
-                            </span>
-                          ))}
+                {paginatedList.map((c: any, idx: number) => {
+                  const itemIndex = (currentPage - 1) * pageSize + idx + 1;
+                  return (
+                    <TableRow key={c.id} className="hover:bg-slate-50/70 transition-colors">
+                      <TableCell className="w-14 text-center align-middle py-3 px-2 text-xs font-semibold text-slate-600 font-mono">
+                        {itemIndex}
+                      </TableCell>
+                      <TableCell className="w-60 font-mono text-xs font-bold text-[#0A3268] align-middle py-3 px-3 break-all">
+                        {c.code}
+                      </TableCell>
+                      <TableCell className="align-middle py-3 px-3">
+                        <p className="text-sm font-medium text-slate-900 leading-snug break-words">
+                          {c.title}
+                        </p>
+                        {c.topic_codes && c.topic_codes.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {c.topic_codes.map((tc: string) => (
+                              <span
+                                key={tc}
+                                className="text-[11px] font-mono text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-none"
+                              >
+                                {tc}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="w-20 text-xs font-mono text-center align-middle py-3 px-2 font-bold text-slate-700">
+                        v{c.version}
+                      </TableCell>
+                      <TableCell className="w-28 text-center align-middle py-3 px-2">
+                        <Badge variant="outline" className="text-slate-700 text-xs font-semibold rounded-none py-0.5 px-2">
+                          {activeTab === "minicex" ? formatDifficulty(c.difficulty_level) : formatMode(c.mode)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="w-32 text-center align-middle py-3 px-2">
+                        {renderStatusBadge(c.status)}
+                      </TableCell>
+                      <TableCell className="w-36 text-center align-middle py-3 px-2">
+                        <div className="flex items-center justify-center gap-1">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => (activeTab === "minicex" ? handleOpenEditMiniCex(c) : handleOpenEditCbd(c))}
+                                  className="h-8 w-8 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer"
+                                >
+                                  <Edit2 className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">Chỉnh sửa ca bệnh</TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => (activeTab === "minicex" ? setSelectedMiniCex(c) : setSelectedCbd(c))}
+                                  className="h-8 w-8 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">Xem chi tiết ca bệnh</TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={actionLoading === c.id}
+                                  onClick={() => (activeTab === "minicex" ? handleCopyMiniCex(c.id) : handleCopyCbd(c.id))}
+                                  className="h-8 w-8 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer disabled:opacity-40"
+                                >
+                                  <Copy className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">Tạo bản sao</TooltipContent>
+                          </Tooltip>
+
+                          {c.status === "DRAFT" ? (
+                            <>
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      disabled={actionLoading === c.id}
+                                      onClick={() =>
+                                        activeTab === "minicex"
+                                          ? handleMiniCexStatusChange(c.id, "PUBLISHED")
+                                          : handleCbdStatusChange(c.id, "PUBLISHED")
+                                      }
+                                      className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-none cursor-pointer disabled:opacity-40"
+                                    >
+                                      <CheckCircle2 className="h-4 w-4" />
+                                    </Button>
+                                  }
+                                />
+                                <TooltipContent side="top">Ban hành ca bệnh</TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      disabled={actionLoading === c.id}
+                                      onClick={() =>
+                                        setDeleteTarget({
+                                          id: c.id,
+                                          code: c.code,
+                                          type: activeTab,
+                                        })
+                                      }
+                                      className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer disabled:opacity-40"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  }
+                                />
+                                <TooltipContent side="top">Xóa ca bệnh nháp</TooltipContent>
+                              </Tooltip>
+                            </>
+                          ) : c.status === "PUBLISHED" ? (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={actionLoading === c.id}
+                                    onClick={() =>
+                                      activeTab === "minicex"
+                                        ? handleMiniCexStatusChange(c.id, "ARCHIVED")
+                                        : handleCbdStatusChange(c.id, "ARCHIVED")
+                                    }
+                                    className="h-8 w-8 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-none cursor-pointer disabled:opacity-40"
+                                  >
+                                    <Archive className="h-4 w-4" />
+                                  </Button>
+                                }
+                              />
+                              <TooltipContent side="top">Lưu trữ ca bệnh</TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={actionLoading === c.id}
+                                    onClick={() =>
+                                      activeTab === "minicex"
+                                        ? handleMiniCexStatusChange(c.id, "PUBLISHED")
+                                        : handleCbdStatusChange(c.id, "PUBLISHED")
+                                    }
+                                    className="h-8 w-8 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-none cursor-pointer disabled:opacity-40"
+                                  >
+                                    <CheckCircle2 className="h-4 w-4" />
+                                  </Button>
+                                }
+                              />
+                              <TooltipContent side="top">Ban hành ca bệnh</TooltipContent>
+                            </Tooltip>
+                          )}
                         </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-sm font-mono text-center align-top py-4 font-bold text-slate-700">
-                      v{c.version}
-                    </TableCell>
-                    <TableCell className="text-center align-top py-4">
-                      <Badge variant="outline" className="text-slate-700 text-xs font-semibold rounded-none py-0.5 px-2">
-                        {activeTab === "minicex" ? c.difficulty_level || "Medium" : c.mode?.toUpperCase() || "BASIC"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center align-top py-4">
-                      {renderStatusBadge(c.status)}
-                    </TableCell>
-                    <TableCell className="text-right align-top py-4">
-                      <div className="flex items-center justify-end gap-1.5 flex-nowrap">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => (activeTab === "minicex" ? setSelectedMiniCex(c) : setSelectedCbd(c))}
-                          className="h-9 px-2.5 text-xs font-semibold rounded-none text-blue-700 hover:bg-blue-50 cursor-pointer"
-                        >
-                          <Eye className="h-3.5 w-3.5 mr-1" />
-                          Xem
-                        </Button>
-
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => (activeTab === "minicex" ? handleOpenEditMiniCex(c) : handleOpenEditCbd(c))}
-                          className="h-9 px-2 text-xs font-semibold rounded-none text-slate-600 hover:bg-slate-100 hover:text-blue-700 cursor-pointer"
-                          title="Chỉnh sửa ca bệnh"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </Button>
-
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={actionLoading === c.id}
-                          onClick={() => (activeTab === "minicex" ? handleCopyMiniCex(c.id) : handleCopyCbd(c.id))}
-                          className="h-9 px-2 text-xs rounded-none border-slate-200 hover:bg-slate-100 cursor-pointer"
-                          title="Tạo bản sao version mới"
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-
-                        {c.status === "DRAFT" ? (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="default"
-                              disabled={actionLoading === c.id}
-                              onClick={() =>
-                                activeTab === "minicex"
-                                  ? handleMiniCexStatusChange(c.id, "PUBLISHED")
-                                  : handleCbdStatusChange(c.id, "PUBLISHED")
-                              }
-                              className="h-9 px-2.5 text-xs font-bold rounded-none bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer"
-                            >
-                              Ban hành
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={actionLoading === c.id}
-                              onClick={() =>
-                                setDeleteTarget({
-                                  id: c.id,
-                                  code: c.code,
-                                  type: activeTab,
-                                })
-                              }
-                              className="h-9 w-9 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
-                              title="Xóa ca bệnh DRAFT"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </>
-                        ) : c.status === "PUBLISHED" ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={actionLoading === c.id}
-                            onClick={() =>
-                              activeTab === "minicex"
-                                ? handleMiniCexStatusChange(c.id, "ARCHIVED")
-                                : handleCbdStatusChange(c.id, "ARCHIVED")
-                            }
-                            className="h-9 px-2.5 text-xs font-semibold rounded-none bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-                          >
-                            Lưu trữ
-                          </Button>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
@@ -537,30 +657,30 @@ export function CaseConfigManagement() {
             </div>
           </div>
         </Card>
+      </TooltipProvider>
       )}
 
-      {/* Mini-CEX Detail Dialog */}
       <Dialog open={!!selectedMiniCex} onOpenChange={(open) => !open && setSelectedMiniCex(null)}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-none border border-slate-200 p-6 sm:p-8 bg-white shadow-xl">
+        <DialogContent className="sm:max-w-3xl lg:max-w-4xl w-[95vw] max-h-[85vh] overflow-y-auto rounded-none border border-slate-200 p-6 sm:p-8 bg-white shadow-xl">
           <DialogHeader className="border-b border-slate-100 pb-3">
-            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-slate-900">
               <Stethoscope className="h-5 w-5 text-blue-700" />
               <span>{selectedMiniCex?.code} — {selectedMiniCex?.title}</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              Phiên bản v{selectedMiniCex?.version} | Trạng thái: {selectedMiniCex?.status}
+              Phiên bản v{selectedMiniCex?.version} | Trạng thái: {selectedMiniCex ? formatStatus(selectedMiniCex.status) : ""}
             </DialogDescription>
           </DialogHeader>
 
           {selectedMiniCex && (
             <div className="space-y-4 py-2 text-sm text-slate-700">
-              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 border border-slate-200">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 border border-slate-200">
                 <div>
                   <span className="text-xs text-slate-500 block">Độ khó</span>
-                  <span className="font-bold text-slate-900">{selectedMiniCex.difficulty_level || "Medium"}</span>
+                  <span className="font-bold text-slate-900">{formatDifficulty(selectedMiniCex.difficulty_level)}</span>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-500 block">Đã được sử dụng trong phiên thi?</span>
+                  <span className="text-xs text-slate-500 block">Đã dùng trong thi</span>
                   <span className="font-bold text-slate-900">{selectedMiniCex.is_used ? "Có" : "Chưa"}</span>
                 </div>
                 <div>
@@ -573,22 +693,136 @@ export function CaseConfigManagement() {
                 </div>
               </div>
 
-              <div>
-                <h4 className="font-bold text-slate-900 mb-2">Chuyên đề liên quan</h4>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedMiniCex.topic_codes?.map((tc) => (
-                    <Badge key={tc} variant="outline" className="font-mono text-xs rounded-none">
-                      {tc}
-                    </Badge>
-                  ))}
+              {selectedMiniCex.topic_codes && selectedMiniCex.topic_codes.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Chuyên đề liên quan</h4>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedMiniCex.topic_codes.map((tc) => (
+                      <Badge key={tc} variant="outline" className="font-mono text-xs rounded-none bg-slate-50">
+                        {tc}
+                      </Badge>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {selectedMiniCex.observations && selectedMiniCex.observations.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Các hạng mục quan sát lâm sàng ({selectedMiniCex.observations.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {selectedMiniCex.observations.map((obs, oIdx) => (
+                      <div key={obs.code || oIdx} className="p-3 border border-slate-200 bg-white space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-mono font-bold text-[#0A3268]">{obs.code}</span>
+                          {obs.topic_codes && obs.topic_codes.length > 0 && (
+                            <div className="flex gap-1">
+                              {obs.topic_codes.map((t) => (
+                                <span key={t} className="text-[10px] font-mono bg-slate-100 px-1 py-0.5 border border-slate-200">
+                                  {t}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-800 leading-relaxed">{obs.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
       </Dialog>
 
-      {/* Edit Mini-CEX Dialog */}
+      <Dialog open={!!selectedCbd} onOpenChange={(open) => !open && setSelectedCbd(null)}>
+        <DialogContent className="sm:max-w-3xl lg:max-w-4xl w-[95vw] max-h-[85vh] overflow-y-auto rounded-none border border-slate-200 p-6 sm:p-8 bg-white shadow-xl">
+          <DialogHeader className="border-b border-slate-100 pb-3">
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <HelpCircle className="h-5 w-5 text-blue-700" />
+              <span>{selectedCbd?.code} — {selectedCbd?.title}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Phiên bản v{selectedCbd?.version} | Trạng thái: {selectedCbd ? formatStatus(selectedCbd.status) : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedCbd && (
+            <div className="space-y-4 py-2 text-sm text-slate-700">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 border border-slate-200">
+                <div>
+                  <span className="text-xs text-slate-500 block">Chế độ</span>
+                  <span className="font-bold text-slate-900">{formatMode(selectedCbd.mode)}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-500 block">Đã dùng trong thi</span>
+                  <span className="font-bold text-slate-900">{selectedCbd.is_used ? "Có" : "Chưa"}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-500 block">ID Bệnh án</span>
+                  <span className="font-mono text-xs">{selectedCbd.medical_record_id} (v{selectedCbd.medical_record_version})</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-500 block">ID Rubric</span>
+                  <span className="font-mono text-xs">{selectedCbd.rubric_id} (v{selectedCbd.rubric_version})</span>
+                </div>
+              </div>
+
+              {selectedCbd.topic_codes && selectedCbd.topic_codes.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Chuyên đề liên quan</h4>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedCbd.topic_codes.map((tc) => (
+                      <Badge key={tc} variant="outline" className="font-mono text-xs rounded-none bg-slate-50">
+                        {tc}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedCbd.questions && selectedCbd.questions.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Các câu hỏi thảo luận CBD ({selectedCbd.questions.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {selectedCbd.questions.map((q, qIdx) => (
+                      <div key={q.code || qIdx} className="p-3 border border-slate-200 bg-white space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-mono font-bold text-[#0A3268]">
+                            #{qIdx + 1} {q.code}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="text-[10px] rounded-none">
+                              {formatDifficulty(q.difficulty_level)}
+                            </Badge>
+                            {q.criterion_code && (
+                              <span className="text-[10px] font-mono bg-slate-100 px-1 py-0.5 border border-slate-200">
+                                {q.criterion_code}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-xs font-medium text-slate-900 leading-relaxed">{q.prompt}</p>
+                        {q.reference_answer && (
+                          <div className="bg-slate-50 p-2 border-l-2 border-[#0A3268] text-xs text-slate-700 mt-1">
+                            <span className="font-bold block text-slate-800 text-[11px] mb-0.5">Đáp án gợi ý:</span>
+                            <p className="text-[11px] leading-relaxed whitespace-pre-wrap">{q.reference_answer}</p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={!!editingMiniCex} onOpenChange={(open) => !open && setEditingMiniCex(null)}>
         <DialogContent className="max-w-lg rounded-none border border-slate-200 p-6 sm:p-8 bg-white shadow-xl">
           <DialogHeader className="border-b border-slate-100 pb-3">
@@ -627,9 +861,9 @@ export function CaseConfigManagement() {
                   <SelectValue placeholder="Chọn mức độ khó" />
                 </SelectTrigger>
                 <SelectContent className="rounded-none bg-white border border-slate-200 shadow-md">
-                  <SelectItem value="Easy">Dễ (Easy)</SelectItem>
-                  <SelectItem value="Medium">Trung bình (Medium)</SelectItem>
-                  <SelectItem value="Hard">Khó (Hard)</SelectItem>
+                  <SelectItem value="Easy">Dễ</SelectItem>
+                  <SelectItem value="Medium">Trung bình</SelectItem>
+                  <SelectItem value="Hard">Khó</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -655,7 +889,6 @@ export function CaseConfigManagement() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit CBD Dialog */}
       <Dialog open={!!editingCbd} onOpenChange={(open) => !open && setEditingCbd(null)}>
         <DialogContent className="max-w-lg rounded-none border border-slate-200 p-6 sm:p-8 bg-white shadow-xl">
           <DialogHeader className="border-b border-slate-100 pb-3">
@@ -708,7 +941,6 @@ export function CaseConfigManagement() {
         </DialogContent>
       </Dialog>
 
-      {/* Shadcn Alert Dialog Confirm Delete */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent className="rounded-none border border-slate-200 bg-white p-6 shadow-xl max-w-md">
           <AlertDialogHeader className="space-y-2">
