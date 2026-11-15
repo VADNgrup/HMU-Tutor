@@ -63,7 +63,6 @@ export function TrainingTreeManagement() {
   const [showConfigModal, setShowConfigModal] = useState(false);
 
   const [policyForm, setPolicyForm] = useState<IRTPolicyConfig>({
-    model_version: "v1.0",
     k: 30,
     min_evidence: 5,
     q: 0.8,
@@ -121,7 +120,6 @@ export function TrainingTreeManagement() {
     if (node.kind === "framework" && node.irt) {
       const pol = node.irt as IRTPolicyConfig;
       setPolicyForm({
-        model_version: pol.model_version || "v1.0",
         k: pol.k ?? 30,
         min_evidence: pol.min_evidence ?? 5,
         q: pol.q ?? 0.8,
@@ -449,15 +447,6 @@ export function TrainingTreeManagement() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-800">Model Version</label>
-                      <input
-                        type="text"
-                        value={policyForm.model_version}
-                        onChange={(e) => setPolicyForm({ ...policyForm, model_version: e.target.value })}
-                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
-                      />
-                    </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold text-slate-800">K Evidence gần nhất (k)</label>
                       <input

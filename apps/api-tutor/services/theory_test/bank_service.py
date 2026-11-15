@@ -8,6 +8,7 @@ from schemas.theory_test.theory_test import (
     TestCreateRequest, TestReplaceRequest, TestSummaryResponse,
 )
 from services.theory_test.errors import TheoryError
+from services.learning.irt_config_service import apply_framework_model_version
 
 def require_object_id(value: str):
     object_id = parse_object_id(value)
@@ -54,7 +55,10 @@ async def _replace(model, document_id: str, expected_version: int, values: dict)
     return model.model_validate(updated)
 
 async def create_question(request: QuestionCreateRequest):
-    return await _insert(TheoryQuestion(**request.model_dump()))
+    values = request.model_dump()
+    irt = await apply_framework_model_version(request.irt, request.competency_refs)
+    values["irt"] = irt.model_dump() if irt else None
+    return await _insert(TheoryQuestion(**values))
 
 async def bulk_create_questions(questions_data: list[dict]) -> dict:
     results = {"success": 0, "failed": 0, "errors": [], "created_question_ids": []}
@@ -75,6 +79,7 @@ async def bulk_create_questions(questions_data: list[dict]) -> dict:
     return results
 
 async def replace_question(question_id: str, request: QuestionReplaceRequest):
+    request.irt = await apply_framework_model_version(request.irt, request.competency_refs)
     return await _replace(
         TheoryQuestion, question_id, request.expected_version,
         request.model_dump(exclude={"expected_version"}),

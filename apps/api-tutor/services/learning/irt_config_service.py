@@ -78,6 +78,22 @@ async def get_tree(framework_id):
         domains.append(tree_node("domain", framework, domain.code, domain.name, domain.irt, competencies))
     return tree_node("framework", framework, framework.code, framework.name, framework.irt, domains)
 
+async def apply_framework_model_version(item, refs):
+    if item is None:
+        return None
+    if not refs:
+        raise HTTPException(422, "IRT requires a competency framework reference")
+    versions = set()
+    for framework_id, framework_version in {(ref.framework_id, ref.framework_version) for ref in refs}:
+        framework = await TrainingCompetencyFramework.get(framework_id)
+        if framework is None or framework.version != framework_version or framework.irt is None:
+            raise HTTPException(422, "Referenced framework must exist and have an IRT policy")
+        versions.add(framework.irt.model_version)
+    if len(versions) != 1:
+        raise HTTPException(422, "Selected frameworks must use the same IRT model version")
+    return item.model_copy(update={"model_version": versions.pop()})
+
+
 async def configure(kind, document_id, request, node_code=None):
     node_code = node_code or getattr(request, "node_code", None)
     if kind not in MODELS:
@@ -118,12 +134,18 @@ async def configure(kind, document_id, request, node_code=None):
             levels = sorted(level.level for level in target.levels)
         if item.model != expected_model or (item.model == "gpcm" and item.score_values != levels):
             raise HTTPException(422, "IRT model or score_values do not match the item scale")
-        topic = await TrainingKnowledgeTopic.find_one({"code": item.measurement_topic_code})
-        if topic is None or (topics is not None and topic.code not in topics):
-            raise HTTPException(422, "Measurement topic must belong to the item")
-        refs = target.competency_refs or []
-        if not {competency_key(r) for r in topic.competency_refs} & {competency_key(r) for r in refs}:
-            raise HTTPException(422, "Measurement topic and item must share a competency")
+        if not topics:
+            raise HTTPException(422, "IRT requires at least one topic")
+        linked_topics = await TrainingKnowledgeTopic.find({"code": {"$in": topics}}).to_list()
+        if {topic.code for topic in linked_topics} != set(topics):
+            raise HTTPException(422, "Item topics must exist")
+        refs = {competency_key(ref) for ref in target.competency_refs or []}
+        if any(not refs & {competency_key(ref) for ref in topic.competency_refs} for topic in linked_topics):
+            raise HTTPException(422, "Each item topic must share a competency with the item")
+    if isinstance(request.irt, IRTItem):
+        value = (await apply_framework_model_version(request.irt, target.competency_refs)).model_dump()
+    elif kind == "framework" and request.irt is not None:
+        value["model_version"] = document.irt.model_version if document.irt else f"{document.code}-v{document.version}"
     if target is document:
         changes["irt"] = value
     else:

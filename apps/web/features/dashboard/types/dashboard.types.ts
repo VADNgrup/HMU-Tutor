@@ -29,7 +29,6 @@ export interface DomainCompetencyProgress {
 export interface FrameworkProgress {
   framework_id: string;
   framework_version: number;
-  model_version?: string | null;
   domain_competencies?: DomainCompetencyProgress[];
   competencies?: CompetencyProgressItem[];
 }

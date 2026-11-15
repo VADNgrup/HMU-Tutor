@@ -22,7 +22,7 @@ class IRTNode(BaseModel):
 
 class IRTPolicy(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
-    model_version: str = Field(min_length=1)  # Phiên bản hiệu chuẩn; evidence phải cùng phiên bản.
+    model_version: str = Field(default="v1", min_length=1)
     k: int = Field(default=30, ge=1)  # K evidence hợp lệ gần nhất cho mỗi cặp topic–competency.
     min_evidence: int = Field(default=5, ge=1)  # N_min: chỉ chặn phân loại level ở tầng topic.
     q: float = Field(default=0.8, gt=0.5, lt=1)  # Yêu cầu P(theta >= c_l | evidence) >= q.
@@ -30,8 +30,7 @@ class IRTPolicy(BaseModel):
 
 class IRTItem(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
-    model_version: str = Field(min_length=1)
-    measurement_topic_code: str = Field(min_length=1)  # Topic kiểm tra cấu hình; không giới hạn phân phối evidence.
+    model_version: str = Field(default="v1", min_length=1)
     model: Literal["2pl", "gpcm"] = "2pl"
     a: float = Field(gt=0)  # a_i: độ phân biệt, dùng cho cả 2PL và GPCM.
     b: float = 0.0  # b_i: intercept 2PL, P(đúng | theta) = sigmoid(a * theta - b).

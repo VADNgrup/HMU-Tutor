@@ -2,12 +2,24 @@ import { fetchApi } from "@/lib/api-client";
 import {
   AdminQuestionListResponse,
   AdminQuestionItem,
+  QuestionCompetencyRef,
+  QuestionIRT,
   AdminTestListResponse,
   AdminTestItem,
   AdminUserItem,
   AdminClassListResponse,
   AdminClassItem,
 } from "../types/admin.types";
+
+export async function fetchAdminSpecialties() {
+  return await fetchApi<Array<{ id: string; code: string; name: string }>>("/api/v1/specialties");
+}
+
+export async function fetchAdminKnowledgeTopics(limit = 100, offset = 0) {
+  return await fetchApi<{ items: Array<{ code: string; specialty_code: string }>; total: number }>(
+    `/api/v1/training/knowledge-topics?limit=${limit}&offset=${offset}`
+  );
+}
 
 export async function fetchAdminQuestions(limit: number = 50, offset: number = 0, isActive: boolean = true): Promise<AdminQuestionListResponse> {
   const safeLimit = Math.min(Math.max(limit, 1), 100);
@@ -16,6 +28,9 @@ export async function fetchAdminQuestions(limit: number = 50, offset: number = 0
 }
 
 export async function createAdminQuestion(payload: {
+  topic_codes?: string[];
+  competency_refs?: QuestionCompetencyRef[];
+  irt?: QuestionIRT | null;
   code: string;
   content: {
     type: "MCQ" | "SA";
@@ -69,6 +84,9 @@ export async function createAdminQuestion(payload: {
     method: "POST",
     body: JSON.stringify({
       code: payload.code,
+      topic_codes: payload.topic_codes,
+      competency_refs: payload.competency_refs,
+      irt: payload.irt,
       content: contentPayload,
       is_active: payload.is_active ?? true,
     }),
@@ -78,6 +96,9 @@ export async function createAdminQuestion(payload: {
 export async function updateAdminQuestion(
   questionId: string,
   payload: {
+    topic_codes?: string[];
+    competency_refs?: QuestionCompetencyRef[];
+    irt?: QuestionIRT | null;
     code: string;
     expected_version: number;
     content: {
@@ -134,6 +155,9 @@ export async function updateAdminQuestion(
     body: JSON.stringify({
       code: payload.code,
       expected_version: payload.expected_version,
+      topic_codes: payload.topic_codes,
+      competency_refs: payload.competency_refs,
+      irt: payload.irt,
       content: contentPayload,
       is_active: payload.is_active ?? true,
     }),
@@ -236,13 +260,51 @@ export async function updateAdminUser(userId: string, payload: Partial<AdminUser
   });
 }
 
-export async function fetchCaseMiniCexConfigs(limit = 50, offset = 0) {
+export async function fetchCaseMiniCexConfigs(limit = 50, offset = 0, q = "") {
   return await fetchApi<{ items: import("../types/admin.types").CaseMiniCEXConfigItem[]; total: number }>(
-    `/api/v1/clinical/case-minicex-configs?limit=${limit}&offset=${offset}`
+    `/api/v1/clinical/case-minicex-configs?limit=${limit}&offset=${offset}&q=${encodeURIComponent(q)}`
   );
 }
 
-export async function updateCaseMiniCexConfig(id: string, payload: Partial<import("../types/admin.types").CaseMiniCEXConfigItem>) {
+export async function fetchMedicalRecords(limit = 50, offset = 0, q = "") {
+  return await fetchApi<import("../types/admin.types").CaseConfigListResponse<import("../types/admin.types").MedicalRecordSummary>>(
+    `/api/v1/clinical/medical-records?limit=${limit}&offset=${offset}&q=${encodeURIComponent(q)}`
+  );
+}
+
+export async function fetchMedicalRecord(id: string) {
+  return await fetchApi<import("../types/admin.types").MedicalRecordItem>(`/api/v1/clinical/medical-records/${id}`);
+}
+
+export async function createMedicalRecord(payload: import("../types/admin.types").MedicalRecordPayload) {
+  return await fetchApi<import("../types/admin.types").MedicalRecordItem>("/api/v1/clinical/medical-records/", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function updateMedicalRecord(id: string, payload: import("../types/admin.types").MedicalRecordContent) {
+  return await fetchApi<import("../types/admin.types").MedicalRecordItem>(`/api/v1/clinical/medical-records/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+}
+
+export async function deleteMedicalRecord(id: string) {
+  return await fetchApi<void>(`/api/v1/clinical/medical-records/${id}`, { method: "DELETE" });
+}
+
+export async function fetchCaseRubrics(limit = 100, offset = 0) {
+  return await fetchApi<import("../types/admin.types").CaseConfigListResponse<import("../types/admin.types").CaseRubricItem>>(`/api/v1/clinical/assessment-rubrics?limit=${limit}&offset=${offset}`);
+}
+
+export async function fetchCaseRubric(id: string) {
+  return await fetchApi<import("../types/admin.types").CaseRubricItem>(`/api/v1/clinical/assessment-rubrics/${id}`);
+}
+
+export async function createCaseMiniCexConfig(payload: import("../types/admin.types").CaseConfigPayload) {
+  return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>("/api/v1/clinical/case-minicex-configs/", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function createCaseCbdConfig(payload: import("../types/admin.types").CaseConfigPayload) {
+  return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>("/api/v1/clinical/case-cbd-configs/", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function updateCaseMiniCexConfig(id: string, payload: Omit<import("../types/admin.types").CaseConfigPayload, "code" | "version">) {
   return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>(
     `/api/v1/clinical/case-minicex-configs/${id}`,
     {
@@ -276,13 +338,13 @@ export async function deleteCaseMiniCexConfig(id: string) {
   );
 }
 
-export async function fetchCaseCbdConfigs(limit = 50, offset = 0) {
+export async function fetchCaseCbdConfigs(limit = 50, offset = 0, q = "") {
   return await fetchApi<{ items: import("../types/admin.types").CaseCBDConfigItem[]; total: number }>(
-    `/api/v1/clinical/case-cbd-configs?limit=${limit}&offset=${offset}`
+    `/api/v1/clinical/case-cbd-configs?limit=${limit}&offset=${offset}&q=${encodeURIComponent(q)}`
   );
 }
 
-export async function updateCaseCbdConfig(id: string, payload: Partial<import("../types/admin.types").CaseCBDConfigItem>) {
+export async function updateCaseCbdConfig(id: string, payload: Omit<import("../types/admin.types").CaseConfigPayload, "code" | "version">) {
   return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>(
     `/api/v1/clinical/case-cbd-configs/${id}`,
     {

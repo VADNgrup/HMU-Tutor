@@ -11,6 +11,7 @@ from models.clinical.assessment_rubric import ClinicalAssessmentRubric
 from models.clinical.enums import AssessmentType
 from models.training.knowledge_topic import TrainingKnowledgeTopic
 from services.learning.profile_calculator import competency_key
+from services.learning.irt_config_service import apply_framework_model_version
 from schemas.clinical.case_cbd_config import CaseCBDCriterionRequest, CaseCBDConfigCreateRequest, CaseCBDConfigReplaceRequest
 from services.clinical.errors import AssessmentNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
 
@@ -58,6 +59,7 @@ async def validate_config(config):
                 values["description"] = override.description
         values["questions"] = values.get("questions") or None
         criterion = CaseCBDCriterion(**values)
+        criterion.irt = await apply_framework_model_version(criterion.irt, criterion.competency_refs)
         if criterion.questions and (criterion.is_global or not criterion.assessable_in_text):
             raise AssessmentValidationError("Children require an eligible non-global criterion")
         criteria.append(criterion)
@@ -74,12 +76,14 @@ async def validate_config(config):
         item = criterion.irt
         if item is None:
             continue
-        if (item.model != "gpcm" or item.score_values != sorted(level.level for level in criterion.levels)
-                or item.measurement_topic_code not in criterion.topic_codes):
-            raise AssessmentValidationError("IRT must match criterion topics and grading scale")
-        topic = next(topic for topic in topics if topic.code == item.measurement_topic_code)
-        if not {competency_key(ref) for ref in topic.competency_refs} & {competency_key(ref) for ref in criterion.competency_refs}:
-            raise AssessmentValidationError("Measurement topic and item must share a competency")
+        if item.model != "gpcm" or item.score_values != sorted(level.level for level in criterion.levels):
+            raise AssessmentValidationError("IRT must match criterion grading scale")
+        refs = {competency_key(ref) for ref in criterion.competency_refs}
+        if not criterion.topic_codes or any(
+            not refs & {competency_key(ref) for ref in topic.competency_refs}
+            for topic in topics if topic.code in criterion.topic_codes
+        ):
+            raise AssessmentValidationError("Each criterion topic must share a competency with the criterion")
     return record, rubric, criteria
 
 async def create(request: CaseCBDConfigCreateRequest, created_by: str):

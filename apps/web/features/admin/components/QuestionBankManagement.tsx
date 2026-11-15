@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchAdminQuestions, createAdminQuestion, updateAdminQuestion, deleteAdminQuestion } from "../services/admin.api";
-import { AdminQuestionItem } from "../types/admin.types";
+import { fetchAdminQuestions, createAdminQuestion, updateAdminQuestion, deleteAdminQuestion, fetchCompetencyFrameworks, fetchTrainingTree, fetchAdminSpecialties, fetchAdminKnowledgeTopics } from "../services/admin.api";
+import { AdminQuestionItem, QuestionCompetencyRef, QuestionIRT, CompetencyFrameworkSummary, TrainingTreeNode } from "../types/admin.types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -63,6 +63,33 @@ export function QuestionBankManagement() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
 
+  const [frameworks, setFrameworks] = useState<CompetencyFrameworkSummary[]>([]);
+  const [specialties, setSpecialties] = useState<Array<{ code: string; name: string }>>([]);
+  const [topics, setTopics] = useState<Array<{ code: string; specialty_code: string }>>([]);
+  const [specialtyError, setSpecialtyError] = useState("");
+  const [frameworkTrees, setFrameworkTrees] = useState<TrainingTreeNode[]>([]);
+  const [formError, setFormError] = useState("");
+  const [metadataError, setMetadataError] = useState("");
+  const [formTopicCodes, setFormTopicCodes] = useState("");
+  const [formCompetencyRefs, setFormCompetencyRefs] = useState<QuestionCompetencyRef[]>([]);
+  const [formIRT, setFormIRT] = useState<QuestionIRT>({ model: "2pl", a: 1, b: 0, eta: 0, tau: [], score_values: [] });
+  const [formTau, setFormTau] = useState("");
+  const [formScoreValues, setFormScoreValues] = useState("");
+
+  const competencyOptions = frameworkTrees.flatMap((tree) =>
+    (tree.children || []).flatMap((domain) =>
+      (domain.children || []).map((competency) => ({
+        ref: { framework_id: tree.document_id, framework_version: tree.version || 1, competency_code: competency.code },
+        name: `${tree.name} (v${tree.version}) / ${competency.name}`,
+      }))
+    )
+  );
+  const sameRef = (a: QuestionCompetencyRef, b: QuestionCompetencyRef) =>
+    a.framework_id === b.framework_id && a.framework_version === b.framework_version && a.competency_code === b.competency_code;
+  const competencyName = (ref: QuestionCompetencyRef) =>
+    competencyOptions.find((option) => sameRef(option.ref, ref))?.name ||
+    `${frameworks.find((framework) => framework.id === ref.framework_id && framework.version === ref.framework_version)?.name || ref.framework_id} (v${ref.framework_version}) / ${ref.competency_code}`;
+
   const [formCode, setFormCode] = useState("");
   const [formType, setFormType] = useState<"MCQ" | "SA">("MCQ");
   const [formStem, setFormStem] = useState("");
@@ -93,6 +120,52 @@ export function QuestionBankManagement() {
     loadData();
   }, []);
 
+  useEffect(() => {
+    const loadSpecialties = async () => {
+      try {
+        const loadTopics = async () => {
+          const items: Array<{ code: string; specialty_code: string }> = [];
+          let offset = 0;
+          while (true) {
+            const res = await fetchAdminKnowledgeTopics(100, offset);
+            items.push(...res.items);
+            offset += res.items.length;
+            if (!res.items.length || offset >= res.total) break;
+          }
+          return items;
+        };
+        const [specialtyItems, topicItems] = await Promise.all([fetchAdminSpecialties(), loadTopics()]);
+        setSpecialties(specialtyItems);
+        setTopics(topicItems);
+      } catch {
+        setSpecialtyError("Không tải được tên chuyên ngành. Vui lòng tải lại trang.");
+      }
+    };
+    loadSpecialties();
+  }, []);
+
+  useEffect(() => {
+    const loadMetadata = async () => {
+      try {
+        const items: CompetencyFrameworkSummary[] = [];
+        let offset = 0;
+        while (true) {
+          const res = await fetchCompetencyFrameworks(100, offset);
+          items.push(...res.items);
+          offset += res.items.length;
+          if (!res.items.length || offset >= res.total) break;
+        }
+        setFrameworks(items);
+        const results = await Promise.allSettled(items.map((item) => fetchTrainingTree(item.id)));
+        setFrameworkTrees(results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []));
+        if (results.some((result) => result.status === "rejected")) setMetadataError("Không tải được đầy đủ danh sách năng lực. Vui lòng tải lại trang.");
+      } catch {
+        setMetadataError("Không tải được khung năng lực. Vui lòng tải lại trang.");
+      }
+    };
+    loadMetadata();
+  }, []);
+
   const generateAutoCode = (type: "MCQ" | "SA" = "MCQ") => {
     const timestamp = Date.now().toString(36).toUpperCase().slice(-5);
     const random = Math.floor(100 + Math.random() * 900);
@@ -100,6 +173,12 @@ export function QuestionBankManagement() {
   };
 
   const resetForm = () => {
+    setFormError("");
+    setFormTopicCodes("");
+    setFormCompetencyRefs([]);
+    setFormIRT({ model: "2pl", a: 1, b: 0, eta: 0, tau: [], score_values: [] });
+    setFormTau("");
+    setFormScoreValues("");
     setEditingQuestion(null);
     setFormCode(generateAutoCode("MCQ"));
     setFormType("MCQ");
@@ -114,6 +193,12 @@ export function QuestionBankManagement() {
   };
 
   const handleOpenEdit = (q: AdminQuestionItem) => {
+    setFormError("");
+    setFormTopicCodes((q.topic_codes || []).join(", "));
+    setFormCompetencyRefs(q.competency_refs || []);
+    setFormIRT(q.irt || { model: q.content.type === "MCQ" ? "2pl" : "gpcm", a: 1, b: 0, eta: 0, tau: [], score_values: [] });
+    setFormTau((q.irt?.tau || []).join(", "));
+    setFormScoreValues((q.irt?.score_values || []).join(", "));
     setEditingQuestion(q);
     setFormCode(q.code);
     setFormType(q.content.type);
@@ -154,7 +239,33 @@ export function QuestionBankManagement() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formCode.trim() || !formStem.trim()) return;
+    if (!formCode.trim() || !formStem.trim()) {
+      setFormError("Vui lòng nhập nội dung câu hỏi.");
+      return;
+    }
+    const topicCodes = [...new Set(formTopicCodes.split(",").map((code) => code.trim()).filter(Boolean))];
+    if (!topicCodes.length || !formCompetencyRefs.length) {
+      setFormError("Vui lòng gắn ít nhất một mã chủ đề và chọn năng lực áp dụng.");
+      return;
+    }
+    if (formType === "MCQ" && [formOptA, formOptB, formOptC, formOptD].some((value) => !value.trim())) {
+      setFormError("Vui lòng nhập đầy đủ bốn phương án trả lời.");
+      return;
+    }
+    const irt = {
+      ...formIRT,
+      tau: formTau.trim() ? formTau.split(",").map((value) => value.trim() ? Number(value.trim()) : NaN) : [],
+      score_values: formScoreValues.trim() ? formScoreValues.split(",").map((value) => value.trim() ? Number(value.trim()) : NaN) : [],
+    };
+    if (irt.model !== (formType === "MCQ" ? "2pl" : "gpcm") ||
+      ![irt.a, irt.b, irt.eta, ...irt.tau, ...irt.score_values].every(Number.isFinite) || irt.a <= 0 ||
+      (irt.model === "gpcm" && (irt.score_values.join(",") !== "1,2,3,4" || irt.tau.length !== irt.score_values.length - 1 ||
+        !irt.score_values.every((value, index, values) => Number.isInteger(value) && (index === 0 || value > values[index - 1])) ||
+        Math.abs(irt.tau.reduce((sum, value) => sum + value, 0)) > 1e-6))) {
+      setFormError("MCQ dùng 2PL, SA dùng GPCM; a phải > 0. GPCM cần mức điểm 1, 2, 3, 4 và ba giá trị tau có tổng bằng 0.");
+      return;
+    }
+    setFormError("");
     setCreating(true);
 
     try {
@@ -184,6 +295,9 @@ export function QuestionBankManagement() {
 
       if (editingQuestion) {
         const updated = await updateAdminQuestion(editingQuestion.id, {
+          topic_codes: topicCodes,
+          competency_refs: formCompetencyRefs,
+          irt,
           code: formCode.trim(),
           expected_version: editingQuestion.version,
           content: {
@@ -200,6 +314,9 @@ export function QuestionBankManagement() {
         );
       } else {
         const created = await createAdminQuestion({
+          topic_codes: topicCodes,
+          competency_refs: formCompetencyRefs,
+          irt,
           code: formCode.trim(),
           content: {
             type: formType,
@@ -216,7 +333,7 @@ export function QuestionBankManagement() {
       setShowAddModal(false);
       resetForm();
     } catch {
-      //
+      setFormError("Không lưu được câu hỏi. Vui lòng kiểm tra dữ liệu và thử lại.");
     } finally {
       setCreating(false);
     }
@@ -271,6 +388,7 @@ export function QuestionBankManagement() {
         </Button>
       </div>
 
+      {specialtyError && <p role="alert" className="text-sm text-red-600">{specialtyError}</p>}
       <div className="bg-white border border-slate-200 shadow-xs">
         <div className="p-3 border-b border-slate-200 bg-slate-50/50">
           <div className="flex flex-col sm:flex-row items-center gap-3">
@@ -326,6 +444,7 @@ export function QuestionBankManagement() {
                 <col className="w-16" />
                 <col />
                 <col className="w-36" />
+                <col className="w-36" />
                 <col className="w-32" />
               </colgroup>
               <TableHeader className="bg-slate-50 border-b border-slate-200">
@@ -335,6 +454,9 @@ export function QuestionBankManagement() {
                   </TableHead>
                   <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
                     Câu hỏi
+                  </TableHead>
+                  <TableHead className="text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
+                    Chuyên ngành
                   </TableHead>
                   <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
                     Loại câu hỏi
@@ -358,6 +480,13 @@ export function QuestionBankManagement() {
                         <p className="text-sm font-medium text-slate-900 leading-relaxed break-words whitespace-normal">
                           {q.content.stem}
                         </p>
+                      </TableCell>
+                      <TableCell className="text-center align-top py-3.5 px-3 text-xs break-words whitespace-normal">
+                        {[...new Set((q.topic_codes || []).flatMap((code) => {
+                          const topic = topics.find((item) => item.code === code);
+                          const specialty = specialties.find((item) => item.code === topic?.specialty_code);
+                          return specialty ? [specialty.name] : [];
+                        }))].join(", ") || "?"}
                       </TableCell>
                       <TableCell className="w-36 text-center align-top py-3.5 px-3">
                         <span
@@ -525,6 +654,51 @@ export function QuestionBankManagement() {
           </DialogHeader>
 
           <form onSubmit={handleCreate} className="space-y-5 pt-2">
+            <div className="space-y-3">
+              <div className="border border-slate-200 bg-slate-50 p-4 space-y-3 min-w-0">
+                <Label htmlFor="qtopics" className="text-xs font-bold text-slate-700">Mã chủ đề</Label>
+                <Textarea id="qtopics" value={formTopicCodes} onChange={(e) => setFormTopicCodes(e.target.value)} placeholder="Nhập các mã chủ đề, cách nhau bởi dấu phẩy" className="rounded-none border-slate-200 bg-white text-sm" />
+              </div>
+              <div className="border border-slate-200 bg-slate-50 p-4 space-y-3 min-w-0">
+                <Label className="text-xs font-bold text-slate-700">Khung năng lực áp dụng</Label>
+                {metadataError && <p role="alert" className="text-xs text-red-600">{metadataError}</p>}
+                <div className="max-h-64 overflow-y-auto space-y-2">
+                  {competencyOptions.map((option) => (
+                    <label key={`${option.ref.framework_id}-${option.ref.framework_version}-${option.ref.competency_code}`} className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+                      <input type="checkbox" className="mt-0.5" checked={formCompetencyRefs.some((ref) => sameRef(ref, option.ref))} onChange={(e) => setFormCompetencyRefs((prev) => e.target.checked ? [...prev, option.ref] : prev.filter((ref) => !sameRef(ref, option.ref)))} />
+                      <span className="break-words">{option.name}</span>
+                    </label>
+                  ))}
+                  {formCompetencyRefs.filter((ref) => !competencyOptions.some((option) => sameRef(option.ref, ref))).map((ref) => (
+                    <label key={`${ref.framework_id}-${ref.framework_version}-${ref.competency_code}`} className="flex items-start gap-2 text-xs text-slate-700">
+                      <input type="checkbox" checked onChange={() => setFormCompetencyRefs((prev) => prev.filter((item) => !sameRef(item, ref)))} />
+                      <span className="break-all">{competencyName(ref)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div className="border border-slate-200 bg-slate-50 p-4 space-y-3 min-w-0">
+                <Label className="text-xs font-bold text-slate-700">Tham số IRT</Label>
+                  <Label className="text-xs">Mô hình</Label>
+                  <Select value={formIRT.model} onValueChange={(value) => { if (value === "2pl" || value === "gpcm") setFormIRT({ ...formIRT, model: value }); }}>
+                    <SelectTrigger className="w-full rounded-none bg-white"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="2pl">2PL</SelectItem><SelectItem value="gpcm">GPCM</SelectItem></SelectContent>
+                  </Select>
+                  {(["a", ...(formIRT.model === "2pl" ? ["b"] : ["eta"])] as const).map((key) => (
+                    <div key={key} className="space-y-1">
+                      <Label htmlFor={`qirt-${key}`} className="text-xs">{key}</Label>
+                      <Input id={`qirt-${key}`} type="number" step="any" required value={formIRT[key as "a" | "b" | "eta"]} onChange={(e) => setFormIRT({ ...formIRT, [key]: e.target.valueAsNumber })} className="rounded-none bg-white" />
+                    </div>
+                  ))}
+                  {formIRT.model === "gpcm" && <>
+                    <Label htmlFor="qirttau" className="text-xs">tau (cách nhau bởi dấu phẩy)</Label>
+                    <Input id="qirttau" required value={formTau} onChange={(e) => setFormTau(e.target.value)} className="rounded-none bg-white" />
+                    <Label htmlFor="qirtscores" className="text-xs">Mức điểm (cách nhau bởi dấu phẩy)</Label>
+                    <Input id="qirtscores" required value={formScoreValues} onChange={(e) => setFormScoreValues(e.target.value)} className="rounded-none bg-white" />
+                  </>}
+              </div>
+            </div>
+            {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
             <div className="space-y-1.5">
               <Label htmlFor="qstem" className="text-xs font-bold text-slate-700">Nội dung câu hỏi</Label>
               <Textarea
@@ -545,6 +719,7 @@ export function QuestionBankManagement() {
                 onValueChange={(val) => {
                   const nextType = (val as "MCQ" | "SA") || "MCQ";
                   setFormType(nextType);
+                  setFormIRT((prev) => ({ ...prev, model: nextType === "MCQ" ? "2pl" : "gpcm" }));
                   if (!editingQuestion) {
                     setFormCode(generateAutoCode(nextType));
                   }
@@ -789,6 +964,22 @@ export function QuestionBankManagement() {
                     Chi tiết câu hỏi khảo thí
                   </DialogTitle>
                 </DialogHeader>
+
+                <div className="space-y-3">
+                  <div className="border border-slate-200 bg-slate-50 p-4 space-y-2 min-w-0">
+                    <h4 className="text-xs font-bold text-slate-700">Mã chủ đề</h4>
+                    <div className="flex flex-wrap gap-2">{viewingQuestion.topic_codes?.length ? viewingQuestion.topic_codes.map((code) => <Badge key={code} variant="outline" className="rounded-none whitespace-normal break-all">{code}</Badge>) : <span className="text-sm text-slate-500">Chưa gắn mã chủ đề</span>}</div>
+                  </div>
+                  <div className="border border-slate-200 bg-slate-50 p-4 space-y-2 min-w-0">
+                    <h4 className="text-xs font-bold text-slate-700">Khung năng lực áp dụng</h4>
+                    {metadataError && <p role="alert" className="text-xs text-red-600">{metadataError}</p>}
+                    {viewingQuestion.competency_refs?.length ? viewingQuestion.competency_refs.map((ref) => <p key={`${ref.framework_id}-${ref.framework_version}-${ref.competency_code}`} className="text-sm text-slate-700 break-words">{competencyName(ref)}</p>) : <p className="text-sm text-slate-500">Chưa gắn khung năng lực</p>}
+                  </div>
+                  <div className="border border-slate-200 bg-slate-50 p-4 space-y-2 min-w-0">
+                    <h4 className="text-xs font-bold text-slate-700">Tham số IRT</h4>
+                    {viewingQuestion.irt ? <dl className="text-sm text-slate-700 space-y-1">{Object.entries(viewingQuestion.irt).filter(([key]) => key !== "model_version").map(([key, value]) => <div key={key} className="break-words"><dt className="inline font-medium">{key}: </dt><dd className="inline">{Array.isArray(value) ? value.join(", ") || "—" : String(value)}</dd></div>)}</dl> : <p className="text-sm text-slate-500">Chưa cấu hình IRT</p>}
+                  </div>
+                </div>
 
                 <div className="space-y-2">
                   <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
