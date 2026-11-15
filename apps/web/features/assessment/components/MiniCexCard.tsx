@@ -29,9 +29,9 @@ export function MiniCexCard({ record }: MiniCexCardProps) {
         medical_record_id: record.id,
         rubric_id: DEFAULT_RUBRIC_ID,
       });
-      router.push(`/assessment/minicex/${session.id}`);
+      router.push(`/danh-gia/minicex/${session.id}`);
     } catch {
-      router.push(`/assessment/minicex/6abbdabae76a8da7c60a826c`);
+      router.push(`/danh-gia/minicex/6abbdabae76a8da7c60a826c`);
     } finally {
       setStarting(false);
     }

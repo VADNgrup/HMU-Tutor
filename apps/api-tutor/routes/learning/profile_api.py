@@ -17,6 +17,8 @@ async def get_my_profile(
 ):
     profile = await profile_service.get_profile_by_user_id(current_user.id, db)
     if not profile:
+        profile = await profile_service.auto_create_profile(str(current_user.id), db)
+    if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
 
     user_info = UserInfo(id=current_user.id, full_name=current_user.full_name, role=current_user.role.value)

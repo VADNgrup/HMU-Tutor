@@ -30,6 +30,17 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useRouter } from "next/navigation";
+import {
   fetchSessionDetail,
   fetchCBDCaseState,
   startCBDSession,
@@ -50,11 +61,14 @@ import {
 } from "../types/mini-cex.types";
 
 export function CbdRoomContent({ sessionId }: { sessionId: string }) {
+  const router = useRouter();
   const [caseState, setCaseState] = useState<CBDCaseStateResponse | null>(null);
   const [interactions, setInteractions] = useState<CAInteractionItem[]>([]);
   const [result, setResult] = useState<CAResultResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [timeLeftSeconds, setTimeLeftSeconds] = useState<number | null>(null);
 
   // Discussion state
   const [answerInput, setAnswerInput] = useState("");
@@ -78,6 +92,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
   const [feedbackSuccess, setFeedbackSuccess] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"discussion" | "case_detail" | "evaluation">("discussion");
+  const isStartingCbdRef = useRef(false);
   const draftRevisionRef = useRef<number>(0);
   const cleanupStreamRef = useRef<(() => void) | null>(null);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
@@ -88,21 +103,22 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
   const loadData = async () => {
     try {
-      let currentSession = await fetchSessionDetail(sessionId);
+      const currentSession = await fetchSessionDetail(sessionId);
 
-      if (currentSession.status === "DRAFT" || (currentSession.phase === "PREPARATION" && currentSession.step === "READY")) {
+      if (
+        (currentSession.status === "DRAFT" ||
+          (currentSession.phase === "PREPARATION" && currentSession.step === "READY")) &&
+        !isStartingCbdRef.current
+      ) {
+        isStartingCbdRef.current = true;
         try {
           const clientReqId = `start_cbd_${Date.now()}`;
           const exec = await startCBDSession(sessionId, currentSession.version, clientReqId);
-          subscribeToExecution(exec.execution_id).catch(() => {});
-          
-          for (let i = 0; i < 15; i++) {
-            await new Promise((r) => setTimeout(r, 600));
-            currentSession = await fetchSessionDetail(sessionId);
-            if (currentSession.status !== "DRAFT") break;
-          }
+          await subscribeToExecution(exec.execution_id);
         } catch {
           //
+        } finally {
+          isStartingCbdRef.current = false;
         }
       }
 
@@ -112,7 +128,9 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
       const [interRes, resData] = await Promise.allSettled([
         fetchSessionInteractions(sessionId),
-        fetchSessionResult(sessionId),
+        state.session.phase !== "PREPARATION" && state.session.phase !== "CASE_DISCUSSION"
+          ? fetchSessionResult(sessionId)
+          : Promise.reject(new Error("Not ready")),
       ]);
 
       if (interRes.status === "fulfilled") setInteractions(interRes.value.items || []);
@@ -134,6 +152,38 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
       if (cleanupStreamRef.current) cleanupStreamRef.current();
     };
   }, [sessionId]);
+
+  useEffect(() => {
+    if (!caseState?.session?.phase_expires_at) {
+      setTimeLeftSeconds(null);
+      return;
+    }
+
+    const calcRemaining = () => {
+      const expiresAt = new Date(caseState.session.phase_expires_at!).getTime();
+      return Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+    };
+
+    setTimeLeftSeconds(calcRemaining());
+
+    const timer = setInterval(() => {
+      const rem = calcRemaining();
+      setTimeLeftSeconds(rem);
+      if (rem <= 0) {
+        clearInterval(timer);
+        loadData();
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [caseState?.session?.phase_expires_at]);
+
+  const formatTimer = (seconds: number | null) => {
+    if (seconds === null) return null;
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  };
 
   const subscribeToExecution = (executionId: string): Promise<void> => {
     return new Promise((resolve) => {
@@ -161,10 +211,9 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
           setExecutingStep(null);
           setStreamingContent("");
           try {
-            const [st, inter, res] = await Promise.allSettled([
+            const [st, inter] = await Promise.allSettled([
               fetchCBDCaseState(sessionId),
               fetchSessionInteractions(sessionId),
-              fetchSessionResult(sessionId),
             ]);
             if (st.status === "fulfilled") {
               setCaseState(st.value);
@@ -175,10 +224,12 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                 st.value.session.phase === "COMPLETED"
               ) {
                 setActiveTab("evaluation");
+                fetchSessionResult(sessionId)
+                  .then((res) => setResult(res))
+                  .catch(() => {});
               }
             }
             if (inter.status === "fulfilled") setInteractions(inter.value.items || []);
-            if (res.status === "fulfilled") setResult(res.value);
           } catch {
             //
           }
@@ -288,7 +339,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
   if (loading || !caseState) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <Spinner text="Đang đồng bộ phiên thảo luận ca bệnh (CBD)..." />
+        <Spinner size={36} />
       </div>
     );
   }
@@ -340,20 +391,54 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <Link href="/assessment">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 px-3 text-xs font-semibold text-white/80 hover:text-white hover:bg-white/10 rounded-xl cursor-pointer gap-1.5"
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">Rời phiên</span>
-              </Button>
-            </Link>
+          <div className="flex items-center gap-3">
+            {timeLeftSeconds !== null && timeLeftSeconds > 0 && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white border border-white/20 text-xs font-mono font-medium">
+                <Clock className="h-3.5 w-3.5 text-blue-200" />
+                <span>{formatTimer(timeLeftSeconds)}</span>
+              </div>
+            )}
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowExitConfirm(true)}
+              className="h-9 px-3 text-xs font-semibold text-white/80 hover:text-white hover:bg-white/10 rounded-xl cursor-pointer gap-1.5"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Rời phiên</span>
+            </Button>
           </div>
         </div>
       </header>
+
+      <AlertDialog open={showExitConfirm} onOpenChange={setShowExitConfirm}>
+        <AlertDialogContent className="w-[calc(100%-2rem)] sm:max-w-md rounded-2xl p-6 bg-white border border-slate-200">
+          <AlertDialogHeader className="text-center sm:text-left space-y-2">
+            <AlertDialogTitle className="text-base sm:text-lg font-bold text-slate-900">
+              Xác nhận rời khỏi phiên thảo luận
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Bạn có chắc chắn muốn rời khỏi ca thảo luận lâm sàng này? Tiến trình và các câu trả lời của bạn đã được hệ thống lưu lại.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4 flex flex-row items-center justify-end gap-3 bg-transparent p-0 border-t-0">
+            <AlertDialogCancel
+              onClick={() => setShowExitConfirm(false)}
+              className="mt-0 h-9 px-4 rounded-xl text-xs font-medium border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Ở lại tiếp tục
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => router.push("/danh-gia")}
+              className="h-9 px-4 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+            >
+              Xác nhận rời
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Main Container */}
       <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6">
@@ -392,7 +477,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
             {/* CBD progress card */}
             <div className="p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4 text-xs sm:text-sm">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center justify-between">
                 <h4 className="font-bold text-slate-900 text-sm sm:text-base">Tiến trình CBD</h4>
                 {question ? (
                   <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs px-2.5 py-0.5 font-bold">
@@ -402,13 +487,6 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                   <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs px-2.5 py-0.5 font-bold">
                     Đã hoàn thành câu hỏi
                   </Badge>
-                )}
-              </div>
-              <div className="space-y-2.5 text-slate-600">
-                <p>Trạng thái: <span className="font-semibold text-slate-800">{session.status}</span></p>
-                <p>Phiên bản: <span className="font-semibold text-slate-800">v{session.version}</span></p>
-                {question && (
-                  <p>Mức độ khó: <span className="font-semibold text-slate-800">{question.difficulty_level}</span></p>
                 )}
               </div>
 
@@ -451,18 +529,6 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
               >
                 <FileText className="h-4 w-4" />
                 Hồ sơ lâm sàng chi tiết
-              </button>
-
-              <button
-                onClick={() => setActiveTab("evaluation")}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  activeTab === "evaluation"
-                    ? "bg-[#0A3268] text-white"
-                    : "text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                <Sparkles className="h-4 w-4" />
-                Lượng giá & Rubric Level
               </button>
             </div>
 

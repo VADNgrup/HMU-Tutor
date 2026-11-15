@@ -9,8 +9,10 @@ import {
   AdminClassItem,
 } from "../types/admin.types";
 
-export async function fetchAdminQuestions(limit: number = 50, offset: number = 0): Promise<AdminQuestionListResponse> {
-  return await fetchApi<AdminQuestionListResponse>(`/api/v1/admin/theory/questions?limit=${limit}&offset=${offset}`);
+export async function fetchAdminQuestions(limit: number = 50, offset: number = 0, isActive: boolean = true): Promise<AdminQuestionListResponse> {
+  const safeLimit = Math.min(Math.max(limit, 1), 100);
+  const query = isActive ? `&is_active=true` : "";
+  return await fetchApi<AdminQuestionListResponse>(`/api/v1/admin/theory/questions?limit=${safeLimit}&offset=${offset}${query}`);
 }
 
 export async function createAdminQuestion(payload: {
@@ -18,6 +20,18 @@ export async function createAdminQuestion(payload: {
   content: {
     type: "MCQ" | "SA";
     stem: string;
+    mcq_content?: {
+      options: Array<{ key: string; text: string }>;
+      correct_key: string;
+    } | null;
+    sa_content?: {
+      reference_answer?: string | null;
+      answer_points?: Array<{
+        description: string;
+        accepted_answer: string[];
+        weight: number;
+      }>;
+    } | null;
     options?: Array<{ key: string; text: string }>;
     correct_key?: string;
     rubric_guide?: string;
@@ -30,24 +44,112 @@ export async function createAdminQuestion(payload: {
   };
   is_active?: boolean;
 }): Promise<AdminQuestionItem> {
+  const contentPayload: Record<string, unknown> = {
+    type: payload.content.type,
+    stem: payload.content.stem,
+  };
+
+  if (payload.content.type === "MCQ") {
+    const opts = payload.content.mcq_content?.options || payload.content.options || [];
+    const key = payload.content.mcq_content?.correct_key || payload.content.correct_key || "A";
+    contentPayload.mcq_content = {
+      options: opts,
+      correct_key: key,
+    };
+  } else {
+    const ref = payload.content.sa_content?.reference_answer ?? payload.content.reference_answer ?? null;
+    const pts = payload.content.sa_content?.answer_points ?? payload.content.answer_points ?? [];
+    contentPayload.sa_content = {
+      reference_answer: ref,
+      answer_points: pts,
+    };
+  }
+
   return await fetchApi<AdminQuestionItem>("/api/v1/admin/theory/questions", {
     method: "POST",
     body: JSON.stringify({
       code: payload.code,
-      content: payload.content,
+      content: contentPayload,
       is_active: payload.is_active ?? true,
     }),
   });
 }
 
-export async function deleteAdminQuestion(questionId: string): Promise<void> {
-  await fetchApi<void>(`/api/v1/admin/theory/questions/${questionId}`, {
+export async function updateAdminQuestion(
+  questionId: string,
+  payload: {
+    code: string;
+    expected_version: number;
+    content: {
+      type: "MCQ" | "SA";
+      stem: string;
+      mcq_content?: {
+        options: Array<{ key: string; text: string }>;
+        correct_key: string;
+      } | null;
+      sa_content?: {
+        reference_answer?: string | null;
+        answer_points?: Array<{
+          description: string;
+          accepted_answer: string[];
+          weight: number;
+        }>;
+      } | null;
+      options?: Array<{ key: string; text: string }>;
+      correct_key?: string;
+      rubric_guide?: string;
+      reference_answer?: string;
+      answer_points?: Array<{
+        description: string;
+        accepted_answer: string[];
+        weight: number;
+      }>;
+    };
+    is_active?: boolean;
+  }
+): Promise<AdminQuestionItem> {
+  const contentPayload: Record<string, unknown> = {
+    type: payload.content.type,
+    stem: payload.content.stem,
+  };
+
+  if (payload.content.type === "MCQ") {
+    const opts = payload.content.mcq_content?.options || payload.content.options || [];
+    const key = payload.content.mcq_content?.correct_key || payload.content.correct_key || "A";
+    contentPayload.mcq_content = {
+      options: opts,
+      correct_key: key,
+    };
+  } else {
+    const ref = payload.content.sa_content?.reference_answer ?? payload.content.reference_answer ?? null;
+    const pts = payload.content.sa_content?.answer_points ?? payload.content.answer_points ?? [];
+    contentPayload.sa_content = {
+      reference_answer: ref,
+      answer_points: pts,
+    };
+  }
+
+  return await fetchApi<AdminQuestionItem>(`/api/v1/admin/theory/questions/${questionId}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      code: payload.code,
+      expected_version: payload.expected_version,
+      content: contentPayload,
+      is_active: payload.is_active ?? true,
+    }),
+  });
+}
+
+export async function deleteAdminQuestion(questionId: string, expectedVersion: number = 1): Promise<void> {
+  await fetchApi<void>(`/api/v1/admin/theory/questions/${questionId}?expected_version=${expectedVersion}`, {
     method: "DELETE",
   });
 }
 
-export async function fetchAdminTests(limit: number = 50, offset: number = 0): Promise<AdminTestListResponse> {
-  return await fetchApi<AdminTestListResponse>(`/api/v1/admin/theory/tests?limit=${limit}&offset=${offset}`);
+export async function fetchAdminTests(limit: number = 50, offset: number = 0, isActive: boolean = true): Promise<AdminTestListResponse> {
+  const safeLimit = Math.min(Math.max(limit, 1), 100);
+  const query = isActive ? `&is_active=true` : "";
+  return await fetchApi<AdminTestListResponse>(`/api/v1/admin/theory/tests?limit=${safeLimit}&offset=${offset}${query}`);
 }
 
 export async function createAdminTest(payload: {
@@ -68,8 +170,36 @@ export async function createAdminTest(payload: {
   });
 }
 
-export async function deleteAdminTest(testId: string): Promise<void> {
-  await fetchApi<void>(`/api/v1/admin/theory/tests/${testId}`, {
+export async function updateAdminTest(
+  testId: string,
+  payload: {
+    code: string;
+    expected_version: number;
+    title: string;
+    topic_code: string;
+    topic_name: string;
+    questions: Array<{ question_id: string; max_score: number }>;
+    time_limit_seconds?: number;
+    is_active?: boolean;
+  }
+): Promise<AdminTestItem> {
+  return await fetchApi<AdminTestItem>(`/api/v1/admin/theory/tests/${testId}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      code: payload.code,
+      expected_version: payload.expected_version,
+      title: payload.title,
+      topic_code: payload.topic_code,
+      topic_name: payload.topic_name,
+      questions: payload.questions,
+      time_limit_seconds: payload.time_limit_seconds,
+      is_active: payload.is_active ?? true,
+    }),
+  });
+}
+
+export async function deleteAdminTest(testId: string, expectedVersion: number = 1): Promise<void> {
+  await fetchApi<void>(`/api/v1/admin/theory/tests/${testId}?expected_version=${expectedVersion}`, {
     method: "DELETE",
   });
 }
@@ -112,6 +242,16 @@ export async function fetchCaseMiniCexConfigs(limit = 50, offset = 0) {
   );
 }
 
+export async function updateCaseMiniCexConfig(id: string, payload: Partial<import("../types/admin.types").CaseMiniCEXConfigItem>) {
+  return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>(
+    `/api/v1/clinical/case-minicex-configs/${id}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
 export async function setCaseMiniCexConfigStatus(id: string, status: import("../types/admin.types").ClinicalCaseConfigStatus) {
   return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>(
     `/api/v1/clinical/case-minicex-configs/${id}/status`,
@@ -129,9 +269,26 @@ export async function copyCaseMiniCexConfigVersion(id: string) {
   );
 }
 
+export async function deleteCaseMiniCexConfig(id: string) {
+  return await fetchApi<void>(
+    `/api/v1/clinical/case-minicex-configs/${id}`,
+    { method: "DELETE" }
+  );
+}
+
 export async function fetchCaseCbdConfigs(limit = 50, offset = 0) {
   return await fetchApi<{ items: import("../types/admin.types").CaseCBDConfigItem[]; total: number }>(
     `/api/v1/clinical/case-cbd-configs/?limit=${limit}&offset=${offset}`
+  );
+}
+
+export async function updateCaseCbdConfig(id: string, payload: Partial<import("../types/admin.types").CaseCBDConfigItem>) {
+  return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>(
+    `/api/v1/clinical/case-cbd-configs/${id}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
   );
 }
 
@@ -149,6 +306,13 @@ export async function copyCaseCbdConfigVersion(id: string) {
   return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>(
     `/api/v1/clinical/case-cbd-configs/${id}/copy-version`,
     { method: "POST" }
+  );
+}
+
+export async function deleteCaseCbdConfig(id: string) {
+  return await fetchApi<void>(
+    `/api/v1/clinical/case-cbd-configs/${id}`,
+    { method: "DELETE" }
   );
 }
 
@@ -174,5 +338,59 @@ export async function removeClassMember(classId: string, userId: string) {
 export async function fetchClassLearningPaths(classId: string) {
   return await fetchApi<import("../types/admin.types").ClassPathAggregateResponse>(
     `/api/v1/learning-paths/class/${classId}`
+  );
+}
+
+export async function fetchCompetencyFrameworks(limit: number = 50, offset: number = 0) {
+  return await fetchApi<{ items: import("../types/admin.types").CompetencyFrameworkSummary[]; total: number }>(
+    `/api/v1/training/competency-frameworks/?limit=${limit}&offset=${offset}`
+  );
+}
+
+export async function fetchTrainingTree(frameworkId: string) {
+  return await fetchApi<import("../types/admin.types").TrainingTreeNode>(
+    `/api/v1/admin/training-tree/frameworks/${frameworkId}/tree`
+  );
+}
+
+export async function updateIRTConfig(
+  kind: "framework" | "domain" | "competency" | "topic",
+  documentId: string,
+  payload: import("../types/admin.types").UpdateIRTConfigRequest
+) {
+  return await fetchApi(
+    `/api/v1/admin/training-tree/${kind}/${documentId}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function updateContentStatus(
+  kind: "framework" | "topic",
+  documentId: string,
+  status: import("../types/admin.types").ContentStatus
+) {
+  return await fetchApi(
+    `/api/v1/admin/training-tree/${kind}/${documentId}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }
+  );
+}
+
+export async function copyTrainingTreeVersion(
+  kind: "framework" | "topic",
+  documentId: string,
+  payload: { code?: string; version?: number | string } = {}
+) {
+  return await fetchApi(
+    `/api/v1/admin/training-tree/${kind}/${documentId}/copy-version`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
   );
 }

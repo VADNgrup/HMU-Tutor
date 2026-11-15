@@ -67,9 +67,9 @@ export function AssessmentView() {
     setStartingId(testId);
     try {
       const session = await startTheorySession(testId);
-      router.push(`/assessment/${session.id}`);
+      router.push(`/danh-gia/${session.id}`);
     } catch {
-      router.push(`/assessment/${testId}`);
+      router.push(`/danh-gia/${testId}`);
     } finally {
       setStartingId(null);
     }
@@ -85,9 +85,8 @@ export function AssessmentView() {
         learner_id: user.id,
         case_minicex_config_id: configId,
       });
-      router.push(`/assessment/minicex/${session.id}`);
+      router.push(`/danh-gia/minicex/${session.id}`);
     } catch {
-      //
     } finally {
       setStartingId(null);
     }
@@ -103,9 +102,8 @@ export function AssessmentView() {
         learner_id: user.id,
         case_cbd_config_id: configId,
       });
-      router.push(`/assessment/minicex/${session.id}`);
+      router.push(`/danh-gia/minicex/${session.id}`);
     } catch {
-      //
     } finally {
       setStartingId(null);
     }
@@ -328,7 +326,7 @@ export function AssessmentView() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white border border-slate-300 w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+            className="bg-white border border-slate-300 w-full max-w-5xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
           >
             <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
               <div className="space-y-1">
@@ -357,9 +355,8 @@ export function AssessmentView() {
             <div className="p-5 overflow-y-auto flex-1 space-y-3 bg-slate-50/30">
               {activeModal === "MCQ" && (
                 loadingTests ? (
-                  <div className="py-16 flex flex-col items-center justify-center gap-2">
-                    <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-                    <span className="text-xs text-slate-400">Đang tải danh sách bài thi...</span>
+                  <div className="py-16 flex items-center justify-center">
+                    <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
                   </div>
                 ) : tests.length === 0 ? (
                   <div className="py-16 text-center text-xs text-slate-500">Chưa có bài thi trắc nghiệm nào.</div>
@@ -395,15 +392,12 @@ export function AssessmentView() {
                           type="button"
                           disabled={startingId === test.id}
                           onClick={() => handleStartMcq(test.id)}
-                          className="shrink-0 px-4 py-2 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                          className="shrink-0 px-5 py-2.5 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-semibold flex items-center justify-center cursor-pointer disabled:opacity-50 transition-colors"
                         >
                           {startingId === test.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <>
-                              <span>Bắt đầu làm bài</span>
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </>
+                            <span>Bắt đầu làm bài</span>
                           )}
                         </button>
                       </div>
@@ -414,9 +408,8 @@ export function AssessmentView() {
 
               {activeModal === "MINI_CEX" && (
                 loadingConfigs ? (
-                  <div className="py-16 flex flex-col items-center justify-center gap-2">
-                    <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-                    <span className="text-xs text-slate-400">Đang tải cấu hình ca bệnh Mini-CEX...</span>
+                  <div className="py-16 flex items-center justify-center">
+                    <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
                   </div>
                 ) : minicexConfigs.length === 0 ? (
                   <div className="py-16 text-center text-xs text-slate-500">Chưa có ca bệnh Mini-CEX nào được công bố.</div>
@@ -444,15 +437,12 @@ export function AssessmentView() {
                           type="button"
                           disabled={startingId === cfg.id}
                           onClick={() => handleStartMiniCex(cfg.id)}
-                          className="shrink-0 px-4 py-2 bg-[#004D40] hover:bg-[#00382E] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                          className="shrink-0 px-5 py-2.5 bg-[#004D40] hover:bg-[#00382E] text-white text-xs font-semibold flex items-center justify-center cursor-pointer disabled:opacity-50 transition-colors"
                         >
                           {startingId === cfg.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <>
-                              <span>Vào phòng khám</span>
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </>
+                            <span>Vào phòng khám</span>
                           )}
                         </button>
                       </div>
@@ -463,9 +453,8 @@ export function AssessmentView() {
 
               {activeModal === "CBD" && (
                 loadingConfigs ? (
-                  <div className="py-16 flex flex-col items-center justify-center gap-2">
-                    <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-                    <span className="text-xs text-slate-400">Đang tải cấu hình ca bệnh CBD...</span>
+                  <div className="py-16 flex items-center justify-center">
+                    <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
                   </div>
                 ) : cbdConfigs.length === 0 ? (
                   <div className="py-16 text-center text-xs text-slate-500">Chưa có ca bệnh thảo luận nào được công bố.</div>
@@ -493,15 +482,12 @@ export function AssessmentView() {
                           type="button"
                           disabled={startingId === cfg.id}
                           onClick={() => handleStartCbd(cfg.id)}
-                          className="shrink-0 px-4 py-2 bg-[#1E1B4B] hover:bg-[#16133B] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                          className="shrink-0 px-5 py-2.5 bg-[#1E1B4B] hover:bg-[#16133B] text-white text-xs font-semibold flex items-center justify-center cursor-pointer disabled:opacity-50 transition-colors"
                         >
                           {startingId === cfg.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <>
-                              <span>Vào thảo luận ca</span>
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </>
+                            <span>Vào thảo luận ca</span>
                           )}
                         </button>
                       </div>

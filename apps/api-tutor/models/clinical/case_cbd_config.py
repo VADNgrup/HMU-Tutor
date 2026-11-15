@@ -3,8 +3,11 @@ from typing import Literal
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pymongo import IndexModel
+from models.training.competency_framework import CompetencyRef
 from models.theory_test.question import SAAnswerPoint
 from math import isfinite
+from models.clinical.assessment_rubric import AssessmentCriterion
+from models.learning_irt import IRTItem
 
 
 class CaseCBDConfigRef(BaseModel):
@@ -36,7 +39,6 @@ class CBDQuestion(BaseModel):
     code: str = Field(min_length=1)
     prompt: str = Field(min_length=1, max_length=10000)
     difficulty_level: str = Field(default="Medium", min_length=1)
-    criterion_code: str = Field(min_length=1)
     reference_answer: str = Field(min_length=1, max_length=20000)
     answer_points: list[SAAnswerPoint] = Field(min_length=1)
 
@@ -50,6 +52,17 @@ class CBDQuestion(BaseModel):
         return self
 
 
+class BoundCBDQuestion(CBDQuestion):
+    criterion_code: str
+
+
+class CaseCBDCriterion(AssessmentCriterion):
+    questions: list[CBDQuestion] | None = None
+    topic_codes: list[str] = Field(default_factory=list)
+    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    irt: IRTItem | None = None
+
+
 class ClinicalCaseCBDConfig(Document):
     code: str
     version: int = Field(default=1, ge=1)
@@ -60,9 +73,8 @@ class ClinicalCaseCBDConfig(Document):
     rubric_version: str
     mode: Literal["basic", "advance"] = "basic"
     advance_policy: CBDAdvancePolicy = Field(default_factory=CBDAdvancePolicy)
-    topic_codes: list[str] = Field(default_factory=list)
     timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
-    questions: list[CBDQuestion] = Field(min_length=1)
+    criterias: list[CaseCBDCriterion] = Field(default_factory=list)
     status: Literal["DRAFT", "PUBLISHED", "ARCHIVED"] = "DRAFT"
     bank_revision: int = 0
     is_used: bool = False
@@ -71,6 +83,13 @@ class ClinicalCaseCBDConfig(Document):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime | None = None
     approved_at: datetime | None = None
+
+    @property
+    def questions(self) -> list[BoundCBDQuestion]:
+        return [
+            BoundCBDQuestion(**item.model_dump(), criterion_code=criterion.criterion_code)
+            for criterion in self.criterias for item in criterion.questions or []
+        ]
 
     class Settings:
         name = "clinical_case_cbd_config"

@@ -32,6 +32,7 @@ from routes.training.competency_framework_api import router as competency_framew
 from routes.training.curriculum_api import router as curriculum_router
 from routes.training.knowledge_topic_api import router as knowledge_topic_router
 from services.learning.evidence_sync_service import run_evidence_sync_loop
+from routes.learning.irt_config_api import router as irt_config_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -90,6 +91,8 @@ app.include_router(tutor_chat_router)
 app.include_router(competency_framework_router)
 app.include_router(curriculum_router)
 app.include_router(knowledge_topic_router)
+
+app.include_router(irt_config_router)
 
 @app.get("/", tags=["Root"])
 async def read_root():

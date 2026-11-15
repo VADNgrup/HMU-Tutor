@@ -60,7 +60,7 @@ export function WelcomeBanner({ user, classes, loadingClasses }: WelcomeBannerPr
 
         <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
           <Link
-            href="/assessment"
+            href="/danh-gia"
             className="inline-flex items-center justify-center bg-white text-blue-900 font-semibold hover:bg-slate-100 shadow-none h-9 sm:h-10 px-5 rounded-none transition-colors whitespace-nowrap text-xs sm:text-sm"
           >
             Đánh giá & Ôn luyện

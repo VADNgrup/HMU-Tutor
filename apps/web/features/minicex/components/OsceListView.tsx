@@ -27,9 +27,9 @@ export function OsceListView() {
         medical_record_id: record.id,
         rubric_id: DEFAULT_RUBRIC_ID,
       });
-      router.push(`/osce/${session.id}`);
+      router.push(`/chay-tram/${session.id}`);
     } catch {
-      router.push(`/osce/6abbdabae76a8da7c60a826c`);
+      router.push(`/chay-tram/6abbdabae76a8da7c60a826c`);
     } finally {
       setStartingId(null);
     }

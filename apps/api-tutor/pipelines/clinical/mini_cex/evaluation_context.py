@@ -52,16 +52,25 @@ def build_evaluation_input(*, session, rubric, record, interactions, case_config
             raise ValueError("Pinned Mini-CEX case config does not match session sources")
         effective = []
         for criterion in criteria:
-            items = [item for item in case_config.observations if item.criterion_code == criterion.criterion_code]
-            if not items:
+            matching_criterion = next(
+                (c for c in getattr(case_config, "criterias", []) if c.criterion_code == criterion.criterion_code),
+                None
+            )
+            items = getattr(matching_criterion, "observations", None) or getattr(case_config, "observations", None) or []
+            if not isinstance(items, list):
+                items = []
+            obs_for_criterion = [item for item in items if getattr(item, "criterion_code", criterion.criterion_code) == criterion.criterion_code]
+            if not obs_for_criterion:
                 effective.append(criterion.model_copy(update={"weight": 1}))
-            for item in items:
-                definitions[item.code] = item.model_dump(mode="json")
+            for item in obs_for_criterion:
+                item_dict = item.model_dump(mode="json")
+                item_dict["criterion_code"] = criterion.criterion_code
+                definitions[item.code] = item_dict
                 effective.append(criterion.model_copy(update={
                     "criterion_code": item.code, "name": item.description,
                     "description": criterion.description + "\n" + item.description,
                     "levels": item.levels, "weight": item.weight,
-                    "competency_refs": item.competency_refs or criterion.competency_refs,
+                    "irt": None,
                 }))
         criteria = effective
 

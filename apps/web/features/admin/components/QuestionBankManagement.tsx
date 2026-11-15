@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchAdminQuestions, createAdminQuestion, deleteAdminQuestion } from "../services/admin.api";
+import { fetchAdminQuestions, createAdminQuestion, updateAdminQuestion, deleteAdminQuestion } from "../services/admin.api";
 import { AdminQuestionItem } from "../types/admin.types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,15 +33,35 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/common/Spinner";
-import { Plus, Trash2, Search, FileQuestion, Filter, CheckCircle2 } from "lucide-react";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+import { Plus, Trash2, Edit2, Search, FileQuestion, Eye } from "lucide-react";
 
 export function QuestionBankManagement() {
   const [questions, setQuestions] = useState<AdminQuestionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [viewingQuestion, setViewingQuestion] = useState<AdminQuestionItem | null>(null);
+  const [editingQuestion, setEditingQuestion] = useState<AdminQuestionItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminQuestionItem | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   const [formCode, setFormCode] = useState("");
   const [formType, setFormType] = useState<"MCQ" | "SA">("MCQ");
@@ -73,6 +93,65 @@ export function QuestionBankManagement() {
     loadData();
   }, []);
 
+  const generateAutoCode = (type: "MCQ" | "SA" = "MCQ") => {
+    const timestamp = Date.now().toString(36).toUpperCase().slice(-5);
+    const random = Math.floor(100 + Math.random() * 900);
+    return `${type}-Q${timestamp}${random}`;
+  };
+
+  const resetForm = () => {
+    setEditingQuestion(null);
+    setFormCode(generateAutoCode("MCQ"));
+    setFormType("MCQ");
+    setFormStem("");
+    setFormOptA("");
+    setFormOptB("");
+    setFormOptC("");
+    setFormOptD("");
+    setFormCorrectKey("A");
+    setFormReferenceAnswer("");
+    setFormAnswerPoints([]);
+  };
+
+  const handleOpenEdit = (q: AdminQuestionItem) => {
+    setEditingQuestion(q);
+    setFormCode(q.code);
+    setFormType(q.content.type);
+    setFormStem(q.content.stem);
+    if (q.content.type === "MCQ") {
+      const opts = q.content.mcq_content?.options || q.content.options || [];
+      const correctKey = q.content.mcq_content?.correct_key || q.content.correct_key || "A";
+      setFormOptA(opts.find((o) => o.key === "A")?.text || "");
+      setFormOptB(opts.find((o) => o.key === "B")?.text || "");
+      setFormOptC(opts.find((o) => o.key === "C")?.text || "");
+      setFormOptD(opts.find((o) => o.key === "D")?.text || "");
+      setFormCorrectKey(correctKey);
+      setFormReferenceAnswer("");
+      setFormAnswerPoints([]);
+    } else {
+      setFormOptA("");
+      setFormOptB("");
+      setFormOptC("");
+      setFormOptD("");
+      setFormCorrectKey("A");
+      const refAnswer = q.content.sa_content?.reference_answer || q.content.reference_answer || "";
+      const pts = q.content.sa_content?.answer_points || q.content.answer_points || [];
+      setFormReferenceAnswer(refAnswer);
+      if (pts && pts.length > 0) {
+        setFormAnswerPoints(
+          pts.map((p) => ({
+            description: p.description || "",
+            accepted_answer: Array.isArray(p.accepted_answer) ? p.accepted_answer.join(", ") : String(p.accepted_answer || ""),
+            weight: p.weight || 1.0,
+          }))
+        );
+      } else {
+        setFormAnswerPoints([]);
+      }
+    }
+    setShowAddModal(true);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formCode.trim() || !formStem.trim()) return;
@@ -103,28 +182,39 @@ export function QuestionBankManagement() {
               }))
           : undefined;
 
-      await createAdminQuestion({
-        code: formCode.trim(),
-        content: {
-          type: formType,
-          stem: formStem.trim(),
-          options,
-          correct_key: formType === "MCQ" ? formCorrectKey : undefined,
-          reference_answer: formType === "SA" ? formReferenceAnswer.trim() || undefined : undefined,
-          answer_points: answerPointsPayload,
-        },
-      });
+      if (editingQuestion) {
+        const updated = await updateAdminQuestion(editingQuestion.id, {
+          code: formCode.trim(),
+          expected_version: editingQuestion.version,
+          content: {
+            type: formType,
+            stem: formStem.trim(),
+            options,
+            correct_key: formType === "MCQ" ? formCorrectKey : undefined,
+            reference_answer: formType === "SA" ? formReferenceAnswer.trim() || undefined : undefined,
+            answer_points: answerPointsPayload,
+          },
+        });
+        setQuestions((prev) =>
+          prev.map((q) => (q.id === editingQuestion.id ? updated : q))
+        );
+      } else {
+        const created = await createAdminQuestion({
+          code: formCode.trim(),
+          content: {
+            type: formType,
+            stem: formStem.trim(),
+            options,
+            correct_key: formType === "MCQ" ? formCorrectKey : undefined,
+            reference_answer: formType === "SA" ? formReferenceAnswer.trim() || undefined : undefined,
+            answer_points: answerPointsPayload,
+          },
+        });
+        setQuestions((prev) => [created, ...prev]);
+      }
 
       setShowAddModal(false);
-      setFormCode("");
-      setFormStem("");
-      setFormOptA("");
-      setFormOptB("");
-      setFormOptC("");
-      setFormOptD("");
-      setFormReferenceAnswer("");
-      setFormAnswerPoints([{ description: "", accepted_answer: "", weight: 1.0 }]);
-      await loadData();
+      resetForm();
     } catch {
       //
     } finally {
@@ -132,10 +222,12 @@ export function QuestionBankManagement() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await deleteAdminQuestion(id);
-      setQuestions((prev) => prev.filter((q) => q.id !== id));
+      await deleteAdminQuestion(deleteTarget.id, deleteTarget.version || 1);
+      setQuestions((prev) => prev.filter((q) => q.id !== deleteTarget.id));
+      setDeleteTarget(null);
     } catch {
       //
     }
@@ -148,6 +240,12 @@ export function QuestionBankManagement() {
     const matchType = typeFilter === "ALL" || q.content.type === typeFilter;
     return matchSearch && matchType;
   });
+
+  const totalPages = Math.ceil(filteredQuestions.length / pageSize) || 1;
+  const paginatedQuestions = filteredQuestions.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
 
   return (
     <div className="space-y-6">
@@ -162,190 +260,273 @@ export function QuestionBankManagement() {
         </div>
 
         <Button
-          onClick={() => setShowAddModal(true)}
-          className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl h-11 px-5 font-semibold text-sm shadow-sm gap-2 shrink-0 cursor-pointer"
+          onClick={() => {
+            resetForm();
+            setShowAddModal(true);
+          }}
+          className="bg-[#0A3268] hover:bg-blue-800 text-white rounded-none h-11 px-5 font-bold text-sm shadow-sm gap-2 shrink-0 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Thêm câu hỏi mới</span>
         </Button>
       </div>
 
-      <Card className="rounded-2xl border-slate-200/80 bg-white shadow-xs p-4">
-        <div className="flex flex-col sm:flex-row items-center gap-3">
-          <div className="relative flex-1 w-full">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <Input
-              placeholder="Tìm kiếm theo mã câu hỏi hoặc nội dung dẫn..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-11 rounded-xl text-sm border-slate-200 focus-visible:ring-blue-600"
-            />
-          </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Select value={typeFilter} onValueChange={(val) => setTypeFilter(val || "ALL")}>
-              <SelectTrigger className="h-11 rounded-xl border-slate-200 text-sm font-medium w-full sm:w-48">
-                <SelectValue placeholder="Loại câu hỏi" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                <SelectItem value="ALL">Tất cả định dạng</SelectItem>
-                <SelectItem value="MCQ">Trắc nghiệm (MCQ)</SelectItem>
-                <SelectItem value="SA">Tự luận ngắn (SA)</SelectItem>
-              </SelectContent>
-            </Select>
+      <div className="bg-white border border-slate-200 shadow-xs">
+        <div className="p-3 border-b border-slate-200 bg-slate-50/50">
+          <div className="flex flex-col sm:flex-row items-center gap-3">
+            <div className="relative flex-1 w-full">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                placeholder="Tìm kiếm câu hỏi..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="pl-10 h-9 rounded-none text-sm border-slate-200 bg-white focus-visible:ring-blue-600"
+              />
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <Select
+                value={typeFilter}
+                onValueChange={(val) => {
+                  setTypeFilter(val || "ALL");
+                  setCurrentPage(1);
+                }}
+              >
+                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-sm font-normal w-full sm:w-44">
+                  <SelectValue placeholder="Loại câu hỏi" />
+                </SelectTrigger>
+                <SelectContent className="rounded-none">
+                  <SelectItem value="ALL">Tất cả định dạng</SelectItem>
+                  <SelectItem value="MCQ">Trắc nghiệm (MCQ)</SelectItem>
+                  <SelectItem value="SA">Tự luận ngắn (SA)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
-      </Card>
 
-      {loading ? (
-        <div className="py-20 flex justify-center">
-          <Spinner text="Đang tải danh sách câu hỏi khảo thí..." />
-        </div>
-      ) : filteredQuestions.length === 0 ? (
-        <Card className="rounded-2xl border-dashed border-slate-200 p-12 text-center bg-white">
-          <FileQuestion className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-slate-800">Không tìm thấy câu hỏi</h3>
-          <p className="text-sm text-slate-500 mt-1">
-            Không có câu hỏi nào khớp với bộ lọc tìm kiếm hiện tại.
-          </p>
-        </Card>
-      ) : (
-        <Card className="rounded-2xl border-slate-200/80 bg-white shadow-xs overflow-hidden">
-          <Table>
-            <TableHeader className="bg-slate-50/70">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[140px] text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Mã câu
-                </TableHead>
-                <TableHead className="w-[120px] text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Định dạng
-                </TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Nội dung câu hỏi & Các phương án
-                </TableHead>
-                <TableHead className="w-[110px] text-xs font-bold text-slate-700 uppercase tracking-wider text-center">
-                  Trạng thái
-                </TableHead>
-                <TableHead className="w-[80px] text-right text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Thao tác
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-slate-100">
-              {filteredQuestions.map((q) => {
-                const isMcq = q.content.type === "MCQ";
-                return (
-                  <TableRow key={q.id} className="hover:bg-slate-50/60 transition-colors">
-                    <TableCell className="font-mono font-bold text-blue-700 text-sm align-top pt-4">
-                      {q.code}
-                    </TableCell>
-                    <TableCell className="align-top pt-4">
-                      <Badge
-                        variant="secondary"
-                        className={`text-xs font-semibold py-0.5 px-2.5 rounded-md ${
-                          isMcq
-                            ? "bg-blue-50 text-blue-800 border-blue-200"
-                            : "bg-purple-50 text-purple-800 border-purple-200"
-                        }`}
-                      >
-                        {isMcq ? "MCQ" : "Tự luận SA"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="align-top pt-4 space-y-3">
-                      <p className="text-sm font-semibold text-slate-900 leading-relaxed">
-                        {q.content.stem}
-                      </p>
-                      {isMcq && q.content.options && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                          {q.content.options.map((opt) => (
-                            <div
-                              key={opt.key}
-                              className={`p-2.5 rounded-xl border transition-colors ${
-                                opt.key === q.content.correct_key
-                                  ? "border-emerald-300 bg-emerald-50/80 font-bold text-emerald-900 shadow-2xs"
-                                  : "border-slate-200/70 bg-slate-50/70 text-slate-700"
+        {loading ? (
+          <div className="py-20 flex justify-center">
+            <Spinner text="Đang tải danh sách câu hỏi khảo thí..." />
+          </div>
+        ) : filteredQuestions.length === 0 ? (
+          <div className="p-16 text-center">
+            <FileQuestion className="h-12 w-12 text-slate-300 mx-auto mb-3" />
+            <h3 className="text-base font-bold text-slate-800">Không tìm thấy câu hỏi</h3>
+            <p className="text-sm text-slate-500 mt-1">
+              Không có câu hỏi nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại.
+            </p>
+          </div>
+        ) : (
+          <TooltipProvider delay={100}>
+            <Table className="w-full table-fixed">
+              <colgroup>
+                <col className="w-16" />
+                <col />
+                <col className="w-36" />
+                <col className="w-32" />
+              </colgroup>
+              <TableHeader className="bg-slate-50 border-b border-slate-200">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-16 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    STT
+                  </TableHead>
+                  <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
+                    Câu hỏi
+                  </TableHead>
+                  <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
+                    Loại câu hỏi
+                  </TableHead>
+                  <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
+                    Thao tác
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-slate-100">
+                {paginatedQuestions.map((q, idx) => {
+                  const isMcq = q.content.type === "MCQ";
+                  const itemIndex = (currentPage - 1) * pageSize + idx + 1;
+
+                  return (
+                    <TableRow key={q.id} className="hover:bg-slate-50/70 transition-colors">
+                      <TableCell className="w-16 text-center align-top py-3.5 px-2 text-xs font-semibold text-slate-600 font-mono">
+                        {itemIndex}
+                      </TableCell>
+                      <TableCell className="align-top py-3.5 px-4">
+                        <p className="text-sm font-medium text-slate-900 leading-relaxed break-words whitespace-normal">
+                          {q.content.stem}
+                        </p>
+                      </TableCell>
+                      <TableCell className="w-36 text-center align-top py-3.5 px-3">
+                        <span
+                          className={`inline-block text-xs font-normal py-0.5 px-2.5 rounded-none border bg-transparent ${
+                            isMcq
+                              ? "text-blue-700 border-blue-300"
+                              : "text-purple-700 border-purple-300"
+                          }`}
+                        >
+                          {isMcq ? "Trắc nghiệm" : "Tự luận"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="w-32 text-center align-top py-3.5 px-4">
+                        <div className="flex items-center justify-center gap-1">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleOpenEdit(q)}
+                                  className="h-8 w-8 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer"
+                                >
+                                  <Edit2 className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">Chỉnh sửa câu hỏi</TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setViewingQuestion(q)}
+                                  className="h-8 w-8 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-none cursor-pointer"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">Xem chi tiết câu hỏi</TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setDeleteTarget(q)}
+                                  className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">Xóa câu hỏi</TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+
+            <div className="px-5 py-3.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm">
+              <span className="text-slate-600 font-medium">
+                Hiển thị <span className="font-bold text-slate-900">{filteredQuestions.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}</span> – <span className="font-bold text-slate-900">{Math.min(currentPage * pageSize, filteredQuestions.length)}</span> trên tổng số <span className="font-bold text-slate-900">{filteredQuestions.length}</span> câu hỏi
+              </span>
+
+              <Pagination className="mx-0 w-auto justify-end">
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious
+                      text="Trước"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (currentPage > 1) setCurrentPage((p) => p - 1);
+                      }}
+                      aria-disabled={currentPage === 1}
+                      className={`h-9 px-3 rounded-none border border-slate-200 text-xs font-semibold cursor-pointer ${
+                        currentPage === 1 ? "pointer-events-none opacity-40 bg-slate-50" : "hover:bg-slate-100"
+                      }`}
+                    />
+                  </PaginationItem>
+
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter((page) => {
+                      if (totalPages <= 5) return true;
+                      if (page === 1 || page === totalPages) return true;
+                      return Math.abs(page - currentPage) <= 1;
+                    })
+                    .map((page, idx, arr) => {
+                      const prev = arr[idx - 1];
+                      const showEllipsis = prev && page - prev > 1;
+
+                      return (
+                        <span key={page} className="inline-flex items-center gap-0.5">
+                          {showEllipsis && (
+                            <PaginationItem>
+                              <PaginationEllipsis className="h-9 w-8 text-slate-400" />
+                            </PaginationItem>
+                          )}
+                          <PaginationItem>
+                            <PaginationLink
+                              isActive={currentPage === page}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setCurrentPage(page);
+                              }}
+                              className={`h-9 min-w-9 px-3 text-xs font-mono font-bold rounded-none cursor-pointer border ${
+                                currentPage === page
+                                  ? "bg-blue-700 text-white border-blue-700 hover:bg-blue-800"
+                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                               }`}
                             >
-                              <span className="inline-block w-5 font-bold mr-1">{opt.key}.</span>
-                              <span>{opt.text}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center align-top pt-4">
-                      {q.is_active ? (
-                        <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-semibold">
-                          Hoạt động
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-slate-400 text-xs">
-                          Ngừng dùng
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right align-top pt-4">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(q.id)}
-                        className="h-9 w-9 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
-                        title="Xóa câu hỏi khỏi ngân hàng"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </Card>
-      )}
+                              {page}
+                            </PaginationLink>
+                          </PaginationItem>
+                        </span>
+                      );
+                    })}
 
-      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="sm:max-w-2xl rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-xl max-h-[90vh] overflow-y-auto">
+                  <PaginationItem>
+                    <PaginationNext
+                      text="Sau"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (currentPage < totalPages) setCurrentPage((p) => p + 1);
+                      }}
+                      aria-disabled={currentPage >= totalPages}
+                      className={`h-9 px-3 rounded-none border border-slate-200 text-xs font-semibold cursor-pointer ${
+                        currentPage >= totalPages ? "pointer-events-none opacity-40 bg-slate-50" : "hover:bg-slate-100"
+                      }`}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
+          </TooltipProvider>
+        )}
+      </div>
+
+      <Dialog
+        open={showAddModal}
+        onOpenChange={(open) => {
+          setShowAddModal(open);
+          if (!open) resetForm();
+        }}
+      >
+        <DialogContent className="sm:max-w-4xl lg:max-w-5xl w-[95vw] rounded-none p-6 sm:p-8 bg-white border border-slate-200 shadow-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader className="text-left space-y-1.5 pb-2">
             <DialogTitle className="text-xl font-bold text-slate-900">
-              Thêm Câu hỏi mới vào Ngân hàng
+              {editingQuestion ? "Chỉnh sửa Câu hỏi Khảo thí" : "Thêm Câu hỏi mới vào Ngân hàng"}
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm text-slate-500">
-              Soạn thảo câu hỏi trắc nghiệm hoặc tự luận ngắn theo đúng chuẩn khảo thí y khoa.
+              {editingQuestion
+                ? "Cập nhật thông tin nội dung và phương án đáp án cho câu hỏi."
+                : "Soạn thảo câu hỏi trắc nghiệm hoặc tự luận ngắn theo đúng chuẩn khảo thí y khoa."}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreate} className="space-y-5 pt-2">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="qcode" className="text-xs font-bold text-slate-700">Mã câu hỏi (Code)</Label>
-                <Input
-                  id="qcode"
-                  required
-                  placeholder="Ví dụ: MCQ_TIM_MACH_01"
-                  value={formCode}
-                  onChange={(e) => setFormCode(e.target.value)}
-                  className="rounded-xl h-10 border-slate-200 text-sm font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">Định dạng câu hỏi</Label>
-                <Select
-                  value={formType}
-                  onValueChange={(val) => setFormType((val as "MCQ" | "SA") || "MCQ")}
-                >
-                  <SelectTrigger className="w-full rounded-xl h-10 border-slate-200 text-sm">
-                    <SelectValue placeholder="Chọn định dạng" />
-                  </SelectTrigger>
-                  <SelectContent className="w-[var(--anchor-width)] min-w-[240px] rounded-xl bg-white shadow-lg border border-slate-200">
-                    <SelectItem value="MCQ">Trắc nghiệm chọn 1 đáp án (MCQ)</SelectItem>
-                    <SelectItem value="SA">Tự luận ngắn (Short Answer)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
             <div className="space-y-1.5">
-              <Label htmlFor="qstem" className="text-xs font-bold text-slate-700">Nội dung dẫn câu hỏi (Stem)</Label>
+              <Label htmlFor="qstem" className="text-xs font-bold text-slate-700">Nội dung câu hỏi</Label>
               <Textarea
                 id="qstem"
                 required
@@ -353,8 +534,30 @@ export function QuestionBankManagement() {
                 placeholder="Ví dụ: Theo hướng dẫn của ESC về tăng huyết áp, mục tiêu huyết áp tâm thu khuyến cáo..."
                 value={formStem}
                 onChange={(e) => setFormStem(e.target.value)}
-                className="rounded-xl border-slate-200 text-sm resize-y leading-relaxed"
+                className="rounded-none border-slate-200 text-sm resize-y leading-relaxed"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700">Định dạng câu hỏi</Label>
+              <Select
+                value={formType}
+                onValueChange={(val) => {
+                  const nextType = (val as "MCQ" | "SA") || "MCQ";
+                  setFormType(nextType);
+                  if (!editingQuestion) {
+                    setFormCode(generateAutoCode(nextType));
+                  }
+                }}
+              >
+                <SelectTrigger className="w-full rounded-none h-10 border-slate-200 text-sm">
+                  <SelectValue placeholder="Chọn định dạng" />
+                </SelectTrigger>
+                <SelectContent className="w-[var(--anchor-width)] min-w-[240px] rounded-none bg-white shadow-lg border border-slate-200">
+                  <SelectItem value="MCQ">Trắc nghiệm chọn 1 đáp án</SelectItem>
+                  <SelectItem value="SA">Tự luận ngắn</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {formType === "MCQ" && (
@@ -387,7 +590,7 @@ export function QuestionBankManagement() {
                         placeholder={`Nội dung đáp án ${item.key}...`}
                         value={item.val}
                         onChange={(e) => item.setVal(e.target.value)}
-                        className={`rounded-xl h-10 border-slate-200 text-sm ${
+                        className={`rounded-none h-10 border-slate-200 text-sm ${
                           formCorrectKey === item.key ? "border-emerald-400 bg-emerald-50/40" : ""
                         }`}
                       />
@@ -401,7 +604,7 @@ export function QuestionBankManagement() {
               <div className="space-y-4 pt-3 border-t border-slate-100">
                 <div className="space-y-1.5">
                   <Label htmlFor="qref" className="text-xs font-bold text-slate-700">
-                    Đáp án chuẩn toàn văn (Reference Answer)
+                    Đáp án mẫu
                   </Label>
                   <Textarea
                     id="qref"
@@ -409,15 +612,15 @@ export function QuestionBankManagement() {
                     placeholder="Trình bày đáp án mẫu đầy đủ của giảng viên..."
                     value={formReferenceAnswer}
                     onChange={(e) => setFormReferenceAnswer(e.target.value)}
-                    className="rounded-xl border-slate-200 text-sm resize-y leading-relaxed"
+                    className="rounded-none border-slate-200 text-sm resize-y leading-relaxed"
                   />
                 </div>
 
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <Label className="text-xs font-bold text-slate-700 block">
-                        Bộ tiêu chí chấm tự luận (Sentence Transformer Answer Points)
+                        Bộ tiêu chí chấm tự luận
                       </Label>
                       <span className="text-[11px] text-slate-500">
                         Hệ thống đối chiếu vector cosine similarity với các cụm từ chấp nhận để xếp Level 1 - 4
@@ -433,20 +636,20 @@ export function QuestionBankManagement() {
                           { description: "", accepted_answer: "", weight: 1.0 },
                         ])
                       }
-                      className="rounded-xl text-xs h-8 px-3 border-blue-200 text-blue-700 hover:bg-blue-50"
+                      className="rounded-none text-xs h-8 px-3 border-blue-200 text-blue-700 hover:bg-blue-50 shrink-0 self-start sm:self-auto cursor-pointer"
                     >
                       + Thêm tiêu chí
                     </Button>
                   </div>
 
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
                     {formAnswerPoints.map((pt, idx) => (
                       <div
                         key={idx}
-                        className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2"
+                        className="p-3.5 rounded-none border border-slate-200 bg-slate-50/70 space-y-3"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-slate-700">
+                        <div className="flex items-center justify-between border-b border-slate-200/60 pb-2">
+                          <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
                             Tiêu chí #{idx + 1}
                           </span>
                           {formAnswerPoints.length > 1 && (
@@ -457,18 +660,20 @@ export function QuestionBankManagement() {
                                   prev.filter((_, i) => i !== idx)
                                 )
                               }
-                              className="text-xs text-red-500 hover:underline cursor-pointer"
+                              className="text-xs text-red-600 hover:text-red-700 font-medium cursor-pointer"
                             >
-                              Xóa
+                              Xóa tiêu chí
                             </button>
                           )}
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                          <div className="sm:col-span-7">
+                        <div className="space-y-2.5">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-slate-600">
+                              Mô tả ý cần đạt
+                            </Label>
                             <Input
-                              required
-                              placeholder="Mô tả ý cần đạt (Ví dụ: Nhận diện toan chuyển hóa nặng)"
+                              placeholder="Ví dụ: Nhận diện toan chuyển hóa nặng, chỉ định thở NIV sớm..."
                               value={pt.description}
                               onChange={(e) => {
                                 const val = e.target.value;
@@ -478,42 +683,49 @@ export function QuestionBankManagement() {
                                   )
                                 );
                               }}
-                              className="rounded-xl h-9 text-xs border-slate-200 bg-white"
+                              className="rounded-none h-9 text-xs border-slate-200 bg-white"
                             />
                           </div>
-                          <div className="sm:col-span-4">
-                            <Input
-                              required
-                              placeholder="Từ khóa, cách nhau dấu phẩy (toan chuyển hóa, pH thấp)"
-                              value={pt.accepted_answer}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setFormAnswerPoints((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx ? { ...item, accepted_answer: val } : item
-                                  )
-                                );
-                              }}
-                              className="rounded-xl h-9 text-xs border-slate-200 bg-white font-mono"
-                            />
-                          </div>
-                          <div className="sm:col-span-1">
-                            <Input
-                              type="number"
-                              step="0.5"
-                              min="0.5"
-                              value={pt.weight}
-                              onChange={(e) => {
-                                const val = parseFloat(e.target.value) || 1.0;
-                                setFormAnswerPoints((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx ? { ...item, weight: val } : item
-                                  )
-                                );
-                              }}
-                              className="rounded-xl h-9 text-xs border-slate-200 bg-white text-center"
-                              title="Hệ số trọng số (Weight)"
-                            />
+
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                            <div className="sm:col-span-3 space-y-1">
+                              <Label className="text-[11px] font-semibold text-slate-600">
+                                Từ khóa / cụm từ tương đồng (cách nhau bởi dấu phẩy)
+                              </Label>
+                              <Input
+                                placeholder="toan chuyển hóa, pH thấp, kiềm dư giảm..."
+                                value={pt.accepted_answer}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setFormAnswerPoints((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, accepted_answer: val } : item
+                                    )
+                                  );
+                                }}
+                                className="rounded-none h-9 text-xs border-slate-200 bg-white font-mono"
+                              />
+                            </div>
+                            <div className="sm:col-span-1 space-y-1">
+                              <Label className="text-[11px] font-semibold text-slate-600">
+                                Trọng số
+                              </Label>
+                              <Input
+                                type="number"
+                                step="0.5"
+                                min="0.5"
+                                value={pt.weight}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 1.0;
+                                  setFormAnswerPoints((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, weight: val } : item
+                                    )
+                                  );
+                                }}
+                                className="rounded-none h-9 text-xs border-slate-200 bg-white text-center font-mono"
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -528,19 +740,209 @@ export function QuestionBankManagement() {
                 type="button"
                 variant="outline"
                 onClick={() => setShowAddModal(false)}
-                className="rounded-xl h-10 px-5 text-sm font-medium border-slate-200"
+                className="rounded-none h-9 px-4 text-xs font-medium border-slate-200 cursor-pointer"
               >
                 Hủy bỏ
               </Button>
               <Button
                 type="submit"
                 disabled={creating}
-                className="rounded-xl h-10 px-6 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-none cursor-pointer"
+                className="rounded-none h-9 px-5 text-xs font-bold bg-[#0A3268] hover:bg-blue-800 text-white shadow-none cursor-pointer disabled:opacity-50"
               >
-                {creating ? "Đang lưu..." : "Lưu vào ngân hàng"}
+                {creating ? "Đang lưu..." : editingQuestion ? "Cập nhật câu hỏi" : "Lưu vào ngân hàng"}
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Shadcn Alert Dialog Confirm Delete */}
+      <Dialog
+        open={!!viewingQuestion}
+        onOpenChange={(open) => {
+          if (!open) setViewingQuestion(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-4xl lg:max-w-5xl xl:max-w-6xl w-[96vw] rounded-none p-6 sm:p-8 bg-white border border-slate-200 shadow-2xl max-h-[90vh] overflow-y-auto">
+          {viewingQuestion && (() => {
+            const isMcq = viewingQuestion.content.type === "MCQ";
+            const mcqOptions = viewingQuestion.content.mcq_content?.options || viewingQuestion.content.options || [];
+            const correctKey = viewingQuestion.content.mcq_content?.correct_key || viewingQuestion.content.correct_key;
+            const refAnswer = viewingQuestion.content.sa_content?.reference_answer || viewingQuestion.content.reference_answer;
+            const answerPoints = viewingQuestion.content.sa_content?.answer_points || viewingQuestion.content.answer_points || [];
+
+            return (
+              <div className="space-y-6">
+                <DialogHeader className="text-left space-y-2 pb-3 border-b border-slate-100">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`text-xs font-normal py-0.5 px-2.5 rounded-none border ${
+                        isMcq
+                          ? "text-blue-700 border-blue-300"
+                          : "text-purple-700 border-purple-300"
+                      }`}
+                    >
+                      {isMcq ? "Trắc nghiệm MCQ" : "Tự luận ngắn SA"}
+                    </span>
+                  </div>
+                  <DialogTitle className="text-base font-bold text-slate-900 leading-snug">
+                    Chi tiết câu hỏi khảo thí
+                  </DialogTitle>
+                </DialogHeader>
+
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Nội dung dẫn câu hỏi
+                  </h4>
+                  <div className="p-4 bg-slate-50 border border-slate-200 text-sm text-slate-900 leading-relaxed break-words whitespace-pre-wrap">
+                    {viewingQuestion.content.stem}
+                  </div>
+                </div>
+
+                {isMcq && (
+                  <div className="space-y-2.5">
+                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Các phương án lựa chọn
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {mcqOptions.map((opt) => {
+                        const isCorrect = opt.key === correctKey;
+                        return (
+                          <div
+                            key={opt.key}
+                            className={`flex items-start gap-3 p-3.5 border transition-colors ${
+                              isCorrect
+                                ? "border-emerald-400 bg-emerald-50/70 text-emerald-950 font-medium"
+                                : "border-slate-200 bg-white text-slate-700"
+                            }`}
+                          >
+                            <span
+                              className={`inline-flex items-center justify-center h-6 w-6 text-xs font-bold shrink-0 ${
+                                isCorrect
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-slate-100 text-slate-700 border border-slate-200"
+                              }`}
+                            >
+                              {opt.key}
+                            </span>
+                            <div className="flex-1 text-sm pt-0.5 leading-relaxed break-words">
+                              {opt.text}
+                            </div>
+                            {isCorrect && (
+                              <span className="text-xs font-semibold text-emerald-700 shrink-0 pt-0.5">
+                                Đáp án đúng
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {!isMcq && (
+                  <div className="space-y-4">
+                    {refAnswer && (
+                      <div className="space-y-2">
+                        <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                          Đáp án mẫu của giảng viên
+                        </h4>
+                        <div className="p-4 bg-slate-50 border border-slate-200 text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
+                          {refAnswer}
+                        </div>
+                      </div>
+                    )}
+
+                    {answerPoints.length > 0 && (
+                      <div className="space-y-2.5">
+                        <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                          Bộ tiêu chí chấm (Rubric tự luận)
+                        </h4>
+                        <div className="space-y-2.5">
+                          {answerPoints.map((pt, i) => (
+                            <div key={i} className="p-4 bg-white border border-slate-200 space-y-2.5">
+                              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                                <div className="text-sm font-medium text-slate-900 leading-snug break-words">
+                                  <span className="font-bold text-slate-700 mr-1.5">Tiêu chí #{i + 1}:</span>
+                                  {pt.description}
+                                </div>
+                                <span className="inline-flex self-start px-2 py-0.5 bg-slate-100 border border-slate-200 text-xs font-mono font-medium text-slate-700 shrink-0">
+                                  Trọng số: {pt.weight}
+                                </span>
+                              </div>
+                              <div className="text-xs bg-slate-50 p-2.5 border border-slate-100 text-slate-700 leading-relaxed break-words">
+                                <span className="font-semibold text-slate-600 block sm:inline mr-1">Từ khóa chấp nhận:</span>
+                                <span className="font-mono text-slate-900">
+                                  {Array.isArray(pt.accepted_answer) ? pt.accepted_answer.join(", ") : String(pt.accepted_answer)}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <DialogFooter className="pt-4 border-t border-slate-100 flex flex-row items-center justify-between">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setViewingQuestion(null)}
+                    className="rounded-none text-xs h-9 px-4 cursor-pointer"
+                  >
+                    Đóng
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      const q = viewingQuestion;
+                      setViewingQuestion(null);
+                      handleOpenEdit(q);
+                    }}
+                    className="rounded-none bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold h-9 px-4 cursor-pointer"
+                  >
+                    Chỉnh sửa câu hỏi này
+                  </Button>
+                </DialogFooter>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent className="rounded-none border border-slate-200 bg-white p-6 shadow-xl max-w-md">
+          <DialogHeader className="space-y-2">
+            <DialogTitle className="text-base font-bold text-slate-900">
+              Xác nhận xóa câu hỏi khảo thí?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 leading-relaxed">
+              Bạn có chắc chắn muốn xóa câu hỏi này khỏi ngân hàng khảo thí? Thao tác này không thể hoàn tác.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-4 border-t border-slate-100 flex flex-row items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteTarget(null)}
+              className="rounded-none text-xs h-9 px-4 cursor-pointer"
+            >
+              Hủy bỏ
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmDelete}
+              className="rounded-none bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold h-9 px-4 cursor-pointer"
+            >
+              Xóa câu hỏi
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

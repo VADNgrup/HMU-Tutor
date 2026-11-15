@@ -1,4 +1,4 @@
-from models.training.competency_framework import CompetencyRef
+from models.learning_irt import ContentStatus
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from models.clinical.enums import AssessmentType, InteractionType
@@ -29,7 +29,6 @@ class AssessmentCriterionPayload(BaseModel):
     is_global: bool = False
     assessable_in_text: bool = True
     question_addressable: bool = False
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
     focus_areas: list[str] = Field(default_factory=list)
     evidence_requirements: list[EvidenceRequirementPayload] = Field(
         default_factory=list
@@ -95,6 +94,7 @@ class CARubricReplaceRequest(CARubricContent):
 # ---------------------------------------------------------------------
 
 class CARubricSummaryResponse(BaseModel):
+    status: ContentStatus
     model_config = ConfigDict(from_attributes=True)
 
     id: str
@@ -113,6 +113,7 @@ class CARubricSummaryResponse(BaseModel):
         return str(value) if value is not None else value
 
 class CARubricDetailResponse(CARubricContent):
+    status: ContentStatus
     model_config = ConfigDict(from_attributes=True)
 
     id: str

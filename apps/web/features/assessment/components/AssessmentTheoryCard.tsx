@@ -19,9 +19,9 @@ export function AssessmentTheoryCard({ test, index }: AssessmentTheoryCardProps)
     setStarting(true);
     try {
       const session = await startTheorySession(test.id);
-      router.push(`/assessment/${session.id}`);
+      router.push(`/danh-gia/${session.id}`);
     } catch {
-      router.push(`/assessment/${test.id}`);
+      router.push(`/danh-gia/${test.id}`);
     } finally {
       setStarting(false);
     }

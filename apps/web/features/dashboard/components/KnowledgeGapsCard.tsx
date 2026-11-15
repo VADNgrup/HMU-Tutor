@@ -84,7 +84,7 @@ export function KnowledgeGapsCard({ loading = false }: KnowledgeGapsCardProps) {
           </div>
         </div>
         <Link
-          href="/advisor"
+          href="/co-van"
           className="text-xs text-blue-600 font-medium hover:underline"
         >
           Xem chi tiết
@@ -141,7 +141,7 @@ export function KnowledgeGapsCard({ loading = false }: KnowledgeGapsCardProps) {
                     </div>
 
                     <Link
-                      href="/assessment"
+                      href="/danh-gia"
                       className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 transition-colors"
                       title="Ôn tập chuyên đề này"
                     >

@@ -374,9 +374,8 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-        <div className="w-8 h-8 border-3 border-[#0A3268] border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs text-slate-500 mt-3 font-medium">Đang kết nối trạm thi thực tế...</p>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="w-10 h-10 border-4 border-[#0A3268] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -389,7 +388,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
           <h2 className="text-base font-bold text-slate-900">Không thể vào phòng thi</h2>
           <p className="text-xs text-slate-600">{errorMsg}</p>
           <button
-            onClick={() => router.push("/osce")}
+            onClick={() => router.push("/chay-tram")}
             className="w-full py-2 bg-[#0A3268] text-white text-xs font-bold"
           >
             Quay về danh sách trạm
@@ -410,7 +409,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
           </p>
           <button
             type="button"
-            onClick={() => router.push("/osce")}
+            onClick={() => router.push("/chay-tram")}
             className="w-full py-2 bg-[#0A3268] text-white text-xs font-bold hover:bg-blue-800 transition-colors cursor-pointer"
           >
             Quay về sảnh thi
@@ -437,7 +436,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
           </div>
           <button
             type="button"
-            onClick={() => router.push("/osce")}
+            onClick={() => router.push("/chay-tram")}
             className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-semibold"
           >
             <span>Thoát phòng thi</span>
@@ -483,7 +482,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
             <div className="flex items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => router.push("/osce")}
+                onClick={() => router.push("/chay-tram")}
                 className="px-4 py-2 bg-[#0A3268] text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
               >
                 Luyện tập phiên mới
@@ -679,15 +678,9 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
                   className="px-4 py-2 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   {submitting && !isFinalizing ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang chuyển trạm...</span>
-                    </>
+                    <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
-                    <>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                      <span>Chuyển trạm tiếp theo</span>
-                    </>
+                    <span>Chuyển trạm tiếp theo</span>
                   )}
                 </button>
               </>
@@ -699,10 +692,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
                 className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
               >
                 {isFinalizing ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang xử lý...</span>
-                  </>
+                  <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <>
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -744,7 +734,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
                       console.error("Failed to cancel session:", e);
                     } finally {
                       setCancelModalOpen(false);
-                      router.push("/osce");
+                      router.push("/chay-tram");
                     }
                   }}
                   className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"

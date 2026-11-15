@@ -7,6 +7,8 @@ from schemas.theory_test.theory_test import (
 )
 from services.theory_test import bank_service as service
 from services.theory_test.errors import TheoryError
+from schemas.tutor.learning_irt import IRTItemConfigRequest, ContentStatusRequest, CopyVersionRequest
+from services.learning import irt_config_service
 from utils.excel_parser import ExcelParser
 from .common import theory_http_error
 
@@ -54,6 +56,20 @@ async def replace_question(question_id: str, request: QuestionReplaceRequest):
         return await service.replace_question(question_id, request)
     except TheoryError as error:
         raise theory_http_error(error) from error
+
+@router.patch("/questions/{question_id}/irt")
+async def configure_question_irt(question_id: str, request: IRTItemConfigRequest):
+    return await irt_config_service.configure("question", question_id, request)
+
+
+@router.patch("/questions/{question_id}/status", response_model=QuestionResponse)
+async def set_question_status(question_id: str, request: ContentStatusRequest):
+    return await irt_config_service.set_status("question", question_id, request.status)
+
+
+@router.post("/questions/{question_id}/copy-version", response_model=QuestionResponse, status_code=201)
+async def copy_question_version(question_id: str, request: CopyVersionRequest):
+    return await irt_config_service.copy_version("question", question_id, request)
 
 @router.delete("/questions/{question_id}", status_code=204)
 async def delete_question(question_id: str, expected_version: int = Query(..., ge=1)):

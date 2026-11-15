@@ -16,7 +16,9 @@ async def get_my_path(
 ):
     profile = await profile_service.get_profile_by_user_id(current_user.id, db)
     if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
+        profile = await profile_service.auto_create_profile(str(current_user.id), db)
+    if not profile:
+        return []
     return await path_service.get_individual_path(profile.id, db)
 
 @router.get("/{user_id}", response_model=list[LearningPathStepResponse])

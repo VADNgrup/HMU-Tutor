@@ -16,8 +16,8 @@ class EvaluationInput(BaseModel): # Snapshot hoàn chỉnh của một lần ch�
     rubric_id: str
     rubric_version: str
     input_revision: str
-    policy_version: str 
-    criteria: list[AssessmentCriterion] = Field(default_factory=list) 
+    policy_version: str
+    criteria: list[AssessmentCriterion] = Field(default_factory=list)
     evidence: list[EvaluationEvidence] = Field(default_factory=list)
     reference_data: dict = Field(default_factory=dict)
 

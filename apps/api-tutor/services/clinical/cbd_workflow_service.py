@@ -45,8 +45,9 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
             question = await question_at(session, session.current_question_index)
             return SimpleNamespace(code=question.metadata["question_code"],
                                    criterion_codes=question.metadata["target_criterion_codes"])
-        question = config.questions[session.current_question_index]
-        return SimpleNamespace(code=question.code, criterion_codes=[question.criterion_code])
+        criterion, question = [(criterion, question) for criterion in config.criterias
+                               for question in criterion.questions or []][session.current_question_index]
+        return SimpleNamespace(code=question.code, criterion_codes=[criterion.criterion_code])
 
     async def _prepare_input(self, *, session, action, content, presentation_values, timed_out):
         config = await load_config(session)
@@ -64,7 +65,7 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
             question_code, answer = values["question_code"], values["content"].strip()
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             raise AssessmentValidationError("A question code and answer are required") from error
-        if not answer or len(answer) > 10000 or (config.mode == "basic" and session.current_question_index >= len(config.questions)):
+        if not answer or len(answer) > 10000 or (config.mode == "basic" and session.current_question_index >= sum(len(criterion.questions or []) for criterion in config.criterias)):
             raise AssessmentValidationError("Invalid CBD answer")
         question = await self._current_question(session, config)
         if question.code != question_code:
@@ -104,7 +105,7 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
         session = reservation.session
         config = await load_config(session)
         index = session.current_question_index + (action == CBDAction.SUBMIT_REASONING_ANSWER)
-        finished = index == len(config.questions) or action == CBDAction.FINISH_DISCUSSION
+        finished = index == sum(len(criterion.questions or []) for criterion in config.criterias) or action == CBDAction.FINISH_DISCUSSION
         if config.mode == "advance":
             from pipelines.clinical.cbd.advance import history, next_target
             from services.clinical import assessment_result_service

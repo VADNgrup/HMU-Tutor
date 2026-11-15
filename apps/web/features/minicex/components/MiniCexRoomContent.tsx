@@ -591,7 +591,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
               </Button>
             ) : (
               <Link
-                href="/assessment"
+                href="/danh-gia"
                 className="inline-flex items-center justify-center bg-white text-blue-900 hover:bg-slate-100 font-semibold text-xs h-9 px-4 rounded-xl shadow-none transition-colors"
               >
                 <LogOut className="mr-1.5 h-3.5 w-3.5" />

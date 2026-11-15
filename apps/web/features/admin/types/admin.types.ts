@@ -8,6 +8,20 @@ export interface MCQOption {
 export interface QuestionContent {
   type: QuestionType;
   stem: string;
+  image_url?: string | null;
+  explanation?: string | null;
+  mcq_content?: {
+    options: MCQOption[];
+    correct_key: string;
+  } | null;
+  sa_content?: {
+    reference_answer?: string | null;
+    answer_points?: Array<{
+      description: string;
+      accepted_answer: string[];
+      weight: number;
+    }>;
+  } | null;
   options?: MCQOption[] | null;
   correct_key?: string | null;
   rubric_guide?: string | null;
@@ -22,6 +36,7 @@ export interface QuestionContent {
 export interface AdminQuestionItem {
   id: string;
   code: string;
+  topic_codes?: string[];
   content: QuestionContent;
   is_active: boolean;
   version: number;
@@ -190,4 +205,58 @@ export interface ClassPathAggregateResponse {
       };
     }>;
   }>;
+}
+
+export type ContentStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+
+export interface IRTNodeConfig {
+  loading?: number;
+  mean?: number;
+  sd?: number;
+  cutpoints?: number[];
+}
+
+export interface IRTPolicyConfig {
+  model_version: string;
+  k?: number;
+  min_evidence?: number;
+  q?: number;
+  max_sd?: number;
+}
+
+export interface TrainingTreeNode {
+  kind: "framework" | "domain" | "competency" | "topic";
+  document_id: string;
+  code: string;
+  name: string;
+  version?: number;
+  updated_at?: string | null;
+  status?: ContentStatus;
+  irt?: IRTNodeConfig | IRTPolicyConfig | null;
+  children?: TrainingTreeNode[];
+  competency_ref?: {
+    framework_id: string;
+    framework_version: number;
+    competency_code: string;
+  };
+}
+
+export interface CompetencyFrameworkSummary {
+  id: string;
+  code: string;
+  name: string;
+  version: number;
+  major_specialty: string;
+  status?: ContentStatus;
+  is_active: boolean;
+}
+
+export interface UpdateIRTConfigRequest {
+  node_code?: string | null;
+  irt: IRTNodeConfig | IRTPolicyConfig | null;
+  competency_ref?: {
+    framework_id: string;
+    framework_version: number;
+    competency_code: string;
+  } | null;
 }

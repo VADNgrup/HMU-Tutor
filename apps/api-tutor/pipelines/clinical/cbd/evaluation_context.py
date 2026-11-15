@@ -14,7 +14,7 @@ def build_evaluation_input(*, session, config, rubric, interactions, discussion_
             or config.medical_record_id != session.medical_record_id
             or config.medical_record_version != session.medical_record_version):
         raise ValueError("Pinned CBD sources do not match")
-    
+
     if config.mode == "advance":
         return build_advance_input(session, config, rubric, interactions, discussion_timed_out)
 
@@ -59,13 +59,13 @@ def build_evaluation_input(*, session, config, rubric, interactions, discussion_
                              "answer_points": [{"similarity": 0} for _ in question.answer_points]},
             }
     return EvaluationInput(
-        session_id=str(session.id), 
+        session_id=str(session.id),
         assessment_type=AssessmentType.CBD,
-        rubric_id=str(rubric.id), 
+        rubric_id=str(rubric.id),
         rubric_version=rubric.version,
         input_revision=f"{config.version}:{discussion_timed_out}:" + ":".join(item.source_id for item in evidence),
-        policy_version=POLICY_VERSION, 
-        criteria=rubric.criterias, 
+        policy_version=POLICY_VERSION,
+        criteria=rubric.criterias,
         evidence=evidence,
         reference_data={"case_cbd_config_ref": ref, "answers": list(answers.values()), "discussion_timed_out": discussion_timed_out},
     )
@@ -76,7 +76,7 @@ async def prepare_criterion(snapshot, criterion):
                if criterion.is_global or criterion.criterion_code in item["question"].get("criterion_codes", [item["question"].get("criterion_code")])]
     ids = {item["answer_evidence_id"] for item in answers}
     return CriterionInput(
-        criterion=criterion, 
+        criterion=criterion,
         evidence=[item for item in snapshot.evidence if item.evidence_id in ids],
         reference_data={"answers": answers, **{k: v for k, v in snapshot.reference_data.items() if k != "answers"}},
         assessable=criterion.assessable_in_text,
@@ -132,12 +132,12 @@ def build_advance_input(session, config, rubric, interactions, timed_out):
     if not timed_out and reason is None:
         raise ValueError("CBD advance stop policy has not been met")
     return EvaluationInput(
-        session_id=str(session.id), 
+        session_id=str(session.id),
         assessment_type=AssessmentType.CBD,
-        rubric_id=str(rubric.id), 
-        rubric_version=rubric.version, 
+        rubric_id=str(rubric.id),
+        rubric_version=rubric.version,
         criteria=rubric.criterias,
-        policy_version="cbd-advance-v1", 
+        policy_version="cbd-advance-v1",
         input_revision=f"{config.version}:{timed_out}:" + ":".join(x.source_id for x in evidence),
-        evidence=evidence, 
+        evidence=evidence,
         reference_data={"case_cbd_config_ref": ref, "answers": answers, "stop_reason": "TIMEOUT" if timed_out else reason, "discussion_timed_out": timed_out})

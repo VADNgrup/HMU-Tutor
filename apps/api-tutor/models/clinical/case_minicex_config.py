@@ -3,8 +3,9 @@ from typing import Literal
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pymongo import IndexModel
-from models.clinical.assessment_rubric import PerformanceLevel
 from models.training.competency_framework import CompetencyRef
+from models.clinical.assessment_rubric import AssessmentCriterion, PerformanceLevel
+from models.learning_irt import IRTItem
 
 class MiniCEXTimingPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -29,10 +30,7 @@ class CaseAction(BaseModel):
 class CaseObservation(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
-    criterion_code: str = Field(min_length=1)
     description: str = Field(min_length=1)
-    topic_codes: list[str] = Field(default_factory=list)
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
     weight: float = Field(default=1, gt=0, allow_inf_nan=False)
     required_in_presentation: bool = False
     levels: list[PerformanceLevel] = Field(min_length=1)
@@ -42,11 +40,6 @@ class CaseObservation(BaseModel):
         levels = [item.level for item in self.levels]
         if len(levels) != len(set(levels)):
             raise ValueError("Observation levels must be unique")
-        if len(self.topic_codes) != len(set(self.topic_codes)):
-            raise ValueError("Duplicate observation topic")
-        refs = [(ref.framework_id, ref.framework_version, ref.competency_code) for ref in self.competency_refs]
-        if len(refs) != len(set(refs)):
-            raise ValueError("Duplicate observation competency")
         return self
 
 class CaseGradingReference(BaseModel):
@@ -55,6 +48,13 @@ class CaseGradingReference(BaseModel):
     differential_diagnoses: list[str] = Field(default_factory=list)
     red_flags: list[str] = Field(default_factory=list)
     management_principles: list[str] = Field(default_factory=list)
+
+class CaseMiniCEXCriterion(AssessmentCriterion):
+    observations: list[CaseObservation] | None = None
+    topic_codes: list[str] = Field(default_factory=list)
+    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    irt: IRTItem | None = None
+
 
 class ClinicalCaseMiniCEXConfig(Document):
     code: str
@@ -65,11 +65,10 @@ class ClinicalCaseMiniCEXConfig(Document):
     rubric_id: PydanticObjectId
     rubric_version: str
     difficulty_level: str = "Medium"
-    topic_codes: list[str] = Field(default_factory=list)
     timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
     actions: list[CaseAction] = Field(default_factory=list)
     grading_reference: CaseGradingReference = Field(default_factory=CaseGradingReference)
-    observations: list[CaseObservation] = Field(default_factory=list)
+    criterias: list[CaseMiniCEXCriterion] = Field(default_factory=list)
     status: Literal["DRAFT", "PUBLISHED", "ARCHIVED"] = "DRAFT"
     bank_revision: int = 0
     is_used: bool = False

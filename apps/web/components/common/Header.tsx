@@ -23,11 +23,11 @@ import {
 } from "@/components/ui/sheet";
 
 const navItems = [
-  { label: "Trang chủ", href: "/dashboard" },
-  { label: "Cố vấn ảo", href: "/advisor" },
-  { label: "Đánh giá và ôn luyện", href: "/assessment" },
-  { label: "Kho tài liệu", href: "/resources" },
-  { label: "Ôn tập OSCE", href: "/osce" },
+  { label: "Trang chủ", href: "/trang-chu" },
+  { label: "Cố vấn ảo", href: "/co-van" },
+  { label: "Đánh giá và ôn luyện", href: "/danh-gia" },
+  { label: "Kho tài liệu", href: "/tai-lieu" },
+  { label: "Ôn tập OSCE", href: "/chay-tram" },
 ];
 
 const roleLabelMap: Record<string, string> = {
@@ -103,7 +103,7 @@ export function Header() {
             </SheetContent>
           </Sheet>
 
-          <Link href="/dashboard" className="flex items-center gap-2.5 select-none">
+          <Link href="/trang-chu" className="flex items-center gap-2.5 select-none">
             <Image
               src="/hmu-logo.svg"
               alt="HMU Logo"
@@ -182,25 +182,29 @@ export function Header() {
             <DropdownMenuContent
               align="end"
               sideOffset={8}
-              className="w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg ring-0 space-y-1"
+              className="w-56 rounded-none border border-slate-200 bg-white p-1.5 shadow-lg ring-0 divide-y divide-slate-100"
             >
               {(user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER") && (
-                <DropdownMenuItem
-                  onClick={() => router.push("/admin")}
-                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:text-blue-700 hover:bg-blue-50/70 transition-colors cursor-pointer"
-                >
-                  <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0" />
-                  <span>Khu vực Quản trị</span>
-                </DropdownMenuItem>
+                <div className="pb-1.5">
+                  <DropdownMenuItem
+                    onClick={() => router.push("/quan-tri")}
+                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-none text-sm font-semibold text-slate-700 hover:text-blue-900 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <ShieldCheck className="h-5 w-5 text-blue-700 shrink-0" />
+                    <span>Khu vực Quản trị</span>
+                  </DropdownMenuItem>
+                </div>
               )}
 
-              <DropdownMenuItem
-                onClick={logout}
-                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50/80 transition-colors cursor-pointer"
-              >
-                <LogOut className="h-5 w-5 text-rose-500 shrink-0" />
-                <span>Đăng xuất tài khoản</span>
-              </DropdownMenuItem>
+              <div className={user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER" ? "pt-1.5" : ""}>
+                <DropdownMenuItem
+                  onClick={logout}
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-none text-sm font-semibold text-rose-700 hover:text-rose-900 hover:bg-rose-50 transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-5 w-5 text-rose-600 shrink-0" />
+                  <span>Đăng xuất</span>
+                </DropdownMenuItem>
+              </div>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
