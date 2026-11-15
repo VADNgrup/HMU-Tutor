@@ -102,7 +102,7 @@ export function TeacherReviewModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-6 rounded-3xl bg-white border border-slate-200">
+      <DialogContent className="w-[95vw] sm:max-w-4xl lg:max-w-5xl xl:max-w-6xl max-h-[90vh] overflow-hidden flex flex-col p-6 rounded-3xl bg-white border border-slate-200">
         <DialogHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
