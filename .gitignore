@@ -455,4 +455,5 @@ next-env.d.ts
 *z_notes/
 *tests/
 *demo/
+env-production/
 

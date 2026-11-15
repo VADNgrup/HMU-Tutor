@@ -91,6 +91,8 @@ jobs:
           bundle="$RUNNER_TEMP/hmu-deploy"
           mkdir -p "$bundle/env"
           cp docker-compose.deploy.yml "$bundle/"
+          cp .github/scripts/deploy.sh "$bundle/"
+          cp .github/scripts/cleanup-images.sh "$bundle/"
           printf '%s\n' "$ENV_API_TUTOR" > "$bundle/env/api-tutor.env"
           printf '%s\n' "$ENV_API_OSCE" > "$bundle/env/api-osce.env"
           printf '%s\n' "$ENV_API_ADVISOR" > "$bundle/env/api-advisor.env"
@@ -126,28 +128,27 @@ jobs:
           set -euo pipefail
           ssh_args=(-i "$HOME/.ssh/hmu_deploy" -p "${SSH_PORT:-22}" -o BatchMode=yes -o "StrictHostKeyChecking=$SSH_HOST_KEY_POLICY")
           remote="$SSH_USER@$SSH_HOST"
-          ssh "${ssh_args[@]}" "$remote" "umask 077; mkdir -p '$DEPLOY_PATH/env' '$DEPLOY_PATH/data/advisor-files'"
+          incoming="$DEPLOY_PATH/incoming-$GITHUB_SHA"
+          ssh "${ssh_args[@]}" "$remote" "umask 077; mkdir -p '$DEPLOY_PATH/env' '$DEPLOY_PATH/data/advisor-files' '$incoming'"
           tar -C "$RUNNER_TEMP/hmu-deploy" -czf - . | \
-            ssh "${ssh_args[@]}" "$remote" "tar -xzf - -C '$DEPLOY_PATH'"
-          # Use an isolated Docker login and remove it when the remote shell exits.
+            ssh "${ssh_args[@]}" "$remote" "tar -xzf - -C '$incoming'"
+          # The script snapshots the previous deployment before installing the bundle.
           printf '%s\n' "$GHCR_TOKEN" | ssh "${ssh_args[@]}" "$remote" \
-            "bash -c 'set -euo pipefail
-              cd /home/ducanh/hmu
-              export DOCKER_CONFIG=\$(mktemp -d)
-              trap '\''rm -rf -- \"\$DOCKER_CONFIG\"'\'' EXIT
-              docker login ghcr.io -u \"nvietanh1909\" --password-stdin
-              compose=(docker compose --env-file .env.images -f docker-compose.deploy.yml)
-              \"\${compose[@]}\" config --quiet
-              \"\${compose[@]}\" pull
-              \"\${compose[@]}\" up -d
-              for endpoint in http://127.0.0.1:3000 http://127.0.0.1:8000/ http://127.0.0.1:8001/health http://127.0.0.1:8002/healthz; do
-                if ! curl --fail --silent --output /dev/null --retry 30 --retry-delay 5 --retry-all-errors --connect-timeout 5 --max-time 10 \"\$endpoint\"; then
-                  \"\${compose[@]}\" ps
-                  exit 1
-                fi
-              done
-              \"\${compose[@]}\" ps
-            '"
+            "bash '$incoming/deploy.sh' '$DEPLOY_PATH' '$incoming'"
+
+      - name: Remove remote temporary configuration
+        if: always()
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SERVER_HOST }}
+          SSH_USER: ${{ secrets.SERVER_USER }}
+          SSH_PORT: ${{ secrets.SERVER_PORT }}
+        run: |
+          if [ -f "$HOME/.ssh/hmu_deploy" ] && [ -n "${SSH_HOST_KEY_POLICY:-}" ]; then
+            ssh -i "$HOME/.ssh/hmu_deploy" -p "${SSH_PORT:-22}" \
+              -o BatchMode=yes -o "StrictHostKeyChecking=$SSH_HOST_KEY_POLICY" \
+              "$SSH_USER@$SSH_HOST" "rm -rf -- '$DEPLOY_PATH/incoming-$GITHUB_SHA'"
+          fi
 
       - name: Remove temporary secrets
         if: always()
