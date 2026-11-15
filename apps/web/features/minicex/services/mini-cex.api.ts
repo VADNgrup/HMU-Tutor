@@ -22,11 +22,11 @@ export async function fetchMedicalRecordDetail(recordId: string): Promise<Medica
 }
 
 export async function fetchMiniCexConfigs(limit: number = 20): Promise<CaseConfigListResponse> {
-  return await fetchApi<CaseConfigListResponse>(`/api/v1/clinical/case-minicex-configs?limit=${limit}&status=PUBLISHED`);
+  return await fetchApi<CaseConfigListResponse>(`/api/v1/clinical/case-minicex-configs?limit=${limit}&status=PUBLISHED&latest_only=true`);
 }
 
 export async function fetchCBDConfigs(limit: number = 20): Promise<CaseConfigListResponse> {
-  return await fetchApi<CaseConfigListResponse>(`/api/v1/clinical/case-cbd-configs?limit=${limit}&status=PUBLISHED`);
+  return await fetchApi<CaseConfigListResponse>(`/api/v1/clinical/case-cbd-configs?limit=${limit}&status=PUBLISHED&latest_only=true`);
 }
 
 export async function createClinicalAssessmentSession(payload: {

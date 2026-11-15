@@ -136,6 +136,7 @@ export function CaseConfigManagement() {
     try {
       const newVersion = await copyCaseMiniCexConfigVersion(id);
       setMiniCexList((prev) => [newVersion, ...prev]);
+      setEditingMiniCex(newVersion);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Lỗi nhân bản phiên bản mới");
     } finally {
@@ -160,6 +161,7 @@ export function CaseConfigManagement() {
     try {
       const newVersion = await copyCaseCbdConfigVersion(id);
       setCbdList((prev) => [newVersion, ...prev]);
+      setEditingCbd(newVersion);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Lỗi nhân bản phiên bản mới");
     } finally {
@@ -188,8 +190,20 @@ export function CaseConfigManagement() {
     }
   };
 
-  const handleOpenEditMiniCex = (item: CaseMiniCEXConfigItem) => setEditingMiniCex(item);
-  const handleOpenEditCbd = (item: CaseCBDConfigItem) => setEditingCbd(item);
+  const handleOpenEditMiniCex = (item: CaseMiniCEXConfigItem) => {
+    if (item.status === "DRAFT" && !item.is_used) {
+      setEditingMiniCex(item);
+    } else {
+      void handleCopyMiniCex(item.id);
+    }
+  };
+  const handleOpenEditCbd = (item: CaseCBDConfigItem) => {
+    if (item.status === "DRAFT" && !item.is_used) {
+      setEditingCbd(item);
+    } else {
+      void handleCopyCbd(item.id);
+    }
+  };
 
   const currentList = activeTab === "minicex" ? miniCexList : cbdList;
   const filteredList = currentList.filter((c) => {
@@ -420,14 +434,14 @@ export function CaseConfigManagement() {
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => ("difficulty_level" in c ? handleOpenEditMiniCex(c) : handleOpenEditCbd(c))}
-                                  disabled={c.status !== "DRAFT" || c.is_used || actionLoading === c.id}
+                                  disabled={actionLoading !== null}
                                   className="h-8 w-8 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer"
                                 >
                                   <Edit2 className="h-4 w-4" />
                                 </Button>
                               }
                             />
-                            <TooltipContent side="top">Chỉnh sửa ca bệnh</TooltipContent>
+                            <TooltipContent side="top">{c.status === "DRAFT" && !c.is_used ? "Chỉnh sửa ca bệnh" : "Tạo bản nháp mới để chỉnh sửa"}</TooltipContent>
                           </Tooltip>
 
                           <Tooltip>

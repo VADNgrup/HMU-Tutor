@@ -71,6 +71,14 @@ async def create_session(
         raise AssessmentValidationError("Rubric assessment type does not match session type")
 
     if config:
+        newer = await type(config).find_one({
+            "code": config.code, "version": {"$gt": config.version},
+            "status": "PUBLISHED", "approved_at": {"$ne": None},
+        })
+        if newer is not None:
+            raise AssessmentVersionConflictError(
+                "A newer published config is available; reload the case list"
+            )
         if request.assessment_type == AssessmentType.CBD:
             from services.clinical.case_cbd_config_service import validate_config
         else:

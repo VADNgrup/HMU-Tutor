@@ -97,7 +97,7 @@ async def create(request: CaseCBDConfigCreateRequest, created_by: str):
         raise AssessmentVersionConflictError("Case config code/version already exists") from error
     return document
 
-async def list(*, q=None, medical_record_id=None, status=None, offset=0, limit=20):
+async def list(*, q=None, medical_record_id=None, status=None, offset=0, limit=20, latest_only=False):
     query = {}
     if q:
         query["$or"] = [{field: {"$regex": re.escape(q), "$options": "i"}} for field in ("code", "title")]
@@ -105,6 +105,22 @@ async def list(*, q=None, medical_record_id=None, status=None, offset=0, limit=2
         query["medical_record_id"] = object_id(medical_record_id)
     if status is not None:
         query["status"] = status
+    if latest_only:
+        rows = await ClinicalCaseCBDConfig.get_motor_collection().aggregate([
+            {"$match": {"status": "PUBLISHED", "approved_at": {"$ne": None}}},
+            {"$sort": {"code": 1, "version": -1}},
+            {"$group": {"_id": "$code", "document": {"$first": "$$ROOT"}}},
+            {"$replaceRoot": {"newRoot": "$document"}},
+            {"$match": query},
+            {"$sort": {"created_at": -1, "_id": -1}},
+            {"$facet": {
+                "items": [{"$skip": offset}, {"$limit": limit}],
+                "total": [{"$count": "count"}],
+            }},
+        ]).to_list(length=1)
+        result = rows[0]
+        return ([ClinicalCaseCBDConfig.model_validate(item) for item in result["items"]],
+                result["total"][0]["count"] if result["total"] else 0)
     total = await ClinicalCaseCBDConfig.find(query).count()
     items = await ClinicalCaseCBDConfig.find(query).sort([("created_at", -1), ("_id", -1)]).skip(offset).limit(limit).to_list()
     return items, total
