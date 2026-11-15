@@ -119,6 +119,15 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   }, [sessionId]);
 
   useEffect(() => {
+    if (stationData?.station_type === "VIDEO_CHECKPOINT" && stationData.video_url && videoRef.current) {
+      const p = videoRef.current.play();
+      if (p !== undefined) {
+        p.then(() => setIsPlaying(true)).catch(() => {});
+      }
+    }
+  }, [stationData?.video_url, stationData?.station_type]);
+
+  useEffect(() => {
     if (stationData?.station_type !== "PATIENT_INTERVIEW" || !stationData?.attempt_id) {
       return;
     }
@@ -817,9 +826,28 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
               ref={videoRef}
               src={stationData.video_url}
               className="w-full h-full object-contain"
+              autoPlay
+              playsInline
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
               onTimeUpdate={handleTimeUpdate}
-              onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 276)}
+              onLoadedMetadata={(e) => {
+                setDuration(e.currentTarget.duration || 276);
+                if (videoRef.current) {
+                  videoRef.current.play().catch(() => {});
+                }
+              }}
             />
+
+            {!stationData.video_url && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-slate-300 bg-slate-900/90 z-20">
+                <AlertCircle className="w-10 h-10 text-amber-400 mb-2" />
+                <p className="text-sm font-bold text-white">Chưa thể tải video trạm thi</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-sm">
+                  Đường dẫn video rỗng hoặc không thể kết nối tới máy chủ lưu trữ tài nguyên MinIO.
+                </p>
+              </div>
+            )}
 
             <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 flex flex-col gap-2">
               <div className="relative w-full h-2 bg-slate-600 cursor-pointer">
