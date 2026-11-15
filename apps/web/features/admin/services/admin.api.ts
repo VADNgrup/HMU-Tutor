@@ -378,7 +378,13 @@ export async function deleteCaseCbdConfig(id: string) {
   );
 }
 
-export async function addClassMember(classId: string, userId: string, classRole: "TEACHER" | "LEARNER" = "LEARNER") {
+export async function fetchAdminClassRoster(classId: string, offset = 0) {
+  return await fetchApi<{ members: Array<{ user_id: string }>; total: number }>(
+    `/api/v1/classes/${classId}/roster?limit=100&offset=${offset}`
+  );
+}
+
+export async function addClassMember(classId: string, userId: string, classRole: "TEACHER" | "RESIDENT" | "STUDENT" = "RESIDENT") {
   return await fetchApi(
     `/api/v1/classes/${classId}/members`,
     {

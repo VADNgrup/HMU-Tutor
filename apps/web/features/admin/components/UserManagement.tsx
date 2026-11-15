@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchAdminUsers, updateAdminUser } from "../services/admin.api";
-import { AdminUserItem } from "../types/admin.types";
+import { fetchAdminUsers, updateAdminUser, fetchAdminSpecialties, fetchAdminClasses, fetchAdminClassRoster, addClassMember, removeClassMember } from "../services/admin.api";
+import { AdminUserItem, AdminClassItem } from "../types/admin.types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/common/Spinner";
-import { Shield, UserCheck, Users, Search, RefreshCw } from "lucide-react";
+import { Users, Search, RefreshCw } from "lucide-react";
 
 const roleNameMap: Record<string, string> = {
   SYSTEM_ADMIN: "Quản trị viên",
@@ -39,12 +39,38 @@ export function UserManagement() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
+  const [specialties, setSpecialties] = useState<Array<{ code: string; name: string }>>([]);
+  const [classes, setClasses] = useState<AdminClassItem[]>([]);
+  const [members, setMembers] = useState<Record<string, string[]>>({});
+  const [error, setError] = useState("");
 
   const loadData = async () => {
     try {
       setLoading(true);
-      const res = await fetchAdminUsers();
+      setError("");
+      const [res, specs] = await Promise.all([fetchAdminUsers(), fetchAdminSpecialties()]);
       setUsers(res || []);
+      setSpecialties(specs);
+      const allClasses: AdminClassItem[] = [];
+      let offset = 0;
+      while (true) {
+        const page = await fetchAdminClasses(100, offset);
+        allClasses.push(...page.classes); offset += page.classes.length;
+        if (!page.classes.length || offset >= page.total) break;
+      }
+      const rosters = await Promise.all(allClasses.map(async (cls) => {
+        const ids: string[] = [];
+        while (true) {
+          const page = await fetchAdminClassRoster(cls.id, ids.length);
+          ids.push(...page.members.map((member) => member.user_id));
+          if (!page.members.length || ids.length >= page.total) break;
+        }
+        return [cls.id, ids];
+      }));
+      setClasses(allClasses); setMembers(Object.fromEntries(rosters));
+    } catch (err) {
+      setClasses([]); setSpecialties([]);
+      setError(err instanceof Error ? err.message : "Không tải được dữ liệu.");
     } finally {
       setLoading(false);
     }
@@ -54,16 +80,29 @@ export function UserManagement() {
     loadData();
   }, []);
 
-  const handleRoleChange = async (userId: string, newRole: AdminUserItem["role"]) => {
+  const handleUserChange = async (userId: string, payload: Partial<AdminUserItem>) => {
     setUpdatingId(userId);
+    setError("");
     try {
-      const updated = await updateAdminUser(userId, { role: newRole });
-      setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, role: updated.role } : u)));
-    } catch {
-      //
+      const updated = await updateAdminUser(userId, payload);
+      setUsers((prev) => prev.map((u) => u.id === userId ? updated : u));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không cập nhật được người dùng.");
     } finally {
       setUpdatingId(null);
     }
+  };
+
+  const handleClassChange = async (user: AdminUserItem, selected: string[]) => {
+    const cls = classes.find((item) => selected.includes(item.id) !== !!members[item.id]?.includes(user.id));
+    if (!cls || (user.role !== "RESIDENT" && user.role !== "STUDENT")) return;
+    setUpdatingId(user.id); setError("");
+    try {
+      const adding = selected.includes(cls.id);
+      if (adding) await addClassMember(cls.id, user.id, user.role); else await removeClassMember(cls.id, user.id);
+      setMembers((prev) => ({ ...prev, [cls.id]: adding ? [...(prev[cls.id] || []), user.id] : prev[cls.id].filter((id) => id !== user.id) }));
+    } catch (err) { setError(err instanceof Error ? err.message : "Không cập nhật được lớp học."); }
+    finally { setUpdatingId(null); }
   };
 
   const filteredUsers = users.filter((u) => {
@@ -120,7 +159,7 @@ export function UserManagement() {
         <Button
           variant="outline"
           onClick={loadData}
-          disabled={loading}
+          disabled={loading || !!updatingId}
           className="rounded-none h-11 px-5 text-sm font-semibold gap-2 border-slate-200 cursor-pointer hover:bg-slate-50"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -157,6 +196,7 @@ export function UserManagement() {
         </div>
       </Card>
 
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {loading ? (
         <div className="py-20 flex justify-center">
           <Spinner text="Đang tải danh sách người dùng..." />
@@ -176,7 +216,9 @@ export function UserManagement() {
                 <col />
                 <col className="w-48" />
                 <col className="w-32" />
-                <col className="w-60" />
+                <col className="w-[180px]" />
+                <col className="w-[180px]" />
+                <col className="w-[180px]" />
               </colgroup>
               <TableHeader className="bg-slate-50 border-b border-slate-200">
                 <TableRow className="hover:bg-transparent">
@@ -192,9 +234,11 @@ export function UserManagement() {
                   <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
                     Trạng thái
                   </TableHead>
-                  <TableHead className="w-60 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-[180px] text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
                     Cập nhật phân quyền
                   </TableHead>
+                  <TableHead className="w-[180px] text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">Chuyên ngành</TableHead>
+                  <TableHead className="w-[180px] text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">Lớp học</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="divide-y divide-slate-100">
@@ -207,7 +251,7 @@ export function UserManagement() {
                     .join("")
                     .toUpperCase();
 
-                  const isUpdating = updatingId === u.id;
+                  const isUpdating = updatingId !== null;
 
                   return (
                     <TableRow key={u.id} className="hover:bg-slate-50/70 transition-colors">
@@ -239,14 +283,14 @@ export function UserManagement() {
                         </Badge>
                       </TableCell>
 
-                      <TableCell className="w-60 text-center align-middle py-3 px-2">
+                      <TableCell className="w-[180px] text-center align-middle py-3 px-2">
                         <div className="flex justify-center">
                           <Select
                             value={u.role}
                             disabled={isUpdating}
-                            onValueChange={(val) => handleRoleChange(u.id, val as AdminUserItem["role"])}
+                            onValueChange={(val) => { if (val) handleUserChange(u.id, { role: val as AdminUserItem["role"] }); }}
                           >
-                            <SelectTrigger className="w-48 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer">
+                            <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer">
                               <SelectValue>
                                 {roleNameMap[u.role] || u.role}
                               </SelectValue>
@@ -260,6 +304,18 @@ export function UserManagement() {
                           </Select>
                         </div>
                       </TableCell>
+                      <TableCell className="w-[180px] align-middle py-3 px-2"><div className="flex justify-center">
+                        <Select value={u.specialty_code || "__none__"} disabled={isUpdating || !specialties.length} onValueChange={(value) => { if (value) handleUserChange(u.id, { specialty_code: value === "__none__" ? null : value }); }}>
+                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer"><SelectValue className="truncate">{specialties.find((item) => item.code === u.specialty_code)?.name || u.specialty_code || "Chưa chọn"}</SelectValue></SelectTrigger>
+                          <SelectContent className="rounded-none bg-white border border-slate-200 shadow-md"><SelectItem value="__none__">Chưa chọn</SelectItem>{specialties.map((item) => <SelectItem key={item.code} value={item.code}>{item.name}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </div></TableCell>
+                      <TableCell className="w-[180px] align-middle py-3 px-2"><div className="flex justify-center">
+                        {u.role === "RESIDENT" || u.role === "STUDENT" ? <Select multiple value={classes.filter((cls) => members[cls.id]?.includes(u.id)).map((cls) => cls.id)} disabled={isUpdating || !classes.length} onValueChange={(values) => handleClassChange(u, values)}>
+                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer"><SelectValue className="truncate">{classes.filter((cls) => members[cls.id]?.includes(u.id)).map((cls) => cls.name).join(", ") || "Chưa chọn"}</SelectValue></SelectTrigger>
+                          <SelectContent className="rounded-none bg-white border border-slate-200 shadow-md">{classes.filter((cls) => cls.is_active || members[cls.id]?.includes(u.id)).map((cls) => <SelectItem key={cls.id} value={cls.id}>{cls.name}</SelectItem>)}</SelectContent>
+                        </Select> : <span className="text-xs text-slate-400">—</span>}
+                      </div></TableCell>
                     </TableRow>
                   );
                 })}
