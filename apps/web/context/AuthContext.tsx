@@ -26,8 +26,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await getCurrentUser();
       setUser(data);
+      if (typeof document !== "undefined" && data?.id) {
+        document.cookie = `osce_user_id=${encodeURIComponent(data.id)}; path=/; SameSite=Lax`;
+      }
     } catch {
       setUser(null);
+      if (typeof document !== "undefined") {
+        document.cookie = "osce_user_id=; path=/; max-age=0";
+      }
     } finally {
       setLoading(false);
     }
@@ -41,6 +47,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await logoutApi();
     } finally {
+      if (typeof document !== "undefined") {
+        document.cookie = "osce_user_id=; path=/; max-age=0";
+      }
       setUser(null);
       window.location.href = "/";
     }
