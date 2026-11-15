@@ -9,8 +9,10 @@ import {
   AdminClassItem,
 } from "../types/admin.types";
 
-export async function fetchAdminQuestions(limit: number = 50, offset: number = 0): Promise<AdminQuestionListResponse> {
-  return await fetchApi<AdminQuestionListResponse>(`/api/v1/admin/theory/questions?limit=${limit}&offset=${offset}`);
+export async function fetchAdminQuestions(limit: number = 50, offset: number = 0, isActive: boolean = true): Promise<AdminQuestionListResponse> {
+  const safeLimit = Math.min(Math.max(limit, 1), 100);
+  const query = isActive ? `&is_active=true` : "";
+  return await fetchApi<AdminQuestionListResponse>(`/api/v1/admin/theory/questions?limit=${safeLimit}&offset=${offset}${query}`);
 }
 
 export async function createAdminQuestion(payload: {
@@ -18,6 +20,18 @@ export async function createAdminQuestion(payload: {
   content: {
     type: "MCQ" | "SA";
     stem: string;
+    mcq_content?: {
+      options: Array<{ key: string; text: string }>;
+      correct_key: string;
+    } | null;
+    sa_content?: {
+      reference_answer?: string | null;
+      answer_points?: Array<{
+        description: string;
+        accepted_answer: string[];
+        weight: number;
+      }>;
+    } | null;
     options?: Array<{ key: string; text: string }>;
     correct_key?: string;
     rubric_guide?: string;
@@ -30,11 +44,32 @@ export async function createAdminQuestion(payload: {
   };
   is_active?: boolean;
 }): Promise<AdminQuestionItem> {
+  const contentPayload: Record<string, unknown> = {
+    type: payload.content.type,
+    stem: payload.content.stem,
+  };
+
+  if (payload.content.type === "MCQ") {
+    const opts = payload.content.mcq_content?.options || payload.content.options || [];
+    const key = payload.content.mcq_content?.correct_key || payload.content.correct_key || "A";
+    contentPayload.mcq_content = {
+      options: opts,
+      correct_key: key,
+    };
+  } else {
+    const ref = payload.content.sa_content?.reference_answer ?? payload.content.reference_answer ?? null;
+    const pts = payload.content.sa_content?.answer_points ?? payload.content.answer_points ?? [];
+    contentPayload.sa_content = {
+      reference_answer: ref,
+      answer_points: pts,
+    };
+  }
+
   return await fetchApi<AdminQuestionItem>("/api/v1/admin/theory/questions", {
     method: "POST",
     body: JSON.stringify({
       code: payload.code,
-      content: payload.content,
+      content: contentPayload,
       is_active: payload.is_active ?? true,
     }),
   });
@@ -48,6 +83,18 @@ export async function updateAdminQuestion(
     content: {
       type: "MCQ" | "SA";
       stem: string;
+      mcq_content?: {
+        options: Array<{ key: string; text: string }>;
+        correct_key: string;
+      } | null;
+      sa_content?: {
+        reference_answer?: string | null;
+        answer_points?: Array<{
+          description: string;
+          accepted_answer: string[];
+          weight: number;
+        }>;
+      } | null;
       options?: Array<{ key: string; text: string }>;
       correct_key?: string;
       rubric_guide?: string;
@@ -61,25 +108,48 @@ export async function updateAdminQuestion(
     is_active?: boolean;
   }
 ): Promise<AdminQuestionItem> {
+  const contentPayload: Record<string, unknown> = {
+    type: payload.content.type,
+    stem: payload.content.stem,
+  };
+
+  if (payload.content.type === "MCQ") {
+    const opts = payload.content.mcq_content?.options || payload.content.options || [];
+    const key = payload.content.mcq_content?.correct_key || payload.content.correct_key || "A";
+    contentPayload.mcq_content = {
+      options: opts,
+      correct_key: key,
+    };
+  } else {
+    const ref = payload.content.sa_content?.reference_answer ?? payload.content.reference_answer ?? null;
+    const pts = payload.content.sa_content?.answer_points ?? payload.content.answer_points ?? [];
+    contentPayload.sa_content = {
+      reference_answer: ref,
+      answer_points: pts,
+    };
+  }
+
   return await fetchApi<AdminQuestionItem>(`/api/v1/admin/theory/questions/${questionId}`, {
     method: "PUT",
     body: JSON.stringify({
       code: payload.code,
       expected_version: payload.expected_version,
-      content: payload.content,
+      content: contentPayload,
       is_active: payload.is_active ?? true,
     }),
   });
 }
 
-export async function deleteAdminQuestion(questionId: string): Promise<void> {
-  await fetchApi<void>(`/api/v1/admin/theory/questions/${questionId}`, {
+export async function deleteAdminQuestion(questionId: string, expectedVersion: number = 1): Promise<void> {
+  await fetchApi<void>(`/api/v1/admin/theory/questions/${questionId}?expected_version=${expectedVersion}`, {
     method: "DELETE",
   });
 }
 
-export async function fetchAdminTests(limit: number = 50, offset: number = 0): Promise<AdminTestListResponse> {
-  return await fetchApi<AdminTestListResponse>(`/api/v1/admin/theory/tests?limit=${limit}&offset=${offset}`);
+export async function fetchAdminTests(limit: number = 50, offset: number = 0, isActive: boolean = true): Promise<AdminTestListResponse> {
+  const safeLimit = Math.min(Math.max(limit, 1), 100);
+  const query = isActive ? `&is_active=true` : "";
+  return await fetchApi<AdminTestListResponse>(`/api/v1/admin/theory/tests?limit=${safeLimit}&offset=${offset}${query}`);
 }
 
 export async function createAdminTest(payload: {
@@ -128,8 +198,8 @@ export async function updateAdminTest(
   });
 }
 
-export async function deleteAdminTest(testId: string): Promise<void> {
-  await fetchApi<void>(`/api/v1/admin/theory/tests/${testId}`, {
+export async function deleteAdminTest(testId: string, expectedVersion: number = 1): Promise<void> {
+  await fetchApi<void>(`/api/v1/admin/theory/tests/${testId}?expected_version=${expectedVersion}`, {
     method: "DELETE",
   });
 }

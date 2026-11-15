@@ -39,6 +39,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/common/Spinner";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
 
 export function TrainingTreeManagement() {
   const [frameworks, setFrameworks] = useState<CompetencyFrameworkSummary[]>([]);
@@ -216,10 +222,10 @@ export function TrainingTreeManagement() {
     const hasChildren = node.children && node.children.length > 0;
 
     const kindBadgeColors: Record<string, string> = {
-      framework: "bg-blue-100 text-blue-900 border-blue-300",
-      domain: "bg-indigo-100 text-indigo-900 border-indigo-300",
-      competency: "bg-teal-100 text-teal-900 border-teal-300",
-      topic: "bg-amber-100 text-amber-900 border-amber-300",
+      framework: "bg-blue-50 text-blue-800 border-blue-200",
+      domain: "bg-purple-50 text-purple-800 border-purple-200",
+      competency: "bg-teal-50 text-teal-800 border-teal-200",
+      topic: "bg-amber-50 text-amber-800 border-amber-200",
     };
 
     const kindLabels: Record<string, string> = {
@@ -234,13 +240,13 @@ export function TrainingTreeManagement() {
         <div
           onClick={() => handleSelectNode(node, key)}
           style={{ paddingLeft: `${depth * 28 + 16}px` }}
-          className={`flex items-center justify-between py-4 pr-5 cursor-pointer border-b border-slate-100 transition-colors ${
+          className={`flex items-center justify-between py-3.5 pr-5 cursor-pointer border-b border-slate-100 transition-colors ${
             isSelected
-              ? "bg-blue-50/80 font-bold text-blue-950 border-l-4 border-l-blue-700"
-              : "hover:bg-slate-50/80 text-slate-800"
+              ? "bg-blue-50/70 text-blue-950 border-l-4 border-l-[#0A3268]"
+              : "hover:bg-slate-50/70 text-slate-800"
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-4">
             {hasChildren ? (
               <button
                 type="button"
@@ -248,55 +254,66 @@ export function TrainingTreeManagement() {
                   e.stopPropagation();
                   toggleCollapse(key);
                 }}
-                className="p-1.5 hover:bg-slate-200 rounded text-slate-600 transition-colors"
+                className="p-1 hover:bg-slate-200/80 rounded-none text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shrink-0"
               >
                 {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
             ) : (
-              <span className="w-7" />
+              <span className="w-6 shrink-0" />
             )}
 
             <span
-              className={`text-xs uppercase font-extrabold px-2.5 py-1 border rounded-none shrink-0 ${
+              className={`text-[11px] uppercase font-bold tracking-wider px-2 py-0.5 border rounded-none shrink-0 ${
                 kindBadgeColors[node.kind]
               }`}
             >
               {kindLabels[node.kind] || node.kind}
             </span>
 
-            <span className="font-mono text-slate-600 font-bold text-sm shrink-0">
+            <span className="font-mono text-slate-700 font-bold text-xs bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-none shrink-0">
               {node.code}
             </span>
 
-            <span className="text-sm font-semibold text-slate-900 truncate">
+            <span className="text-sm font-medium text-slate-900 leading-snug break-words whitespace-normal">
               {node.name}
             </span>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             {node.status && (
               <span
-                className={`text-xs px-2.5 py-1 border uppercase font-extrabold rounded-none ${
+                className={`text-[11px] px-2 py-0.5 border uppercase font-bold rounded-none ${
                   node.status === "PUBLISHED"
-                    ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                     : node.status === "DRAFT"
-                    ? "bg-amber-50 text-amber-800 border-amber-300"
-                    : "bg-slate-100 text-slate-600 border-slate-300"
+                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                    : "bg-slate-50 text-slate-600 border-slate-200"
                 }`}
               >
-                {node.status}
+                {node.status === "PUBLISHED"
+                  ? "Đã ban hành"
+                  : node.status === "DRAFT"
+                  ? "Bản nháp"
+                  : "Đã lưu trữ"}
               </span>
             )}
 
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={(e) => handleOpenConfig(node, key, e)}
-              className="h-9 px-3 text-xs font-bold rounded-none border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300 flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Chỉnh sửa IRT</span>
-            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={(e) => handleOpenConfig(node, key, e)}
+                    className="h-8 px-2.5 text-xs font-semibold rounded-none border-slate-200 text-slate-700 hover:text-[#0A3268] hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer shadow-none"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Chỉnh sửa IRT</span>
+                  </Button>
+                }
+              />
+              <TooltipContent side="top">Cấu hình tham số IRT</TooltipContent>
+            </Tooltip>
           </div>
         </div>
 
@@ -325,21 +342,6 @@ export function TrainingTreeManagement() {
         </div>
 
         <div className="flex items-center gap-3">
-          <select
-            value={selectedFrameworkId}
-            onChange={(e) => {
-              setSelectedFrameworkId(e.target.value);
-              loadTree(e.target.value);
-            }}
-            className="h-11 px-3 text-sm font-semibold border border-slate-300 bg-white rounded-none cursor-pointer focus:ring-2 focus:ring-blue-600"
-          >
-            {frameworks.map((fw) => (
-              <option key={fw.id} value={fw.id}>
-                {fw.code} — {fw.name} (v{fw.version})
-              </option>
-            ))}
-          </select>
-
           <Button
             variant="outline"
             onClick={() => loadTree(selectedFrameworkId)}
@@ -369,37 +371,37 @@ export function TrainingTreeManagement() {
         </div>
       )}
 
-      {/* Cấu trúc phân cấp Cây Đào tạo toàn màn hình */}
-      <Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
-        <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <Layers className="w-5 h-5 text-slate-700" />
-            <span className="text-sm font-bold uppercase tracking-wider text-slate-900">
-              Cấu trúc phân cấp Cây Đào tạo Toàn diện
+      <TooltipProvider delay={100}>
+        <Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
+          <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <Layers className="w-5 h-5 text-slate-700" />
+              <span className="text-sm font-bold uppercase tracking-wider text-slate-900">
+                Cấu trúc phân cấp Cây Đào tạo Toàn diện
+              </span>
+            </div>
+            <span className="text-xs text-slate-500 font-medium">
+              Bấm "Chỉnh sửa IRT" trên từng cấp bậc (Khung, Lĩnh vực, Năng lực, Chuyên đề) để cấu hình tham số
             </span>
           </div>
-          <span className="text-xs text-slate-500 font-medium">
-            Bấm "Chỉnh sửa IRT" trên từng cấp bậc (Khung, Lĩnh vực, Năng lực, Chuyên đề) để cấu hình tham số
-          </span>
-        </div>
 
-        <div className="max-h-[820px] overflow-y-auto divide-y divide-slate-100">
-          {loadingTree ? (
-            <div className="py-24 flex flex-col items-center justify-center">
-              <Spinner size={36} />
-              <p className="text-sm text-slate-500 mt-3 font-medium">Đang tải cấu trúc cây phân cấp...</p>
-            </div>
-          ) : treeData ? (
-            renderNode(treeData)
-          ) : (
-            <div className="p-12 text-center text-sm text-slate-500">
-              Không có dữ liệu cây đào tạo cho khung năng lực này.
-            </div>
-          )}
-        </div>
-      </Card>
+          <div className="max-h-[820px] overflow-y-auto divide-y divide-slate-100">
+            {loadingTree ? (
+              <div className="py-24 flex flex-col items-center justify-center">
+                <Spinner size={36} />
+                <p className="text-sm text-slate-500 mt-3 font-medium">Đang tải cấu trúc cây phân cấp...</p>
+              </div>
+            ) : treeData ? (
+              renderNode(treeData)
+            ) : (
+              <div className="p-12 text-center text-sm text-slate-500">
+                Không có dữ liệu cây đào tạo cho khung năng lực này.
+              </div>
+            )}
+          </div>
+        </Card>
+      </TooltipProvider>
 
-      {/* Modal Chỉnh sửa Thông số IRT & Thiết lập Node */}
       <Dialog open={showConfigModal} onOpenChange={setShowConfigModal}>
         <DialogContent className="sm:max-w-4xl w-[95vw] rounded-none p-6 sm:p-8 bg-white border border-slate-200 shadow-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader className="border-b border-slate-100 pb-3">
@@ -421,7 +423,11 @@ export function TrainingTreeManagement() {
                       : "bg-slate-50 text-slate-500 border-slate-200"
                   }`}
                 >
-                  {selectedNode.status || "DRAFT"}
+                  {selectedNode.status === "PUBLISHED"
+                    ? "Đã ban hành"
+                    : selectedNode.status === "DRAFT"
+                    ? "Bản nháp"
+                    : "Đã lưu trữ"}
                 </span>
               )}
             </div>
@@ -571,7 +577,7 @@ export function TrainingTreeManagement() {
                           onClick={() => handleUpdateStatus("PUBLISHED")}
                           className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-none cursor-pointer disabled:opacity-50"
                         >
-                          {statusUpdating ? "Đang xử lý..." : "Ban hành (PUBLISHED)"}
+                          {statusUpdating ? "Đang xử lý..." : "Ban hành"}
                         </Button>
                       ) : selectedNode.status === "PUBLISHED" ? (
                         <Button
@@ -580,7 +586,7 @@ export function TrainingTreeManagement() {
                           onClick={() => handleUpdateStatus("ARCHIVED")}
                           className="h-10 px-4 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-none cursor-pointer disabled:opacity-50"
                         >
-                          {statusUpdating ? "Đang xử lý..." : "Lưu trữ (ARCHIVED)"}
+                          {statusUpdating ? "Đang xử lý..." : "Lưu trữ"}
                         </Button>
                       ) : null}
 
@@ -591,7 +597,7 @@ export function TrainingTreeManagement() {
                         className="h-10 px-4 border border-blue-300 bg-blue-50/70 hover:bg-blue-100 text-blue-900 text-xs font-bold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Copy className="w-4 h-4 text-blue-700" />
-                        <span>{copying ? "Đang nhân bản..." : "Nhân bản version mới"}</span>
+                        <span>{copying ? "Đang xử lý..." : "Tạo bản sao"}</span>
                       </Button>
                     </>
                   )}
@@ -612,7 +618,7 @@ export function TrainingTreeManagement() {
                     disabled={saving || (selectedNode.status && selectedNode.status !== "DRAFT")}
                     onClick={handleSaveParams}
                     className="h-10 px-6 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors shadow-xs"
-                    title={selectedNode.status && selectedNode.status !== "DRAFT" ? "Chỉ tài liệu DRAFT mới có thể sửa" : ""}
+                    title={selectedNode.status && selectedNode.status !== "DRAFT" ? "Chỉ bản ghi ở trạng thái Bản nháp mới có thể sửa tham số" : ""}
                   >
                     <Save className="w-4 h-4" />
                     <span>{saving ? "Đang lưu..." : "Lưu thay đổi tham số"}</span>

@@ -25,7 +25,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/common/Spinner";
-import { Plus, GraduationCap, Users, Eye, Compass, BookOpen } from "lucide-react";
+import { Plus, GraduationCap, Users, Eye, Compass, BookOpen, Lock, Unlock } from "lucide-react";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
 import { fetchClassSessions, fetchSessionInteractions, fetchSessionResult } from "@/features/minicex/services/mini-cex.api";
 import { CASessionDetailResponse, CAInteractionItem, CAResultResponse } from "@/features/minicex/types/mini-cex.types";
 import { TeacherReviewModal } from "@/features/minicex/components/TeacherReviewModal";
@@ -154,7 +160,7 @@ export function ClassManagement() {
 
         <Button
           onClick={() => setShowAdd(true)}
-          className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl h-11 px-5 font-semibold text-sm shadow-sm gap-2 shrink-0 cursor-pointer"
+          className="bg-[#0A3268] hover:bg-blue-800 text-white rounded-none h-11 px-5 font-bold text-sm shadow-none gap-2 shrink-0 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Tạo lớp học mới</span>
@@ -166,98 +172,147 @@ export function ClassManagement() {
           <Spinner text="Đang tải danh sách lớp học..." />
         </div>
       ) : classes.length === 0 ? (
-        <Card className="rounded-2xl border-dashed border-slate-200 p-12 text-center bg-white">
+        <Card className="rounded-none border-dashed border-slate-200 p-12 text-center bg-white">
           <GraduationCap className="h-12 w-12 text-slate-300 mx-auto mb-3" />
           <h3 className="text-base font-bold text-slate-800">Chưa có lớp học nào</h3>
           <p className="text-sm text-slate-500 mt-1">Hãy nhấn nút tạo lớp học mới ở trên.</p>
         </Card>
       ) : (
-        <Card className="rounded-2xl border-slate-200/80 bg-white shadow-xs overflow-hidden">
-          <Table>
-            <TableHeader className="bg-slate-50/70">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Tên lớp học đào tạo
-                </TableHead>
-                <TableHead className="w-[180px] text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Niên khóa
-                </TableHead>
-                <TableHead className="w-[140px] text-xs font-bold text-slate-700 uppercase tracking-wider text-center">
-                  Học viên
-                </TableHead>
-                <TableHead className="w-[140px] text-xs font-bold text-slate-700 uppercase tracking-wider text-center">
-                  Trạng thái
-                </TableHead>
-                <TableHead className="w-[120px] text-right text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Hành động
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-slate-100">
-              {classes.map((cls) => (
-                <TableRow key={cls.id} className="hover:bg-slate-50/60 transition-colors">
-                  <TableCell className="font-bold text-slate-900 text-sm">
-                    {cls.name}
-                  </TableCell>
-                  <TableCell className="text-sm text-slate-600 font-medium">
-                    {cls.academic_year || "2025 - 2026"}
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <span className="font-bold text-sm text-slate-800">
-                      {cls.members?.length || cls.members_count || 0}
-                    </span>
-                    <span className="text-xs text-slate-400 ml-1">thành viên</span>
-                  </TableCell>
-                  <TableCell className="text-center">
-                    {cls.is_active ? (
-                      <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-semibold">
-                        Đang mở
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-slate-400 text-xs">
-                        Đã đóng
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleOpenClassPaths(cls)}
-                        className="rounded-xl text-xs font-semibold h-8 px-3 gap-1.5 border-amber-200 text-amber-700 hover:bg-amber-50"
-                      >
-                        <Compass className="h-3.5 w-3.5" />
-                        <span>Lộ trình học</span>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleOpenClassSessions(cls)}
-                        className="rounded-xl text-xs font-semibold h-8 px-3 gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>Bài thi BSNT</span>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleToggle(cls.id)}
-                        className="rounded-xl text-xs font-semibold h-8 px-3"
-                      >
-                        {cls.is_active ? "Đóng lớp" : "Mở lại"}
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
+        <TooltipProvider delay={100}>
+          <Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
+            <div className="overflow-x-auto">
+              <Table className="w-full">
+                <colgroup>
+                  <col className="w-14" />
+                  <col />
+                  <col className="w-44" />
+                  <col className="w-36" />
+                  <col className="w-32" />
+                  <col className="w-36" />
+                </colgroup>
+                <TableHeader className="bg-slate-50 border-b border-slate-200">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-14 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                      STT
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
+                      Tên lớp học đào tạo
+                    </TableHead>
+                    <TableHead className="w-44 text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
+                      Niên khóa
+                    </TableHead>
+                    <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                      Học viên
+                    </TableHead>
+                    <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                      Trạng thái
+                    </TableHead>
+                    <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                      Thao tác
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-slate-100">
+                  {classes.map((cls, idx) => (
+                    <TableRow key={cls.id} className="hover:bg-slate-50/70 transition-colors">
+                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-xs font-semibold text-slate-600 font-mono">
+                        {idx + 1}
+                      </TableCell>
+                      <TableCell className="align-middle py-3.5 px-4 font-bold text-slate-900 text-sm">
+                        {cls.name}
+                      </TableCell>
+                      <TableCell className="w-44 align-middle py-3.5 px-3 text-sm text-slate-600 font-medium font-mono">
+                        {cls.academic_year || "2025 - 2026"}
+                      </TableCell>
+                      <TableCell className="w-36 text-center align-middle py-3.5 px-2">
+                        <span className="font-bold text-sm text-slate-800 font-mono">
+                          {cls.members?.length || cls.members_count || 0}
+                        </span>
+                        <span className="text-xs text-slate-500 ml-1">học viên</span>
+                      </TableCell>
+                      <TableCell className="w-32 text-center align-middle py-3.5 px-2">
+                        {cls.is_active ? (
+                          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold rounded-none py-0.5 px-2.5">
+                            Đang mở
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-slate-500 text-xs font-medium rounded-none py-0.5 px-2.5">
+                            Đã đóng
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="w-36 text-center align-middle py-3.5 px-2">
+                        <div className="flex items-center justify-center gap-1">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleOpenClassPaths(cls)}
+                                  className="h-8 w-8 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-none cursor-pointer"
+                                >
+                                  <Compass className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">Lộ trình học tập</TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleOpenClassSessions(cls)}
+                                  className="h-8 w-8 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">Xem bài thi BSNT</TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleToggle(cls.id)}
+                                  className={`h-8 w-8 rounded-none cursor-pointer ${
+                                    cls.is_active
+                                      ? "text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                      : "text-slate-400 hover:text-emerald-700 hover:bg-emerald-50"
+                                  }`}
+                                >
+                                  {cls.is_active ? (
+                                    <Lock className="h-4 w-4" />
+                                  ) : (
+                                    <Unlock className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">
+                              {cls.is_active ? "Đóng lớp học" : "Mở lại lớp học"}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </Card>
+        </TooltipProvider>
       )}
 
       <Dialog open={showAdd} onOpenChange={setShowAdd}>
-        <DialogContent className="sm:max-w-md rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-xl">
+        <DialogContent className="sm:max-w-md rounded-none p-6 sm:p-8 bg-white border border-slate-200 shadow-xl">
           <DialogHeader className="text-left space-y-1.5 pb-2">
             <DialogTitle className="text-xl font-bold text-slate-900">
               Tạo Lớp học Đào tạo mới
@@ -276,7 +331,7 @@ export function ClassManagement() {
                 placeholder="Ví dụ: BSNT Nhi khoa K52"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="rounded-xl h-10 border-slate-200 text-sm"
+                className="rounded-none h-10 border-slate-200 text-sm"
               />
             </div>
 
@@ -286,7 +341,7 @@ export function ClassManagement() {
                 id="cyear"
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
-                className="rounded-xl h-10 border-slate-200 text-sm"
+                className="rounded-none h-10 border-slate-200 text-sm"
               />
             </div>
 
@@ -296,7 +351,7 @@ export function ClassManagement() {
                 id="cspec"
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
-                className="rounded-xl h-10 border-slate-200 text-sm font-mono"
+                className="rounded-none h-10 border-slate-200 text-sm font-mono"
               />
             </div>
 
@@ -305,14 +360,14 @@ export function ClassManagement() {
                 type="button"
                 variant="outline"
                 onClick={() => setShowAdd(false)}
-                className="rounded-xl h-10 px-5 text-sm font-medium border-slate-200"
+                className="rounded-none h-10 px-5 text-sm font-medium border-slate-200 cursor-pointer"
               >
                 Hủy bỏ
               </Button>
               <Button
                 type="submit"
                 disabled={creating}
-                className="rounded-xl h-10 px-6 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-none cursor-pointer"
+                className="rounded-none h-10 px-6 text-sm font-semibold bg-[#0A3268] hover:bg-blue-800 text-white shadow-none cursor-pointer"
               >
                 {creating ? "Đang tạo..." : "Xác nhận tạo lớp"}
               </Button>
@@ -321,9 +376,8 @@ export function ClassManagement() {
         </DialogContent>
       </Dialog>
 
-      {/* Class Sessions Review Drawer/Dialog */}
       <Dialog open={selectedClass !== null} onOpenChange={(open) => !open && setSelectedClass(null)}>
-        <DialogContent className="sm:max-w-3xl rounded-3xl p-6 bg-white border border-slate-200 max-h-[85vh] flex flex-col">
+        <DialogContent className="sm:max-w-3xl rounded-none p-6 bg-white border border-slate-200 max-h-[85vh] flex flex-col">
           <DialogHeader className="pb-3 border-b border-slate-100">
             <DialogTitle className="text-lg font-bold text-slate-900">
               Danh sách bài khảo thí lâm sàng — {selectedClass?.name}
@@ -344,11 +398,11 @@ export function ClassManagement() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="text-xs">Mã phiên</TableHead>
-                    <TableHead className="text-xs">Loại bài thi</TableHead>
-                    <TableHead className="text-xs">Học viên ID</TableHead>
-                    <TableHead className="text-xs text-center">Trạng thái</TableHead>
-                    <TableHead className="text-xs text-right">Thao tác</TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700">Mã phiên</TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700">Loại bài thi</TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700">Học viên ID</TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 text-center">Trạng thái</TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 text-right">Thao tác</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -358,7 +412,7 @@ export function ClassManagement() {
                         {s.code || s.id.slice(-8)}
                       </TableCell>
                       <TableCell>
-                        <Badge className="bg-slate-100 text-slate-700 text-[11px] font-bold">
+                        <Badge className="bg-slate-100 text-slate-700 text-[11px] font-bold rounded-none">
                           {s.assessment_type}
                         </Badge>
                       </TableCell>
@@ -368,7 +422,7 @@ export function ClassManagement() {
                       <TableCell className="text-center">
                         <Badge
                           variant="outline"
-                          className={`text-[11px] font-semibold ${
+                          className={`text-[11px] font-semibold rounded-none ${
                             s.status === "COMPLETED"
                               ? "text-emerald-700 border-emerald-300 bg-emerald-50"
                               : "text-amber-700 border-amber-300 bg-amber-50"
@@ -381,7 +435,7 @@ export function ClassManagement() {
                         <Button
                           size="sm"
                           onClick={() => handleReviewSession(s)}
-                          className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold h-8 px-3 cursor-pointer"
+                          className="bg-[#0A3268] hover:bg-blue-800 text-white rounded-none text-xs font-semibold h-8 px-3 cursor-pointer"
                         >
                           Xem &amp; Chấm
                         </Button>
@@ -395,9 +449,8 @@ export function ClassManagement() {
         </DialogContent>
       </Dialog>
 
-      {/* Class Learning Paths Aggregate Dialog */}
       <Dialog open={pathModalOpen} onOpenChange={setPathModalOpen}>
-        <DialogContent className="sm:max-w-4xl rounded-3xl p-6 bg-white border border-slate-200 max-h-[85vh] flex flex-col">
+        <DialogContent className="sm:max-w-4xl rounded-none p-6 bg-white border border-slate-200 max-h-[85vh] flex flex-col">
           <DialogHeader className="pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Compass className="h-5 w-5 text-amber-600" />
@@ -422,11 +475,11 @@ export function ClassManagement() {
                 {classPathsData.profiles_with_paths.map((item) => (
                   <div
                     key={item.profile.id}
-                    className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3"
+                    className="p-4 rounded-none border border-slate-200 bg-white space-y-3"
                   >
                     <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                       <div className="flex items-center gap-2.5">
-                        <div className="h-8 w-8 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center font-bold text-xs">
+                        <div className="h-8 w-8 rounded-none bg-blue-50 text-blue-700 flex items-center justify-center font-bold text-xs">
                           {item.profile.user_info.full_name?.charAt(0) || "U"}
                         </div>
                         <div>
@@ -438,7 +491,7 @@ export function ClassManagement() {
                           </span>
                         </div>
                       </div>
-                      <Badge variant="outline" className="text-[11px] text-slate-600">
+                      <Badge variant="outline" className="text-[11px] text-slate-600 rounded-none">
                         {item.current_path?.length || 0} bước đề xuất
                       </Badge>
                     </div>
@@ -450,14 +503,14 @@ export function ClassManagement() {
                           return (
                             <div
                               key={step.id || step.step_order}
-                              className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-2 text-xs"
+                              className="p-3 rounded-none bg-slate-50 border border-slate-100 space-y-2 text-xs"
                             >
                               <div className="flex items-center justify-between">
                                 <span className="font-bold text-blue-800">
                                   Bước #{step.step_order}: Năng lực {content?.weak_competency?.competency_code || "Chưa xác định"}
                                 </span>
                                 {content?.weak_topic && (
-                                  <Badge className="bg-amber-100 text-amber-900 text-[10px]">
+                                  <Badge className="bg-amber-100 text-amber-900 text-[10px] rounded-none">
                                     Topic yếu: {content.weak_topic.topic_code}
                                   </Badge>
                                 )}
@@ -470,7 +523,7 @@ export function ClassManagement() {
                                   </span>
                                   <div className="flex flex-wrap gap-1.5">
                                     {content.theory_tests.map((t) => (
-                                      <span key={t.id} className="p-1 px-2 bg-white rounded border border-slate-200 text-[11px] text-slate-700 font-medium">
+                                      <span key={t.id} className="p-1 px-2 bg-white rounded-none border border-slate-200 text-[11px] text-slate-700 font-medium">
                                         {t.code} - {t.title}
                                       </span>
                                     ))}
@@ -485,7 +538,7 @@ export function ClassManagement() {
                                   </span>
                                   <div className="flex flex-wrap gap-1.5">
                                     {content.assessments.map((a) => (
-                                      <span key={a.id} className="p-1 px-2 bg-white rounded border border-blue-200 text-[11px] text-blue-900 font-medium">
+                                      <span key={a.id} className="p-1 px-2 bg-white rounded-none border border-blue-200 text-[11px] text-blue-900 font-medium">
                                         [{a.type?.toUpperCase()}] {a.code} - {a.title}
                                       </span>
                                     ))}

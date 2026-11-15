@@ -8,6 +8,20 @@ export interface MCQOption {
 export interface QuestionContent {
   type: QuestionType;
   stem: string;
+  image_url?: string | null;
+  explanation?: string | null;
+  mcq_content?: {
+    options: MCQOption[];
+    correct_key: string;
+  } | null;
+  sa_content?: {
+    reference_answer?: string | null;
+    answer_points?: Array<{
+      description: string;
+      accepted_answer: string[];
+      weight: number;
+    }>;
+  } | null;
   options?: MCQOption[] | null;
   correct_key?: string | null;
   rubric_guide?: string | null;
@@ -22,6 +36,7 @@ export interface QuestionContent {
 export interface AdminQuestionItem {
   id: string;
   code: string;
+  topic_codes?: string[];
   content: QuestionContent;
   is_active: boolean;
   version: number;
