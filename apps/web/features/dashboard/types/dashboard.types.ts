@@ -13,6 +13,7 @@ export interface CompetencyTopicProgress {
 }
 
 export interface CompetencyProgress {
+  competency_name?: string | null;
   competency_code: string;
   level?: number | null;
   estimate?: IRTEstimate;
@@ -20,6 +21,7 @@ export interface CompetencyProgress {
 }
 
 export interface DomainCompetencyProgress {
+  domain_name?: string | null;
   domain_code: string;
   level?: number | null;
   estimate?: IRTEstimate;
@@ -27,6 +29,8 @@ export interface DomainCompetencyProgress {
 }
 
 export interface FrameworkProgress {
+  framework_name?: string | null;
+  framework_code?: string | null;
   framework_id: string;
   framework_version: number;
   domain_competencies?: DomainCompetencyProgress[];

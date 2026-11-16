@@ -23,6 +23,13 @@ export async function fetchMyLearningProfile(): Promise<LearningProfileResponse>
   return await fetchApi<LearningProfileResponse>("/api/v1/learning-profiles/me");
 }
 
+export async function fetchAdvisorFramework(id: string) {
+  return await fetchApi<{
+    id: string; code: string; name: string; version: number;
+    domain_competencies: Array<{ code: string; name: string; competencies: Array<{ code: string; name: string }> }>;
+  }>(`/api/v1/training/competency-frameworks/${id}`);
+}
+
 export async function fetchMyLearningPath(): Promise<LearningPathStepResponse[]> {
   return await fetchApi<LearningPathStepResponse[]>("/api/v1/learning-paths/me");
 }

@@ -4,26 +4,28 @@ import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 import {
+  fetchMyLearningProfile,
+  fetchAdvisorFramework,
+  fetchMyLearningPath,
   consultAdvisorAgent,
   getOrCreateAdvisorSession,
   createNewAdvisorSession,
   listAdvisorSessionMessages,
 } from "../services/advisor.api";
 import {
+  LearningProfileResponse,
+  LearningPathStepResponse,
   MultiAgentConsultResponse,
   GraphRelationItem,
   DatabaseChunkCitation,
 } from "../types/advisor.types";
+import { AdvisorCompetencyProfile } from "./AdvisorCompetencyProfile";
 import { AdvisorLearningPathCard } from "./AdvisorLearningPathCard";
 import {
   RotateCcw,
   Mic,
   Send,
   Loader2,
-  BookOpen,
-  Share2,
-  CheckCircle2,
-  AlertTriangle,
 } from "lucide-react";
 
 interface DisplayMessage {
@@ -33,7 +35,7 @@ interface DisplayMessage {
   time?: string;
   graphRelations?: GraphRelationItem[];
   databaseChunks?: DatabaseChunkCitation[];
-  mcpFindings?: any;
+  mcpFindings?: unknown;
 }
 
 function renderFormattedMessage(content: string) {
@@ -166,6 +168,59 @@ export function AdvisorView() {
   const [inputMessage, setInputMessage] = useState("");
   const [isExecuting, setIsExecuting] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [profile, setProfile] = useState<LearningProfileResponse | null>(null);
+  const [paths, setPaths] = useState<LearningPathStepResponse[]>([]);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [loadingPaths, setLoadingPaths] = useState(true);
+  const [profileError, setProfileError] = useState("");
+  const [pathError, setPathError] = useState("");
+  const [nameError, setNameError] = useState("");
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    const loadLearningData = async () => {
+      setLoadingProfile(true); setLoadingPaths(true);
+      setProfile(null); setPaths([]); setProfileError(""); setPathError(""); setNameError("");
+      let loadedProfile: LearningProfileResponse | null = null;
+      let loadedPaths: LearningPathStepResponse[] = [];
+      await Promise.all([
+        fetchMyLearningProfile().then((value) => { loadedProfile = value; if (!cancelled) setProfile(value); })
+          .catch(() => { if (!cancelled) setProfileError("Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c h\u1ed3 s\u01a1 n\u0103ng l\u1ef1c."); })
+          .finally(() => { if (!cancelled) setLoadingProfile(false); }),
+        fetchMyLearningPath().then((value) => { loadedPaths = value; if (!cancelled) setPaths(value); })
+          .catch(() => { if (!cancelled) setPathError("Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c l\u1ed9 tr\u00ecnh h\u1ecdc t\u1eadp."); })
+          .finally(() => { if (!cancelled) setLoadingPaths(false); }),
+      ]);
+      if (cancelled) return;
+      const currentProfile = loadedProfile as LearningProfileResponse | null;
+      const ids = [...new Set([
+        ...(currentProfile?.framework_progress || []).map((framework) => framework.framework_id),
+        ...loadedPaths.flatMap((step) => step.content?.weak_competency ? [step.content.weak_competency.framework_id] : []),
+      ])];
+      const results = await Promise.allSettled(ids.map(fetchAdvisorFramework));
+      if (cancelled) return;
+      const frameworks = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+      if (results.some((result) => result.status === "rejected")) setNameError("Không tải được tên năng lực. Vui lòng tải lại trang.");
+      if (currentProfile) setProfile({ ...currentProfile, framework_progress: currentProfile.framework_progress.map((progress) => {
+        const framework = frameworks.find((item) => item.id === progress.framework_id && item.version === progress.framework_version);
+        return { ...progress, framework_name: framework?.name, framework_code: framework?.code, domain_competencies: progress.domain_competencies?.map((domain) => {
+          const definition = framework?.domain_competencies.find((item) => item.code === domain.domain_code);
+          return { ...domain, domain_name: definition?.name };
+        }) };
+      }) });
+      setPaths(loadedPaths.map((step) => {
+        const ref = step.content?.weak_competency;
+        if (!ref) return step;
+        const framework = frameworks.find((item) => item.id === ref.framework_id && item.version === ref.framework_version);
+        const competency = framework?.domain_competencies.flatMap((domain) => domain.competencies).find((item) => item.code === ref.competency_code);
+        return { ...step, content: { ...step.content, weak_competency: { ...ref, competency_name: competency?.name } } };
+      }));
+    };
+    loadLearningData();
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -473,93 +528,10 @@ export function AdvisorView() {
         </div>
 
         <div className="lg:col-span-7 space-y-4">
-          <div className="p-5 rounded-none border border-slate-200 bg-white shadow-none space-y-5">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
-              <div className="space-y-0.5">
-                <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                  Ma trận năng lực hiện tại
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-500">
-                  Tổng hợp điểm số định lượng qua 18 trạm mô phỏng chuẩn hóa
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-none border border-slate-200">
-                Kỳ thi: Tháng 10/2026
-              </span>
-            </div>
+          {nameError && <p role="alert" className="text-xs text-amber-700">{nameError}</p>}
+          <AdvisorCompetencyProfile profile={profile} loading={loadingProfile} error={profileError} />
 
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <div className="flex items-center gap-2 font-bold text-slate-800">
-                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                    <span>KIẾN THỨC NỀN TẢNG</span>
-                  </div>
-                  <span className="font-bold text-slate-900 text-sm sm:text-base">85%</span>
-                </div>
-                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
-                  <div className="h-full bg-emerald-600 rounded-none" style={{ width: "85%" }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                  <span className="text-slate-400">Mức chuẩn khảo thí: 70%</span>
-                  <span className="font-medium text-emerald-600">Vượt ngưỡng an toàn (+15%)</span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <div className="flex items-center gap-2 font-bold text-slate-800">
-                    <span className="h-2 w-2 rounded-full bg-blue-600" />
-                    <span>KỸ NĂNG LÂM SÀNG</span>
-                  </div>
-                  <span className="font-bold text-slate-900 text-sm sm:text-base">62%</span>
-                </div>
-                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
-                  <div className="h-full bg-blue-600 rounded-none" style={{ width: "62%" }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                  <span className="text-slate-400">Mức chuẩn khảo thí: 65%</span>
-                  <span className="font-medium text-slate-600">Tiệm cận ngưỡng chuẩn (-3%)</span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <div className="flex items-center gap-2 font-bold text-slate-800">
-                    <span className="h-2 w-2 rounded-full bg-red-600" />
-                    <span>TƯ DUY CHẨN ĐOÁN</span>
-                  </div>
-                  <span className="font-bold text-red-600 text-sm sm:text-base">45%</span>
-                </div>
-                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
-                  <div className="h-full bg-red-600 rounded-none" style={{ width: "45%" }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                  <span className="text-slate-400">Mức chuẩn khảo thí: 60%</span>
-                  <span className="font-semibold text-red-600">Cảnh báo: Cần can thiệp lộ trình</span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <div className="flex items-center gap-2 font-bold text-slate-800">
-                    <span className="h-2 w-2 rounded-full bg-slate-800" />
-                    <span>GIAO TIẾP BỆNH NHÂN (CALGARY–CAMBRIDGE)</span>
-                  </div>
-                  <span className="font-bold text-slate-900 text-sm sm:text-base">78%</span>
-                </div>
-                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
-                  <div className="h-full bg-slate-900 rounded-none" style={{ width: "78%" }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                  <span className="text-slate-400">Mức chuẩn khảo thí: 65%</span>
-                  <span className="font-medium text-slate-700">Đạt tiêu chuẩn vững vàng</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <AdvisorLearningPathCard />
+          <AdvisorLearningPathCard steps={paths} loading={loadingPaths} error={pathError} />
         </div>
       </div>
     </div>
