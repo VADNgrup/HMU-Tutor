@@ -7,6 +7,8 @@ import { useAuth } from "@/context/AuthContext";
 import { Spinner } from "@/components/common/Spinner";
 import { startTheorySession } from "@/features/assessment/services/assessment.api";
 import { createClinicalAssessmentSession } from "@/features/minicex/services/mini-cex.api";
+import { formatAssessmentError } from "@/features/assessment/utils/assessment-error";
+import { toast } from "sonner";
 import { LearningPathActivity, LearningPathStepResponse } from "../types/advisor.types";
 
 export function AdvisorLearningPathCard({ steps, loading, error }: {
@@ -34,7 +36,13 @@ export function AdvisorLearningPathCard({ steps, loading, error }: {
         });
         router.push(`/danh-gia/minicex/${session.id}`);
       }
-    } catch (err) { setStartError(err instanceof Error ? err.message : "Không bắt đầu được hoạt động học tập."); }
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : "Không bắt đầu được hoạt động học tập.";
+      const isStaff = user?.role === "TEACHER" || user?.role === "SYSTEM_ADMIN";
+      const info = formatAssessmentError(raw, isStaff);
+      setStartError(info.description);
+      toast.error(info.title, { description: info.description, duration: 7000 });
+    }
     finally { setStartingId(null); }
   };
 

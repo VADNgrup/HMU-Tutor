@@ -12,7 +12,11 @@ import {
   CheckCircle2,
   AlertCircle,
   RotateCw,
+  Folder,
+  Target,
+  FileText,
 } from "lucide-react";
+import { formatAdminError, notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import {
   fetchCompetencyFrameworks,
   fetchTrainingTree,
@@ -173,11 +177,14 @@ export function TrainingTreeManagement() {
         competency_ref: selectedNode.competency_ref || null,
       });
 
+      notifyAdminSuccess("Cập nhật tham số đo lường IRT thành công!");
       setMessage({ text: "Cập nhật tham số đo lường IRT thành công!", type: "success" });
       setShowConfigModal(false);
       await loadTree(selectedFrameworkId);
     } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi lưu cấu hình IRT", type: "error" });
+      const formatted = formatAdminError(err, "Lỗi lưu cấu hình IRT");
+      notifyAdminError(err, "Lỗi lưu cấu hình IRT");
+      setMessage({ text: `${formatted.title}: ${formatted.description}`, type: "error" });
     } finally {
       setSaving(false);
     }
@@ -189,10 +196,13 @@ export function TrainingTreeManagement() {
       setStatusUpdating(true);
       setMessage(null);
       await updateContentStatus(selectedNode.kind, selectedNode.document_id, status);
+      notifyAdminSuccess(`Đã chuyển trạng thái sang ${status}!`);
       setMessage({ text: `Đã chuyển trạng thái sang ${status}!`, type: "success" });
       await loadTree(selectedFrameworkId);
     } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi cập nhật trạng thái", type: "error" });
+      const formatted = formatAdminError(err, "Lỗi cập nhật trạng thái");
+      notifyAdminError(err, "Lỗi cập nhật trạng thái");
+      setMessage({ text: `${formatted.title}: ${formatted.description}`, type: "error" });
     } finally {
       setStatusUpdating(false);
     }
@@ -204,10 +214,13 @@ export function TrainingTreeManagement() {
       setCopying(true);
       setMessage(null);
       await copyTrainingTreeVersion(selectedNode.kind, selectedNode.document_id);
+      notifyAdminSuccess("Đã nhân bản phiên bản mới dạng DRAFT!");
       setMessage({ text: "Đã nhân bản phiên bản mới dạng DRAFT!", type: "success" });
       await loadFrameworks();
     } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi nhân bản phiên bản", type: "error" });
+      const formatted = formatAdminError(err, "Lỗi nhân bản phiên bản");
+      notifyAdminError(err, "Lỗi nhân bản phiên bản");
+      setMessage({ text: `${formatted.title}: ${formatted.description}`, type: "error" });
     } finally {
       setCopying(false);
     }
@@ -219,31 +232,45 @@ export function TrainingTreeManagement() {
     const isCollapsed = !!collapsedNodes[key];
     const hasChildren = node.children && node.children.length > 0;
 
-    const kindBadgeColors: Record<string, string> = {
-      framework: "bg-blue-50 text-blue-800 border-blue-200",
-      domain: "bg-purple-50 text-purple-800 border-purple-200",
-      competency: "bg-teal-50 text-teal-800 border-teal-200",
-      topic: "bg-amber-50 text-amber-800 border-amber-200",
-    };
-
-    const kindLabels: Record<string, string> = {
-      framework: "Khung năng lực",
-      domain: "Lĩnh vực",
-      competency: "Năng lực",
-      topic: "Chuyên đề",
+    const getNodeIcon = () => {
+      switch (node.kind) {
+        case "framework":
+          return <Layers className="w-4 h-4 text-[#0A3268] shrink-0" />;
+        case "domain":
+          return <Folder className="w-4 h-4 text-slate-700 shrink-0" />;
+        case "competency":
+          return <Target className="w-4 h-4 text-slate-600 shrink-0" />;
+        case "topic":
+          return <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+        default:
+          return <span className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />;
+      }
     };
 
     return (
-      <div key={key} className="select-none text-sm">
+      <div key={key} className="select-none text-sm relative">
+        {depth > 0 && (
+          <div
+            className="absolute top-0 bottom-0 border-l border-slate-200 pointer-events-none"
+            style={{ left: `${(depth - 1) * 26 + 26}px` }}
+          />
+        )}
         <div
           onClick={() => handleSelectNode(node, key)}
-          style={{ paddingLeft: `${depth * 28 + 16}px` }}
-          className={`flex items-center justify-between py-3.5 pr-5 cursor-pointer border-b border-slate-100 transition-colors ${
+          style={{ paddingLeft: `${depth * 26 + 16}px` }}
+          className={`flex items-center justify-between py-3 pr-5 cursor-pointer border-b border-slate-100 transition-colors relative ${
             isSelected
               ? "bg-blue-50/70 text-blue-950 border-l-4 border-l-[#0A3268]"
-              : "hover:bg-slate-50/70 text-slate-800"
+              : "hover:bg-slate-50/80 text-slate-800"
           }`}
         >
+          {depth > 0 && (
+            <div
+              className="absolute top-1/2 w-3.5 border-t border-slate-200 pointer-events-none"
+              style={{ left: `${(depth - 1) * 26 + 26}px` }}
+            />
+          )}
+
           <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-4">
             {hasChildren ? (
               <button
@@ -260,19 +287,31 @@ export function TrainingTreeManagement() {
               <span className="w-6 shrink-0" />
             )}
 
+            {getNodeIcon()}
+
             <span
-              className={`text-[11px] uppercase font-bold tracking-wider px-2 py-0.5 border rounded-none shrink-0 ${
-                kindBadgeColors[node.kind]
+              className={`font-mono text-xs px-2 py-0.5 rounded-none border shrink-0 ${
+                node.kind === "framework"
+                  ? "bg-blue-50 text-[#0A3268] border-blue-200 font-bold"
+                  : node.kind === "topic"
+                  ? "bg-slate-50 text-slate-600 border-slate-200 font-medium"
+                  : "bg-slate-100 text-slate-700 border-slate-200 font-semibold"
               }`}
             >
-              {kindLabels[node.kind] || node.kind}
-            </span>
-
-            <span className="font-mono text-slate-700 font-bold text-xs bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-none shrink-0">
               {node.code}
             </span>
 
-            <span className="text-sm font-medium text-slate-900 leading-snug break-words whitespace-normal">
+            <span
+              className={`text-sm leading-snug break-words whitespace-normal ${
+                node.kind === "framework"
+                  ? "font-bold text-slate-900"
+                  : node.kind === "domain"
+                  ? "font-semibold text-slate-900"
+                  : node.kind === "competency"
+                  ? "font-medium text-slate-800"
+                  : "text-slate-700"
+              }`}
+            >
               {node.name}
             </span>
           </div>

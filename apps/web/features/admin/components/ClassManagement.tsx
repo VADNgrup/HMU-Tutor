@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fetchAdminClasses, createAdminClass, toggleClassActive, fetchClassLearningPaths } from "../services/admin.api";
 import { AdminClassItem, ClassPathAggregateResponse } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -84,10 +85,10 @@ export function ClassManagement() {
       });
       setName("");
       setShowAdd(false);
+      notifyAdminSuccess("Tạo lớp học thành công");
       await loadData();
-    } catch {
-      setReviewResult(null);
-      setReviewInteractions([]);
+    } catch (err: unknown) {
+      notifyAdminError(err, "Không thể tạo lớp học");
     } finally {
       setCreating(false);
     }
@@ -96,10 +97,10 @@ export function ClassManagement() {
   const handleToggle = async (classId: string) => {
     try {
       await toggleClassActive(classId);
+      notifyAdminSuccess("Đã cập nhật trạng thái lớp học");
       await loadData();
-    } catch {
-      setReviewResult(null);
-      setReviewInteractions([]);
+    } catch (err: unknown) {
+      notifyAdminError(err, "Không thể cập nhật trạng thái lớp học");
     }
   };
 
@@ -109,7 +110,8 @@ export function ClassManagement() {
     try {
       const sessions = await fetchClassSessions(cls.id);
       setClassSessions(sessions || []);
-    } catch {
+    } catch (err: unknown) {
+      notifyAdminError(err, "Không thể tải danh sách phiên học của lớp");
       setClassSessions([]);
     } finally {
       setLoadingSessions(false);
@@ -123,7 +125,8 @@ export function ClassManagement() {
     try {
       const res = await fetchClassLearningPaths(cls.id);
       setClassPathsData(res);
-    } catch {
+    } catch (err: unknown) {
+      notifyAdminError(err, "Không thể tải tiến trình học tập của lớp");
       setClassPathsData(null);
     } finally {
       setLoadingPaths(false);

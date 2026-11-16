@@ -28,6 +28,8 @@ import {
   fetchCBDConfigs,
 } from "@/features/minicex/services/mini-cex.api";
 import { CaseConfigItem } from "@/features/minicex/types/mini-cex.types";
+import { toast } from "sonner";
+import { formatAssessmentError } from "../utils/assessment-error";
 
 type AssessmentModalType = "MCQ" | "MINI_CEX" | "CBD" | null;
 
@@ -63,13 +65,17 @@ export function AssessmentView() {
     loadConfigs();
   }, []);
 
+  const isStaff = user?.role === "TEACHER" || user?.role === "SYSTEM_ADMIN";
+
   const handleStartMcq = async (testId: string) => {
     setStartingId(testId);
     try {
       const session = await startTheorySession(testId);
       router.push(`/danh-gia/${session.id}`);
-    } catch {
-      router.push(`/danh-gia/${testId}`);
+    } catch (err) {
+      toast.error("Không thể khởi tạo bài thi lý thuyết", {
+        description: err instanceof Error ? err.message : "Đã xảy ra lỗi khi tạo phiên thi.",
+      });
     } finally {
       setStartingId(null);
     }
@@ -86,7 +92,12 @@ export function AssessmentView() {
         case_minicex_config_id: configId,
       });
       router.push(`/danh-gia/minicex/${session.id}`);
-    } catch {
+    } catch (err) {
+      const info = formatAssessmentError(err instanceof Error ? err.message : String(err), isStaff);
+      toast.error(info.title, {
+        description: info.description,
+        duration: 7000,
+      });
     } finally {
       setStartingId(null);
     }
@@ -103,7 +114,12 @@ export function AssessmentView() {
         case_cbd_config_id: configId,
       });
       router.push(`/danh-gia/minicex/${session.id}`);
-    } catch {
+    } catch (err) {
+      const info = formatAssessmentError(err instanceof Error ? err.message : String(err), isStaff);
+      toast.error(info.title, {
+        description: info.description,
+        duration: 7000,
+      });
     } finally {
       setStartingId(null);
     }

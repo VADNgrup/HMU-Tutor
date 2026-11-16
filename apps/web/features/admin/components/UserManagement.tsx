@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fetchAdminUsers, updateAdminUser, fetchAdminSpecialties, fetchAdminClasses, fetchAdminClassRoster, addClassMember, removeClassMember } from "../services/admin.api";
 import { AdminUserItem, AdminClassItem } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,9 @@ export function UserManagement() {
     try {
       const updated = await updateAdminUser(userId, payload);
       setUsers((prev) => prev.map((u) => u.id === userId ? updated : u));
+      notifyAdminSuccess("Đã cập nhật phân quyền người dùng");
     } catch (err) {
+      notifyAdminError(err, "Không cập nhật được người dùng");
       setError(err instanceof Error ? err.message : "Không cập nhật được người dùng.");
     } finally {
       setUpdatingId(null);
@@ -101,7 +104,11 @@ export function UserManagement() {
       const adding = selected.includes(cls.id);
       if (adding) await addClassMember(cls.id, user.id, user.role); else await removeClassMember(cls.id, user.id);
       setMembers((prev) => ({ ...prev, [cls.id]: adding ? [...(prev[cls.id] || []), user.id] : prev[cls.id].filter((id) => id !== user.id) }));
-    } catch (err) { setError(err instanceof Error ? err.message : "Không cập nhật được lớp học."); }
+      notifyAdminSuccess(adding ? `Đã thêm vào lớp ${cls.name}` : `Đã xóa khỏi lớp ${cls.name}`);
+    } catch (err) {
+      notifyAdminError(err, "Không cập nhật được lớp học");
+      setError(err instanceof Error ? err.message : "Không cập nhật được lớp học.");
+    }
     finally { setUpdatingId(null); }
   };
 

@@ -3,6 +3,7 @@
 import { CaseDetailSection } from "./CaseDetailSection";
 import { useEffect, useState } from "react";
 import { CaseMiniCEXConfigItem, CaseCBDConfigItem, CaseConfigPayload, CaseCriterion, CasePerformanceLevel, CaseRubricItem, MedicalRecordSummary, QuestionCompetencyRef, TrainingTreeNode } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess, formatAdminError } from "../utils/admin-error";
 import { fetchMedicalRecords, fetchCaseRubrics, fetchCaseRubric, fetchCompetencyFrameworks, fetchTrainingTree, createCaseMiniCexConfig, createCaseCbdConfig, updateCaseMiniCexConfig, updateCaseCbdConfig } from "../services/admin.api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,8 +133,13 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
         void _version;
         if (mini) await updateCaseMiniCexConfig(item.id, content); else await updateCaseCbdConfig(item.id, content);
       } else if (mini) await createCaseMiniCexConfig(payload); else await createCaseCbdConfig(payload);
+      notifyAdminSuccess(item ? "Cập nhật cấu hình ca bệnh thành công" : "Tạo cấu hình ca bệnh mới thành công");
       onSaved();
-    } catch (err) { setError(err instanceof Error ? err.message : "Không lưu được cấu hình."); }
+    } catch (err) {
+      const formatted = formatAdminError(err, "Không lưu được cấu hình");
+      setError(`${formatted.title}: ${formatted.description}`);
+      notifyAdminError(err, "Không lưu được cấu hình");
+    }
     finally { setSaving(false); }
   };
 
@@ -190,6 +196,7 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
           <Field label="Mô tả tiêu chí" multiline value={criterion.description} onChange={(description) => setCriterion(index, { ...criterion, description })} />
           <div className="border border-slate-200 bg-slate-50 p-3 space-y-2">
             <Field label="Mã chủ đề (mỗi dòng một mã)" multiline value={criterion.topic_codes.join('\n')} onChange={(value) => setCriterion(index, { ...criterion, topic_codes: value.split('\n') })} />
+            <p className="text-[11px] text-slate-500">Lưu ý: Mỗi chủ đề gắn vào tiêu chí bắt buộc phải có ít nhất 1 năng lực chung với khung năng lực của tiêu chí này trong Cây đào tạo.</p>
           </div>
           <div className="border border-slate-200 bg-slate-50 p-3 space-y-2">
             <Label className="text-xs font-bold">Khung năng lực áp dụng</Label>

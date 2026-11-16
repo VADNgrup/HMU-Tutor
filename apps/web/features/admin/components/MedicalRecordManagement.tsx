@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fetchMedicalRecords, fetchMedicalRecord, deleteMedicalRecord } from "../services/admin.api";
 import { MedicalRecordItem, MedicalRecordSummary } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { MedicalRecordForm } from "./MedicalRecordForm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +16,15 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { Spinner } from "@/components/common/Spinner";
 import { Plus, Eye, Edit2, Trash2, Search, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 
-export function MedicalRecordManagement() {
+interface MedicalRecordManagementProps {
+  createTrigger?: number;
+  refreshTrigger?: number;
+}
+
+export function MedicalRecordManagement({
+  createTrigger,
+  refreshTrigger,
+}: MedicalRecordManagementProps = {}) {
   const [items, setItems] = useState<MedicalRecordSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -28,6 +37,18 @@ export function MedicalRecordManagement() {
   const [deleteTarget, setDeleteTarget] = useState<MedicalRecordSummary | null>(null);
   const pageSize = 10;
   const pages = Math.max(1, Math.ceil(total / pageSize));
+
+  useEffect(() => {
+    if (createTrigger && createTrigger > 0) {
+      setModal({ mode: "create" });
+    }
+  }, [createTrigger]);
+
+  useEffect(() => {
+    if (refreshTrigger && refreshTrigger > 0) {
+      setRevision((value) => value + 1);
+    }
+  }, [refreshTrigger]);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,22 +71,29 @@ export function MedicalRecordManagement() {
   const openRecord = async (id: string, mode: "view" | "edit") => {
     setBusy(true); setError("");
     try { const item = await fetchMedicalRecord(id); setModal({ mode, item }); }
-    catch (err) { setError(err instanceof Error ? err.message : "Không tải được chi tiết ca bệnh."); }
+    catch (err) {
+      notifyAdminError(err, "Không tải được chi tiết ca bệnh");
+      setError(err instanceof Error ? err.message : "Không tải được chi tiết ca bệnh.");
+    }
     finally { setBusy(false); }
   };
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setBusy(true); setError("");
-    try { await deleteMedicalRecord(deleteTarget.id); setDeleteTarget(null); setRevision((value) => value + 1); }
-    catch (err) { setError(err instanceof Error ? err.message : "Không xóa được ca bệnh."); }
+    try {
+      await deleteMedicalRecord(deleteTarget.id);
+      setDeleteTarget(null);
+      setRevision((value) => value + 1);
+      notifyAdminSuccess("Đã xóa ca bệnh thành công");
+    }
+    catch (err) {
+      notifyAdminError(err, "Không thể xóa ca bệnh");
+      setError(err instanceof Error ? err.message : "Không xóa được ca bệnh.");
+    }
     finally { setBusy(false); }
   };
 
   return <div className="space-y-6">
-    <div className="flex flex-col sm:flex-row justify-end gap-3">
-      <Button variant="outline" disabled={loading} className="rounded-none h-11 px-5 text-sm font-semibold gap-2 border-slate-200 cursor-pointer hover:bg-slate-50" onClick={() => setRevision((value) => value + 1)}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Làm mới danh sách</Button>
-      <Button className="bg-[#0A3268] hover:bg-blue-800 text-white rounded-none h-11 px-5 font-bold text-sm shadow-sm gap-2 shrink-0 cursor-pointer" onClick={() => setModal({ mode: 'create' })}><Plus className="h-4 w-4" />Thêm ca bệnh mới</Button>
-    </div>
     <Card className="rounded-none border-slate-200/80 bg-white shadow-xs p-4">
       <div className="relative w-full"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input placeholder="Tìm kiếm ca bệnh theo mã ca bệnh hoặc tiêu đề..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="pl-10 h-10 rounded-none text-xs border-slate-200 focus-visible:ring-[#0A3268]" /></div>
     </Card>

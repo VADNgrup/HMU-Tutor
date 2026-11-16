@@ -55,6 +55,7 @@ export interface AdminQuestionItem {
   competency_refs?: QuestionCompetencyRef[];
   irt?: QuestionIRT | null;
   content: QuestionContent;
+  status?: ContentStatus;
   is_active: boolean;
   version: number;
   created_at: string;

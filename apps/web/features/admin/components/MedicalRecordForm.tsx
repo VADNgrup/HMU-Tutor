@@ -3,6 +3,7 @@
 import { CaseDetailSection } from "./CaseDetailSection";
 import { useState } from "react";
 import { MedicalInvestigation, MedicalRecordItem, MedicalRecordPayload } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess, formatAdminError } from "../utils/admin-error";
 import { createMedicalRecord, updateMedicalRecord } from "../services/admin.api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,8 +79,13 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
       };
       if (item) await updateMedicalRecord(item.id, content);
       else await createMedicalRecord({ ...content, code: form.code.trim(), version: form.version.trim() });
+      notifyAdminSuccess(item ? "Cập nhật bệnh án thành công" : "Tạo bệnh án mới thành công");
       onSaved();
-    } catch (err) { setError(err instanceof Error ? err.message : "Không lưu được bệnh án."); }
+    } catch (err) {
+      const formatted = formatAdminError(err, "Không lưu được bệnh án");
+      setError(`${formatted.title}: ${formatted.description}`);
+      notifyAdminError(err, "Không lưu được bệnh án");
+    }
     finally { setSaving(false); }
   };
 

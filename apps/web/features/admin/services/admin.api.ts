@@ -170,6 +170,20 @@ export async function deleteAdminQuestion(questionId: string, expectedVersion: n
   });
 }
 
+export async function updateAdminQuestionStatus(questionId: string, status: import("../types/admin.types").ContentStatus): Promise<AdminQuestionItem> {
+  return await fetchApi<AdminQuestionItem>(`/api/v1/admin/theory/questions/${questionId}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function copyAdminQuestionVersion(questionId: string, newCode?: string): Promise<AdminQuestionItem> {
+  return await fetchApi<AdminQuestionItem>(`/api/v1/admin/theory/questions/${questionId}/copy-version`, {
+    method: "POST",
+    body: JSON.stringify({ code: newCode }),
+  });
+}
+
 export async function fetchAdminTests(limit: number = 50, offset: number = 0, isActive: boolean = true): Promise<AdminTestListResponse> {
   const safeLimit = Math.min(Math.max(limit, 1), 100);
   const query = isActive ? `&is_active=true` : "";

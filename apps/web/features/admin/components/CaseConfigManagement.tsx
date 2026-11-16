@@ -16,6 +16,7 @@ import {
   CaseCBDConfigItem,
   ClinicalCaseConfigStatus,
 } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { MedicalRecordManagement } from "./MedicalRecordManagement";
 import { CaseConfigForm } from "./CaseConfigForm";
 import { Card } from "@/components/ui/card";
@@ -89,6 +90,24 @@ export function CaseConfigManagement() {
   const [creatingType, setCreatingType] = useState<"minicex" | "cbd" | null>(null);
   const [loadError, setLoadError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; code: string; type: "minicex" | "cbd" } | null>(null);
+  const [medicalRevision, setMedicalRevision] = useState(0);
+  const [createMedicalTrigger, setCreateMedicalTrigger] = useState(0);
+
+  const handleRefresh = () => {
+    if (activeTab === "medical") {
+      setMedicalRevision((v) => v + 1);
+    } else {
+      loadData();
+    }
+  };
+
+  const handleCreate = () => {
+    if (activeTab === "medical") {
+      setCreateMedicalTrigger((v) => v + 1);
+    } else {
+      setCreatingType(activeTab);
+    }
+  };
 
   const loadData = async () => {
     try {
@@ -124,8 +143,9 @@ export function CaseConfigManagement() {
     try {
       await setCaseMiniCexConfigStatus(id, newStatus);
       setMiniCexList((prev) => prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item)));
+      notifyAdminSuccess(`Đã cập nhật trạng thái sang ${newStatus}`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Lỗi cập nhật trạng thái");
+      notifyAdminError(err, "Lỗi cập nhật trạng thái Mini-CEX");
     } finally {
       setActionLoading(null);
     }
@@ -137,8 +157,9 @@ export function CaseConfigManagement() {
       const newVersion = await copyCaseMiniCexConfigVersion(id);
       setMiniCexList((prev) => [newVersion, ...prev]);
       setEditingMiniCex(newVersion);
+      notifyAdminSuccess("Nhân bản Mini-CEX thành công", `Đã tạo phiên bản v${newVersion.version}`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Lỗi nhân bản phiên bản mới");
+      notifyAdminError(err, "Lỗi nhân bản Mini-CEX");
     } finally {
       setActionLoading(null);
     }
@@ -149,8 +170,9 @@ export function CaseConfigManagement() {
     try {
       await setCaseCbdConfigStatus(id, newStatus);
       setCbdList((prev) => prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item)));
+      notifyAdminSuccess(`Đã cập nhật trạng thái sang ${newStatus}`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Lỗi cập nhật trạng thái");
+      notifyAdminError(err, "Lỗi cập nhật trạng thái CBD");
     } finally {
       setActionLoading(null);
     }
@@ -162,8 +184,9 @@ export function CaseConfigManagement() {
       const newVersion = await copyCaseCbdConfigVersion(id);
       setCbdList((prev) => [newVersion, ...prev]);
       setEditingCbd(newVersion);
+      notifyAdminSuccess("Nhân bản CBD thành công", `Đã tạo phiên bản v${newVersion.version}`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Lỗi nhân bản phiên bản mới");
+      notifyAdminError(err, "Lỗi nhân bản CBD");
     } finally {
       setActionLoading(null);
     }
@@ -181,10 +204,11 @@ export function CaseConfigManagement() {
         await deleteCaseCbdConfig(id);
         setCbdList((prev) => prev.filter((item) => item.id !== id));
       }
+      notifyAdminSuccess("Đã xóa cấu hình ca bệnh thành công");
       setDeleteTarget(null);
       setCurrentPage(1);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Chỉ có thể xóa ca bệnh ở trạng thái DRAFT chưa từng qua sử dụng");
+      notifyAdminError(err, "Không thể xóa ca bệnh (chỉ được xóa bản DRAFT chưa từng qua sử dụng)");
     } finally {
       setActionLoading(null);
     }
@@ -273,15 +297,31 @@ export function CaseConfigManagement() {
           </p>
         </div>
 
-        {activeTab !== "medical" && <Button
-          variant="outline"
-          onClick={loadData}
-          disabled={loading}
-          className="rounded-none h-11 px-5 text-sm font-semibold gap-2 border-slate-200 cursor-pointer hover:bg-slate-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          <span>Làm mới danh sách cấu hình</span>
-        </Button>}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Button
+            variant="outline"
+            onClick={handleRefresh}
+            disabled={loading}
+            className="rounded-none h-11 px-5 text-sm font-semibold gap-2 border-slate-200 cursor-pointer hover:bg-slate-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <span>Làm mới danh sách</span>
+          </Button>
+
+          <Button
+            onClick={handleCreate}
+            className="bg-[#0A3268] hover:bg-blue-800 text-white rounded-none h-11 px-5 font-bold text-sm shadow-sm gap-2 shrink-0 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>
+              {activeTab === "medical"
+                ? "Thêm ca bệnh mới"
+                : activeTab === "minicex"
+                ? "Thêm cấu hình Mini-CEX"
+                : "Thêm cấu hình CBD"}
+            </span>
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white p-2 rounded-none shadow-xs">
@@ -319,10 +359,15 @@ export function CaseConfigManagement() {
         </button>
       </div>
 
-      {activeTab === "medical" ? <MedicalRecordManagement /> : <>
-      <div className="flex justify-end"><Button className="rounded-none bg-[#0A3268] text-white h-11 gap-2" onClick={() => setCreatingType(activeTab)}><Plus className="h-4 w-4" />Thêm cấu hình {activeTab === "minicex" ? "Mini-CEX" : "CBD"}</Button></div>
-      {loadError && <p role="alert" className="text-sm text-red-600">{loadError}</p>}
-      <Card className="rounded-none border-slate-200/80 bg-white shadow-xs p-4">
+      {activeTab === "medical" ? (
+        <MedicalRecordManagement
+          createTrigger={createMedicalTrigger}
+          refreshTrigger={medicalRevision}
+        />
+      ) : (
+        <>
+          {loadError && <p role="alert" className="text-sm text-red-600">{loadError}</p>}
+          <Card className="rounded-none border-slate-200/80 bg-white shadow-xs p-4">
         <div className="relative w-full">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <Input
@@ -620,7 +665,8 @@ export function CaseConfigManagement() {
       </TooltipProvider>
       )}
 
-      </>}
+        </>
+      )}
 
       <Dialog open={!!selectedMiniCex || !!selectedCbd || !!editingMiniCex || !!editingCbd || !!creatingType} onOpenChange={(open) => {
         if (!open) { setSelectedMiniCex(null); setSelectedCbd(null); setEditingMiniCex(null); setEditingCbd(null); setCreatingType(null); }

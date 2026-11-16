@@ -9,6 +9,7 @@ import {
   updateAdminTest,
 } from "../services/admin.api";
 import { AdminTestItem, AdminQuestionItem } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -252,10 +253,10 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
         await createAdminTest(payload);
       }
 
+      notifyAdminSuccess(mode === "edit" ? "Cập nhật đề thi thành công" : "Tạo đề thi mới thành công");
       router.push("/quan-tri/de-thi");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi lưu đề thi";
-      alert(msg);
+      notifyAdminError(err, "Không thể lưu đề thi");
     } finally {
       setSaving(false);
     }

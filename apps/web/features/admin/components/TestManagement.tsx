@@ -8,6 +8,7 @@ import {
   fetchAdminQuestions,
 } from "../services/admin.api";
 import { AdminTestItem, AdminQuestionItem } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -99,8 +100,10 @@ export function TestManagement() {
     try {
       await deleteAdminTest(deleteTarget.id, deleteTarget.version || 1);
       setTests((prev) => prev.filter((t) => t.id !== deleteTarget.id));
+      notifyAdminSuccess("Đã xóa đề thi thành công");
       setDeleteTarget(null);
-    } catch {
+    } catch (err: unknown) {
+      notifyAdminError(err, "Không thể xóa đề thi");
     }
   };
 

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchAdminQuestions, createAdminQuestion, updateAdminQuestion, deleteAdminQuestion, fetchCompetencyFrameworks, fetchTrainingTree, fetchAdminSpecialties, fetchAdminKnowledgeTopics } from "../services/admin.api";
+import { fetchAdminQuestions, createAdminQuestion, updateAdminQuestion, deleteAdminQuestion, copyAdminQuestionVersion, fetchCompetencyFrameworks, fetchTrainingTree, fetchAdminSpecialties, fetchAdminKnowledgeTopics } from "../services/admin.api";
 import { AdminQuestionItem, QuestionCompetencyRef, QuestionIRT, CompetencyFrameworkSummary, TrainingTreeNode } from "../types/admin.types";
+import { formatAdminError, notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -48,7 +49,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import { Plus, Trash2, Edit2, Search, FileQuestion, Eye } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy } from "lucide-react";
 
 export function QuestionBankManagement() {
   const [questions, setQuestions] = useState<AdminQuestionItem[]>([]);
@@ -332,10 +333,24 @@ export function QuestionBankManagement() {
 
       setShowAddModal(false);
       resetForm();
-    } catch {
-      setFormError("Không lưu được câu hỏi. Vui lòng kiểm tra dữ liệu và thử lại.");
+      notifyAdminSuccess(editingQuestion ? "Cập nhật câu hỏi thành công" : "Tạo câu hỏi mới thành công");
+    } catch (err: unknown) {
+      const formatted = formatAdminError(err, "Không lưu được câu hỏi");
+      setFormError(`${formatted.title}: ${formatted.description}`);
+      notifyAdminError(err, "Không lưu được câu hỏi");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleCopyQuestion = async (q: AdminQuestionItem) => {
+    try {
+      const newCode = `${q.code}_V2`;
+      const copied = await copyAdminQuestionVersion(q.id, newCode);
+      setQuestions((prev) => [copied, ...prev]);
+      notifyAdminSuccess("Nhân bản câu hỏi thành công", `Đã tạo bản sao DRAFT với mã ${copied.code || newCode}`);
+    } catch (err: unknown) {
+      notifyAdminError(err, "Không thể nhân bản câu hỏi");
     }
   };
 
@@ -344,9 +359,10 @@ export function QuestionBankManagement() {
     try {
       await deleteAdminQuestion(deleteTarget.id, deleteTarget.version || 1);
       setQuestions((prev) => prev.filter((q) => q.id !== deleteTarget.id));
+      notifyAdminSuccess("Đã xóa câu hỏi thành công");
       setDeleteTarget(null);
-    } catch {
-      //
+    } catch (err: unknown) {
+      notifyAdminError(err, "Không thể xóa câu hỏi");
     }
   };
 
@@ -477,6 +493,24 @@ export function QuestionBankManagement() {
                         {itemIndex}
                       </TableCell>
                       <TableCell className="align-top py-3.5 px-4">
+                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                          <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5">
+                            {q.code}
+                          </span>
+                          {q.status && (
+                            <span
+                              className={`text-[10px] font-bold uppercase px-1.5 py-0.5 border ${
+                                q.status === "PUBLISHED"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : q.status === "DRAFT"
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-slate-50 text-slate-600 border-slate-200"
+                              }`}
+                            >
+                              {q.status === "PUBLISHED" ? "Đã ban hành" : q.status === "DRAFT" ? "Bản nháp" : "Lưu trữ"}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-sm font-medium text-slate-900 leading-relaxed break-words whitespace-normal">
                           {q.content.stem}
                         </p>
@@ -531,6 +565,22 @@ export function QuestionBankManagement() {
                               }
                             />
                             <TooltipContent side="top">Xem chi tiết câu hỏi</TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleCopyQuestion(q)}
+                                  className="h-8 w-8 text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-none cursor-pointer"
+                                >
+                                  <Copy className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent side="top">Nhân bản câu hỏi (Tạo bản sao DRAFT)</TooltipContent>
                           </Tooltip>
 
                           <Tooltip>
@@ -654,6 +704,26 @@ export function QuestionBankManagement() {
           </DialogHeader>
 
           <form onSubmit={handleCreate} className="space-y-5 pt-2">
+            {editingQuestion && editingQuestion.status === "PUBLISHED" && (
+              <div className="p-3.5 bg-amber-50 border border-amber-300 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="leading-relaxed">
+                  <span className="font-bold uppercase tracking-wide text-amber-800 mr-1.5">[ĐÃ BAN HÀNH]</span>
+                  Câu hỏi này đang ở trạng thái <strong>PUBLISHED</strong>. Theo quy tắc khảo thí, không được sửa trực tiếp. Vui lòng bấm <strong>Nhân bản bản sao mới</strong> để chỉnh sửa trên bản DRAFT.
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setShowAddModal(false);
+                    void handleCopyQuestion(editingQuestion);
+                  }}
+                  className="rounded-none h-8 px-3 text-xs bg-amber-700 hover:bg-amber-800 text-white shrink-0 font-bold cursor-pointer"
+                >
+                  Nhân bản bản sao mới
+                </Button>
+              </div>
+            )}
+
             <div className="space-y-3">
               <div className="border border-slate-200 bg-slate-50 p-4 space-y-3 min-w-0">
                 <Label htmlFor="qtopics" className="text-xs font-bold text-slate-700">Mã chủ đề</Label>
