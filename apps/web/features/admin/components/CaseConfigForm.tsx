@@ -11,11 +11,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-function Field({ label, value, onChange, required = false, multiline = false, type = "text", min, max, step, disabled = false }: {
-  label: string; value: string | number; onChange: (value: string) => void; required?: boolean; multiline?: boolean; type?: string; min?: number; max?: number; step?: string; disabled?: boolean;
+function Field({ label, value, onChange, required = false, multiline = false, type = "text", min, max, step, disabled = false, placeholder }: {
+  label: string; value: string | number; onChange: (value: string) => void; required?: boolean; multiline?: boolean; type?: string; min?: number; max?: number; step?: string; disabled?: boolean; placeholder?: string;
 }) {
   return <label className="block space-y-1.5"><span className="text-xs font-bold text-slate-700">{label}</span>
-    {multiline ? <Textarea required={required} value={value} onChange={(e) => onChange(e.target.value)} className="rounded-none border-slate-200 bg-white text-sm" /> : <Input required={required} disabled={disabled} type={type} min={min} max={max} step={step} value={value} onChange={(e) => onChange(e.target.value)} className="rounded-none border-slate-200 bg-white text-sm" />}
+    {multiline ? <Textarea placeholder={placeholder} required={required} value={value} onChange={(e) => onChange(e.target.value)} className="rounded-none border-slate-200 bg-white text-sm" /> : <Input placeholder={placeholder} required={required} disabled={disabled} type={type} min={min} max={max} step={step} value={value} onChange={(e) => onChange(e.target.value)} className="rounded-none border-slate-200 bg-white text-sm" />}
   </label>;
 }
 
@@ -34,7 +34,7 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
   const miniItem = item && "difficulty_level" in item ? item : undefined;
   const cbdItem = item && "mode" in item ? item : undefined;
   const [form, setForm] = useState<CaseConfigPayload>(() => ({
-    code: item?.code || "", version: item?.version || 1, title: item?.title || "",
+    code: item?.code || `${mini ? "MINICEX" : "CBD"}-${Date.now().toString(36).toUpperCase().slice(-5)}-V1`, version: item?.version || 1, title: item?.title || "",
     medical_record_id: item?.medical_record_id || "", medical_record_version: item?.medical_record_version || "",
     rubric_id: item?.rubric_id || "", rubric_version: item?.rubric_version || "", criterias: [],
     ...(mini ? {
@@ -147,11 +147,13 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
     {optionError && <p role="alert" className="text-sm text-red-600">{optionError}</p>}
     {loading && <p className="text-sm text-slate-500">Đang tải dữ liệu lựa chọn...</p>}
     <fieldset disabled={readOnly || saving || loading || !!optionError} className="space-y-5">
-      <div className="grid sm:grid-cols-2 gap-3">
-        <Field label="Mã cấu hình" value={form.code} required disabled={!!item} onChange={(code) => setForm({ ...form, code })} />
-        <Field label="Phiên bản" type="number" min={1} required disabled={!!item} value={form.version} onChange={(value) => setForm({ ...form, version: Number(value) })} />
-      </div>
-      <Field label="Tiêu đề cấu hình" required value={form.title} onChange={(title) => setForm({ ...form, title })} />
+      {item && (
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3 text-xs text-slate-500">
+          <span>Mã tham chiếu: <strong className="font-mono text-slate-700">{form.code}</strong></span>
+          <span>Phiên bản: <strong className="font-mono text-slate-700">v{form.version}</strong></span>
+        </div>
+      )}
+      <Field label="Tiêu đề cấu hình ca bệnh" required placeholder="Nhập tiêu đề cấu hình ca bệnh..." value={form.title} onChange={(title) => setForm({ ...form, title })} />
       <div className="border border-slate-200 bg-slate-50 p-4 space-y-3">
         <Label className="text-xs font-bold">Ca bệnh áp dụng</Label>
         {readOnly ? <p className="text-sm">{records.find((row) => row.id === form.medical_record_id)?.title || form.medical_record_id} (v{form.medical_record_version})</p> : <Select value={form.medical_record_id} onValueChange={(id) => { const record = records.find((row) => row.id === id); if (record) setForm({ ...form, medical_record_id: record.id, medical_record_version: record.version }); }}>
@@ -212,19 +214,22 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
           </div>
           {mini ? <div className="space-y-3">
             <h5 className="text-xs font-bold">Mục quan sát</h5>
-            {(criterion.observations || []).map((observation, childIndex, items) => <CaseDetailSection key={childIndex} title={observation.code || `M\u1ee5c quan s\u00e1t #${childIndex + 1}`} className="border border-slate-200 bg-slate-50 p-3 space-y-3">
-              <Field label="Mã mục quan sát" required value={observation.code} onChange={(code) => setCriterion(index, { ...criterion, observations: items.map((row, i) => i === childIndex ? { ...row, code } : row) })} />
+            {(criterion.observations || []).map((observation, childIndex, items) => <CaseDetailSection key={childIndex} title={`Mục quan sát #${childIndex + 1}`} className="border border-slate-200 bg-slate-50 p-3 space-y-3">
               <Field label="Mô tả quan sát" required multiline value={observation.description} onChange={(description) => setCriterion(index, { ...criterion, observations: items.map((row, i) => i === childIndex ? { ...row, description } : row) })} />
               <Field label="Trọng số" type="number" min={0.000001} step="any" required value={observation.weight} onChange={(value) => setCriterion(index, { ...criterion, observations: items.map((row, i) => i === childIndex ? { ...row, weight: Number(value) } : row) })} />
               <label className="flex gap-2 text-xs"><input type="checkbox" checked={observation.required_in_presentation} onChange={(e) => setCriterion(index, { ...criterion, observations: items.map((row, i) => i === childIndex ? { ...row, required_in_presentation: e.target.checked } : row) })} />Bắt buộc trong trình bày ca</label>
               <LevelFields levels={observation.levels} onChange={(levels) => setCriterion(index, { ...criterion, observations: items.map((row, i) => i === childIndex ? { ...row, levels } : row) })} />
               <Button type="button" variant="outline" onClick={() => setCriterion(index, { ...criterion, observations: items.filter((_, i) => i !== childIndex) })}>Xóa mục quan sát</Button>
             </CaseDetailSection>)}
-            {!criterion.is_global && <Button type="button" variant="outline" className="rounded-none" onClick={() => setCriterion(index, { ...criterion, observations: [...(criterion.observations || []), { code: '', description: '', weight: 1, required_in_presentation: false, levels: criterion.levels.map((level) => ({ ...level })) }] })}>+ Thêm mục quan sát</Button>}
+            {!criterion.is_global && <Button type="button" variant="outline" className="rounded-none" onClick={() => {
+              const obsIndex = (criterion.observations || []).length + 1;
+              const nextObsCode = `${criterion.criterion_code}-OBS${String(obsIndex).padStart(2, '0')}`;
+              setCriterion(index, { ...criterion, observations: [...(criterion.observations || []), { code: nextObsCode, description: '', weight: 1, required_in_presentation: false, levels: criterion.levels.map((level) => ({ ...level })) }] });
+            }}>+ Thêm mục quan sát</Button>}
           </div> : <div className="space-y-3">
             <h5 className="text-xs font-bold">Câu hỏi thảo luận</h5>
-            {(criterion.questions || []).map((question, childIndex, items) => <CaseDetailSection key={childIndex} title={question.code || `C\u00e2u h\u1ecfi #${childIndex + 1}`} className="border border-slate-200 bg-slate-50 p-3 space-y-3">
-              {([['code', 'Mã câu hỏi'], ['prompt', 'Nội dung câu hỏi'], ['difficulty_level', 'Độ khó'], ['reference_answer', 'Đáp án mẫu']] as const).map(([key, label]) => <Field key={key} label={label} required multiline={key === 'prompt' || key === 'reference_answer'} value={question[key]} onChange={(value) => setCriterion(index, { ...criterion, questions: items.map((row, i) => i === childIndex ? { ...row, [key]: value } : row) })} />)}
+            {(criterion.questions || []).map((question, childIndex, items) => <CaseDetailSection key={childIndex} title={question.prompt ? (question.prompt.length > 55 ? question.prompt.slice(0, 55) + "..." : question.prompt) : `Câu hỏi #${childIndex + 1}`} className="border border-slate-200 bg-slate-50 p-3 space-y-3">
+              {([['prompt', 'Nội dung câu hỏi'], ['difficulty_level', 'Độ khó'], ['reference_answer', 'Đáp án mẫu']] as const).map(([key, label]) => <Field key={key} label={label} required multiline={key === 'prompt' || key === 'reference_answer'} value={question[key]} onChange={(value) => setCriterion(index, { ...criterion, questions: items.map((row, i) => i === childIndex ? { ...row, [key]: value } : row) })} />)}
               <h6 className="text-xs font-bold">Các ý cần đạt</h6>
               {question.answer_points.map((point, pointIndex) => <CaseDetailSection key={pointIndex} title={point.description || `\u00dd c\u1ea7n \u0111\u1ea1t #${pointIndex + 1}`} className="border border-slate-200 p-3 space-y-2">
                 <Field label="Mô tả ý cần đạt" required value={point.description} onChange={(description) => setCriterion(index, { ...criterion, questions: items.map((row, i) => i === childIndex ? { ...row, answer_points: row.answer_points.map((entry, j) => j === pointIndex ? { ...entry, description } : entry) } : row) })} />
@@ -235,7 +240,11 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
               <Button type="button" variant="outline" onClick={() => setCriterion(index, { ...criterion, questions: items.map((row, i) => i === childIndex ? { ...row, answer_points: [...row.answer_points, { description: '', accepted_answer: [], weight: 1 }] } : row) })}>+ Thêm ý cần đạt</Button>
               <Button type="button" variant="outline" onClick={() => setCriterion(index, { ...criterion, questions: items.filter((_, i) => i !== childIndex) })}>Xóa câu hỏi</Button>
             </CaseDetailSection>)}
-            {!criterion.is_global && <Button type="button" variant="outline" className="rounded-none" onClick={() => setCriterion(index, { ...criterion, questions: [...(criterion.questions || []), { code: '', prompt: '', difficulty_level: 'Medium', reference_answer: '', answer_points: [{ description: '', accepted_answer: [], weight: 1 }] }] })}>+ Thêm câu hỏi</Button>}
+            {!criterion.is_global && <Button type="button" variant="outline" className="rounded-none" onClick={() => {
+              const qIndex = (criterion.questions || []).length + 1;
+              const nextQCode = `${criterion.criterion_code}-Q${String(qIndex).padStart(2, '0')}`;
+              setCriterion(index, { ...criterion, questions: [...(criterion.questions || []), { code: nextQCode, prompt: '', difficulty_level: 'Medium', reference_answer: '', answer_points: [{ description: '', accepted_answer: [], weight: 1 }] }] });
+            }}>+ Thêm câu hỏi</Button>}
           </div>}
         </CaseDetailSection>)}
       </CaseDetailSection>

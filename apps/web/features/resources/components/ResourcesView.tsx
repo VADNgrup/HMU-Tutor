@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { toast } from "sonner";
 import {
   Search,
   BookOpen,
@@ -350,7 +351,7 @@ export function ResourcesView() {
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => alert(`Đang tải xuống: ${doc.title}`)}
+                      onClick={() => toast.success(`Bắt đầu tải xuống: ${doc.title}`)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />

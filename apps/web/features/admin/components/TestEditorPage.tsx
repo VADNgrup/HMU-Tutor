@@ -87,6 +87,7 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
     overlapPercent: number;
     matchedTestTitle: string;
   } | null>(null);
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
     async function init() {
@@ -213,12 +214,15 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError("");
     if (!title.trim()) {
-      alert("Vui lòng nhập tên đề thi.");
+      setFormError("Vui lòng nhập tên đề thi.");
+      notifyAdminError("Vui lòng nhập tên đề thi.", "Thiếu thông tin bắt buộc");
       return;
     }
     if (selectedQuestionIds.length === 0) {
-      alert("Vui lòng chọn ít nhất 1 câu hỏi vào đề thi.");
+      setFormError("Vui lòng chọn ít nhất 1 câu hỏi vào đề thi.");
+      notifyAdminError("Vui lòng chọn ít nhất 1 câu hỏi vào đề thi.", "Chưa có câu hỏi");
       return;
     }
 
@@ -309,6 +313,12 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
                 Thông tin chung đề thi
               </h2>
             </div>
+
+            {formError && (
+              <div role="alert" className="p-3 bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                {formError}
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="title" className="text-xs font-semibold text-slate-700">

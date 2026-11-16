@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-function Field({ label, value, onChange, required = false, multiline = false, type = "text", min, max, disabled = false }: {
-  label: string; value: string | number; onChange: (value: string) => void; required?: boolean; multiline?: boolean; type?: string; min?: number; max?: number; disabled?: boolean;
+function Field({ label, value, onChange, required = false, multiline = false, type = "text", min, max, disabled = false, placeholder }: {
+  label: string; value: string | number; onChange: (value: string) => void; required?: boolean; multiline?: boolean; type?: string; min?: number; max?: number; disabled?: boolean; placeholder?: string;
 }) {
   return <label className="block space-y-1.5"><span className="text-xs font-bold text-slate-700">{label}</span>
-    {multiline ? <Textarea required={required} value={value} onChange={(e) => onChange(e.target.value)} className="rounded-none bg-white border-slate-200 text-sm" /> :
-      <Input required={required} disabled={disabled} type={type} min={min} max={max} step={type === "number" || type === "datetime-local" ? "any" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className="rounded-none bg-white border-slate-200 text-sm" />}
+    {multiline ? <Textarea placeholder={placeholder} required={required} value={value} onChange={(e) => onChange(e.target.value)} className="rounded-none bg-white border-slate-200 text-sm" /> :
+      <Input placeholder={placeholder} required={required} disabled={disabled} type={type} min={min} max={max} step={type === "number" || type === "datetime-local" ? "any" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className="rounded-none bg-white border-slate-200 text-sm" />}
   </label>;
 }
 
@@ -42,7 +42,7 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
     patient_info: { ...item.patient_info, time_admission: item.patient_info.time_admission ? localTime(item.patient_info.time_admission) : null },
     clinical_course: item.clinical_course.map((row) => ({ ...row, timestamp: localTime(row.timestamp) })),
   } : {
-    code: "", version: "1.0", title: "", specialty: "", is_active: true,
+    code: `CASE-${Date.now().toString(36).toUpperCase().slice(-5)}-V1`, version: "1.0", title: "", specialty: "", is_active: true,
     patient_info: { display_name: "", age: 0, sex: "", occupation: "", general_description: "", time_admission: null },
     hpi: { chief_complaint: "", present_illness: "", concerns: [], expectations: [] },
     clinical_examination: { subjective_symptoms: [], constitutional_symptoms: [], objective_finding: { vital_signs: { measurements: [] }, physical_examination: [], investigations: [] } },
@@ -91,11 +91,15 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
 
   return <form onSubmit={handleSave} className="space-y-5">
     <fieldset disabled={readOnly || saving} className="space-y-5">
+      {item && (
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3 text-xs text-slate-500">
+          <span>Mã bệnh án: <strong className="font-mono text-slate-700">{form.code}</strong></span>
+          <span>Phiên bản: <strong className="font-mono text-slate-700">v{form.version}</strong></span>
+        </div>
+      )}
       <div className="grid sm:grid-cols-2 gap-3">
-        <Field label="Mã ca bệnh" required disabled={!!item} value={form.code} onChange={(code) => setForm({ ...form, code })} />
-        <Field label="Phiên bản" required disabled={!!item} value={form.version} onChange={(version) => setForm({ ...form, version })} />
-        <Field label="Tiêu đề ca bệnh" required value={form.title} onChange={(title) => setForm({ ...form, title })} />
-        <Field label="Chuyên ngành" required value={form.specialty} onChange={(specialty) => setForm({ ...form, specialty })} />
+        <Field label="Tiêu đề ca bệnh" required placeholder="Nhập tiêu đề ca bệnh..." value={form.title} onChange={(title) => setForm({ ...form, title })} />
+        <Field label="Chuyên ngành" required placeholder="Ví dụ: Hô hấp, Tim mạch..." value={form.specialty} onChange={(specialty) => setForm({ ...form, specialty })} />
       </div>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />Đang hoạt động</label>
       <CaseDetailSection title="Thông tin bệnh nhân" className="border border-slate-200 bg-slate-50 p-4 space-y-3">

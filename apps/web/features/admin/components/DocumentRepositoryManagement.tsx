@@ -36,6 +36,7 @@ import {
   TooltipContent,
   TooltipProvider,
 } from "@/components/ui/tooltip";
+import { notifyAdminSuccess } from "../utils/admin-error";
 import {
   Plus,
   Search,
@@ -250,6 +251,7 @@ export function DocumentRepositoryManagement() {
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [selectedDoc, setSelectedDoc] = useState<MedicalDocumentItem | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [formCode, setFormCode] = useState("");
   const [formTitle, setFormTitle] = useState("");
@@ -321,8 +323,15 @@ export function DocumentRepositoryManagement() {
   };
 
   const handleDelete = (id: string) => {
-    if (confirm("Bạn có chắc chắn muốn xóa tài liệu này khỏi kho lưu trữ?")) {
-      setDocuments(documents.filter((d) => d.id !== id));
+    setDeletingId(id);
+  };
+
+  const confirmDelete = () => {
+    if (deletingId) {
+      setDocuments((prev) => prev.filter((d) => d.id !== deletingId));
+      notifyAdminSuccess("Đã xóa tài liệu khỏi kho lưu trữ");
+      if (selectedDoc?.id === deletingId) setSelectedDoc(null);
+      setDeletingId(null);
     }
   };
 
@@ -748,6 +757,21 @@ export function DocumentRepositoryManagement() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={deletingId !== null} onOpenChange={(open) => !open && setDeletingId(null)}>
+        <DialogContent className="sm:max-w-md rounded-none border border-slate-200 p-6 bg-white shadow-xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">Xác nhận xóa tài liệu</DialogTitle>
+            <DialogDescription className="text-xs text-slate-600">
+              Bạn có chắc chắn muốn xóa tài liệu này khỏi kho lưu trữ? Thao tác này sẽ xóa tài liệu khỏi danh mục hiện tại.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-4 flex items-center justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setDeletingId(null)} className="rounded-none text-xs h-9 px-4">Hủy</Button>
+            <Button type="button" onClick={confirmDelete} className="rounded-none text-xs h-9 px-4 bg-red-600 hover:bg-red-700 text-white font-bold">Xác nhận xóa</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
         <DialogContent className="sm:max-w-xl rounded-none border border-slate-200 p-6 sm:p-8 bg-white shadow-xl">
           <DialogHeader className="border-b border-slate-100 pb-3">
@@ -760,17 +784,18 @@ export function DocumentRepositoryManagement() {
           </DialogHeader>
 
           <form onSubmit={handleCreateDocument} className="space-y-4 pt-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">Mã tài liệu</Label>
-                <Input
-                  placeholder="VD: DOC-BYT-RESP-2024"
-                  value={formCode}
-                  onChange={(e) => setFormCode(e.target.value)}
-                  className="rounded-none h-9 border-slate-200 text-xs font-mono"
-                />
-              </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700">Tên tài liệu / Hướng dẫn điều trị *</Label>
+              <Input
+                required
+                placeholder="VD: Hướng dẫn chẩn đoán và điều trị Viêm phổi mắc phải cộng đồng..."
+                value={formTitle}
+                onChange={(e) => setFormTitle(e.target.value)}
+                className="rounded-none h-9 border-slate-200 text-xs"
+              />
+            </div>
 
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-slate-700">Chuyên ngành</Label>
                 <Select value={formSpecialty} onValueChange={(val) => setFormSpecialty(val || "Hô hấp")}>
@@ -785,22 +810,9 @@ export function DocumentRepositoryManagement() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">Tên tài liệu / Hướng dẫn điều trị *</Label>
-              <Input
-                required
-                placeholder="VD: Hướng dẫn chẩn đoán và điều trị Viêm phổi mắc phải cộng đồng..."
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                className="rounded-none h-9 border-slate-200 text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">Phân loại</Label>
+                <Label className="text-xs font-bold text-slate-700">Phân loại tài liệu</Label>
                 <Select value={formCategory} onValueChange={(val: any) => setFormCategory(val || "GUIDELINE")}>
                   <SelectTrigger className="w-full rounded-none h-9 border-slate-200 text-xs bg-white">
                     <SelectValue />
@@ -813,9 +825,11 @@ export function DocumentRepositoryManagement() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
 
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">Định dạng</Label>
+                <Label className="text-xs font-bold text-slate-700">Định dạng file</Label>
                 <Select value={formFormat} onValueChange={(val: any) => setFormFormat(val || "PDF")}>
                   <SelectTrigger className="w-full rounded-none h-9 border-slate-200 text-xs bg-white">
                     <SelectValue />

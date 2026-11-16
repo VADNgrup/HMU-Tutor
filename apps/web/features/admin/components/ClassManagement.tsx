@@ -28,6 +28,13 @@ import {
 import { Spinner } from "@/components/common/Spinner";
 import { Plus, GraduationCap, Users, Eye, Compass, BookOpen, Lock, Unlock } from "lucide-react";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Tooltip,
   TooltipTrigger,
   TooltipContent,
@@ -43,7 +50,7 @@ export function ClassManagement() {
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState("");
   const [year, setYear] = useState("2025 - 2026");
-  const [specialty, setSpecialty] = useState("NOI");
+  const [specialty, setSpecialty] = useState("RESP");
   const [creating, setCreating] = useState(false);
 
   const [selectedClass, setSelectedClass] = useState<AdminClassItem | null>(null);
@@ -349,13 +356,18 @@ export function ClassManagement() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="cspec" className="text-xs font-bold text-slate-700">Mã chuyên khoa</Label>
-              <Input
-                id="cspec"
-                value={specialty}
-                onChange={(e) => setSpecialty(e.target.value)}
-                className="rounded-none h-10 border-slate-200 text-sm font-mono"
-              />
+              <Label className="text-xs font-bold text-slate-700">Chuyên ngành</Label>
+              <Select value={specialty} onValueChange={(val) => setSpecialty(val || "RESP")}>
+                <SelectTrigger className="rounded-none h-10 border-slate-200 text-sm bg-white">
+                  <SelectValue placeholder="Chọn chuyên khoa" />
+                </SelectTrigger>
+                <SelectContent className="rounded-none">
+                  <SelectItem value="RESP">Hô hấp</SelectItem>
+                  <SelectItem value="CARD">Tim mạch</SelectItem>
+                  <SelectItem value="ORTHO">Chấn thương chỉnh hình</SelectItem>
+                  <SelectItem value="GENERAL">Nội khoa chung</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <DialogFooter className="pt-4 border-t border-slate-100 flex flex-row items-center justify-end gap-3">

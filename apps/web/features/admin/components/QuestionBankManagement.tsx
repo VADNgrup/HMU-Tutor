@@ -726,8 +726,39 @@ export function QuestionBankManagement() {
 
             <div className="space-y-3">
               <div className="border border-slate-200 bg-slate-50 p-4 space-y-3 min-w-0">
-                <Label htmlFor="qtopics" className="text-xs font-bold text-slate-700">Mã chủ đề</Label>
-                <Textarea id="qtopics" value={formTopicCodes} onChange={(e) => setFormTopicCodes(e.target.value)} placeholder="Nhập các mã chủ đề, cách nhau bởi dấu phẩy" className="rounded-none border-slate-200 bg-white text-sm" />
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="qtopics" className="text-xs font-bold text-slate-700">Chuyên đề bài học</Label>
+                  <span className="text-[11px] text-slate-500">Bấm để chọn nhanh chuyên đề</span>
+                </div>
+                {topics.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                    {topics.map((t) => {
+                      const selected = formTopicCodes.split(",").map((s) => s.trim()).includes(t.code);
+                      return (
+                        <button
+                          key={t.code}
+                          type="button"
+                          onClick={() => {
+                            const current = formTopicCodes.split(",").map((s) => s.trim()).filter(Boolean);
+                            if (selected) {
+                              setFormTopicCodes(current.filter((c) => c !== t.code).join(", "));
+                            } else {
+                              setFormTopicCodes([...current, t.code].join(", "));
+                            }
+                          }}
+                          className={`text-[11px] font-mono px-2 py-0.5 border cursor-pointer transition-colors ${
+                            selected
+                              ? "bg-[#0A3268] text-white border-[#0A3268] font-bold"
+                              : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
+                          {t.code}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <Textarea id="qtopics" value={formTopicCodes} onChange={(e) => setFormTopicCodes(e.target.value)} placeholder="Nhập hoặc bấm chọn các mã chuyên đề ở trên" className="rounded-none border-slate-200 bg-white text-sm" />
               </div>
               <div className="border border-slate-200 bg-slate-50 p-4 space-y-3 min-w-0">
                 <Label className="text-xs font-bold text-slate-700">Khung năng lực áp dụng</Label>
