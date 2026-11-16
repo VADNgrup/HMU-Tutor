@@ -1,4 +1,8 @@
 export function formatAssessmentError(message: string, isStaff: boolean = false): { title: string; description: string } {
+  const competencyDetail = message.split("Each criterion topic must share a competency with the criterion: ")[1];
+  if (isStaff && competencyDetail) {
+    return { title: "Cấu hình ca bệnh chưa hợp lệ (Lệch năng lực)", description: competencyDetail };
+  }
   if (message.includes("Each criterion topic must share a competency with the criterion")) {
     if (isStaff) {
       return {

@@ -79,11 +79,25 @@ async def validate_config(config):
         if item.model != "gpcm" or item.score_values != sorted(level.level for level in criterion.levels):
             raise AssessmentValidationError("IRT must match criterion grading scale")
         refs = {competency_key(ref) for ref in criterion.competency_refs}
-        if not criterion.topic_codes or any(
+        mismatched_topics = [topic.code for topic in topics if topic.code in criterion.topic_codes and
             not refs & {competency_key(ref) for ref in topic.competency_refs}
-            for topic in topics if topic.code in criterion.topic_codes
-        ):
-            raise AssessmentValidationError("Each criterion topic must share a competency with the criterion")
+        ]
+        if not criterion.topic_codes or mismatched_topics:
+            competencies = ", ".join(
+                f"{ref.competency_code} (framework {ref.framework_id}, version {ref.framework_version})"
+                for ref in criterion.competency_refs
+            ) or "(chưa chọn)"
+            detail = (
+                f"Tiêu chí '{criterion.criterion_code}' chưa chọn chủ đề. Hãy bổ sung chủ đề phù hợp."
+                if not criterion.topic_codes else
+                f"Chủ đề {', '.join(sorted(mismatched_topics))} chưa có năng lực chung với tiêu chí "
+                f"'{criterion.criterion_code}'. Năng lực của tiêu chí: {competencies}. "
+                "Nếu chủ đề đã chọn đúng, hãy bổ sung ít nhất một liên kết năng lực phù hợp cho chủ đề. "
+                "Nếu chọn sai chủ đề hoặc năng lực, hãy chỉnh cấu hình tiêu chí."
+            )
+            raise AssessmentValidationError(
+                f"Each criterion topic must share a competency with the criterion: {detail}"
+            )
     return record, rubric, criteria
 
 async def create(request: CaseMiniCEXConfigCreateRequest, created_by: str):
