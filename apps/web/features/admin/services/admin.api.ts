@@ -16,7 +16,7 @@ export async function fetchAdminSpecialties() {
 }
 
 export async function fetchAdminKnowledgeTopics(limit = 100, offset = 0) {
-  return await fetchApi<{ items: Array<{ code: string; specialty_code: string }>; total: number }>(
+  return await fetchApi<{ items: Array<{ id: string; code: string; name: string; specialty_code: string; description?: string }>; total: number }>(
     `/api/v1/training/knowledge-topics?limit=${limit}&offset=${offset}`
   );
 }
