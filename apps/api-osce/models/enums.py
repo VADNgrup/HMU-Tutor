@@ -14,8 +14,6 @@ class StationType(str, Enum):
 
 
 class QuestionType(str, Enum):
-    SINGLE_CHOICE = "SINGLE_CHOICE"
-    MULTIPLE_CHOICE = "MULTIPLE_CHOICE"
     SHORT_ANSWER = "SHORT_ANSWER"
 
 

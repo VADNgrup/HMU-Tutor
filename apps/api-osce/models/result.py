@@ -56,8 +56,7 @@ class InterviewResult(BaseResult):
 
 class VideoCheckpointResultItem(BaseModel):
     ref_id: PydanticObjectId
-    question_type: QuestionType
-    selected_options: Optional[List[str]] = None
+    question_type: QuestionType = QuestionType.SHORT_ANSWER
     answer_text: Optional[str] = None
     is_correct: Optional[bool] = None
     score: Optional[float] = None

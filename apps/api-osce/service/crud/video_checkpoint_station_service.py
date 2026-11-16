@@ -111,7 +111,6 @@ class VideoCheckpointStationService:
                     timestamp_seconds=cp.timestamp_seconds,
                     question_content=cp.question_content,
                     question_type=cp.question_type,
-                    options=cp.options,
                     time_limit_seconds=cp.time_limit_seconds,
                 )
                 for cp in station.checkpoints
@@ -132,33 +131,14 @@ class VideoCheckpointStationService:
             result_by_id = {item.ref_id: item for item in result.items}
             for cp in station.checkpoints:
                 saved = result_by_id.get(cp.id)
-                is_mcq = cp.question_type in (QuestionType.SINGLE_CHOICE, QuestionType.MULTIPLE_CHOICE)
-
-                selected_options = None
-                if saved and is_mcq and saved.selected_options is not None:
-                    opts = []
-                    for s in saved.selected_options:
-                        if isinstance(s, str):
-                            opts.extend([x.strip() for x in s.split(",") if x.strip()])
-                        elif s is not None:
-                            opts.append(str(s).strip())
-                    selected_options = opts
-                correct_options = [a.strip() for a in cp.accepted_answers if a.strip()] if is_mcq else None
-
-                answer_text = saved.answer_text if (saved and not is_mcq) else None
-                accepted_answers = cp.accepted_answers if not is_mcq else None
-
                 items.append(
                     VideoCheckpointResultItemView(
                         ref_id=cp.id,
                         timestamp_seconds=cp.timestamp_seconds,
                         question_content=cp.question_content,
                         question_type=cp.question_type,
-                        options=cp.options if is_mcq else None,
-                        selected_options=selected_options,
-                        correct_options=correct_options,
-                        answer_text=answer_text,
-                        accepted_answers=accepted_answers,
+                        answer_text=saved.answer_text if saved else None,
+                        accepted_answers=cp.accepted_answers,
                         is_correct=saved.is_correct if saved else None,
                         max_score=cp.score,
                         score=saved.score if saved else None,
@@ -174,9 +154,6 @@ class VideoCheckpointStationService:
                         timestamp_seconds=0,
                         question_content="",
                         question_type=item.question_type,
-                        options=None,
-                        selected_options=item.selected_options,
-                        correct_options=None,
                         answer_text=item.answer_text,
                         accepted_answers=None,
                         is_correct=item.is_correct,
@@ -212,7 +189,6 @@ class VideoCheckpointStationService:
                     timestamp_seconds=item.timestamp_seconds,
                     question_content=item.question_content,
                     question_type=item.question_type,
-                    options=item.options,
                     accepted_answers=item.accepted_answers,
                     score=item.score,
                     time_limit_seconds=item.time_limit_seconds,

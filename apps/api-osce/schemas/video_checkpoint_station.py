@@ -5,7 +5,6 @@ from beanie import PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from models.enums import AttemptStatus, QuestionType, RecordStatus, ResultStatus, StationType
-from models.video_checkpoint_station import QuestionOption
 
 
 class VideoCheckpointItemIn(BaseModel):
@@ -14,8 +13,7 @@ class VideoCheckpointItemIn(BaseModel):
     id: Optional[PydanticObjectId] = Field(default=None, alias="_id")
     timestamp_seconds: int = Field(ge=0)
     question_content: str = Field(min_length=1)
-    question_type: QuestionType
-    options: Optional[List[QuestionOption]] = None
+    question_type: QuestionType = QuestionType.SHORT_ANSWER
     accepted_answers: List[str] = Field(min_length=1)
     score: float = Field(gt=0)
     time_limit_seconds: Optional[int] = None
@@ -28,15 +26,6 @@ class VideoCheckpointItemIn(BaseModel):
         if any(not a for a in cleaned):
             raise ValueError("accepted_answers cannot contain empty values")
         return cleaned
-
-    @field_validator("options")
-    @classmethod
-    def validate_options(cls, options: Optional[List[QuestionOption]], info) -> Optional[List[QuestionOption]]:
-        question_type = info.data.get("question_type")
-        if question_type in (QuestionType.SINGLE_CHOICE, QuestionType.MULTIPLE_CHOICE):
-            if not options or len(options) < 2:
-                raise ValueError("Multiple choice questions require at least 2 options")
-        return options
 
 
 class VideoCheckpointStationCreate(BaseModel):
@@ -99,8 +88,7 @@ class VideoCheckpointItemExamView(BaseModel):
     id: PydanticObjectId
     timestamp_seconds: int
     question_content: str
-    question_type: QuestionType
-    options: Optional[List[QuestionOption]] = None
+    question_type: QuestionType = QuestionType.SHORT_ANSWER
     time_limit_seconds: Optional[int] = None
 
 
@@ -118,10 +106,7 @@ class VideoCheckpointResultItemView(BaseModel):
     ref_id: PydanticObjectId
     timestamp_seconds: int
     question_content: str
-    question_type: QuestionType
-    options: Optional[List[QuestionOption]] = None
-    selected_options: Optional[List[str]] = None
-    correct_options: Optional[List[str]] = None
+    question_type: QuestionType = QuestionType.SHORT_ANSWER
     answer_text: Optional[str] = None
     accepted_answers: Optional[List[str]] = None
     is_correct: Optional[bool] = None

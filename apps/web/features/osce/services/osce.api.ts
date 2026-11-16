@@ -186,18 +186,12 @@ export async function fetchOsceResult(sessionId: string): Promise<OsceEvaluation
       max_score: stationMax,
       feedback: sr.feedback || "",
       checkpoints: (sr.items || []).map((it: any) => {
-        let userAns = "Chưa trả lời";
-        if (Array.isArray(it.selected_options) && it.selected_options.length > 0) {
-          userAns = it.selected_options.join(", ");
-        } else if (it.answer_text) {
-          userAns = it.answer_text;
-        }
-
+        const userAns = it.answer_text || "Chưa trả lời";
         let correctAns = "";
-        if (Array.isArray(it.correct_options) && it.correct_options.length > 0) {
-          correctAns = it.correct_options.join(", ");
-        } else if (Array.isArray(it.accepted_answers) && it.accepted_answers.length > 0) {
+        if (Array.isArray(it.accepted_answers) && it.accepted_answers.length > 0) {
           correctAns = it.accepted_answers.join(" / ");
+        } else if (it.accepted_answers) {
+          correctAns = String(it.accepted_answers);
         }
 
         return {

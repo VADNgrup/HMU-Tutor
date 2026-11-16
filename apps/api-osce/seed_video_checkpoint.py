@@ -7,7 +7,7 @@ from models.enums import MediaType, QuestionType, RecordStatus, StationType, Use
 from models.media_asset import MediaAsset
 from models.station_bank import StationBank
 from models.user import User
-from models.video_checkpoint_station import QuestionOption, VideoCheckpointItem, VideoCheckpointStation
+from models.video_checkpoint_station import VideoCheckpointItem, VideoCheckpointStation
 
 hash_helper = CryptContext(schemes=["bcrypt"], deprecated="auto")
 user_helper = UserHelper()
@@ -77,43 +77,30 @@ async def run_seed():
         )
         bank = await bank_helper.create(bank)
 
-    station = await VideoCheckpointStation.find_one({"station_bank_id": bank.id})
+    await VideoCheckpointStation.get_motor_collection().delete_many({"station_bank_id": bank.id})
     checkpoints_payload = [
         VideoCheckpointItem(
             timestamp_seconds=15,
             question_content="Truoc khi tien hanh thu thuat, thao tac an toan bat buoc dau tien la gi?",
-            question_type=QuestionType.SINGLE_CHOICE,
-            options=[
-                QuestionOption(id="opt-1a", label="A", text="Doi chieu ho ten, ngay sinh nguoi benh va giai thich muc dich can thiep"),
-                QuestionOption(id="opt-1b", label="B", text="Mang gang tay vo khuan ngay lap tuc ma khong can trao doi"),
-                QuestionOption(id="opt-1c", label="C", text="Tiem ngay thuoc giam dau toan than"),
-                QuestionOption(id="opt-1d", label="D", text="Boc lo toan bo co the nguoi benh"),
-            ],
-            accepted_answers=["opt-1a"],
-            score=2.5,
+            question_type=QuestionType.SHORT_ANSWER,
+            accepted_answers=["dinh danh", "doi chieu ho ten", "giai thich", "kiem tra thong tin"],
+            score=3.0,
             time_limit_seconds=45,
             explanation="Quy tac an toan nguoi benh bat buoc phai dinh danh chinh xac nguoi benh truoc moi can thiep y khoa.",
         ),
         VideoCheckpointItem(
             timestamp_seconds=35,
-            question_content="Nhung nguyen tac sat khuan vung can thiep nao sau day la dung quy trinh? (Chon tat ca dap an dung)",
-            question_type=QuestionType.MULTIPLE_CHOICE,
-            options=[
-                QuestionOption(id="opt-2a", label="A", text="Sat khuan tu trung tam ra ngoai vi theo hinh xoay oc"),
-                QuestionOption(id="opt-2b", label="B", text="Dien sat khuan rong hon mep vung can thiep toi thieu 5cm"),
-                QuestionOption(id="opt-2c", label="C", text="Dung gac da cham mep ngoai lau lai vao trung tam"),
-                QuestionOption(id="opt-2d", label="D", text="Thoi bang mieng de dung dich con mau kho"),
-            ],
-            accepted_answers=["opt-2a", "opt-2b"],
-            score=3.5,
+            question_content="Neu ngan gon nguyen tac sat khuan vung da can thiep theo quy trinh vo khuan chuan.",
+            question_type=QuestionType.SHORT_ANSWER,
+            accepted_answers=["tu trong ra ngoai", "tu trung tam ra ngoai vi", "hinh xoay oc", "khong quay lai"],
+            score=3.0,
             time_limit_seconds=60,
-            explanation="Kiem soat nhiem khuan quy dinh di tu sach nhat ra ngoai vi va dien tiep xuc rong, khong dung lai gac bẩn.",
+            explanation="Kiem soat nhiem khuan quy dinh di tu sach nhat ra ngoai vi va dien tiep xuc rong, khong dung lai gac ban.",
         ),
         VideoCheckpointItem(
             timestamp_seconds=60,
             question_content="Ke ten 2 dau hieu sinh ton hoac lam sang quan trong can kiem tra ngay sau khi hoan thanh thu thuat?",
             question_type=QuestionType.SHORT_ANSWER,
-            options=None,
             accepted_answers=["mach", "huyet ap", "chay mau", "tri giac", "nhip tho", "spo2"],
             score=4.0,
             time_limit_seconds=60,
@@ -121,24 +108,17 @@ async def run_seed():
         ),
     ]
 
-    if not station:
-        station = VideoCheckpointStation(
-            station_bank_id=bank.id,
-            status=RecordStatus.ACTIVE,
-            title="Quy trinh can thiep thu thuat lam sang chuan",
-            time_limit=300,
-            video_asset_id=asset.id,
-            instruction="Thi sinh theo doi video clip va tra loi cac cau hoi xuat hien tai tung moc checkpoint thoi gian.",
-            checkpoints=checkpoints_payload,
-            created_by=admin.id,
-        )
-        station = await station_helper.create(station)
-    else:
-        station.status = RecordStatus.ACTIVE
-        station.video_asset_id = asset.id
-        station.checkpoints = checkpoints_payload
-        station.time_limit = 300
-        await station.save()
+    station = VideoCheckpointStation(
+        station_bank_id=bank.id,
+        status=RecordStatus.ACTIVE,
+        title="Quy trinh can thiep thu thuat lam sang chuan",
+        time_limit=300,
+        video_asset_id=asset.id,
+        instruction="Thi sinh theo doi video clip va tra loi cac cau hoi xuat hien tai tung moc checkpoint thoi gian.",
+        checkpoints=checkpoints_payload,
+        created_by=admin.id,
+    )
+    station = await station_helper.create(station)
 
     print(f"Seed completed successfully! Student: student01/123456, Admin: admin/admin123, Station ID: {station.id}")
     await close_mongo()

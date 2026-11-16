@@ -1,17 +1,10 @@
 export type OsceStationType = "VIDEO_CHECKPOINT" | "PATIENT_INTERVIEW" | "THEORY";
 
-export interface QuestionOption {
-  id: string;
-  label: string;
-  text: string;
-}
-
 export interface VideoCheckpoint {
   id: string;
   timestamp_seconds: number;
   question_content: string;
-  question_type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "SHORT_ANSWER";
-  options?: QuestionOption[];
+  question_type?: string;
   score: number;
   explanation?: string;
 }
