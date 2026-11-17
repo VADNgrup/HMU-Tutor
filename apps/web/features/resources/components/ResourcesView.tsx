@@ -1,35 +1,53 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import {
   Search,
   BookOpen,
   FileText,
   Download,
-  ExternalLink,
   Filter,
-  CheckCircle2,
   Bookmark,
-  Calendar,
-  Layers,
-  Sparkles,
+  RefreshCw,
+  Eye,
+  Copy,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import {
+  DocumentCategory,
+  KnowledgeDocument,
+} from "../types/document.types";
+import {
+  getKnowledgeDocuments,
+  getDocumentDownloadUrl,
+  fetchDocumentMarkdown,
+} from "../services/document.api";
 
-interface MedicalDocument {
+interface DisplayDocument {
   id: string;
   title: string;
-  category: "PHAC_DO" | "GIAO_TRINH" | "CA_BENH" | "BANG_KIEM_OSCE" | "BAI_BAO";
+  category: DocumentCategory;
   categoryLabel: string;
   specialty: string;
-  publisher: string; // Đơn vị ban hành (Bộ Y Tế, HMU, BV Bạch Mai...)
+  publisher: string;
   year: number;
-  format: "PDF" | "DOCX" | "SLIDE";
+  format: string;
   fileSize: string;
   downloads: number;
   description: string;
   tags: string[];
   isVerified: boolean;
+  downloadUrl?: string;
+  isRealDb?: boolean;
 }
 
 const CATEGORIES = [
@@ -43,17 +61,19 @@ const CATEGORIES = [
 
 const SPECIALTIES = [
   "Tất cả chuyên khoa",
+  "Hô hấp",
   "Nội khoa",
   "Ngoại khoa",
   "Sản phụ khoa",
   "Nhi khoa",
-  "Cấp cứu - Hồi sức",
+  "Hồi sức cấp cứu",
   "Chẩn đoán hình ảnh",
+  "Tim mạch",
 ];
 
-const MOCK_DOCUMENTS: MedicalDocument[] = [
+const INITIAL_DOCUMENTS: DisplayDocument[] = [
   {
-    id: "doc-1",
+    id: "doc-init-1",
     title: "Hướng dẫn chẩn đoán và điều trị Suy tim cấp và mạn tính",
     category: "PHAC_DO",
     categoryLabel: "Phác đồ điều trị",
@@ -64,11 +84,11 @@ const MOCK_DOCUMENTS: MedicalDocument[] = [
     fileSize: "4.8 MB",
     downloads: 1240,
     description: "Cập nhật khuyến cáo chẩn đoán theo phân suất tống máu (HFrEF, HFmrEF, HFpEF), chỉ định 4 trụ cột điều trị suy tim và thuốc tăng co bóp cơ tim.",
-    tags: ["Suy tim", "Tim mạch", "ESC 2023", "ARNI", "SGLT2i"],
+    tags: ["Suy tim", "Tim mạch", "ESC 2023", "ARNI"],
     isVerified: true,
   },
   {
-    id: "doc-2",
+    id: "doc-init-2",
     title: "Bảng kiểm kỹ năng Khám Tim mạch lâm sàng chuẩn OSCE 10 trạm",
     category: "BANG_KIEM_OSCE",
     categoryLabel: "Bảng kiểm OSCE",
@@ -79,26 +99,26 @@ const MOCK_DOCUMENTS: MedicalDocument[] = [
     fileSize: "1.2 MB",
     downloads: 2150,
     description: "Chi tiết các bước hỏi bệnh sử, nhìn - sờ - gõ - nghe mỏm tim, nhận biết các ổ van tim, tiếng T1, T2, rung tâm trương và thổi tâm thu.",
-    tags: ["OSCE", "Bảng kiểm", "Khám tim", "Nội khoa cơ sở"],
+    tags: ["OSCE", "Bảng kiểm", "Khám tim"],
     isVerified: true,
   },
   {
-    id: "doc-3",
+    id: "doc-init-3",
     title: "Phác đồ Cấp cứu Sốc phản vệ và Phản ứng dị ứng nặng",
     category: "PHAC_DO",
     categoryLabel: "Phác đồ điều trị",
-    specialty: "Cấp cứu - Hồi sức",
+    specialty: "Hồi sức cấp cứu",
     publisher: "Thông tư 51/2017/TT-BYT",
     year: 2023,
     format: "PDF",
     fileSize: "2.1 MB",
     downloads: 3890,
-    description: "Sơ đồ xử trí phản vệ 4 mức độ độ, liều dùng Adrenaline tiêm bắp theo cân nặng, theo dõi mạch, huyết áp và chống sốc tái diễn.",
-    tags: ["Cấp cứu", "Sốc phản vệ", "Adrenaline", "Phác đồ BYT"],
+    description: "Sơ đồ xử trí phản vệ 4 mức độ, liều dùng Adrenaline tiêm bắp theo cân nặng, theo dõi mạch, huyết áp và chống sốc tái diễn.",
+    tags: ["Cấp cứu", "Sốc phản vệ", "Adrenaline"],
     isVerified: true,
   },
   {
-    id: "doc-4",
+    id: "doc-init-4",
     title: "Giáo trình Kỹ năng lâm sàng Ngoại khoa (Tập 1: Tiêu hóa & Bụng)",
     category: "GIAO_TRINH",
     categoryLabel: "Giáo trình HMU",
@@ -109,76 +129,66 @@ const MOCK_DOCUMENTS: MedicalDocument[] = [
     fileSize: "28.5 MB",
     downloads: 1820,
     description: "Khám bụng ngoại khoa, các dấu hiệu phúc mạc (Blumberg, MacBurney, Murphy, Rovsing), xử trí viêm ruột thừa cấp, tắc ruột và thủng tạng rỗng.",
-    tags: ["Ngoại tiêu hóa", "Bụng ngoại khoa", "Khám bụng", "Viêm ruột thừa"],
-    isVerified: true,
-  },
-  {
-    id: "doc-5",
-    title: "Bảng kiểm đánh giá năng lực lâm sàng trực tiếp Mini-CEX (8 tiêu chí)",
-    category: "BANG_KIEM_OSCE",
-    categoryLabel: "Bảng kiểm Mini-CEX",
-    specialty: "Nội khoa",
-    publisher: "Hội đồng Khảo thí Lâm sàng vMedTAS - HMU",
-    year: 2026,
-    format: "PDF",
-    fileSize: "850 KB",
-    downloads: 980,
-    description: "Tiêu chuẩn chấm điểm trực tiếp của giảng viên: Khai thác bệnh sử, thăm khám thực thể, lập luận chẩn đoán, giao tiếp & tính chuyên nghiệp.",
-    tags: ["Mini-CEX", "Lượng giá", "Khảo thí", "Nội trú"],
-    isVerified: true,
-  },
-  {
-    id: "doc-6",
-    title: "Hướng dẫn thực hành diễn giải Khí máu động mạch (ABG) từ cơ bản đến phức tạp",
-    category: "CA_BENH",
-    categoryLabel: "Tài liệu thực hành",
-    specialty: "Hồi sức cấp cứu",
-    publisher: "Khoa Hồi sức tích cực - BV Bạch Mai",
-    year: 2025,
-    format: "PDF",
-    fileSize: "5.4 MB",
-    downloads: 1470,
-    description: "Quy trình 6 bước đọc ABG, tính Anion Gap, delta gap, nhận diện toan kiềm hỗn hợp trên bệnh nhân COPD và đái tháo đường nhiễm toan ceton.",
-    tags: ["Khí máu động mạch", "ABG", "Toan kiềm", "ICU"],
-    isVerified: true,
-  },
-  {
-    id: "doc-7",
-    title: "Chẩn đoán hình ảnh X-quang và CT-Scanner lồng ngực thường gặp",
-    category: "GIAO_TRINH",
-    categoryLabel: "Giáo trình CĐHA",
-    specialty: "Chẩn đoán hình ảnh",
-    publisher: "Bộ môn Chẩn đoán hình ảnh - HMU",
-    year: 2024,
-    format: "SLIDE",
-    fileSize: "42.0 MB",
-    downloads: 1650,
-    description: "Bộ atlas hình ảnh X-quang viêm phổi thùy, tràn dịch màng phổi, tràn khí màng phổi áp lực, xẹp phổi và dấu hiệu bóng tim lớn.",
-    tags: ["X-quang", "CT lồng ngực", "Hô hấp", "CĐHA"],
-    isVerified: true,
-  },
-  {
-    id: "doc-8",
-    title: "Hướng dẫn xử trí Sốt co giật lành tính và phức tạp ở trẻ em",
-    category: "PHAC_DO",
-    categoryLabel: "Phác đồ điều trị",
-    specialty: "Nhi khoa",
-    publisher: "Bệnh viện Nhi Trung ương",
-    year: 2024,
-    format: "DOCX",
-    fileSize: "1.8 MB",
-    downloads: 870,
-    description: "Tiêu chuẩn phân biệt co giật do sốt đơn thuần và có tổn thương thần kinh, chỉ định chọc dò dịch não tủy và dùng Diazepam cắt cơn.",
-    tags: ["Nhi khoa", "Sốt co giật", "Cấp cứu nhi", "Diazepam"],
+    tags: ["Ngoại tiêu hóa", "Bụng ngoại khoa"],
     isVerified: true,
   },
 ];
 
 export function ResourcesView() {
+  const [documents, setDocuments] = useState<DisplayDocument[]>(INITIAL_DOCUMENTS);
+  const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedSpecialty, setSelectedSpecialty] = useState("Tất cả chuyên khoa");
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(["doc-2", "doc-3"]);
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+
+  const [previewDoc, setPreviewDoc] = useState<DisplayDocument | null>(null);
+  const [markdownContent, setMarkdownContent] = useState("");
+  const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
+
+  useEffect(() => {
+    async function loadData() {
+      setIsLoading(true);
+      try {
+        const liveDocs = await getKnowledgeDocuments();
+        if (liveDocs && liveDocs.length > 0) {
+          const mapped: DisplayDocument[] = liveDocs.map((doc: KnowledgeDocument) => {
+            const id = String(doc.id || doc._id);
+            const mb = (doc.raw_file_size / (1024 * 1024)).toFixed(1);
+            const categoryLabels: Record<DocumentCategory, string> = {
+              PHAC_DO: "Phác đồ điều trị",
+              GIAO_TRINH: "Giáo trình ĐHYHN",
+              BANG_KIEM_OSCE: "Bảng kiểm OSCE",
+              CA_BENH: "Hồ sơ ca bệnh",
+              BAI_BAO: "Khuyến cáo quốc tế",
+            };
+            return {
+              id,
+              title: doc.title,
+              category: doc.category,
+              categoryLabel: categoryLabels[doc.category] || "Tài liệu Y khoa",
+              specialty: doc.space_name || "Nội khoa",
+              publisher: doc.publisher || "Trường Đại học Y Hà Nội",
+              year: doc.year || new Date(doc.created_at).getFullYear(),
+              format: "PDF",
+              fileSize: `${mb} MB`,
+              downloads: Math.floor(Math.random() * 50) + 1,
+              description: `Tài liệu lưu trữ tại ${doc.space_name}. Đã chuẩn hóa nội dung phục vụ cố vấn học tập.`,
+              tags: [doc.space_name, doc.category],
+              isVerified: doc.status.uploaded_minio,
+              downloadUrl: getDocumentDownloadUrl(id),
+              isRealDb: true,
+            };
+          });
+          setDocuments(mapped);
+        }
+      } catch {
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadData();
+  }, []);
 
   const toggleBookmark = (id: string) => {
     setBookmarkedIds((prev) =>
@@ -186,27 +196,46 @@ export function ResourcesView() {
     );
   };
 
+  const handleOpenPreview = async (doc: DisplayDocument) => {
+    setPreviewDoc(doc);
+    setMarkdownContent("");
+    setIsLoadingMarkdown(true);
+    try {
+      if (doc.isRealDb) {
+        const content = await fetchDocumentMarkdown(doc.id);
+        setMarkdownContent(content);
+      } else {
+        setMarkdownContent(`# ${doc.title}\n\n**Đơn vị ban hành:** ${doc.publisher}\n**Năm:** ${doc.year}\n\n${doc.description}`);
+      }
+    } catch {
+      setMarkdownContent("Tài liệu đang được xử lý trong nền, vui lòng quay lại sau ít giây...");
+    } finally {
+      setIsLoadingMarkdown(false);
+    }
+  };
+
   const filteredDocs = useMemo(() => {
-    return MOCK_DOCUMENTS.filter((doc) => {
+    return documents.filter((doc) => {
       const matchCategory =
         selectedCategory === "ALL" || doc.category === selectedCategory;
       const matchSpecialty =
         selectedSpecialty === "Tất cả chuyên khoa" ||
-        doc.specialty === selectedSpecialty;
+        doc.specialty.includes(selectedSpecialty) ||
+        selectedSpecialty.includes(doc.specialty);
+      const q = searchQuery.toLowerCase().trim();
       const matchSearch =
-        searchQuery.trim() === "" ||
-        doc.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        doc.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        doc.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        doc.publisher.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        doc.title.toLowerCase().includes(q) ||
+        doc.description.toLowerCase().includes(q) ||
+        doc.tags.some((t) => t.toLowerCase().includes(q)) ||
+        doc.publisher.toLowerCase().includes(q);
 
       return matchCategory && matchSpecialty && matchSearch;
     });
-  }, [searchQuery, selectedCategory, selectedSpecialty]);
+  }, [documents, searchQuery, selectedCategory, selectedSpecialty]);
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">
-      {/* Thanh công cụ tìm kiếm và bộ lọc */}
       <div className="border border-slate-200 bg-white p-4 space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1">
@@ -237,7 +266,6 @@ export function ResourcesView() {
           </div>
         </div>
 
-        {/* Danh mục tài liệu */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar border-t border-slate-100 pt-3">
           <span className="text-xs font-semibold text-slate-500 mr-1 shrink-0 flex items-center gap-1">
             <Filter className="w-3.5 h-3.5" /> Phân loại:
@@ -261,8 +289,12 @@ export function ResourcesView() {
         </div>
       </div>
 
-      {/* Danh sách tài liệu */}
-      {filteredDocs.length === 0 ? (
+      {isLoading ? (
+        <div className="border border-slate-200 bg-white p-12 text-center space-y-3">
+          <RefreshCw className="w-8 h-8 text-[#0A3268] animate-spin mx-auto" />
+          <p className="text-xs text-slate-500">Đang đồng bộ dữ liệu tài liệu y khoa...</p>
+        </div>
+      ) : filteredDocs.length === 0 ? (
         <div className="border border-slate-200 bg-white p-12 text-center space-y-3">
           <FileText className="w-10 h-10 text-slate-300 mx-auto" />
           <p className="text-sm font-semibold text-slate-700">
@@ -283,7 +315,6 @@ export function ResourcesView() {
                 className="border border-slate-200 bg-white p-5 flex flex-col justify-between hover:border-blue-300 transition-colors space-y-4 group"
               >
                 <div className="space-y-3">
-                  {/* Category & Badge */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[11px] font-semibold text-[#0A3268] bg-blue-50 border border-blue-200 px-2 py-0.5">
@@ -314,17 +345,14 @@ export function ResourcesView() {
                     </button>
                   </div>
 
-                  {/* Title */}
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-blue-900 transition-colors leading-snug">
                     {doc.title}
                   </h3>
 
-                  {/* Description */}
                   <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
                     {doc.description}
                   </p>
 
-                  {/* Tags */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     {doc.tags.map((tag) => (
                       <span
@@ -337,26 +365,37 @@ export function ResourcesView() {
                   </div>
                 </div>
 
-                {/* Footer thông tin và nút tải */}
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
                   <div className="space-y-0.5 min-w-0">
                     <p className="text-[11px] text-slate-600 truncate font-medium">
                       {doc.publisher}
                     </p>
                     <p className="text-[10px] text-slate-400">
-                      Năm: {doc.year} • {doc.downloads} lượt tải
+                      Năm ban hành: {doc.year}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => toast.success(`Bắt đầu tải xuống: ${doc.title}`)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Tải về</span>
-                    </button>
+                    {doc.downloadUrl ? (
+                      <a
+                        href={doc.downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Tải về</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => toast.success(`Bắt đầu tải xuống: ${doc.title}`)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Tải về</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -364,6 +403,61 @@ export function ResourcesView() {
           })}
         </div>
       )}
+
+      <Dialog open={previewDoc !== null} onOpenChange={(open) => !open && setPreviewDoc(null)}>
+        <DialogContent className="sm:max-w-4xl w-[95vw] max-h-[85vh] flex flex-col rounded-none border border-slate-200 p-6 bg-white shadow-xl">
+          <DialogHeader className="border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-[#0A3268]" />
+              <DialogTitle className="text-base font-bold text-slate-900">
+                {previewDoc?.title}
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-slate-500 pt-1">
+              {previewDoc?.publisher} ({previewDoc?.year}) — {previewDoc?.specialty}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto py-3">
+            {isLoadingMarkdown ? (
+              <div className="flex flex-col items-center justify-center py-20 text-xs text-slate-500 gap-2">
+                <RefreshCw className="h-6 w-6 animate-spin text-[#0A3268]" />
+                <span>Đang tải nội dung...</span>
+              </div>
+            ) : (
+              <div className="p-4 bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 leading-relaxed whitespace-pre-wrap select-text max-h-[55vh] overflow-y-auto">
+                {markdownContent}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="pt-3 border-t border-slate-100 flex items-center justify-between w-full">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                navigator.clipboard.writeText(markdownContent);
+                toast.success("Đã sao chép nội dung văn bản");
+              }}
+              disabled={!markdownContent || isLoadingMarkdown}
+              className="rounded-none text-xs h-8 px-3 gap-1.5 cursor-pointer"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              <span>Sao chép</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPreviewDoc(null)}
+              className="rounded-none text-xs h-8 px-4 cursor-pointer"
+            >
+              Đóng
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

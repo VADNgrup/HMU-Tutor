@@ -457,3 +457,7 @@ next-env.d.ts
 *demo/
 env-production/
 
+start-tunnel.sh
+start-dev.sh
+stop-dev.sh
+

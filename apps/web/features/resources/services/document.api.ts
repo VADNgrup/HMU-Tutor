@@ -1,0 +1,82 @@
+import { fetchApi } from "@/lib/api-client";
+import {
+  DocumentCategory,
+  KnowledgeDocument,
+  UploadDocumentParams,
+} from "../types/document.types";
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export async function getKnowledgeDocuments(params?: {
+  space_id?: string;
+  category?: DocumentCategory | "ALL";
+}): Promise<KnowledgeDocument[]> {
+  const queryParams = new URLSearchParams();
+  if (params?.space_id && params.space_id !== "ALL") {
+    queryParams.set("space_id", params.space_id);
+  }
+  if (params?.category && params.category !== "ALL") {
+    queryParams.set("category", params.category);
+  }
+
+  const qs = queryParams.toString();
+  const endpoint = `/api/v1/documents${qs ? `?${qs}` : ""}`;
+  return fetchApi<KnowledgeDocument[]>(endpoint);
+}
+
+export async function uploadKnowledgeDocument(
+  params: UploadDocumentParams
+): Promise<{
+  id: string;
+  title: string;
+  space_id: string;
+  space_name: string;
+  status: KnowledgeDocument["status"];
+  raw_file_path: string;
+  markdown_file_path?: string | null;
+  markdown_char_count: number;
+}> {
+  const formData = new FormData();
+  formData.append("file", params.file);
+  formData.append("space_id", params.space_id);
+  formData.append("space_name", params.space_name);
+  formData.append("title", params.title);
+  formData.append("category", params.category);
+  if (params.publisher) {
+    formData.append("publisher", params.publisher);
+  }
+  if (params.year) {
+    formData.append("year", String(params.year));
+  }
+
+  return fetchApi("/api/v1/documents/upload", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export async function fetchDocumentMarkdown(documentId: string): Promise<string> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/documents/${documentId}/markdown`, {
+    credentials: "include",
+  });
+  if (!res.ok) {
+    let msg = "Không thể tải nội dung Markdown";
+    try {
+      const err = await res.json();
+      if (err.detail) msg = err.detail;
+    } catch {}
+    throw new Error(msg);
+  }
+  return res.text();
+}
+
+export async function deleteKnowledgeDocument(documentId: string): Promise<void> {
+  await fetchApi(`/api/v1/documents/${documentId}`, {
+    method: "DELETE",
+  });
+}
+
+export function getDocumentDownloadUrl(documentId: string): string {
+  return `${API_BASE_URL}/api/v1/documents/${documentId}/download`;
+}

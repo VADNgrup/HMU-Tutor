@@ -21,9 +21,10 @@ from models.theory_test.adaptive_session import AdaptiveSession
 from models.training.competency_framework import TrainingCompetencyFramework
 from models.training.curriculum import TrainingCurriculum
 from models.training.knowledge_topic import TrainingKnowledgeTopic
-
+from models.knowledge_document import KnowledgeDocument
 
 __all__ = [
+    KnowledgeDocument,
     TrainingCompetencyFramework,
     TrainingCurriculum,
     TrainingKnowledgeTopic,

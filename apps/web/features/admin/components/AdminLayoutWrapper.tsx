@@ -47,7 +47,7 @@ const adminNavItems = [
   { label: "Ca bệnh Lâm sàng", href: "/quan-tri/ca-benh", icon: Activity },
   { label: "Cây Đào tạo & IRT", href: "/quan-tri/cay-nang-luc", icon: GitFork },
   { label: "Kho Tài liệu Y khoa", href: "/quan-tri/tai-lieu", icon: BookOpen },
-  { label: "Đồ thị Tri thức (KG)", href: "/quan-tri/knowledge-graph", icon: Network },
+  { label: "Đồ thị Tri thức", href: "/quan-tri/knowledge-graph", icon: Network },
   { label: "Quản lý Lớp học", href: "/quan-tri/lop-hoc", icon: GraduationCap },
   { label: "Người dùng", href: "/quan-tri/nguoi-dung", icon: Users },
 ];
@@ -228,7 +228,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               }`}
             >
               <Network className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/knowledge-graph" ? "text-blue-700" : "text-slate-500"}`} />
-              <span>Đồ thị Tri thức (KG)</span>
+              <span>Đồ thị Tri thức</span>
             </Link>
           </nav>
         </div>
@@ -269,7 +269,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
       </div>
 
       <div className="pt-4 border-t border-slate-200/80 space-y-2">
-        <div className="p-3 rounded-none bg-slate-50 border border-slate-200 flex items-center gap-3 mb-2">
+        <div className="p-3 rounded-none flex items-center gap-3 mb-2">
           <Avatar className="h-10 w-10 rounded-full border border-slate-200 shrink-0">
             {user?.avatar_url && (
               <AvatarImage src={user.avatar_url} alt={user?.full_name || "User"} className="rounded-full" />

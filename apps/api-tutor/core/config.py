@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     MINIO_ROOT_USER: str = ""
     MINIO_ROOT_PASSWORD: str = ""
     MINIO_BUCKET: str = ""
+
+    NEO4J_URI: str
+    NEO4J_USER: str
+    NEO4J_PASSWORD: str
     
     # ===== CORS =====
     ALLOWED_ORIGINS: str = "http://localhost:3000"
