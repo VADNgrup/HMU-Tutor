@@ -4,6 +4,7 @@ import {
   AdminQuestionItem,
   QuestionCompetencyRef,
   QuestionIRT,
+  QuestionDifficulty,
   AdminTestListResponse,
   AdminTestItem,
   AdminUserItem,
@@ -28,6 +29,7 @@ export async function fetchAdminQuestions(limit: number = 50, offset: number = 0
 }
 
 export async function createAdminQuestion(payload: {
+  difficulty?: QuestionDifficulty;
   topic_codes?: string[];
   competency_refs?: QuestionCompetencyRef[];
   irt?: QuestionIRT | null;
@@ -84,6 +86,7 @@ export async function createAdminQuestion(payload: {
     method: "POST",
     body: JSON.stringify({
       code: payload.code,
+      difficulty: payload.difficulty ?? "MEDIUM",
       topic_codes: payload.topic_codes,
       competency_refs: payload.competency_refs,
       irt: payload.irt,
@@ -96,6 +99,7 @@ export async function createAdminQuestion(payload: {
 export async function updateAdminQuestion(
   questionId: string,
   payload: {
+    difficulty: QuestionDifficulty;
     topic_codes?: string[];
     competency_refs?: QuestionCompetencyRef[];
     irt?: QuestionIRT | null;
@@ -155,6 +159,7 @@ export async function updateAdminQuestion(
     body: JSON.stringify({
       code: payload.code,
       expected_version: payload.expected_version,
+      difficulty: payload.difficulty,
       topic_codes: payload.topic_codes,
       competency_refs: payload.competency_refs,
       irt: payload.irt,

@@ -23,6 +23,8 @@ export interface MCQOption {
 }
 
 export interface SessionQuestionItem {
+  difficulty: "EASY" | "MEDIUM" | "HARD";
+  selection_topic_code?: string | null;
   item_id: string;
   question_id: string;
   question_seq: number;

@@ -4,12 +4,13 @@ from datetime import datetime, timezone
 from math import isfinite
 from beanie import PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from models.theory_test.question import MCQOption, QuestionContent, QuestionType
+from models.theory_test.question import Difficulty, MCQOption, QuestionContent, QuestionType
 from models.theory_test.session import GradingStatus, SessionStatus, TestSnapshot, UserAnswer
 from models.theory_test.test import TestItem
 from models.training.competency_framework import CompetencyRef
 
 class QuestionCreateRequest(BaseModel):
+    difficulty: Difficulty = Difficulty.MEDIUM
     irt: IRTItem | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -106,6 +107,8 @@ class SaveAnswersRequest(BaseModel):
         return self
 
 class SessionItemResponse(BaseModel):
+    difficulty: Difficulty = Difficulty.MEDIUM
+    selection_topic_code: str | None = None
     item_id: str
     question_id: PydanticObjectId
     question_seq: int

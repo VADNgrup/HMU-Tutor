@@ -1,4 +1,5 @@
 export type QuestionType = "MCQ" | "SA";
+export type QuestionDifficulty = "EASY" | "MEDIUM" | "HARD";
 
 export interface MCQOption {
   key: string;
@@ -51,6 +52,7 @@ export interface QuestionIRT {
 export interface AdminQuestionItem {
   id: string;
   code: string;
+  difficulty: QuestionDifficulty;
   topic_codes?: string[];
   competency_refs?: QuestionCompetencyRef[];
   irt?: QuestionIRT | null;

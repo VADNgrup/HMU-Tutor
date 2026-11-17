@@ -1,10 +1,11 @@
 "use client";
 
+import { CaseTopicSelector, TopicOption, TopicSpecialtyOption } from "./CaseTopicSelector";
 import { CaseDetailSection } from "./CaseDetailSection";
 import { useEffect, useState } from "react";
 import { CaseMiniCEXConfigItem, CaseCBDConfigItem, CaseConfigPayload, CaseCriterion, CasePerformanceLevel, CaseRubricItem, MedicalRecordSummary, QuestionCompetencyRef, TrainingTreeNode } from "../types/admin.types";
 import { notifyAdminError, notifyAdminSuccess, formatAdminError } from "../utils/admin-error";
-import { fetchMedicalRecords, fetchCaseRubrics, fetchCaseRubric, fetchCompetencyFrameworks, fetchTrainingTree, createCaseMiniCexConfig, createCaseCbdConfig, updateCaseMiniCexConfig, updateCaseCbdConfig } from "../services/admin.api";
+import { fetchAdminKnowledgeTopics, fetchAdminSpecialties, fetchMedicalRecords, fetchCaseRubrics, fetchCaseRubric, fetchCompetencyFrameworks, fetchTrainingTree, createCaseMiniCexConfig, createCaseCbdConfig, updateCaseMiniCexConfig, updateCaseCbdConfig } from "../services/admin.api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,6 +51,8 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
   const [criteria, setCriteria] = useState<CaseCriterion[]>(item?.criterias || []);
   const [records, setRecords] = useState<MedicalRecordSummary[]>([]);
   const [rubrics, setRubrics] = useState<CaseRubricItem[]>([]);
+  const [topics, setTopics] = useState<TopicOption[]>([]);
+  const [specialties, setSpecialties] = useState<TopicSpecialtyOption[]>([]);
   const [trees, setTrees] = useState<TrainingTreeNode[]>([]);
   const [loading, setLoading] = useState(!readOnly);
   const [saving, setSaving] = useState(false);
@@ -70,13 +73,17 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
         const allRecords: MedicalRecordSummary[] = [];
         const allRubrics: CaseRubricItem[] = [];
         const frameworkIds: string[] = [];
+        const allTopics: TopicOption[] = [];
+        let allSpecialties: TopicSpecialtyOption[] = [];
         await Promise.all([
+          (async () => { let offset = 0; while (true) { const res = await fetchAdminKnowledgeTopics(100, offset); allTopics.push(...res.items); offset += res.items.length; if (!res.items.length || offset >= res.total) break; } })(),
+          (async () => { allSpecialties = await fetchAdminSpecialties(); })(),
           (async () => { let offset = 0; while (true) { const res = await fetchMedicalRecords(100, offset); allRecords.push(...res.items); offset += res.items.length; if (!res.items.length || offset >= res.total) break; } })(),
           (async () => { let offset = 0; while (true) { const res = await fetchCaseRubrics(100, offset); allRubrics.push(...res.items); offset += res.items.length; if (!res.items.length || offset >= res.total) break; } })(),
           (async () => { let offset = 0; while (true) { const res = await fetchCompetencyFrameworks(100, offset); frameworkIds.push(...res.items.map((fw) => fw.id)); offset += res.items.length; if (!res.items.length || offset >= res.total) break; } })(),
         ]);
         const frameworkTrees = await Promise.all(frameworkIds.map((id) => fetchTrainingTree(id)));
-        if (!cancelled) { setRecords(allRecords); setRubrics(allRubrics); setTrees(frameworkTrees); }
+        if (!cancelled) { setRecords(allRecords); setRubrics(allRubrics); setTrees(frameworkTrees); setTopics(allTopics); setSpecialties(allSpecialties); }
       } catch (err) { if (!cancelled) setOptionError(err instanceof Error ? err.message : "Không tải được danh sách lựa chọn."); }
       finally { if (!cancelled) setLoading(false); }
     };
@@ -197,7 +204,7 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
         {criteria.map((criterion, index) => <CaseDetailSection key={criterion.criterion_code} title={`${criterion.criterion_code} \u2014 ${criterion.name}`} className="border border-slate-200 p-4 space-y-4">
           <Field label="Mô tả tiêu chí" multiline value={criterion.description} onChange={(description) => setCriterion(index, { ...criterion, description })} />
           <div className="border border-slate-200 bg-slate-50 p-3 space-y-2">
-            <Field label="Mã chủ đề (mỗi dòng một mã)" multiline value={criterion.topic_codes.join('\n')} onChange={(value) => setCriterion(index, { ...criterion, topic_codes: value.split('\n') })} />
+            <CaseTopicSelector topics={topics} specialties={specialties} selectedTopicCodes={criterion.topic_codes} onChange={(topic_codes) => setCriterion(index, { ...criterion, topic_codes })} />
             <p className="text-[11px] text-slate-500">Lưu ý: Mỗi chủ đề gắn vào tiêu chí bắt buộc phải có ít nhất 1 năng lực chung với khung năng lực của tiêu chí này trong Cây đào tạo.</p>
           </div>
           <div className="border border-slate-200 bg-slate-50 p-3 space-y-2">

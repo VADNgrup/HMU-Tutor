@@ -76,6 +76,9 @@ export function formatAdminError(err: unknown, fallbackTitle = "Thao tác thất
 
   for (const [key, mapping] of Object.entries(ERROR_TRANSLATIONS)) {
     if (raw.includes(key)) {
+      if (key === "Each criterion topic must share a competency with the criterion" && raw.includes(`${key}: `)) {
+        return { ...mapping, description: raw.split(`${key}: `)[1] };
+      }
       return mapping;
     }
   }

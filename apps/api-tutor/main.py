@@ -25,6 +25,7 @@ from services.llm.dependencies import close_llm_client
 from services.theory_test.sa_grading_service import get_model
 from routes.theory_test.bank_api import router as theory_bank_router
 from routes.theory_test.test_api import router as theory_test_router
+from routes.theory_test.adaptive_api import router as adaptive_router
 from routes.tutor.chat_api import router as tutor_chat_router
 from services.theory_test.expiry_service import run_expiry_loop
 from services.clinical.assessment_expiry_service import run_expiry_loop as run_assessment_expiry_loop
@@ -86,6 +87,7 @@ app.include_router(case_minicex_config_router)
 app.include_router(case_cbd_config_router)
 app.include_router(theory_bank_router)
 app.include_router(theory_test_router)
+app.include_router(adaptive_router)
 app.include_router(tutor_chat_router)
 
 app.include_router(competency_framework_router)

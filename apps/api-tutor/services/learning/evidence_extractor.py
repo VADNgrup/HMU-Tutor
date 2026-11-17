@@ -5,6 +5,7 @@ from beanie import PydanticObjectId
 from models.clinical.assessment_result import ClinicalAssessmentResult
 from models.clinical.enums import CriterionLevelStatus, ResultStatus
 from models.theory_test.question import QuestionType
+from models.theory_test.adaptive_session import AdaptiveSession
 from models.theory_test.session import GradingStatus, SessionStatus, TheoryTestSession
 from models.tutor.learning_profile import LearningEvidence
 
@@ -45,10 +46,10 @@ class EvidenceExtractor:
             ))
         return EvidenceBatch(result.id, result.version, evidence)
 
-    def theory(self, session: TheoryTestSession) -> EvidenceBatch:
+    def theory(self, session: TheoryTestSession | AdaptiveSession) -> EvidenceBatch:
         if session.status != SessionStatus.SUBMITTED or session.submitted_at is None:
             raise ValueError("Theory evidence requires a submitted test")
-        if session.grading_status != GradingStatus.GRADED:
+        if getattr(session, "test_id", None) is not None and session.grading_status != GradingStatus.GRADED:
             raise ValueError("Theory evidence requires completed grading")
         evidence = []
         for item in session.items:

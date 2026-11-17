@@ -94,6 +94,7 @@ async def _test_values(request: TestCreateRequest) -> dict:
     values = request.model_dump(exclude={"expected_version", "questions"})
     values["questions"] = [
         TestItem(
+            difficulty=by_id[item.question_id].difficulty,
             question_id=item.question_id,
             question_version=by_id[item.question_id].version,
             irt=by_id[item.question_id].irt,
