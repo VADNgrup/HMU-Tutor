@@ -334,6 +334,7 @@ export function QuestionBankManagement() {
 
       if (editingQuestion) {
         const updated = await updateAdminQuestion(editingQuestion.id, {
+          difficulty: editingQuestion.difficulty,
           topic_codes: topicCodes,
           competency_refs: formCompetencyRefs,
           irt,

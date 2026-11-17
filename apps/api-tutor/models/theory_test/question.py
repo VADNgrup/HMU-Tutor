@@ -7,6 +7,11 @@ from beanie import Document, Indexed
 from pydantic import BaseModel, Field
 from models.training.competency_framework import CompetencyRef
 
+class Difficulty(str, Enum):
+    EASY = "EASY"
+    MEDIUM = "MEDIUM"
+    HARD = "HARD"
+
 class QuestionType(str, Enum):
     MCQ = "MCQ"     # Multi Choice Question
     SA = "SA"       # Short answer
@@ -39,6 +44,7 @@ class QuestionContent(BaseModel):
 
 class TheoryQuestion(Document):
     status: ContentStatus = "DRAFT"
+    difficulty: Difficulty = Difficulty.MEDIUM
     irt: IRTItem | None = None
     code: Annotated[str, Indexed(unique=True)]
     topic_codes: list[str] = Field(default_factory=list)

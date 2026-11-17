@@ -19,6 +19,7 @@ class UserAnswer(BaseModel):
     sa_text: str | None = Field(default=None, max_length=10000)
 
 class SessionItem(TestItem):
+    selection_topic_code: str | None = None
     item_id: str
     question_seq: int
     user_answer: UserAnswer = Field(default_factory=UserAnswer)

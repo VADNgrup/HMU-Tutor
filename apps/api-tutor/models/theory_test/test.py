@@ -5,9 +5,10 @@ from beanie import Document, Indexed, PydanticObjectId
 from pydantic import BaseModel, Field
 from models.training.competency_framework import CompetencyRef
 from pymongo import IndexModel
-from models.theory_test.question import QuestionContent
+from models.theory_test.question import Difficulty, QuestionContent
 
 class TestItem(BaseModel):
+    difficulty: Difficulty = Difficulty.MEDIUM
     irt: IRTItem | None = None
     question_id: PydanticObjectId
     question_version: int
