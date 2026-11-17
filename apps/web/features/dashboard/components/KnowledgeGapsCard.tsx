@@ -73,7 +73,7 @@ export function KnowledgeGapsCard({ loading = false }: KnowledgeGapsCardProps) {
     <Card className="rounded-none border-slate-200 bg-white shadow-none h-full min-h-[480px] flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between py-4 px-5 border-b border-slate-100">
         <div className="flex items-center gap-3">
-          <AlertCircle className="w-6 h-6 text-slate-800 shrink-0" />
+          <AlertCircle className="w-5 h-5 text-rose-600 stroke-[2.2] shrink-0" />
           <div>
             <CardTitle className="text-base font-bold text-slate-900 tracking-normal">
               Lỗ hổng kiến thức hiện tại
@@ -91,62 +91,85 @@ export function KnowledgeGapsCard({ loading = false }: KnowledgeGapsCardProps) {
         </Link>
       </CardHeader>
 
-      <CardContent className="flex-1 p-0 overflow-y-auto">
+      <CardContent className="flex-1 p-4 overflow-y-auto">
         {loading ? (
           <div className="flex flex-1 items-center justify-center py-16">
             <Spinner size={32} />
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="space-y-3">
             {MOCK_KNOWLEDGE_GAPS.map((gap) => {
               const isDanger = gap.status === "Chưa đạt";
 
               return (
                 <div
                   key={gap.id}
-                  className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
+                  className="p-4 rounded-xl border border-slate-100 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:shadow-md transition-all space-y-3"
                 >
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 mt-1.5 ${
-                        isDanger ? "bg-amber-500" : "bg-blue-400"
-                      }`}
-                    />
-                    <div className="space-y-1 min-w-0">
-                      <p className="text-xs sm:text-sm font-medium text-slate-900 leading-snug truncate">
-                        {gap.title}
-                      </p>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                        <span className="font-mono text-slate-500">{gap.topicCode}</span>
-                        <span>•</span>
-                        <span>{gap.specialty}</span>
-                        <span>•</span>
-                        <span>Sai {gap.incorrectQuestions}/{gap.totalQuestions} câu</span>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${
+                          isDanger ? "bg-rose-500 ring-4 ring-rose-50" : "bg-amber-500 ring-4 ring-amber-50"
+                        }`}
+                      />
+                      <div className="space-y-1.5 min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 leading-snug">
+                          {gap.title}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-[11px]">
+                            {gap.topicCode}
+                          </span>
+                          <span>•</span>
+                          <span>{gap.specialty}</span>
+                          <span>•</span>
+                          <span className={isDanger ? "text-rose-600 font-medium" : "text-amber-700 font-medium"}>
+                            Sai {gap.incorrectQuestions}/{gap.totalQuestions} câu
+                          </span>
+                        </div>
                       </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="text-right">
+                        <div
+                          className={`text-base font-extrabold ${
+                            isDanger ? "text-rose-600" : "text-amber-600"
+                          }`}
+                        >
+                          {gap.accuracyRate}%
+                        </div>
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase ${
+                            isDanger
+                              ? "bg-rose-50 text-rose-600 border border-rose-100"
+                              : "bg-amber-50 text-amber-700 border border-amber-100"
+                          }`}
+                        >
+                          {gap.status}
+                        </span>
+                      </div>
+
+                      <Link
+                        href="/danh-gia"
+                        className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-50 rounded-lg border border-slate-200/80 transition-colors"
+                        title="Ôn tập chuyên đề này"
+                      >
+                        <ArrowUpRight className="w-4 h-4" />
+                      </Link>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4 shrink-0">
-                    <div className="text-right">
-                      <div className="text-sm sm:text-base font-bold text-slate-900">
-                        {gap.accuracyRate}%
-                      </div>
-                      <span
-                        className={`text-[10px] font-medium uppercase tracking-wider ${
-                          isDanger ? "text-amber-700" : "text-blue-700"
-                        }`}
-                      >
-                        {gap.status}
-                      </span>
-                    </div>
-
-                    <Link
-                      href="/danh-gia"
-                      className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 transition-colors"
-                      title="Ôn tập chuyên đề này"
-                    >
-                      <ArrowUpRight className="w-4 h-4" />
-                    </Link>
+                  <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        isDanger
+                          ? "bg-gradient-to-r from-rose-500 to-rose-400"
+                          : "bg-gradient-to-r from-amber-500 to-amber-400"
+                      }`}
+                      style={{ width: `${gap.accuracyRate}%` }}
+                    />
                   </div>
                 </div>
               );

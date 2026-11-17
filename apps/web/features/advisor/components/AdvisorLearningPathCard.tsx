@@ -11,8 +11,8 @@ import { formatAssessmentError } from "@/features/assessment/utils/assessment-er
 import { toast } from "sonner";
 import { LearningPathActivity, LearningPathStepResponse } from "../types/advisor.types";
 
-export function AdvisorLearningPathCard({ steps, loading, error }: {
-  steps: LearningPathStepResponse[]; loading: boolean; error: string;
+export function AdvisorLearningPathCard({ steps, loading, error, borderless = false }: {
+  steps: LearningPathStepResponse[]; loading: boolean; error: string; borderless?: boolean;
 }) {
   const { user } = useAuth();
   const router = useRouter();
@@ -46,11 +46,17 @@ export function AdvisorLearningPathCard({ steps, loading, error }: {
     finally { setStartingId(null); }
   };
 
-  return <div className="p-5 rounded-none border border-slate-200 bg-white shadow-xs space-y-4">
-    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-      <div className="flex items-center gap-2.5"><Compass className="w-5 h-5 text-[#0A3268]" /><h3 className="text-base sm:text-lg font-bold text-slate-900">Lộ trình học tập đề xuất</h3></div>
-      {steps.length > 2 && <button type="button" onClick={() => setShowAll(!showAll)} className="text-xs sm:text-sm text-blue-700 hover:underline font-semibold cursor-pointer">{showAll ? 'Thu gọn' : 'Xem tất cả'}</button>}
-    </div>
+  return <div className={`p-5 rounded-none space-y-4 ${borderless ? "bg-white" : "border border-slate-200 bg-white shadow-xs"}`}>
+    {!borderless ? (
+      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex items-center gap-2.5"><Compass className="w-5 h-5 text-[#0A3268]" /><h3 className="text-base sm:text-lg font-bold text-slate-900">Lộ trình học tập đề xuất</h3></div>
+        {steps.length > 2 && <button type="button" onClick={() => setShowAll(!showAll)} className="text-xs sm:text-sm text-blue-700 hover:underline font-semibold cursor-pointer">{showAll ? 'Thu gọn' : 'Xem tất cả'}</button>}
+      </div>
+    ) : steps.length > 2 ? (
+      <div className="flex justify-end pb-1 border-b border-slate-100">
+        <button type="button" onClick={() => setShowAll(!showAll)} className="text-xs text-blue-700 hover:underline font-semibold cursor-pointer">{showAll ? 'Thu gọn' : 'Xem tất cả'}</button>
+      </div>
+    ) : null}
     {startError && <p role="alert" className="text-sm text-red-600">{startError}</p>}
     {loading ? <Spinner text="Đang tải lộ trình học..." /> : error ? <p role="alert" className="text-sm text-red-600">{error}</p> : !steps.length ? <p className="py-6 text-sm text-slate-500 text-center">Chưa có lộ trình học tập đề xuất.</p> : <div className="divide-y divide-slate-100">
       {(showAll ? sorted : sorted.slice(0, 2)).map((step) => {

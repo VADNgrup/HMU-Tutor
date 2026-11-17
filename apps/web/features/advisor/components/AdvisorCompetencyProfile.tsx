@@ -17,10 +17,12 @@ export function AdvisorCompetencyProfile({
   profile,
   loading,
   error,
+  borderless = false,
 }: {
   profile: LearningProfileResponse | null;
   loading: boolean;
   error: string;
+  borderless?: boolean;
 }) {
   const frameworks = profile?.framework_progress || [];
   const [activeTab, setActiveTab] = useState<string>("ALL");
@@ -33,25 +35,27 @@ export function AdvisorCompetencyProfile({
         );
 
   return (
-    <div className="p-5 rounded-none border border-slate-200 bg-white shadow-none space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <Layers className="h-4.5 w-4.5 text-[#0A3268]" />
-            <h3 className="text-base sm:text-lg font-bold text-slate-900">
-              Ma trận năng lực hiện tại
-            </h3>
+    <div className={`p-5 rounded-none space-y-4 ${borderless ? "bg-white" : "border border-slate-200 bg-white shadow-none"}`}>
+      {!borderless && (
+        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4.5 w-4.5 text-[#0A3268]" />
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                Ma trận năng lực hiện tại
+              </h3>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Các miền năng lực và level từ hồ sơ học tập của bạn
+            </p>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500">
-            Các miền năng lực và level từ hồ sơ học tập của bạn
-          </p>
+          {profile?.updated_at && (
+            <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 border border-slate-200">
+              Cập nhật: {new Date(profile.updated_at).toLocaleDateString("vi-VN")}
+            </span>
+          )}
         </div>
-        {profile?.updated_at && (
-          <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 border border-slate-200">
-            Cập nhật: {new Date(profile.updated_at).toLocaleDateString("vi-VN")}
-          </span>
-        )}
-      </div>
+      )}
 
       {frameworks.length > 1 && (
         <div className="flex flex-wrap gap-1.5 pb-1">
@@ -75,7 +79,8 @@ export function AdvisorCompetencyProfile({
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-none border transition-colors cursor-pointer truncate max-w-[240px] ${
+                title={name}
+                className={`px-3 py-1 text-xs font-semibold rounded-none border transition-colors cursor-pointer ${
                   isSelected
                     ? "bg-[#0A3268] text-white border-[#0A3268]"
                     : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -99,7 +104,7 @@ export function AdvisorCompetencyProfile({
           Chưa có dữ liệu miền năng lực.
         </p>
       ) : (
-        <div className="max-h-[350px] overflow-y-auto pr-2 space-y-4">
+        <div className="space-y-4">
           {displayedFrameworks.map((framework) => (
             <div
               key={`${framework.framework_id}-${framework.framework_version}`}

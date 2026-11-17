@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, LogOut, Menu, ShieldCheck, User as UserIcon } from "lucide-react";
+import { LogOut, Menu, ShieldCheck, User as UserIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -143,19 +143,6 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-3 sm:gap-4">
-          <button
-            type="button"
-            className="relative rounded-full p-2 text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors cursor-pointer"
-            aria-label="Thông báo"
-          >
-            <Bell className="h-5 w-5" />
-            <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-semibold text-white">
-              3
-            </span>
-          </button>
-
-          <div className="h-6 w-px bg-slate-200" />
-
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center gap-3 rounded-lg p-1 transition-colors hover:bg-slate-50 cursor-pointer outline-none">
               <div className="hidden sm:flex flex-col text-right">
