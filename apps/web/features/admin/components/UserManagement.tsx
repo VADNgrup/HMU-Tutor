@@ -125,26 +125,26 @@ export function UserManagement() {
     switch (role) {
       case "SYSTEM_ADMIN":
         return (
-          <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-xs font-bold rounded-none py-0.5 px-2.5">
+          <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-xs font-bold rounded-full py-0.5 px-3">
             Quản trị viên
           </Badge>
         );
       case "TEACHER":
         return (
-          <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-bold rounded-none py-0.5 px-2.5">
+          <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-bold rounded-full py-0.5 px-3">
             Giảng viên
           </Badge>
         );
       case "RESIDENT":
         return (
-          <Badge className="bg-teal-50 text-teal-700 border-teal-200 text-xs font-bold rounded-none py-0.5 px-2.5">
+          <Badge className="bg-teal-50 text-teal-700 border-teal-200 text-xs font-bold rounded-full py-0.5 px-3">
             Bác sĩ Nội trú
           </Badge>
         );
       case "STUDENT":
       default:
         return (
-          <Badge variant="outline" className="text-slate-700 text-xs font-semibold rounded-none py-0.5 px-2.5">
+          <Badge variant="outline" className="text-slate-700 text-xs font-semibold rounded-full py-0.5 px-3 border-slate-200">
             Sinh viên
           </Badge>
         );
@@ -285,9 +285,10 @@ export function UserManagement() {
                       </TableCell>
 
                       <TableCell className="w-32 text-center align-middle py-3 px-2">
-                        <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold rounded-none py-0.5 px-2">
-                          Hoạt động
-                        </Badge>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                          <span>Hoạt động</span>
+                        </span>
                       </TableCell>
 
                       <TableCell className="w-[180px] text-center align-middle py-3 px-2">

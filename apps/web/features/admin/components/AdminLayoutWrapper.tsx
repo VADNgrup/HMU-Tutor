@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Spinner } from "@/components/common/Spinner";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,7 @@ import {
   BookOpen,
   Network,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Sheet,
   SheetContent,
@@ -54,8 +54,17 @@ const adminNavItems = [
 
 export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, loading, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const isPermitted = user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER";
+
+  useEffect(() => {
+    if (!loading && !isPermitted) {
+      router.replace("/trang-chu");
+    }
+  }, [loading, isPermitted, router]);
 
   if (loading) {
     return (
@@ -64,8 +73,6 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
       </div>
     );
   }
-
-  const isPermitted = user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER";
 
   if (!isPermitted) {
     return (

@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Network,
   Share2,
-  Database,
   Search,
   Filter,
   Plus,
@@ -19,7 +18,6 @@ import {
   Trash2,
   Edit2,
   X,
-  ShieldCheck,
   AlertTriangle,
   Flag,
   Save,
@@ -167,8 +165,6 @@ export function KnowledgeGraphManagement() {
   const [reportedList, setReportedList] = useState<KGNode[]>([]);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [syncSuccess, setSyncSuccess] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [animateParticles, setAnimateParticles] = useState(true);
 
@@ -899,18 +895,6 @@ export function KnowledgeGraphManagement() {
     }
   };
 
-  const handleSyncVector = async () => {
-    setIsSyncing(true);
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      setSyncSuccess(true);
-      setTimeout(() => setSyncSuccess(false), 3000);
-      notifyAdminSuccess("Đã đồng bộ đồ thị tri thức Neo4j với Vector RAG");
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
   const reportedNodesList = nodesRef.current.filter((n) => n.status === "REPORTED" || !!n.report_reason);
 
   return (
@@ -919,7 +903,7 @@ export function KnowledgeGraphManagement() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              Bản đồ Tri thức Y khoa (Medical Knowledge Graph)
+              Bản đồ Tri thức Y khoa
             </h1>
             <p className="text-xs text-slate-500 mt-1">
               Trực quan hóa cấu trúc thực thể, mối liên kết giải phẫu lâm sàng và phục vụ truy xuất suy luận Graph-RAG
@@ -928,59 +912,12 @@ export function KnowledgeGraphManagement() {
 
           <div className="flex items-center gap-2 shrink-0">
             <Button
-              variant="outline"
-              onClick={handleSyncVector}
-              disabled={isSyncing}
-              className="rounded-none border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold h-9 px-3 gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin text-[#0A3268]" : ""}`} />
-              {isSyncing ? "Đang đồng bộ..." : syncSuccess ? "Đã đồng bộ" : "Đồng bộ trợ lý ảo"}
-            </Button>
-            <Button
               onClick={() => setIsAddModalOpen(true)}
               className="rounded-none bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold h-9 px-4 gap-1.5 shadow-none cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Thêm liên kết mới
             </Button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="bg-white border border-slate-200 p-4 rounded-none shadow-none">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Thực thể giải phẫu</span>
-              <Database className="h-4 w-4 text-[#0A3268]" />
-            </div>
-            <div className="text-2xl font-black text-slate-900 mt-2 font-mono">{stats.total_nodes}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Cơ quan, mạch máu, thần kinh</div>
-          </div>
-
-          <div className="bg-white border border-slate-200 p-4 rounded-none shadow-none">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Tổng số liên kết</span>
-              <Share2 className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-black text-slate-900 mt-2 font-mono">{stats.total_triplets}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Mối quan hệ chức năng & giải phẫu</div>
-          </div>
-
-          <div className="bg-white border border-slate-200 p-4 rounded-none shadow-none">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Mục cần thẩm định</span>
-              <AlertTriangle className="h-4 w-4 text-rose-600" />
-            </div>
-            <div className="text-2xl font-black text-rose-600 mt-2 font-mono">{reportedList.length}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Nội dung phản ánh cần xác minh</div>
-          </div>
-
-          <div className="bg-white border border-slate-200 p-4 rounded-none shadow-none">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Khung chương trình</span>
-              <ShieldCheck className="h-4 w-4 text-blue-600" />
-            </div>
-            <div className="text-2xl font-black text-slate-900 mt-2 font-mono">96.4%</div>
-            <div className="text-[11px] text-slate-500 mt-1">Đạt chuẩn đào tạo ĐH Y Hà Nội</div>
           </div>
         </div>
 
@@ -1026,7 +963,7 @@ export function KnowledgeGraphManagement() {
               >
                 <div className="flex items-center gap-2">
                   <AlertTriangle className={`h-4 w-4 ${reportedList.length > 0 ? "text-rose-600" : ""}`} />
-                  <span>Cần thẩm định ({reportedList.length})</span>
+                  <span>Cần duyệt lại ({reportedList.length})</span>
                 </div>
               </button>
             </div>
@@ -1119,7 +1056,7 @@ export function KnowledgeGraphManagement() {
               <div
                 ref={containerRef}
                 className={`lg:col-span-3 border border-slate-200 relative overflow-hidden bg-slate-900/5 ${
-                  isFullscreen ? "h-full" : "h-[620px]"
+                  isFullscreen ? "h-full" : "h-[760px]"
                 }`}
               >
                 <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 max-w-2xl">
@@ -1161,15 +1098,9 @@ export function KnowledgeGraphManagement() {
                   onWheel={handleWheel}
                   className="w-full h-full cursor-grab active:cursor-grabbing block"
                 />
-
-                <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-xs border border-slate-200 px-3 py-1.5 text-[11px] text-slate-500 font-medium">
-                  {selectedNode
-                    ? `Đang lấy tiêu điểm: ${selectedNode.label} • Bấm vùng trống hoặc nút "Xem toàn cảnh" để hiển thị toàn bộ mạng lưới`
-                    : "Kéo chuột để di chuyển • Cuộn để phóng to/thu nhỏ • Bấm vào nốt để cô lập mạng lưới liên kết trực tiếp"}
-                </div>
               </div>
 
-              <div className="border border-slate-200 bg-white flex flex-col justify-between h-[620px] max-h-[620px] overflow-hidden">
+              <div className="border border-slate-200 bg-white flex flex-col justify-between h-[760px] max-h-[760px] overflow-hidden">
                 {selectedNode ? (
                   <>
                     <div className="p-4 border-b border-slate-200 bg-slate-50/70 shrink-0 space-y-2">
@@ -1185,7 +1116,7 @@ export function KnowledgeGraphManagement() {
                         {selectedNode.status === "REPORTED" || selectedNode.report_reason ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 border border-rose-200 text-rose-700 text-[10.5px] font-bold">
                             <AlertTriangle className="h-3 w-3 text-rose-600" />
-                            Cần thẩm định
+                            Cần duyệt lại
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-bold">
@@ -1303,7 +1234,7 @@ export function KnowledgeGraphManagement() {
                                     <p className="font-bold text-slate-900 truncate">{otherNodeId}</p>
                                   </div>
                                   <span className="text-[11px] text-[#0A3268] font-semibold shrink-0">
-                                    Xem →
+                                    Xem
                                   </span>
                                 </div>
                               );
@@ -1412,7 +1343,7 @@ export function KnowledgeGraphManagement() {
                                   </span>
                                 </div>
                                 <span className="text-[11px] font-semibold text-[#0A3268] shrink-0">
-                                  Xem →
+                                  Xem
                                 </span>
                               </button>
                             ))}
@@ -1449,7 +1380,7 @@ export function KnowledgeGraphManagement() {
 
           {activeTab === "triplets" && (
             <div className="p-4 space-y-4">
-              <div className="border border-slate-200 overflow-x-auto max-h-[620px] overflow-y-auto">
+              <div className="border border-slate-200 overflow-x-auto max-h-[760px] overflow-y-auto">
                 <Table>
                   <TableHeader className="bg-slate-50 sticky top-0 z-10 shadow-2xs">
                     <TableRow className="border-b border-slate-200">
@@ -1501,7 +1432,7 @@ export function KnowledgeGraphManagement() {
 
           {activeTab === "reported" && (
             <div className="p-4 space-y-4">
-              <div className="border border-slate-200 overflow-x-auto max-h-[620px] overflow-y-auto">
+              <div className="border border-slate-200 overflow-x-auto max-h-[760px] overflow-y-auto">
                 <Table>
                   <TableHeader className="bg-slate-50 sticky top-0 z-10 shadow-2xs">
                     <TableRow className="border-b border-slate-200">

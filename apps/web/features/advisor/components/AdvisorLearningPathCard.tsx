@@ -67,21 +67,18 @@ export function AdvisorLearningPathCard({ steps, loading, error, borderless = fa
         const nextStep = content?.next_step;
 
         return <div key={step.id} className="py-4 first:pt-1 last:pb-1 space-y-4">
-          <div className="flex items-start gap-3">
-            <span className="w-7 h-7 bg-[#0A3268] text-white flex items-center justify-center text-sm font-bold shrink-0 mt-0.5">{step.step_order}</span>
-            <div className="space-y-1.5 min-w-0 flex-1">
-              <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{content?.title || (content?.weak_topic ? `${content.weak_topic.topic_code}${content.weak_topic.topic_name ? ` — ${content.weak_topic.topic_name}` : ''}` : `Bước ${step.step_order}`)}</h4>
-              {content?.weak_competency && (
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-slate-400">Trọng tâm năng lực:</span>
-                  <span className="font-bold text-[#0A3268]">{content.weak_competency.competency_name || content.weak_competency.competency_code}</span>
-                  {content.weak_competency.level !== null && <span className="px-2 py-0.5 bg-blue-50 text-blue-700 font-semibold border border-blue-200 text-[11px]">Mức {content.weak_competency.level}/5</span>}
-                </div>
-              )}
-            </div>
+          <div className="space-y-1.5 min-w-0">
+            <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{content?.title || (content?.weak_topic ? `${content.weak_topic.topic_code}${content.weak_topic.topic_name ? ` — ${content.weak_topic.topic_name}` : ''}` : `Bước ${step.step_order}`)}</h4>
+            {content?.weak_competency && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-slate-400">Trọng tâm năng lực:</span>
+                <span className="font-bold text-[#0A3268]">{content.weak_competency.competency_name || content.weak_competency.competency_code}</span>
+                {content.weak_competency.level !== null && <span className="px-2 py-0.5 bg-blue-50 text-blue-700 font-semibold border border-blue-200 text-[11px]">Mức {content.weak_competency.level}/5</span>}
+              </div>
+            )}
           </div>
 
-          <div className="pl-10 space-y-3.5">
+          <div className="space-y-3.5">
             {whyReason && (
               <div className="p-3 bg-amber-50/60 border border-amber-200/80 space-y-1 text-xs">
                 <div className="flex items-center gap-1.5 text-amber-900 font-bold">
