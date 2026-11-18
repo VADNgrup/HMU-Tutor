@@ -1,3 +1,4 @@
+from models.learning_irt import ContentStatus
 from datetime import datetime, timezone
 import re
 from beanie.exceptions import RevisionIdWasChanged
@@ -25,7 +26,7 @@ async def list(
         *, 
         q: str | None = None, 
         major_specialty: str | None = None,
-        is_active: bool | None = None, 
+        status: ContentStatus | None = None,
         offset: int = 0, 
         limit: int = 20
     ):
@@ -36,8 +37,8 @@ async def list(
     if major_specialty is not None:
         query["major_specialty"] = major_specialty
 
-    if is_active is not None:
-        query["is_active"] = is_active
+    if status is not None:
+        query["status"] = status
     total = await TrainingCompetencyFramework.find(query).count()
     items = await TrainingCompetencyFramework.find(query).sort(
         [("created_at", -1), ("_id", -1)]

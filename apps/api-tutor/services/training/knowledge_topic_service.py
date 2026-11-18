@@ -1,3 +1,4 @@
+from models.learning_irt import ContentStatus
 from datetime import datetime, timezone
 import re
 from beanie.exceptions import RevisionIdWasChanged
@@ -37,15 +38,15 @@ async def create(request: KnowledgeTopicCreateRequest, created_by: str) -> Train
 
 
 async def list(*, q: str | None = None, specialty_code: str | None = None,
-               is_active: bool | None = None, offset: int = 0, limit: int = 20):
+               status: ContentStatus | None = None, offset: int = 0, limit: int = 20):
     query = {}
     if q:
         query["$or"] = [{field: {"$regex": re.escape(q), "$options": "i"}}
                         for field in ("code", "name")]
     if specialty_code is not None:
         query["specialty_code"] = specialty_code
-    if is_active is not None:
-        query["is_active"] = is_active
+    if status is not None:
+        query["status"] = status
     total = await TrainingKnowledgeTopic.find(query).count()
     items = await TrainingKnowledgeTopic.find(query).sort(
         [("created_at", -1), ("_id", -1)]

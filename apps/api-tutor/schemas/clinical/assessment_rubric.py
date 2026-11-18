@@ -58,14 +58,10 @@ class CARubricContent(BaseModel):
     name: str = Field(min_length=1)
     assessment_type: AssessmentType
     description: str = Field(min_length=1)
-    is_active: bool = True
     criterias: list[AssessmentCriterionPayload] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_criteria(self):
-        if self.is_active and not self.criterias:
-            raise ValueError("An active rubric must include at least one criterion")
-
         criterion_codes = [item.criterion_code for item in self.criterias]
         if len(criterion_codes) != len(set(criterion_codes)):
             raise ValueError("Criterion codes must be unique within a rubric")
@@ -74,12 +70,6 @@ class CARubricContent(BaseModel):
 # ---------------------------------------------------------------------
 # Requests
 # ---------------------------------------------------------------------
-
-class CARubricStatusUpdateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    is_active: bool = Field(strict=True)
-
 
 class CARubricCreateRequest(CARubricContent):
     code: str = Field(min_length=1)
@@ -103,7 +93,6 @@ class CARubricSummaryResponse(BaseModel):
     assessment_type: AssessmentType
     description: str
     version: str
-    is_active: bool
     created_at: datetime
     updated_at: datetime | None = None
 

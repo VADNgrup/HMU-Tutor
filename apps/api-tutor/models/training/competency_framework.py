@@ -38,7 +38,6 @@ class TrainingCompetencyFramework(Document):
     version: int = Field(default=1, ge=1)
     major_specialty: str
     domain_competencies: list[DomainCompetency] = Field(default_factory=list)
-    is_active: bool = True
     created_by: PydanticObjectId
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime | None = None

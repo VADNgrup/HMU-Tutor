@@ -1,3 +1,4 @@
+from models.learning_irt import ContentStatus
 from fastapi import APIRouter, Depends, Query, Response
 from core.dependencies import get_current_user, require_role
 from models.user import User, UserRole
@@ -17,11 +18,11 @@ async def create(request: CompetencyFrameworkCreateRequest, current_user: User =
 @router.get("", response_model=CompetencyFrameworkListResponse)
 async def list(q: str | None = None, 
             major_specialty: str | None = None,
-            is_active: bool | None = None,
+            status: ContentStatus | None = None,
             offset: int = Query(0, ge=0),
             limit: int = Query(20, ge=1, le=100)
         ):
-    items, total = await service.list(q=q, major_specialty=major_specialty, is_active=is_active, offset=offset, limit=limit)
+    items, total = await service.list(q=q, major_specialty=major_specialty, status=status, offset=offset, limit=limit)
     return {"items": items, "total": total, "offset": offset, "limit": limit}
 
 @router.get("/{document_id}", response_model=CompetencyFrameworkDetailResponse)

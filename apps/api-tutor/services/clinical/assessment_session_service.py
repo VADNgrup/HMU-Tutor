@@ -64,8 +64,8 @@ async def create_session(
         raise MedicalRecordNotFoundError("Active medical record not found")
 
     rubric = await ClinicalAssessmentRubric.get(rubric_id)
-    if rubric is None or not rubric.is_active:
-        raise AssessmentRubricNotFoundError("Active assessment rubric not found")
+    if rubric is None or rubric.status != "PUBLISHED":
+        raise AssessmentRubricNotFoundError("Published assessment rubric not found")
 
     if rubric.assessment_type != request.assessment_type:
         raise AssessmentValidationError("Rubric assessment type does not match session type")
@@ -118,7 +118,7 @@ async def create_session(
         claimed = await document.get_motor_collection().update_one(
             {
                 "_id": document.id,
-                **({"status": "PUBLISHED"} if document is config else {"is_active": True}),
+                **({"status": "PUBLISHED"} if document is config or document is rubric else {"is_active": True}),
                 "$or": [
                     {"bank_revision": document.bank_revision},
                     *([{"bank_revision": {"$exists": False}}] if document.bank_revision == 0 else []),

@@ -2,12 +2,11 @@ from datetime import datetime, timezone
 import re
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
-from pydantic import ValidationError
 from models.learning_irt import ContentStatus
 from models import ClinicalAssessmentRubric, ClinicalAssessmentSession, AssessmentType
 from schemas.clinical.assessment_rubric import CARubricCreateRequest, CARubricReplaceRequest
 from services.clinical.assessment_session_service import require_object_id
-from services.clinical.errors import AssessmentRubricNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
+from services.clinical.errors import AssessmentRubricNotFoundError, AssessmentVersionConflictError
 
 async def create(request: CARubricCreateRequest, created_by: str) -> ClinicalAssessmentRubric:
     document = ClinicalAssessmentRubric(
@@ -24,7 +23,6 @@ async def list(
     *,
     q: str | None = None,
     assessment_type: AssessmentType | None = None,
-    is_active: bool | None = None,
     status: ContentStatus | None = None,
     offset: int = 0,
     limit: int = 20,
@@ -37,8 +35,6 @@ async def list(
         ]
     if assessment_type is not None:
         query["assessment_type"] = assessment_type.value
-    if is_active is not None:
-        query["is_active"] = is_active
     if status is not None:
         query["status"] = status
     total = await ClinicalAssessmentRubric.find(query).count()
@@ -83,26 +79,6 @@ async def replace(document_id: str, request: CARubricReplaceRequest) -> Clinical
     )
     if updated is None:
         raise AssessmentVersionConflictError("Document changed or was reserved by a session")
-    return ClinicalAssessmentRubric.model_validate(updated)
-
-async def set_active(document_id: str, is_active: bool) -> ClinicalAssessmentRubric:
-    document = await get_by_id(document_id)
-    if is_active:
-        try:
-            CARubricReplaceRequest.model_validate({
-                **document.model_dump(mode="json"),
-                "is_active": True,
-            })
-        except ValidationError as error:
-            raise AssessmentValidationError(str(error)) from error
-    updated = await ClinicalAssessmentRubric.get_motor_collection().find_one_and_update(
-        _revision_filter(document),
-        {"$set": {"is_active": is_active, "updated_at": datetime.now(timezone.utc)},
-         "$inc": {"bank_revision": 1}},
-        return_document=ReturnDocument.AFTER,
-    )
-    if updated is None:
-        raise AssessmentVersionConflictError("Document changed; retry with the latest version")
     return ClinicalAssessmentRubric.model_validate(updated)
 
 async def delete(document_id: str) -> None:

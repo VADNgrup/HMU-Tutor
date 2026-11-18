@@ -50,7 +50,6 @@ class TheoryQuestion(Document):
     topic_codes: list[str] = Field(default_factory=list)
     competency_refs: list[CompetencyRef] = Field(default_factory=list)
     content: QuestionContent
-    is_active: bool = True
     version: int = 1
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

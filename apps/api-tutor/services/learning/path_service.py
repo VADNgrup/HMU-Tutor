@@ -30,7 +30,7 @@ async def generate_learning_path(profile, graph):
             for competency in domain.competencies:
                 topics = [topic for topic in competency.topic_progress
                           if topic.topic_code in graph.topics
-                          and graph.topics[topic.topic_code].is_active
+                          and graph.topics[topic.topic_code].status == "PUBLISHED"
                           and assessed_level(topic) is not None
                           and assessed_level(topic) < LEARNING_PATH_LEVEL_THRESHOLD
                           and (not profile.specialty_code

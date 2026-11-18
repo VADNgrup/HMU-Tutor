@@ -23,6 +23,7 @@ import {
   updateIRTConfig,
   updateContentStatus,
   copyTrainingTreeVersion,
+  deleteTrainingContent,
 } from "../services/admin.api";
 import {
   TrainingTreeNode,
@@ -43,6 +44,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/common/Spinner";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import {
   Tooltip,
   TooltipTrigger,
@@ -63,6 +65,7 @@ export function TrainingTreeManagement() {
   const [saving, setSaving] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<TrainingTreeNode | null>(null);
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const [showConfigModal, setShowConfigModal] = useState(false);
 
@@ -213,7 +216,7 @@ export function TrainingTreeManagement() {
     try {
       setCopying(true);
       setMessage(null);
-      await copyTrainingTreeVersion(selectedNode.kind, selectedNode.document_id);
+      await copyTrainingTreeVersion(selectedNode.kind, selectedNode.document_id, selectedNode.kind === "topic" ? { code: `${selectedNode.code}-COPY-${Date.now().toString(36).toUpperCase()}` } : {});
       notifyAdminSuccess("Đã nhân bản phiên bản mới dạng DRAFT!");
       setMessage({ text: "Đã nhân bản phiên bản mới dạng DRAFT!", type: "success" });
       await loadFrameworks();
@@ -224,6 +227,19 @@ export function TrainingTreeManagement() {
     } finally {
       setCopying(false);
     }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget || (deleteTarget.kind !== "framework" && deleteTarget.kind !== "topic")) return;
+    setStatusUpdating(true);
+    try {
+      await deleteTrainingContent(deleteTarget.kind, deleteTarget.document_id);
+      setDeleteTarget(null); setShowConfigModal(false); setSelectedNode(null); setTreeData(null);
+      notifyAdminSuccess("Đã xóa bản nháp");
+      if (deleteTarget.kind === "framework") await loadFrameworks();
+      else await loadTree(selectedFrameworkId);
+    } catch (err) { notifyAdminError(err, "Không thể xóa bản nháp"); }
+    finally { setStatusUpdating(false); }
   };
 
   const renderNode = (node: TrainingTreeNode, depth = 0, parentKey = "") => {
@@ -616,7 +632,9 @@ export function TrainingTreeManagement() {
                         >
                           {statusUpdating ? "Đang xử lý..." : "Lưu trữ"}
                         </Button>
-                      ) : null}
+                      ) : <Button type="button" disabled={statusUpdating} onClick={() => handleUpdateStatus("PUBLISHED")} className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-none">Ban hành lại</Button>}
+
+                      {selectedNode.status === "DRAFT" && <Button type="button" variant="outline" disabled={statusUpdating} onClick={() => setDeleteTarget(selectedNode)} className="h-10 rounded-none text-rose-600">Xóa bản nháp</Button>}
 
                       <Button
                         type="button"
@@ -657,6 +675,7 @@ export function TrainingTreeManagement() {
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!deleteTarget} onOpenChange={open => { if (!open && !statusUpdating) setDeleteTarget(null); }}><AlertDialogContent className="rounded-none"><AlertDialogHeader><AlertDialogTitle>Xóa bản nháp?</AlertDialogTitle><AlertDialogDescription>Xóa {deleteTarget?.name} ({deleteTarget?.code}). Chỉ bản nháp chưa bị ràng buộc tham chiếu được phép xóa.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={statusUpdating}>Hủy bỏ</AlertDialogCancel><AlertDialogAction disabled={statusUpdating} onClick={e => { e.preventDefault(); void handleDelete(); }}>Xóa bản nháp</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>
   );
 }

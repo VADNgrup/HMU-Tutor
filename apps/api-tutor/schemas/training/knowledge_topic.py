@@ -8,7 +8,6 @@ class KnowledgeTopicContent(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
-    is_active: bool = True
     specialty_code: str
     description: str = ""
     keywords: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)

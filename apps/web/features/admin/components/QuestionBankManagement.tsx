@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { fetchAdminQuestions, createAdminQuestion, updateAdminQuestion, deleteAdminQuestion, copyAdminQuestionVersion, fetchCompetencyFrameworks, fetchTrainingTree, fetchAdminSpecialties, fetchAdminKnowledgeTopics } from "../services/admin.api";
+import { fetchAdminQuestions, createAdminQuestion, updateAdminQuestion, deleteAdminQuestion, updateAdminQuestionStatus, copyAdminQuestionVersion, fetchCompetencyFrameworks, fetchTrainingTree, fetchAdminSpecialties, fetchAdminKnowledgeTopics } from "../services/admin.api";
 import { AdminQuestionItem, QuestionCompetencyRef, QuestionIRT, CompetencyFrameworkSummary, TrainingTreeNode } from "../types/admin.types";
 import { formatAdminError, notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -50,12 +50,13 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { toast } from "sonner";
-import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy, X } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy, X, CheckCircle2, Archive } from "lucide-react";
 
 export function QuestionBankManagement() {
   const [questions, setQuestions] = useState<AdminQuestionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [viewingQuestion, setViewingQuestion] = useState<AdminQuestionItem | null>(null);
   const [editingQuestion, setEditingQuestion] = useState<AdminQuestionItem | null>(null);
@@ -233,6 +234,7 @@ export function QuestionBankManagement() {
   };
 
   const handleOpenEdit = (q: AdminQuestionItem) => {
+    if (q.status !== "DRAFT") { void handleCopyQuestion(q); return; }
     setFormError("");
     setTopicSearch("");
     setTopicSpecialtyFilter("ALL");
@@ -409,10 +411,21 @@ export function QuestionBankManagement() {
       const newCode = `${baseCode}_V${nextVersion}`;
       const copied = await copyAdminQuestionVersion(q.id, newCode);
       setQuestions((prev) => [copied, ...prev]);
+      handleOpenEdit(copied);
       notifyAdminSuccess("Nhân bản câu hỏi thành công", `Đã tạo bản sao DRAFT với mã ${copied.code || newCode}`);
     } catch (err: unknown) {
       notifyAdminError(err, "Không thể nhân bản câu hỏi");
     }
+  };
+
+  const handleStatusChange = async (q: AdminQuestionItem, status: "PUBLISHED" | "ARCHIVED") => {
+    setActionLoading(true);
+    try {
+      const updated = await updateAdminQuestionStatus(q.id, status);
+      setQuestions(prev => prev.map(item => item.id === q.id ? updated : item));
+      notifyAdminSuccess(status === "PUBLISHED" ? "Đã ban hành câu hỏi" : "Đã lưu trữ câu hỏi");
+    } catch (err) { notifyAdminError(err, "Không thể cập nhật trạng thái câu hỏi"); }
+    finally { setActionLoading(false); }
   };
 
   const handleConfirmDelete = async () => {
@@ -641,6 +654,7 @@ export function QuestionBankManagement() {
                         </TableCell>
                         <TableCell className="text-center align-top py-3.5 px-2">
                           <div className="flex items-center justify-center gap-0.5">
+                            <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon" disabled={actionLoading} aria-label={q.status === "PUBLISHED" ? "Lưu trữ câu hỏi" : "Ban hành câu hỏi"} onClick={() => handleStatusChange(q, q.status === "PUBLISHED" ? "ARCHIVED" : "PUBLISHED")} className={`h-7 w-7 rounded-none cursor-pointer ${q.status === "PUBLISHED" ? "text-slate-500 hover:text-amber-700 hover:bg-amber-50" : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"}`}>{q.status === "PUBLISHED" ? <Archive className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}</Button>} /><TooltipContent side="top">{q.status === "PUBLISHED" ? "Lưu trữ câu hỏi" : "Ban hành câu hỏi"}</TooltipContent></Tooltip>
                             <Tooltip>
                               <TooltipTrigger
                                 render={
@@ -695,6 +709,7 @@ export function QuestionBankManagement() {
                                   <Button
                                     variant="ghost"
                                     size="icon"
+                                    disabled={actionLoading || q.status !== "DRAFT"}
                                     onClick={() => setDeleteTarget(q)}
                                     className="h-7 w-7 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
                                   >

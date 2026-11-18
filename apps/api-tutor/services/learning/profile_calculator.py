@@ -20,7 +20,7 @@ def calculate_framework_progress(profile, evidence, graph, frameworks):
     unique = {(item.assessment_id, item.evidence_code): item for item in evidence}
     groups = defaultdict(lambda: defaultdict(list))
     for topic in graph.topics.values():
-        if topic.is_active and (not profile.specialty_code or topic.specialty_code == profile.specialty_code):
+        if topic.status == "PUBLISHED" and (not profile.specialty_code or topic.specialty_code == profile.specialty_code):
             for ref in topic.competency_refs:
                 groups[competency_key(ref)][topic.code]
     for item in unique.values():
@@ -44,7 +44,7 @@ def calculate_framework_progress(profile, evidence, graph, frameworks):
                     topic = graph.topics.get(code)
                     topic_output = CompetencyTopicProgress(topic_code=code, evidence=values)
                     competency_output.topic_progress.append(topic_output)
-                    if not topic or not topic.is_active:
+                    if not topic or topic.status != "PUBLISHED":
                         continue
                     relation = next((ref for ref in topic.competency_refs if competency_key(ref) == key), None)
                     if relation is None or not policy:

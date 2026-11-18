@@ -173,7 +173,7 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
         <Label className="text-xs font-bold">Rubric áp dụng</Label>
         {readOnly ? <p className="text-sm">{rubrics.find((row) => row.id === form.rubric_id)?.name || form.rubric_id} (v{form.rubric_version})</p> : <Select value={form.rubric_id} onValueChange={(id) => { if (id && id !== form.rubric_id) selectRubric(id); }}>
           <SelectTrigger className="w-full rounded-none bg-white"><SelectValue placeholder="Chọn rubric" /></SelectTrigger>
-          <SelectContent>{rubrics.filter((row) => (row.is_active && row.assessment_type === (mini ? 'MINI_CEX' : 'CBD')) || row.id === form.rubric_id).map((rubric) => <SelectItem key={rubric.id} value={rubric.id}>{rubric.code} — {rubric.name} (v{rubric.version})</SelectItem>)}</SelectContent>
+          <SelectContent>{rubrics.filter((row) => (row.status === "PUBLISHED" && row.assessment_type === (mini ? 'MINI_CEX' : 'CBD')) || row.id === form.rubric_id).map((rubric) => <SelectItem key={rubric.id} value={rubric.id}>{rubric.code} — {rubric.name} (v{rubric.version})</SelectItem>)}</SelectContent>
         </Select>}
         <p className="text-xs text-slate-500">Phiên bản rubric: {form.rubric_version || 'Chưa chọn'}. Đổi rubric sẽ thay danh sách tiêu chí.</p>
       </div>

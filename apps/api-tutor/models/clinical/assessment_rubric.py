@@ -41,7 +41,6 @@ class ClinicalAssessmentRubric(Document):
     assessment_type: AssessmentType             # Mini-CEX/CBD/DOPS
     description: str                            # Mô tả
     version: str                                # Phiên bản
-    is_active: bool = True                      # Đang áp dụng
     criterias: list[AssessmentCriterion] = Field(default_factory=list)
     created_by: PydanticObjectId | None = None  # Người tạo #new
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

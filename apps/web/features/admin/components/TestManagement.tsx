@@ -78,7 +78,7 @@ export function TestManagement() {
       setLoading(true);
       const [resTests, resQuestions] = await Promise.all([
         fetchAdminTests(100, 0, true),
-        fetchAdminQuestions(100, 0, true),
+        fetchAdminQuestions(100, 0, "PUBLISHED"),
       ]);
       setTests((resTests.items || []).filter((t) => t.is_active !== false));
       setAllQuestions(resQuestions.items || []);

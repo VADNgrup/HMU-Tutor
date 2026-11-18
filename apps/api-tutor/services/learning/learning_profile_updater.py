@@ -29,7 +29,7 @@ def _same_progress(stored, progress):
 class LearningProfileUpdater:
     async def frameworks(self, profile, evidence):
         ids = list({ref.framework_id for item in evidence for ref in item.competency_refs})
-        active = {"is_active": True}
+        active = {"status": "PUBLISHED"}
         if profile.specialty_code:
             active["major_specialty"] = profile.specialty_code
         return await TrainingCompetencyFramework.find(

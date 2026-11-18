@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import re
 from fastapi import HTTPException
 from beanie.odm.utils.encoder import Encoder
 from pymongo import ReturnDocument
@@ -184,8 +185,9 @@ async def configure(kind, document_id, request, node_code=None):
 async def set_status(kind, document_id, status):
     model = MODELS[kind]
     document = await get_document(model, document_id)
-    if status == "DRAFT" and document.status != "DRAFT":
-        raise HTTPException(409, "Published or archived documents cannot return to DRAFT; copy a new version")
+    transitions = {"DRAFT": {"PUBLISHED"}, "PUBLISHED": {"ARCHIVED"}, "ARCHIVED": {"PUBLISHED"}}
+    if status != document.status and status not in transitions.get(document.status, set()):
+        raise HTTPException(409, "Invalid status transition; copy a new version to edit published content")
     updated = await model.get_motor_collection().find_one_and_update(
         {"_id": document.id, "status": document.status, "updated_at": document.updated_at},
         {"$set": {"status": status, "updated_at": datetime.now(timezone.utc)}},
@@ -209,9 +211,21 @@ async def copy_version(kind, document_id, request):
         latest = await model.find({"code": code}).sort("-version").first_or_none()
         values["version"] = request.version or (latest.version + 1 if latest else 1)
     elif kind == "rubric":
-        if request.version is None and code == source.code:
-            raise HTTPException(422, "A new rubric version is required when keeping the same code")
-        values.update(version=str(request.version) if request.version is not None else "1.0",
+        version = request.version
+        if version is None and code == source.code:
+            siblings = await model.find({"code": code}).to_list()
+            numeric_versions = [tuple(map(int, item.version.split("."))) for item in siblings
+                                if re.fullmatch(r"\d+(?:\.\d+)*", item.version)]
+            if numeric_versions:
+                latest = max(numeric_versions)
+                version = ".".join(map(str, (latest[0] + 1, *([0] * (len(latest) - 1)))))
+            else:
+                existing = {item.version for item in siblings}
+                number = 2
+                while f"{source.version}.{number}" in existing:
+                    number += 1
+                version = f"{source.version}.{number}"
+        values.update(version=str(version) if version is not None else "1.0",
                       bank_revision=0, is_used=False)
     elif kind == "question":
         values["version"] = 1

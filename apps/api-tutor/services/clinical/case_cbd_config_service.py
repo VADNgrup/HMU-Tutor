@@ -38,9 +38,9 @@ async def validate_config(config):
     rubric = await ClinicalAssessmentRubric.get(config.rubric_id)
     if record is None or not record.is_active or record.version != config.medical_record_version:
         raise AssessmentValidationError("Config requires the specified active medical record version")
-    if (rubric is None or not rubric.is_active or rubric.version != config.rubric_version
+    if (rubric is None or rubric.status != "PUBLISHED" or rubric.version != config.rubric_version
             or rubric.assessment_type != AssessmentType.CBD):
-        raise AssessmentValidationError("Config requires the specified active rubric version/type")
+        raise AssessmentValidationError("Config requires the specified published rubric version/type")
     requested = {item.criterion_code: item for item in config.criterias}
     definitions = {item.criterion_code: item for item in rubric.criterias}
     if len(requested) != len(config.criterias) or not requested.keys() <= definitions.keys():
@@ -69,7 +69,7 @@ async def validate_config(config):
     from services.clinical.assessment_rubric_service import validate_competency_refs
     await validate_competency_refs(criteria)
     topic_codes = {code for criterion in criteria for code in criterion.topic_codes}
-    topics = await TrainingKnowledgeTopic.find({"code": {"$in": sorted(topic_codes)}, "is_active": True}).to_list()
+    topics = await TrainingKnowledgeTopic.find({"code": {"$in": sorted(topic_codes)}, "status": "PUBLISHED"}).to_list()
     if {topic.code for topic in topics} != topic_codes:
         raise AssessmentValidationError("Config topics must exist and be active")
     for criterion in criteria:
@@ -170,7 +170,7 @@ async def set_status(config_id: str, status: str, actor_id: str):
         if rubric.status != "PUBLISHED":
             raise AssessmentValidationError("Publishing config requires a PUBLISHED rubric")
         for source in (record, rubric):
-            query = {"_id": source.id, "is_active": True, "$or": [
+            query = {"_id": source.id, **({"status": "PUBLISHED"} if source is rubric else {"is_active": True}), "$or": [
                 {"bank_revision": source.bank_revision},
                 *([{"bank_revision": {"$exists": False}}] if source.bank_revision == 0 else []),
             ]}

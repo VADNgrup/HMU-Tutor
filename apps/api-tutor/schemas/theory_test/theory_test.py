@@ -18,7 +18,6 @@ class QuestionCreateRequest(BaseModel):
     topic_codes: list[str] = Field(default_factory=list)
     competency_refs: list[CompetencyRef] = Field(default_factory=list)
     content: QuestionContent
-    is_active: bool = Field(default=True, strict=True)
 
 class QuestionReplaceRequest(QuestionCreateRequest):
     expected_version: int = Field(ge=1)

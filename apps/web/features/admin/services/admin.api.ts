@@ -17,14 +17,14 @@ export async function fetchAdminSpecialties() {
 }
 
 export async function fetchAdminKnowledgeTopics(limit = 100, offset = 0) {
-  return await fetchApi<{ items: Array<{ id: string; code: string; name: string; specialty_code: string; description?: string }>; total: number }>(
+  return await fetchApi<{ items: Array<{ id: string; code: string; name: string; specialty_code: string; description?: string; status: import("../types/admin.types").ContentStatus }>; total: number }>(
     `/api/v1/training/knowledge-topics?limit=${limit}&offset=${offset}`
   );
 }
 
-export async function fetchAdminQuestions(limit: number = 50, offset: number = 0, isActive: boolean = true): Promise<AdminQuestionListResponse> {
+export async function fetchAdminQuestions(limit: number = 50, offset: number = 0, status?: import("../types/admin.types").ContentStatus): Promise<AdminQuestionListResponse> {
   const safeLimit = Math.min(Math.max(limit, 1), 100);
-  const query = isActive ? `&is_active=true` : "";
+  const query = status ? `&status=${status}` : "";
   return await fetchApi<AdminQuestionListResponse>(`/api/v1/admin/theory/questions?limit=${safeLimit}&offset=${offset}${query}`);
 }
 
@@ -59,7 +59,7 @@ export async function createAdminQuestion(payload: {
       weight: number;
     }>;
   };
-  is_active?: boolean;
+
 }): Promise<AdminQuestionItem> {
   const contentPayload: Record<string, unknown> = {
     type: payload.content.type,
@@ -91,7 +91,6 @@ export async function createAdminQuestion(payload: {
       competency_refs: payload.competency_refs,
       irt: payload.irt,
       content: contentPayload,
-      is_active: payload.is_active ?? true,
     }),
   });
 }
@@ -130,7 +129,7 @@ export async function updateAdminQuestion(
         weight: number;
       }>;
     };
-    is_active?: boolean;
+
   }
 ): Promise<AdminQuestionItem> {
   const contentPayload: Record<string, unknown> = {
@@ -164,7 +163,6 @@ export async function updateAdminQuestion(
       competency_refs: payload.competency_refs,
       irt: payload.irt,
       content: contentPayload,
-      is_active: payload.is_active ?? true,
     }),
   });
 }
@@ -480,4 +478,9 @@ export async function copyTrainingTreeVersion(
       body: JSON.stringify(payload),
     }
   );
+}
+
+export async function deleteTrainingContent(kind: "framework" | "topic", documentId: string) {
+  const resource = kind === "framework" ? "competency-frameworks" : "knowledge-topics";
+  return fetchApi<void>(`/api/v1/training/${resource}/${documentId}`, { method: "DELETE" });
 }

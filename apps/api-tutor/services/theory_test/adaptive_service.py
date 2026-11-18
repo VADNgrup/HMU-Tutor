@@ -65,12 +65,12 @@ async def start(request, user_id):
         raise TheoryError("Another adaptive session is in progress", 409)
 
     topics = await TrainingKnowledgeTopic.find({
-        "code": {"$in": request.topic_codes}, "is_active": True, "status": "PUBLISHED",
+        "code": {"$in": request.topic_codes}, "status": "PUBLISHED",
     }).to_list()
     if {topic.code for topic in topics} != set(request.topic_codes):
         raise TheoryError("All selected topics must be active and published")
     questions = await TheoryQuestion.find({
-        "topic_codes": {"$in": request.topic_codes}, "is_active": True,
+        "topic_codes": {"$in": request.topic_codes},
         "status": "PUBLISHED", "content.type": "MCQ",
     }).to_list()
 

@@ -29,7 +29,6 @@ class TrainingKnowledgeTopic(Document):
     competency_refs: list[TopicCompetencyRef] = Field(default_factory=list)
     prerequisites: list[TopicPrerequisite] = Field(default_factory=list)
     similars: list[TopicSimilar] = Field(default_factory=list)
-    is_active: bool = True
     graph_version: int = Field(default=1, ge=1)
     created_by: PydanticObjectId
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

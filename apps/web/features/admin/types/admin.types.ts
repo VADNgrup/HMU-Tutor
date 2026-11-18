@@ -57,8 +57,7 @@ export interface AdminQuestionItem {
   competency_refs?: QuestionCompetencyRef[];
   irt?: QuestionIRT | null;
   content: QuestionContent;
-  status?: ContentStatus;
-  is_active: boolean;
+  status: ContentStatus;
   version: number;
   created_at: string;
   updated_at: string;
@@ -263,7 +262,7 @@ export interface CaseCriterion {
   observations?: Array<{ code: string; description: string; weight: number; required_in_presentation: boolean; levels: CasePerformanceLevel[] }> | null;
   questions?: Array<{ code: string; prompt: string; difficulty_level: string; reference_answer: string; answer_points: Array<{ description: string; accepted_answer: string[]; weight: number }> }> | null;
 }
-export interface CaseRubricItem { id: string; code: string; version: string; name: string; assessment_type: "MINI_CEX" | "CBD"; is_active: boolean; criterias: CaseCriterion[] }
+export interface CaseRubricItem { id: string; code: string; version: string; name: string; assessment_type: "MINI_CEX" | "CBD" | "DOPS"; status: ContentStatus; criterias: CaseCriterion[] }
 export type CaseCriterionPayload = Pick<CaseCriterion, "criterion_code" | "description" | "topic_codes" | "competency_refs" | "irt" | "observations" | "questions">;
 export interface CaseConfigPayload {
   code: string;
@@ -363,8 +362,7 @@ export interface CompetencyFrameworkSummary {
   name: string;
   version: number;
   major_specialty: string;
-  status?: ContentStatus;
-  is_active: boolean;
+  status: ContentStatus;
 }
 
 export interface UpdateIRTConfigRequest {

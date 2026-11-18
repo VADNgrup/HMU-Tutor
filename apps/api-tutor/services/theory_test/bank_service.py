@@ -87,10 +87,10 @@ async def replace_question(question_id: str, request: QuestionReplaceRequest):
 
 async def _test_values(request: TestCreateRequest) -> dict:
     ids = [item.question_id for item in request.questions]
-    questions = await TheoryQuestion.find({"_id": {"$in": ids}, "is_active": True}).to_list()
+    questions = await TheoryQuestion.find({"_id": {"$in": ids}, "status": "PUBLISHED"}).to_list()
     by_id = {question.id: question for question in questions}
     if len(by_id) != len(ids):
-        raise TheoryError("All questions must exist and be active")
+        raise TheoryError("All questions must exist and be PUBLISHED")
     values = request.model_dump(exclude={"expected_version", "questions"})
     values["questions"] = [
         TestItem(
@@ -117,7 +117,9 @@ async def replace_test(test_id: str, request: TestReplaceRequest):
 
 async def deactivate(model, document_id: str, expected_version: int):
     document = await get_document(model, document_id)
-    if model is TheoryQuestion and getattr(document, "status", None) == "DRAFT":
+    if model is TheoryQuestion:
+        if document.status != "DRAFT":
+            raise TheoryError("Only DRAFT questions can be deleted", 409)
         oid = require_object_id(document_id)
         is_used = await TheoryTest.find({"questions.question_id": oid}).count() > 0
         if not is_used:
@@ -127,6 +129,7 @@ async def deactivate(model, document_id: str, expected_version: int):
             if deleted.deleted_count == 0:
                 raise TheoryError("Document changed; reload and retry", 409)
             return
+        raise TheoryError("Question is referenced by a test; copy a new version", 409)
     await _replace(model, document_id, expected_version, {"is_active": False})
 
 def test_summary(document: TheoryTest) -> TestSummaryResponse:

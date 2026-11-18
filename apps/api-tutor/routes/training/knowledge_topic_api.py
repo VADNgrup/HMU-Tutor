@@ -1,3 +1,4 @@
+from models.learning_irt import ContentStatus
 from fastapi import APIRouter, Depends, Query, Response
 from core.dependencies import require_role
 from models.user import User, UserRole
@@ -16,9 +17,9 @@ async def create(request: KnowledgeTopicCreateRequest, current_user: User = Depe
 
 @router.get("", response_model=KnowledgeTopicListResponse)
 async def list(q: str | None = None, specialty_code: str | None = None,
-               is_active: bool | None = None,
+               status: ContentStatus | None = None,
                offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100)):
-    items, total = await service.list(q=q, specialty_code=specialty_code, is_active=is_active, offset=offset, limit=limit)
+    items, total = await service.list(q=q, specialty_code=specialty_code, status=status, offset=offset, limit=limit)
     return {"items": items, "total": total, "offset": offset, "limit": limit}
 
 # @router.get("/graph")

@@ -4,7 +4,7 @@ from models.user import User, UserRole
 from models.learning_irt import ContentStatus
 from models.clinical.enums import AssessmentType
 from schemas.clinical.assessment_rubric import (
-    CARubricCreateRequest, CARubricReplaceRequest, CARubricStatusUpdateRequest,
+    CARubricCreateRequest, CARubricReplaceRequest,
     CARubricDetailResponse, CARubricListResponse,
 )
 from services.clinical import assessment_rubric_service as service
@@ -27,7 +27,6 @@ async def create(request: CARubricCreateRequest, current_user: User = Depends(re
 async def list(
     q: str | None = None,
     assessment_type: AssessmentType | None = None,
-    is_active: bool | None = None,
     status: ContentStatus | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
@@ -35,7 +34,7 @@ async def list(
 ):
     items, total = await service.list(
         q=q, assessment_type=assessment_type,
-        is_active=is_active, status=status, offset=offset, limit=limit,
+        status=status, offset=offset, limit=limit,
     )
     return {"items": items, "total": total, "offset": offset, "limit": limit}
 
@@ -54,15 +53,6 @@ async def replace(rubric_id: str, request: CARubricReplaceRequest, current_user:
         return document.model_dump(mode="json")
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
-
-@router.patch("/{rubric_id}/active", response_model=CARubricDetailResponse)
-async def set_active(rubric_id: str, request: CARubricStatusUpdateRequest, current_user: User = Depends(require_role(UserRole.TEACHER))):
-    try:
-        document = await service.set_active(rubric_id, request.is_active)
-        return document.model_dump(mode="json")
-    except ClinicalAssessmentError as error:
-        raise clinical_http_error(error) from error
-
 
 @router.patch("/{rubric_id}/status", response_model=CARubricDetailResponse)
 async def set_status(rubric_id: str, request: ContentStatusRequest,

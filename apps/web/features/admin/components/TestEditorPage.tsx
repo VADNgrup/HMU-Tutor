@@ -95,10 +95,10 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
         setLoading(true);
         const [testsRes, questionsRes] = await Promise.all([
           fetchAdminTests(100, 0, true),
-          fetchAdminQuestions(100, 0, true),
+          fetchAdminQuestions(100, 0, "PUBLISHED"),
         ]);
         setExistingTests((testsRes.items || []).filter((t) => t.is_active !== false));
-        setAllQuestions((questionsRes.items || []).filter((q) => q.is_active !== false));
+        setAllQuestions((questionsRes.items || []).filter((q) => q.status === "PUBLISHED"));
 
         if (mode === "edit" && testId) {
           const found = (testsRes.items || []).find((t) => t.id === testId);
