@@ -49,6 +49,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import { toast } from "sonner";
 import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy, X } from "lucide-react";
 
 export function QuestionBankManagement() {
@@ -61,6 +62,8 @@ export function QuestionBankManagement() {
   const [deleteTarget, setDeleteTarget] = useState<AdminQuestionItem | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [specialtyFilter, setSpecialtyFilter] = useState<string>("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
 
@@ -279,16 +282,22 @@ export function QuestionBankManagement() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formCode.trim() || !formStem.trim()) {
-      setFormError("Vui lòng nhập nội dung câu hỏi.");
+      const msg = "Vui lòng nhập nội dung câu hỏi.";
+      setFormError(msg);
+      toast.error("Thiếu thông tin câu hỏi", { description: msg });
       return;
     }
     const topicCodes = [...new Set(formTopicCodes.split(",").map((code) => code.trim()).filter(Boolean))];
     if (!topicCodes.length || !formCompetencyRefs.length) {
-      setFormError("Vui lòng gắn ít nhất một mã chủ đề và chọn năng lực áp dụng.");
+      const msg = "Vui lòng gắn ít nhất một chuyên đề bài học và chọn khung năng lực áp dụng.";
+      setFormError(msg);
+      toast.error("Chưa gắn chuyên đề hoặc năng lực", { description: msg, duration: 6000 });
       return;
     }
     if (formType === "MCQ" && [formOptA, formOptB, formOptC, formOptD].some((value) => !value.trim())) {
-      setFormError("Vui lòng nhập đầy đủ bốn phương án trả lời.");
+      const msg = "Vui lòng nhập đầy đủ bốn phương án trả lời A, B, C, D.";
+      setFormError(msg);
+      toast.error("Thiếu phương án trả lời", { description: msg });
       return;
     }
     const irt = {
@@ -301,7 +310,9 @@ export function QuestionBankManagement() {
       (irt.model === "gpcm" && (irt.score_values.join(",") !== "1,2,3,4" || irt.tau.length !== irt.score_values.length - 1 ||
         !irt.score_values.every((value, index, values) => Number.isInteger(value) && (index === 0 || value > values[index - 1])) ||
         Math.abs(irt.tau.reduce((sum, value) => sum + value, 0)) > 1e-6))) {
-      setFormError("MCQ dùng 2PL, SA dùng GPCM; a phải > 0. GPCM cần mức điểm 1, 2, 3, 4 và ba giá trị tau có tổng bằng 0.");
+      const msg = "MCQ dùng 2PL, SA dùng GPCM; a phải > 0. GPCM cần mức điểm 1, 2, 3, 4 và ba giá trị tau có tổng bằng 0.";
+      setFormError(msg);
+      toast.error("Sai tham số IRT", { description: msg, duration: 6000 });
       return;
     }
     setFormError("");
@@ -384,7 +395,18 @@ export function QuestionBankManagement() {
 
   const handleCopyQuestion = async (q: AdminQuestionItem) => {
     try {
-      const newCode = `${q.code}_V2`;
+      const baseCode = q.code.replace(/_V\d+$/i, "");
+      let nextVersion = 2;
+      const existingVersions = questions
+        .map((item) => {
+          const match = item.code.match(new RegExp(`^${baseCode}_V(\\d+)$`, "i"));
+          return match ? parseInt(match[1], 10) : 0;
+        })
+        .filter((num) => num > 0);
+      if (existingVersions.length > 0) {
+        nextVersion = Math.max(...existingVersions) + 1;
+      }
+      const newCode = `${baseCode}_V${nextVersion}`;
       const copied = await copyAdminQuestionVersion(q.id, newCode);
       setQuestions((prev) => [copied, ...prev]);
       notifyAdminSuccess("Nhân bản câu hỏi thành công", `Đã tạo bản sao DRAFT với mã ${copied.code || newCode}`);
@@ -410,7 +432,12 @@ export function QuestionBankManagement() {
       q.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
       q.content.stem.toLowerCase().includes(searchQuery.toLowerCase());
     const matchType = typeFilter === "ALL" || q.content.type === typeFilter;
-    return matchSearch && matchType;
+    const matchStatus = statusFilter === "ALL" || q.status === statusFilter;
+    const matchSpecialty = specialtyFilter === "ALL" || (q.topic_codes || []).some((code) => {
+      const topic = topics.find((item) => item.code === code);
+      return topic?.specialty_code === specialtyFilter;
+    });
+    return matchSearch && matchType && matchStatus && matchSpecialty;
   });
 
   const totalPages = Math.ceil(filteredQuestions.length / pageSize) || 1;
@@ -424,10 +451,10 @@ export function QuestionBankManagement() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Ngân hàng Câu hỏi Khảo thí
+            Ngân hàng Câu hỏi Khảo thí & Tình huống
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Quản lý tập trung các câu hỏi trắc nghiệm MCQ và tự luận ngắn cho các bài kiểm tra lý thuyết Y khoa
+            Quản trị ngân hàng câu hỏi trắc nghiệm (MCQ) và tự luận ngắn (SA) tích hợp chuẩn đo lường IRT
           </p>
         </div>
 
@@ -445,21 +472,42 @@ export function QuestionBankManagement() {
 
       {specialtyError && <p role="alert" className="text-sm text-red-600">{specialtyError}</p>}
       <div className="bg-white border border-slate-200 shadow-xs">
-        <div className="p-3 border-b border-slate-200 bg-slate-50/50">
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <div className="relative flex-1 w-full">
+        <div className="p-3.5 border-b border-slate-200 bg-slate-50/60">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+            <div className="relative sm:col-span-5">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
-                placeholder="Tìm kiếm câu hỏi..."
+                placeholder="Tìm kiếm mã câu hỏi, từ khóa nội dung..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="pl-10 h-9 rounded-none text-sm border-slate-200 bg-white focus-visible:ring-blue-600"
+                className="pl-10 h-9 rounded-none text-xs sm:text-sm border-slate-200 bg-white focus-visible:ring-blue-600"
               />
             </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+
+            <div className="sm:col-span-7 flex flex-wrap items-center gap-2.5 justify-end">
+              <Select
+                value={specialtyFilter}
+                onValueChange={(val) => {
+                  setSpecialtyFilter(val || "ALL");
+                  setCurrentPage(1);
+                }}
+              >
+                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-xs sm:text-sm font-medium w-full sm:w-44">
+                  <SelectValue placeholder="Chuyên ngành" />
+                </SelectTrigger>
+                <SelectContent className="rounded-none">
+                  <SelectItem value="ALL">Tất cả chuyên ngành</SelectItem>
+                  {specialties.map((s) => (
+                    <SelectItem key={s.code} value={s.code}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <Select
                 value={typeFilter}
                 onValueChange={(val) => {
@@ -467,13 +515,30 @@ export function QuestionBankManagement() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-sm font-normal w-full sm:w-44">
+                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-xs sm:text-sm font-medium w-full sm:w-40">
                   <SelectValue placeholder="Loại câu hỏi" />
                 </SelectTrigger>
                 <SelectContent className="rounded-none">
                   <SelectItem value="ALL">Tất cả định dạng</SelectItem>
                   <SelectItem value="MCQ">Trắc nghiệm (MCQ)</SelectItem>
                   <SelectItem value="SA">Tự luận ngắn (SA)</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  setStatusFilter(val || "ALL");
+                  setCurrentPage(1);
+                }}
+              >
+                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-xs sm:text-sm font-medium w-full sm:w-36">
+                  <SelectValue placeholder="Trạng thái" />
+                </SelectTrigger>
+                <SelectContent className="rounded-none">
+                  <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="PUBLISHED">Đã xuất bản</SelectItem>
+                  <SelectItem value="DRAFT">Bản nháp</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -494,156 +559,159 @@ export function QuestionBankManagement() {
           </div>
         ) : (
           <TooltipProvider delay={100}>
-            <Table className="w-full table-fixed">
-              <colgroup>
-                <col className="w-16" />
-                <col />
-                <col className="w-36" />
-                <col className="w-36" />
-                <col className="w-32" />
-              </colgroup>
-              <TableHeader className="bg-slate-50 border-b border-slate-200">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-16 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
-                    STT
-                  </TableHead>
-                  <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
-                    Câu hỏi
-                  </TableHead>
-                  <TableHead className="text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
-                    Chuyên ngành
-                  </TableHead>
-                  <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
-                    Loại câu hỏi
-                  </TableHead>
-                  <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
-                    Thao tác
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody className="divide-y divide-slate-100">
-                {paginatedQuestions.map((q, idx) => {
-                  const isMcq = q.content.type === "MCQ";
-                  const itemIndex = (currentPage - 1) * pageSize + idx + 1;
+            <div className="w-full overflow-hidden">
+              <Table className="w-full table-fixed">
+                <colgroup>
+                  <col className="w-12" />
+                  <col className="w-[62%]" />
+                  <col className="w-[16%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-32" />
+                </colgroup>
+                <TableHeader className="bg-slate-50 border-b border-slate-200">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-1">
+                      STT
+                    </TableHead>
+                    <TableHead className="text-left text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
+                      Nội dung câu hỏi
+                    </TableHead>
+                    <TableHead className="text-left text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                      Chuyên ngành
+                    </TableHead>
+                    <TableHead className="text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                      Định dạng
+                    </TableHead>
+                    <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                      Thao tác
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-slate-100">
+                  {paginatedQuestions.map((q, idx) => {
+                    const isMcq = q.content.type === "MCQ";
+                    const itemIndex = (currentPage - 1) * pageSize + idx + 1;
+                    const specName = [...new Set((q.topic_codes || []).flatMap((code) => {
+                      const topic = topics.find((item) => item.code === code);
+                      const specialty = specialties.find((item) => item.code === topic?.specialty_code);
+                      return specialty ? [specialty.name] : [];
+                    }))].join(", ");
 
-                  return (
-                    <TableRow key={q.id} className="hover:bg-slate-50/70 transition-colors">
-                      <TableCell className="w-16 text-center align-top py-3.5 px-2 text-xs font-semibold text-slate-600 font-mono">
-                        {itemIndex}
-                      </TableCell>
-                      <TableCell className="align-top py-3.5 px-4">
-                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                          <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5">
-                            {q.code}
-                          </span>
-                          {q.status && (
-                            <span
-                              className={`text-[10px] font-bold uppercase px-1.5 py-0.5 border ${
-                                q.status === "PUBLISHED"
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : q.status === "DRAFT"
-                                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                                  : "bg-slate-50 text-slate-600 border-slate-200"
-                              }`}
-                            >
-                              {q.status === "PUBLISHED" ? "Đã ban hành" : q.status === "DRAFT" ? "Bản nháp" : "Lưu trữ"}
+                    return (
+                      <TableRow key={q.id} className="hover:bg-slate-50/80 transition-colors">
+                        <TableCell className="w-12 text-center align-top py-3.5 px-1 text-xs font-semibold text-slate-500 font-mono">
+                          {itemIndex}
+                        </TableCell>
+                        <TableCell className="align-top py-3.5 px-3 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-xs text-slate-800 font-mono">
+                              {q.code}
                             </span>
-                          )}
-                        </div>
-                        <p className="text-sm font-medium text-slate-900 leading-relaxed break-words whitespace-normal">
-                          {q.content.stem}
-                        </p>
-                      </TableCell>
-                      <TableCell className="text-center align-top py-3.5 px-3 text-xs break-words whitespace-normal">
-                        {[...new Set((q.topic_codes || []).flatMap((code) => {
-                          const topic = topics.find((item) => item.code === code);
-                          const specialty = specialties.find((item) => item.code === topic?.specialty_code);
-                          return specialty ? [specialty.name] : [];
-                        }))].join(", ") || "?"}
-                      </TableCell>
-                      <TableCell className="w-36 text-center align-top py-3.5 px-3">
-                        <span
-                          className={`inline-block text-xs font-normal py-0.5 px-2.5 rounded-none border bg-transparent ${
-                            isMcq
-                              ? "text-blue-700 border-blue-300"
-                              : "text-purple-700 border-purple-300"
-                          }`}
-                        >
-                          {isMcq ? "Trắc nghiệm" : "Tự luận"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="w-32 text-center align-top py-3.5 px-4">
-                        <div className="flex items-center justify-center gap-1">
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleOpenEdit(q)}
-                                  className="h-8 w-8 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer"
-                                >
-                                  <Edit2 className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">Chỉnh sửa câu hỏi</TooltipContent>
-                          </Tooltip>
+                            {q.status && (
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                  q.status === "PUBLISHED"
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    : q.status === "DRAFT"
+                                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                                    : "bg-slate-100 text-slate-600 border-slate-200"
+                                }`}
+                              >
+                                {q.status === "PUBLISHED" ? "Đã xuất bản" : q.status === "DRAFT" ? "Bản nháp" : "Lưu trữ"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs sm:text-[13px] font-medium text-slate-900 leading-relaxed break-words whitespace-normal">
+                            {q.content.stem}
+                          </p>
+                        </TableCell>
+                        <TableCell className="align-top py-3.5 px-2">
+                          <p className="text-xs font-medium text-slate-700 truncate" title={specName || "Chưa gán bộ môn"}>
+                            {specName || "Chưa gán"}
+                          </p>
+                        </TableCell>
+                        <TableCell className="text-center align-top py-3.5 px-2">
+                          <span
+                            className={`text-xs font-semibold ${
+                              isMcq ? "text-blue-700" : "text-purple-700"
+                            }`}
+                          >
+                            {isMcq ? "Trắc nghiệm" : "Tự luận"}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-center align-top py-3.5 px-2">
+                          <div className="flex items-center justify-center gap-0.5">
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleOpenEdit(q)}
+                                    className="h-7 w-7 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer"
+                                  >
+                                    <Edit2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                }
+                              />
+                              <TooltipContent side="top">Chỉnh sửa</TooltipContent>
+                            </Tooltip>
 
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setViewingQuestion(q)}
-                                  className="h-8 w-8 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-none cursor-pointer"
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">Xem chi tiết câu hỏi</TooltipContent>
-                          </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => setViewingQuestion(q)}
+                                    className="h-7 w-7 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-none cursor-pointer"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                  </Button>
+                                }
+                              />
+                              <TooltipContent side="top">Xem chi tiết</TooltipContent>
+                            </Tooltip>
 
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleCopyQuestion(q)}
-                                  className="h-8 w-8 text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-none cursor-pointer"
-                                >
-                                  <Copy className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">Nhân bản câu hỏi (Tạo bản sao DRAFT)</TooltipContent>
-                          </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleCopyQuestion(q)}
+                                    className="h-7 w-7 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-none cursor-pointer"
+                                  >
+                                    <Copy className="h-3.5 w-3.5" />
+                                  </Button>
+                                }
+                              />
+                              <TooltipContent side="top">Nhân bản</TooltipContent>
+                            </Tooltip>
 
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setDeleteTarget(q)}
-                                  className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">Xóa câu hỏi</TooltipContent>
-                          </Tooltip>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => setDeleteTarget(q)}
+                                    className="h-7 w-7 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                }
+                              />
+                              <TooltipContent side="top">Xóa</TooltipContent>
+                            </Tooltip>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
 
             <div className="px-5 py-3.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm">
               <span className="text-slate-600 font-medium">
@@ -730,444 +798,543 @@ export function QuestionBankManagement() {
           if (!open) resetForm();
         }}
       >
-        <DialogContent className="sm:max-w-4xl lg:max-w-5xl w-[95vw] rounded-none p-6 sm:p-8 bg-white border border-slate-200 shadow-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader className="text-left space-y-1.5 pb-2">
-            <DialogTitle className="text-xl font-bold text-slate-900">
-              {editingQuestion ? "Chỉnh sửa Câu hỏi Khảo thí" : "Thêm Câu hỏi mới vào Ngân hàng"}
-            </DialogTitle>
-            <DialogDescription className="text-xs sm:text-sm text-slate-500">
-              {editingQuestion
-                ? "Cập nhật thông tin nội dung và phương án đáp án cho câu hỏi."
-                : "Soạn thảo câu hỏi trắc nghiệm hoặc tự luận ngắn theo đúng chuẩn khảo thí y khoa."}
-            </DialogDescription>
+        <DialogContent className="sm:max-w-5xl lg:max-w-6xl xl:max-w-7xl w-[96vw] max-w-[96vw] rounded-none p-6 sm:p-7 bg-white border border-slate-200 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+          <DialogHeader className="text-left space-y-1 pb-3 border-b border-slate-100 shrink-0">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <DialogTitle className="text-xl font-bold text-slate-900 tracking-tight">
+                  {editingQuestion ? "Chỉnh sửa Câu hỏi Khảo thí" : "Thêm Câu hỏi mới vào Ngân hàng"}
+                </DialogTitle>
+                <DialogDescription className="text-sm text-slate-500 mt-0.5">
+                  {editingQuestion
+                    ? "Cập nhật nội dung câu hỏi, phương án đáp án, chuyên đề và tiêu chí năng lực."
+                    : "Soạn thảo câu hỏi trắc nghiệm hoặc tự luận ngắn theo đúng chuẩn khảo thí y khoa."}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className="space-y-5 pt-2">
-            {editingQuestion && editingQuestion.status === "PUBLISHED" && (
-              <div className="p-3.5 bg-amber-50 border border-amber-300 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="leading-relaxed">
-                  <span className="font-bold uppercase tracking-wide text-amber-800 mr-1.5">[ĐÃ BAN HÀNH]</span>
-                  Câu hỏi này đang ở trạng thái <strong>PUBLISHED</strong>. Theo quy tắc khảo thí, không được sửa trực tiếp. Vui lòng bấm <strong>Nhân bản bản sao mới</strong> để chỉnh sửa trên bản DRAFT.
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setShowAddModal(false);
-                    void handleCopyQuestion(editingQuestion);
-                  }}
-                  className="rounded-none h-8 px-3 text-xs bg-amber-700 hover:bg-amber-800 text-white shrink-0 font-bold cursor-pointer"
-                >
-                  Nhân bản bản sao mới
-                </Button>
+          {editingQuestion && editingQuestion.status === "PUBLISHED" && (
+            <div className="p-3.5 bg-amber-50 border border-amber-300 text-amber-950 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 my-2">
+              <div className="leading-relaxed">
+                <span className="font-bold uppercase tracking-wide text-amber-800 mr-1.5">[ĐÃ XUẤT BẢN]</span>
+                Câu hỏi này đang ở trạng thái <strong>PUBLISHED</strong>. Theo quy tắc khảo thí, không được sửa trực tiếp. Vui lòng bấm <strong>Nhân bản bản sao mới</strong> để chỉnh sửa trên bản DRAFT.
               </div>
-            )}
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setShowAddModal(false);
+                  void handleCopyQuestion(editingQuestion);
+                }}
+                className="rounded-none h-8 px-3.5 text-xs bg-amber-700 hover:bg-amber-800 text-white shrink-0 font-bold cursor-pointer"
+              >
+                Nhân bản bản sao mới
+              </Button>
+            </div>
+          )}
 
-            <div className="space-y-3">
-              <div className="border border-slate-200 bg-slate-50 p-4 space-y-3 min-w-0">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold text-slate-800">
-                    Chuyên đề bài học ({selectedTopicCodes.length} đã chọn)
-                  </Label>
-                  <span className="text-[11px] text-slate-500">
-                    Chọn bài học phù hợp với nội dung câu hỏi
-                  </span>
+          <form onSubmit={handleCreate} className="flex-1 overflow-y-auto overflow-x-hidden space-y-4 pt-2 pr-1">
+            {formError && <p role="alert" className="text-sm font-semibold text-red-600 bg-red-50 p-3 border border-red-200">{formError}</p>}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full">
+              {/* CỘT TRÁI (50%): NỘI DUNG CÂU HỎI & ĐÁP ÁN */}
+              <div className="space-y-4">
+                <div className="border border-slate-200 bg-white p-5 space-y-3.5">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                    <Label className="text-sm font-bold uppercase tracking-wide text-[#0A3268]">
+                      1. Nội dung & Định dạng câu hỏi
+                    </Label>
+                    <span className="text-xs text-slate-400 font-medium">Trọng tâm khảo thí</span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-sm font-semibold text-slate-700">Định dạng câu hỏi</Label>
+                    <Select
+                      value={formType}
+                      onValueChange={(val) => {
+                        const nextType = (val as "MCQ" | "SA") || "MCQ";
+                        setFormType(nextType);
+                        setFormIRT((prev) => ({ ...prev, model: nextType === "MCQ" ? "2pl" : "gpcm" }));
+                        if (!editingQuestion) {
+                          setFormCode(generateAutoCode(nextType));
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="w-full rounded-none h-10 border-slate-200 text-sm bg-white">
+                        <SelectValue placeholder="Chọn định dạng" />
+                      </SelectTrigger>
+                      <SelectContent className="w-[var(--anchor-width)] min-w-[240px] rounded-none bg-white shadow-lg border border-slate-200">
+                        <SelectItem value="MCQ">Trắc nghiệm chọn 1 đáp án (MCQ)</SelectItem>
+                        <SelectItem value="SA">Tự luận ngắn (Short Answer)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qstem" className="text-sm font-semibold text-slate-700">Nội dung câu hỏi / Tình huống lâm sàng</Label>
+                    <Textarea
+                      id="qstem"
+                      required
+                      rows={6}
+                      placeholder="Ví dụ: Người bệnh AHRF còn toan tăng CO2 nặng pH 7,12 dù đã tối ưu thông khí xâm nhập chiến lược bảo vệ phổi... Theo khuyến cáo, lựa chọn nào đúng?"
+                      value={formStem}
+                      onChange={(e) => setFormStem(e.target.value)}
+                      className="rounded-none border-slate-200 text-sm sm:text-base resize-y leading-relaxed font-normal p-3"
+                    />
+                  </div>
                 </div>
 
-                {selectedTopicCodes.length > 0 && (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-slate-600">
-                        Các bài học đã gắn vào câu hỏi:
+                {/* PHƯƠNG ÁN ĐÁP ÁN */}
+                <div className="border border-slate-200 bg-white p-5 space-y-3.5">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                    <Label className="text-sm font-bold uppercase tracking-wide text-[#0A3268]">
+                      2. Phương án & Đáp án chuẩn
+                    </Label>
+                    {formType === "MCQ" && (
+                      <span className="text-xs text-blue-600 font-semibold">
+                        Chọn nút tròn cho đáp án đúng
                       </span>
+                    )}
+                  </div>
+
+                  {formType === "MCQ" && (
+                    <div className="space-y-3">
+                      {[
+                        { key: "A", val: formOptA, setVal: setFormOptA },
+                        { key: "B", val: formOptB, setVal: setFormOptB },
+                        { key: "C", val: formOptC, setVal: setFormOptC },
+                        { key: "D", val: formOptD, setVal: setFormOptD },
+                      ].map((item) => (
+                        <div key={item.key} className="flex items-center gap-3">
+                          <label className="flex items-center gap-1.5 cursor-pointer font-bold text-sm text-slate-700 shrink-0">
+                            <input
+                              type="radio"
+                              name="correct_choice"
+                              checked={formCorrectKey === item.key}
+                              onChange={() => setFormCorrectKey(item.key)}
+                              className="h-4.5 w-4.5 text-blue-600 cursor-pointer"
+                            />
+                            <span className={`w-6 h-6 flex items-center justify-center text-xs font-bold border ${formCorrectKey === item.key ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-100 text-slate-700 border-slate-200"}`}>{item.key}</span>
+                          </label>
+                          <Input
+                            required
+                            placeholder={`Nội dung phương án ${item.key}...`}
+                            value={item.val}
+                            onChange={(e) => item.setVal(e.target.value)}
+                            className={`rounded-none h-10 border-slate-200 text-sm ${
+                              formCorrectKey === item.key ? "border-emerald-500 bg-emerald-50/30 font-medium" : ""
+                            }`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {formType === "SA" && (
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="qref" className="text-sm font-semibold text-slate-700">
+                          Đáp án mẫu của giảng viên
+                        </Label>
+                        <Textarea
+                          id="qref"
+                          rows={3}
+                          placeholder="Trình bày đáp án mẫu đầy đủ của giảng viên..."
+                          value={formReferenceAnswer}
+                          onChange={(e) => setFormReferenceAnswer(e.target.value)}
+                          className="rounded-none border-slate-200 text-sm resize-y leading-relaxed"
+                        />
+                      </div>
+
+                      <div className="space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <Label className="text-sm font-semibold text-slate-700 block">
+                              Bộ tiêu chí chấm tự luận
+                            </Label>
+                            <span className="text-xs text-slate-500">
+                              Hệ thống đối chiếu vector cosine similarity với các cụm từ chấp nhận để xếp Level 1 - 4
+                            </span>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setFormAnswerPoints((prev) => [
+                                ...prev,
+                                { description: "", accepted_answer: "", weight: 1.0 },
+                              ])
+                            }
+                            className="rounded-none text-xs h-8 px-3 border-blue-200 text-blue-700 hover:bg-blue-50 shrink-0 cursor-pointer"
+                          >
+                            + Thêm tiêu chí
+                          </Button>
+                        </div>
+
+                        <div className="space-y-3">
+                          {formAnswerPoints.map((pt, idx) => (
+                            <div
+                              key={idx}
+                              className="p-3.5 rounded-none border border-slate-200 bg-slate-50/70 space-y-3"
+                            >
+                              <div className="flex items-center justify-between border-b border-slate-200/60 pb-2">
+                                <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                                  Tiêu chí #{idx + 1}
+                                </span>
+                                {formAnswerPoints.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setFormAnswerPoints((prev) =>
+                                        prev.filter((_, i) => i !== idx)
+                                      )
+                                    }
+                                    className="text-xs text-red-600 hover:text-red-700 font-medium cursor-pointer"
+                                  >
+                                    Xóa tiêu chí
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="space-y-2.5">
+                                <div className="space-y-1">
+                                  <Label className="text-xs font-semibold text-slate-600">
+                                    Mô tả ý cần đạt
+                                  </Label>
+                                  <Input
+                                    placeholder="Ví dụ: Nhận diện toan chuyển hóa nặng..."
+                                    value={pt.description}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setFormAnswerPoints((prev) =>
+                                        prev.map((item, i) =>
+                                          i === idx ? { ...item, description: val } : item
+                                        )
+                                      );
+                                    }}
+                                    className="rounded-none h-9 text-xs border-slate-200 bg-white"
+                                  />
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                                  <div className="sm:col-span-3 space-y-1">
+                                    <Label className="text-xs font-semibold text-slate-600">
+                                      Từ khóa chấp nhận (cách nhau bởi dấu phẩy)
+                                    </Label>
+                                    <Input
+                                      placeholder="toan chuyển hóa, pH thấp..."
+                                      value={pt.accepted_answer}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setFormAnswerPoints((prev) =>
+                                          prev.map((item, i) =>
+                                            i === idx ? { ...item, accepted_answer: val } : item
+                                          )
+                                        );
+                                      }}
+                                      className="rounded-none h-9 text-xs border-slate-200 bg-white font-mono"
+                                    />
+                                  </div>
+                                  <div className="sm:col-span-1 space-y-1">
+                                    <Label className="text-xs font-semibold text-slate-600">
+                                      Trọng số
+                                    </Label>
+                                    <Input
+                                      type="number"
+                                      step="0.5"
+                                      min="0.5"
+                                      value={pt.weight}
+                                      onChange={(e) => {
+                                        const val = parseFloat(e.target.value) || 1.0;
+                                        setFormAnswerPoints((prev) =>
+                                          prev.map((item, i) =>
+                                            i === idx ? { ...item, weight: val } : item
+                                          )
+                                        );
+                                      }}
+                                      className="rounded-none h-9 text-xs border-slate-200 bg-white text-center font-mono"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* CỘT PHẢI (50%): CHUYÊN ĐỀ, KHUNG NĂNG LỰC & IRT */}
+              <div className="space-y-4">
+                {/* 1. CHUYÊN ĐỀ BÀI HỌC */}
+                <div className="border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200/70">
+                    <Label className="text-sm font-bold uppercase tracking-wide text-slate-800">
+                      Chuyên đề bài học ({selectedTopicCodes.length})
+                    </Label>
+                    {selectedTopicCodes.length > 0 && (
                       <button
                         type="button"
                         onClick={() => setFormTopicCodes("")}
-                        className="text-[11px] text-red-600 hover:text-red-700 font-medium cursor-pointer"
+                        className="text-xs text-red-600 hover:text-red-700 font-semibold cursor-pointer"
                       >
                         Xóa tất cả
                       </button>
-                    </div>
+                    )}
+                  </div>
+
+                  {selectedTopicCodes.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 p-2 bg-white border border-slate-200 max-h-28 overflow-y-auto">
                       {selectedTopicCodes.map((code) => {
                         const t = topics.find((item) => item.code === code);
                         return (
                           <span
                             key={code}
-                            className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-[#0A3268] text-xs px-2 py-1 max-w-full"
+                            className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-[#0A3268] text-xs px-2 py-1"
                           >
-                            <span className="font-semibold truncate max-w-[260px]" title={t?.name || code}>
+                            <span className="font-semibold truncate max-w-[220px]" title={t?.name || code}>
                               {t?.name || code}
-                            </span>
-                            <span className="font-mono text-[10px] text-blue-600 bg-white px-1 py-0.5 border border-blue-100 shrink-0">
-                              {code}
                             </span>
                             <button
                               type="button"
                               onClick={() => toggleTopic(code)}
-                              className="text-slate-400 hover:text-red-600 ml-0.5 font-bold cursor-pointer"
-                              title="Gỡ bỏ bài học này"
+                              className="text-slate-400 hover:text-red-600 font-bold cursor-pointer"
                             >
-                              <X className="w-3 h-3" />
+                              <X className="w-3.5 h-3.5" />
                             </button>
                           </span>
                         );
                       })}
                     </div>
-                  </div>
-                )}
+                  )}
 
-                <div className="space-y-2 pt-1">
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <div className="relative flex-1">
-                      <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                      <Input
-                        value={topicSearch}
-                        onChange={(e) => setTopicSearch(e.target.value)}
-                        placeholder="Tìm bài học (theo tên hoặc mã, ví dụ: Suy hô hấp, Gãy xương, RESP-T0018)..."
-                        className="pl-8 h-8 rounded-none border-slate-200 text-xs bg-white"
-                      />
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                        <Input
+                          value={topicSearch}
+                          onChange={(e) => setTopicSearch(e.target.value)}
+                          placeholder="Tìm theo tên/mã chuyên đề..."
+                          className="pl-8 h-9 rounded-none border-slate-200 text-xs sm:text-sm bg-white"
+                        />
+                      </div>
+                      <Select
+                        value={topicSpecialtyFilter}
+                        onValueChange={(val) => setTopicSpecialtyFilter(val || "ALL")}
+                      >
+                        <SelectTrigger className="w-36 h-9 rounded-none border-slate-200 text-xs bg-white">
+                          <SelectValue placeholder="Bộ môn" />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-none">
+                          <SelectItem value="ALL">Tất cả chuyên ngành</SelectItem>
+                          {specialties.map((s) => (
+                            <SelectItem key={s.code} value={s.code}>
+                              {s.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                    <Select
-                      value={topicSpecialtyFilter}
-                      onValueChange={(val) => setTopicSpecialtyFilter(val || "ALL")}
-                    >
-                      <SelectTrigger className="sm:w-52 h-8 rounded-none border-slate-200 text-xs bg-white">
-                        <SelectValue placeholder="Chuyên ngành" />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-none">
-                        <SelectItem value="ALL">Tất cả chuyên ngành</SelectItem>
-                        {specialties.map((s) => (
-                          <SelectItem key={s.code} value={s.code}>
-                            {s.name} ({s.code})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
 
-                  <div className="border border-slate-200 bg-white max-h-52 overflow-y-auto divide-y divide-slate-100">
-                    {filteredTopics.length > 0 ? (
-                      filteredTopics.slice(0, 50).map((t) => {
-                        const isSelected = selectedTopicCodes.includes(t.code);
-                        const specName = specialties.find((s) => s.code === t.specialty_code)?.name;
-
-                        return (
-                          <div
-                            key={t.code}
-                            onClick={() => toggleTopic(t.code)}
-                            className={`p-2.5 flex items-center justify-between gap-3 text-xs cursor-pointer transition-colors ${
-                              isSelected ? "bg-blue-50/70 hover:bg-blue-100/50" : "hover:bg-slate-50"
-                            }`}
-                          >
-                            <div className="flex items-start gap-2.5 min-w-0">
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={() => {}}
-                                className="mt-0.5 h-3.5 w-3.5 text-[#0A3268] rounded-none pointer-events-none"
-                              />
-                              <div className="min-w-0 space-y-0.5">
-                                <div className="font-semibold text-slate-900 leading-snug">
-                                  {t.name}
-                                </div>
-                                <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1.5">
-                                  <span className="text-slate-700 bg-slate-100 px-1.5 py-0.2 border border-slate-200">
-                                    {t.code}
-                                  </span>
-                                  {specName && <span className="font-sans text-slate-400">• {specName}</span>}
-                                </div>
-                              </div>
-                            </div>
-                            <span
-                              className={`text-[11px] font-semibold px-2 py-0.5 border shrink-0 ${
-                                isSelected
-                                  ? "bg-[#0A3268] text-white border-[#0A3268]"
-                                  : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                    <div className="border border-slate-200 bg-white max-h-48 overflow-y-auto divide-y divide-slate-100">
+                      {filteredTopics.length > 0 ? (
+                        filteredTopics.slice(0, 40).map((t) => {
+                          const isSelected = selectedTopicCodes.includes(t.code);
+                          return (
+                            <div
+                              key={t.code}
+                              onClick={() => toggleTopic(t.code)}
+                              className={`p-2.5 flex items-center justify-between gap-3 text-xs cursor-pointer ${
+                                isSelected ? "bg-blue-50/80 font-medium" : "hover:bg-slate-50"
                               }`}
                             >
-                              {isSelected ? "Đã chọn" : "+ Chọn"}
-                            </span>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <div className="p-4 text-center text-xs text-slate-400">
-                        Không tìm thấy chuyên đề phù hợp với từ khóa &amp; bộ lọc.
-                      </div>
-                    )}
-                    {filteredTopics.length > 50 && (
-                      <div className="p-2 text-center text-[11px] text-slate-400 bg-slate-50">
-                        Hiển thị 50 / {filteredTopics.length} chuyên đề. Nhập từ khóa tìm kiếm để thu hẹp kết quả.
-                      </div>
-                    )}
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="text-slate-900 truncate leading-tight text-xs sm:text-[13px] font-semibold">{t.name}</p>
+                                <span className="font-mono text-[11px] text-slate-500">{t.code}</span>
+                              </div>
+                              <span className={`text-[11px] font-bold px-2 py-0.5 border shrink-0 ${isSelected ? "bg-[#0A3268] text-white border-[#0A3268]" : "bg-white text-slate-600 border-slate-200"}`}>
+                                {isSelected ? "Đã chọn" : "+ Chọn"}
+                              </span>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div className="p-4 text-center text-xs text-slate-400">Không tìm thấy bài học</div>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="border border-slate-200 bg-slate-50 p-4 space-y-3 min-w-0">
-                <Label className="text-xs font-bold text-slate-700">Khung năng lực áp dụng</Label>
-                {metadataError && <p role="alert" className="text-xs text-red-600">{metadataError}</p>}
-                <div className="max-h-64 overflow-y-auto space-y-2">
-                  {competencyOptions.map((option) => (
-                    <label key={`${option.ref.framework_id}-${option.ref.framework_version}-${option.ref.competency_code}`} className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
-                      <input type="checkbox" className="mt-0.5" checked={formCompetencyRefs.some((ref) => sameRef(ref, option.ref))} onChange={(e) => setFormCompetencyRefs((prev) => e.target.checked ? [...prev, option.ref] : prev.filter((ref) => !sameRef(ref, option.ref)))} />
-                      <span className="break-words">{option.name}</span>
-                    </label>
-                  ))}
-                  {formCompetencyRefs.filter((ref) => !competencyOptions.some((option) => sameRef(option.ref, ref))).map((ref) => (
-                    <label key={`${ref.framework_id}-${ref.framework_version}-${ref.competency_code}`} className="flex items-start gap-2 text-xs text-slate-700">
-                      <input type="checkbox" checked onChange={() => setFormCompetencyRefs((prev) => prev.filter((item) => !sameRef(item, ref)))} />
-                      <span className="break-all">{competencyName(ref)}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div className="border border-slate-200 bg-slate-50 p-4 space-y-3 min-w-0">
-                <Label className="text-xs font-bold text-slate-700">Tham số IRT</Label>
-                  <Label className="text-xs">Mô hình</Label>
-                  <Select value={formIRT.model} onValueChange={(value) => { if (value === "2pl" || value === "gpcm") setFormIRT({ ...formIRT, model: value }); }}>
-                    <SelectTrigger className="w-full rounded-none bg-white"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="2pl">2PL</SelectItem><SelectItem value="gpcm">GPCM</SelectItem></SelectContent>
-                  </Select>
-                  {(["a", ...(formIRT.model === "2pl" ? ["b"] : ["eta"])] as const).map((key) => (
-                    <div key={key} className="space-y-1">
-                      <Label htmlFor={`qirt-${key}`} className="text-xs">{key}</Label>
-                      <Input id={`qirt-${key}`} type="number" step="any" required value={formIRT[key as "a" | "b" | "eta"]} onChange={(e) => setFormIRT({ ...formIRT, [key]: e.target.valueAsNumber })} className="rounded-none bg-white" />
-                    </div>
-                  ))}
-                  {formIRT.model === "gpcm" && <>
-                    <Label htmlFor="qirttau" className="text-xs">tau (cách nhau bởi dấu phẩy)</Label>
-                    <Input id="qirttau" required value={formTau} onChange={(e) => setFormTau(e.target.value)} className="rounded-none bg-white" />
-                    <Label htmlFor="qirtscores" className="text-xs">Mức điểm (cách nhau bởi dấu phẩy)</Label>
-                    <Input id="qirtscores" required value={formScoreValues} onChange={(e) => setFormScoreValues(e.target.value)} className="rounded-none bg-white" />
-                  </>}
-              </div>
-            </div>
-            {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
-            <div className="space-y-1.5">
-              <Label htmlFor="qstem" className="text-xs font-bold text-slate-700">Nội dung câu hỏi</Label>
-              <Textarea
-                id="qstem"
-                required
-                rows={4}
-                placeholder="Ví dụ: Theo hướng dẫn của ESC về tăng huyết áp, mục tiêu huyết áp tâm thu khuyến cáo..."
-                value={formStem}
-                onChange={(e) => setFormStem(e.target.value)}
-                className="rounded-none border-slate-200 text-sm resize-y leading-relaxed"
-              />
-            </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">Định dạng câu hỏi</Label>
-              <Select
-                value={formType}
-                onValueChange={(val) => {
-                  const nextType = (val as "MCQ" | "SA") || "MCQ";
-                  setFormType(nextType);
-                  setFormIRT((prev) => ({ ...prev, model: nextType === "MCQ" ? "2pl" : "gpcm" }));
-                  if (!editingQuestion) {
-                    setFormCode(generateAutoCode(nextType));
-                  }
-                }}
-              >
-                <SelectTrigger className="w-full rounded-none h-10 border-slate-200 text-sm">
-                  <SelectValue placeholder="Chọn định dạng" />
-                </SelectTrigger>
-                <SelectContent className="w-[var(--anchor-width)] min-w-[240px] rounded-none bg-white shadow-lg border border-slate-200">
-                  <SelectItem value="MCQ">Trắc nghiệm chọn 1 đáp án</SelectItem>
-                  <SelectItem value="SA">Tự luận ngắn</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+                {/* 2. KHUNG NĂNG LỰC ÁP DỤNG */}
+                <div className="border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200/70">
+                    <Label className="text-sm font-bold uppercase tracking-wide text-slate-800">
+                      Khung năng lực áp dụng
+                    </Label>
+                    <span className="text-xs text-blue-700 font-bold">
+                      {formCompetencyRefs.length} tiêu chí đã chọn
+                    </span>
+                  </div>
 
-            {formType === "MCQ" && (
-              <div className="space-y-3 pt-3 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold text-slate-700">4 Phương án lựa chọn</Label>
-                  <span className="text-xs text-blue-600 font-medium">Chọn nút tròn tương ứng với đáp án đúng</span>
-                </div>
+                  {metadataError && <p role="alert" className="text-xs text-red-600">{metadataError}</p>}
 
-                <div className="space-y-2.5">
-                  {[
-                    { key: "A", val: formOptA, setVal: setFormOptA },
-                    { key: "B", val: formOptB, setVal: setFormOptB },
-                    { key: "C", val: formOptC, setVal: setFormOptC },
-                    { key: "D", val: formOptD, setVal: setFormOptD },
-                  ].map((item) => (
-                    <div key={item.key} className="flex items-center gap-3">
-                      <label className="flex items-center gap-1.5 cursor-pointer font-bold text-sm text-slate-700 shrink-0">
+                  <div className="max-h-52 overflow-y-auto space-y-2 bg-white border border-slate-200 p-3">
+                    {competencyOptions.map((option) => (
+                      <label
+                        key={`${option.ref.framework_id}-${option.ref.framework_version}-${option.ref.competency_code}`}
+                        className="flex items-start gap-2.5 text-xs sm:text-[12.5px] text-slate-700 cursor-pointer hover:text-slate-950"
+                      >
                         <input
-                          type="radio"
-                          name="correct_choice"
-                          checked={formCorrectKey === item.key}
-                          onChange={() => setFormCorrectKey(item.key)}
-                          className="h-4 w-4 text-blue-600"
+                          type="checkbox"
+                          className="mt-0.5 h-3.5 w-3.5 text-blue-600 cursor-pointer"
+                          checked={formCompetencyRefs.some((ref) => sameRef(ref, option.ref))}
+                          onChange={(e) =>
+                            setFormCompetencyRefs((prev) =>
+                              e.target.checked
+                                ? [...prev, option.ref]
+                                : prev.filter((ref) => !sameRef(ref, option.ref))
+                            )
+                          }
                         />
-                        <span>{item.key}</span>
+                        <span className="leading-snug break-words">{option.name}</span>
                       </label>
+                    ))}
+                    {formCompetencyRefs
+                      .filter((ref) => !competencyOptions.some((option) => sameRef(option.ref, ref)))
+                      .map((ref) => (
+                        <label
+                          key={`${ref.framework_id}-${ref.framework_version}-${ref.competency_code}`}
+                          className="flex items-start gap-2.5 text-xs sm:text-[12.5px] text-slate-700 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked
+                            onChange={() =>
+                              setFormCompetencyRefs((prev) =>
+                                prev.filter((item) => !sameRef(item, ref))
+                              )
+                            }
+                          />
+                          <span className="break-all">{competencyName(ref)}</span>
+                        </label>
+                      ))}
+                  </div>
+                </div>
+
+                {/* 3. THAM SỐ IRT (GỌN GÀNG) */}
+                <div className="border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200/70">
+                    <Label className="text-sm font-bold uppercase tracking-wide text-slate-800">
+                      Tham số đo lường IRT
+                    </Label>
+                    <span className="text-xs font-mono font-bold text-slate-600 uppercase">Mô hình: {formIRT.model}</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs font-semibold text-slate-600">Mô hình</Label>
+                      <Select
+                        value={formIRT.model}
+                        onValueChange={(value) => {
+                          if (value === "2pl" || value === "gpcm")
+                            setFormIRT({ ...formIRT, model: value });
+                        }}
+                      >
+                        <SelectTrigger className="w-full h-9 rounded-none bg-white text-xs sm:text-sm border-slate-200">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-none">
+                          <SelectItem value="2pl">2PL (Trắc nghiệm)</SelectItem>
+                          <SelectItem value="gpcm">GPCM (Tự luận)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="qirt-a" className="text-xs font-semibold text-slate-600">Độ phân biệt (a)</Label>
                       <Input
+                        id="qirt-a"
+                        type="number"
+                        step="any"
                         required
-                        placeholder={`Nội dung đáp án ${item.key}...`}
-                        value={item.val}
-                        onChange={(e) => item.setVal(e.target.value)}
-                        className={`rounded-none h-10 border-slate-200 text-sm ${
-                          formCorrectKey === item.key ? "border-emerald-400 bg-emerald-50/40" : ""
-                        }`}
+                        value={formIRT.a}
+                        onChange={(e) => setFormIRT({ ...formIRT, a: e.target.valueAsNumber })}
+                        className="rounded-none h-9 bg-white text-xs sm:text-sm border-slate-200 font-mono"
                       />
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                  </div>
 
-            {formType === "SA" && (
-              <div className="space-y-4 pt-3 border-t border-slate-100">
-                <div className="space-y-1.5">
-                  <Label htmlFor="qref" className="text-xs font-bold text-slate-700">
-                    Đáp án mẫu
-                  </Label>
-                  <Textarea
-                    id="qref"
-                    rows={3}
-                    placeholder="Trình bày đáp án mẫu đầy đủ của giảng viên..."
-                    value={formReferenceAnswer}
-                    onChange={(e) => setFormReferenceAnswer(e.target.value)}
-                    className="rounded-none border-slate-200 text-sm resize-y leading-relaxed"
-                  />
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <Label className="text-xs font-bold text-slate-700 block">
-                        Bộ tiêu chí chấm tự luận
-                      </Label>
-                      <span className="text-[11px] text-slate-500">
-                        Hệ thống đối chiếu vector cosine similarity với các cụm từ chấp nhận để xếp Level 1 - 4
-                      </span>
+                  {formIRT.model === "2pl" ? (
+                    <div className="space-y-1">
+                      <Label htmlFor="qirt-b" className="text-xs font-semibold text-slate-600">Độ khó (b)</Label>
+                      <Input
+                        id="qirt-b"
+                        type="number"
+                        step="any"
+                        required
+                        value={formIRT.b}
+                        onChange={(e) => setFormIRT({ ...formIRT, b: e.target.valueAsNumber })}
+                        className="rounded-none h-9 bg-white text-xs sm:text-sm border-slate-200 font-mono"
+                      />
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        setFormAnswerPoints((prev) => [
-                          ...prev,
-                          { description: "", accepted_answer: "", weight: 1.0 },
-                        ])
-                      }
-                      className="rounded-none text-xs h-8 px-3 border-blue-200 text-blue-700 hover:bg-blue-50 shrink-0 self-start sm:self-auto cursor-pointer"
-                    >
-                      + Thêm tiêu chí
-                    </Button>
-                  </div>
-
-                  <div className="space-y-3">
-                    {formAnswerPoints.map((pt, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3.5 rounded-none border border-slate-200 bg-slate-50/70 space-y-3"
-                      >
-                        <div className="flex items-center justify-between border-b border-slate-200/60 pb-2">
-                          <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-                            Tiêu chí #{idx + 1}
-                          </span>
-                          {formAnswerPoints.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setFormAnswerPoints((prev) =>
-                                  prev.filter((_, i) => i !== idx)
-                                )
-                              }
-                              className="text-xs text-red-600 hover:text-red-700 font-medium cursor-pointer"
-                            >
-                              Xóa tiêu chí
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="space-y-2.5">
-                          <div className="space-y-1">
-                            <Label className="text-[11px] font-semibold text-slate-600">
-                              Mô tả ý cần đạt
-                            </Label>
-                            <Input
-                              placeholder="Ví dụ: Nhận diện toan chuyển hóa nặng, chỉ định thở NIV sớm..."
-                              value={pt.description}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setFormAnswerPoints((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx ? { ...item, description: val } : item
-                                  )
-                                );
-                              }}
-                              className="rounded-none h-9 text-xs border-slate-200 bg-white"
-                            />
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                            <div className="sm:col-span-3 space-y-1">
-                              <Label className="text-[11px] font-semibold text-slate-600">
-                                Từ khóa / cụm từ tương đồng (cách nhau bởi dấu phẩy)
-                              </Label>
-                              <Input
-                                placeholder="toan chuyển hóa, pH thấp, kiềm dư giảm..."
-                                value={pt.accepted_answer}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setFormAnswerPoints((prev) =>
-                                    prev.map((item, i) =>
-                                      i === idx ? { ...item, accepted_answer: val } : item
-                                    )
-                                  );
-                                }}
-                                className="rounded-none h-9 text-xs border-slate-200 bg-white font-mono"
-                              />
-                            </div>
-                            <div className="sm:col-span-1 space-y-1">
-                              <Label className="text-[11px] font-semibold text-slate-600">
-                                Trọng số
-                              </Label>
-                              <Input
-                                type="number"
-                                step="0.5"
-                                min="0.5"
-                                value={pt.weight}
-                                onChange={(e) => {
-                                  const val = parseFloat(e.target.value) || 1.0;
-                                  setFormAnswerPoints((prev) =>
-                                    prev.map((item, i) =>
-                                      i === idx ? { ...item, weight: val } : item
-                                    )
-                                  );
-                                }}
-                                className="rounded-none h-9 text-xs border-slate-200 bg-white text-center font-mono"
-                              />
-                            </div>
-                          </div>
-                        </div>
+                  ) : (
+                    <div className="space-y-2.5 pt-1 border-t border-slate-200/50">
+                      <div className="space-y-1">
+                        <Label htmlFor="qirt-eta" className="text-xs font-semibold text-slate-600">Tham số eta</Label>
+                        <Input
+                          id="qirt-eta"
+                          type="number"
+                          step="any"
+                          required
+                          value={formIRT.eta}
+                          onChange={(e) => setFormIRT({ ...formIRT, eta: e.target.valueAsNumber })}
+                          className="rounded-none h-9 bg-white text-xs sm:text-sm border-slate-200 font-mono"
+                        />
                       </div>
-                    ))}
-                  </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="qirttau" className="text-xs font-semibold text-slate-600">tau (phẩy)</Label>
+                        <Input
+                          id="qirttau"
+                          required
+                          value={formTau}
+                          onChange={(e) => setFormTau(e.target.value)}
+                          className="rounded-none h-9 bg-white text-xs sm:text-sm border-slate-200 font-mono"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="qirtscores" className="text-xs font-semibold text-slate-600">Mức điểm (phẩy)</Label>
+                        <Input
+                          id="qirtscores"
+                          required
+                          value={formScoreValues}
+                          onChange={(e) => setFormScoreValues(e.target.value)}
+                          className="rounded-none h-9 bg-white text-xs sm:text-sm border-slate-200 font-mono"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
+            </div>
 
-            <DialogFooter className="pt-4 border-t border-slate-100 flex flex-row items-center justify-end gap-3">
+            <DialogFooter className="pt-4 border-t border-slate-100 flex flex-row items-center justify-end gap-3 shrink-0">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setShowAddModal(false)}
-                className="rounded-none h-9 px-4 text-xs font-medium border-slate-200 cursor-pointer"
+                className="rounded-none h-10 px-5 text-sm font-medium border-slate-200 cursor-pointer"
               >
                 Hủy bỏ
               </Button>
               <Button
                 type="submit"
                 disabled={creating}
-                className="rounded-none h-9 px-5 text-xs font-bold bg-[#0A3268] hover:bg-blue-800 text-white shadow-none cursor-pointer disabled:opacity-50"
+                className="rounded-none h-10 px-6 text-sm font-bold bg-[#0A3268] hover:bg-blue-800 text-white shadow-none cursor-pointer disabled:opacity-50"
               >
                 {creating ? "Đang lưu..." : editingQuestion ? "Cập nhật câu hỏi" : "Lưu vào ngân hàng"}
               </Button>

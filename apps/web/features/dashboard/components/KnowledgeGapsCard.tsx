@@ -70,22 +70,22 @@ interface KnowledgeGapsCardProps {
 
 export function KnowledgeGapsCard({ loading = false }: KnowledgeGapsCardProps) {
   return (
-    <Card className="rounded-none border-slate-200 bg-white shadow-none h-full min-h-[480px] flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between py-4 px-5 border-b border-slate-100">
-        <div className="flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-rose-600 stroke-[2.2] shrink-0" />
+    <Card className="rounded-none border-slate-200 bg-white shadow-none h-[520px] max-h-[520px] flex flex-col">
+      <CardHeader className="flex flex-row items-center justify-between py-4 px-6 border-b border-slate-100">
+        <div className="flex items-center gap-3.5">
+          <AlertCircle className="w-6 h-6 text-rose-600 stroke-[2.2] shrink-0" />
           <div>
-            <CardTitle className="text-base font-bold text-slate-900 tracking-normal">
+            <CardTitle className="text-lg font-bold text-slate-900 tracking-normal">
               Lỗ hổng kiến thức hiện tại
             </CardTitle>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-sm text-slate-500 mt-1">
               Chuyên đề có tỷ lệ trả lời đúng thấp cần tập trung ôn tập
             </p>
           </div>
         </div>
         <Link
           href="/co-van"
-          className="text-xs text-blue-600 font-medium hover:underline"
+          className="text-xs text-blue-600 font-semibold hover:underline"
         >
           Xem chi tiết
         </Link>

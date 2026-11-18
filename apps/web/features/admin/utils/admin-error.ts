@@ -10,6 +10,18 @@ const ERROR_TRANSLATIONS: Record<string, { title: string; description: string }>
     title: "Không thể sửa câu hỏi đã ban hành",
     description: "Chỉ câu hỏi ở trạng thái DRAFT (Bản nháp) mới được sửa trực tiếp. Vui lòng tạo bản sao để tạo phiên bản DRAFT mới.",
   },
+  "Document has been used by an assessment session": {
+    title: "Không thể chỉnh sửa ca bệnh gốc",
+    description: "Ca bệnh này đã được dùng trong ít nhất một phiên thi lâm sàng. Để đảm bảo tính toàn vẹn kết quả thi, không được sửa trực tiếp nội dung bệnh án gốc; vui lòng tạo ca bệnh mới nếu cần thay đổi.",
+  },
+  "Document changed or was reserved by a session": {
+    title: "Xung đột phiên làm việc",
+    description: "Ca bệnh đã bị thay đổi hoặc đang được một phiên thi giữ chỗ. Vui lòng tải lại trang.",
+  },
+  "Document changed; retry with the latest version": {
+    title: "Dữ liệu đã thay đổi",
+    description: "Dữ liệu ca bệnh đã được cập nhật bởi một thao tác khác. Vui lòng tải lại và thử lại.",
+  },
   "Published or archived documents cannot return to DRAFT; copy a new version": {
     title: "Không thể chuyển về Bản nháp",
     description: "Tài liệu đã ban hành hoặc lưu trữ không thể quay lại DRAFT. Vui lòng tạo phiên bản mới.",

@@ -73,44 +73,65 @@ const CATEGORY_CONFIG: Record<
     label: "Cơ quan",
     fill: "#0A3268",
     stroke: "#1E40AF",
-    glow: "rgba(10, 50, 104, 0.35)",
+    glow: "rgba(10, 50, 104, 0.25)",
     badge: "bg-blue-50 text-[#0A3268] border-blue-200",
   },
   MẠCH_MÁU: {
     label: "Mạch máu",
-    fill: "#DC2626",
-    stroke: "#EF4444",
-    glow: "rgba(220, 38, 38, 0.35)",
-    badge: "bg-red-50 text-red-700 border-red-200",
+    fill: "#E11D48",
+    stroke: "#F43F5E",
+    glow: "rgba(225, 29, 72, 0.25)",
+    badge: "bg-rose-50 text-rose-700 border-rose-200",
   },
   THẦN_KINH: {
     label: "Thần kinh",
     fill: "#D97706",
     stroke: "#F59E0B",
-    glow: "rgba(217, 119, 6, 0.35)",
+    glow: "rgba(217, 119, 6, 0.25)",
     badge: "bg-amber-50 text-amber-700 border-amber-200",
   },
   VÙNG_GIẢI_PHẪU: {
     label: "Vùng giải phẫu",
-    fill: "#7C3AED",
-    stroke: "#8B5CF6",
-    glow: "rgba(124, 58, 237, 0.35)",
-    badge: "bg-purple-50 text-purple-700 border-purple-200",
+    fill: "#4F46E5",
+    stroke: "#6366F1",
+    glow: "rgba(79, 70, 229, 0.25)",
+    badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
   },
   CƠ: {
     label: "Cơ",
     fill: "#059669",
     stroke: "#10B981",
-    glow: "rgba(5, 150, 105, 0.35)",
+    glow: "rgba(5, 150, 105, 0.25)",
     badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
   },
   XƯƠNG: {
     label: "Xương",
     fill: "#475569",
     stroke: "#64748B",
-    glow: "rgba(71, 85, 105, 0.35)",
+    glow: "rgba(71, 85, 105, 0.25)",
     badge: "bg-slate-100 text-slate-700 border-slate-300",
   },
+};
+
+const RELATION_LABEL_MAP: Record<string, string> = {
+  BÁM_TẬN: "Bám tận",
+  NGUYÊN_ỦY: "Nguyên ủy",
+  CHI_PHỐI: "Chi phối",
+  ĐI_CÙNG: "Đi cùng",
+  CẤP_MÁU: "Cấp máu",
+  NHÁNH_CỦA: "Nhánh của",
+  THUỘC: "Thuộc vùng",
+  LIÊN_QUAN: "Liên quan",
+  ĐỔ_VÀO: "Đổ vào",
+  NỐI_VỚI: "Nối với",
+  TẠO_BỞI: "Tạo bởi",
+};
+
+const formatRelationLabel = (rel: string): string => {
+  if (!rel) return "";
+  if (RELATION_LABEL_MAP[rel]) return RELATION_LABEL_MAP[rel];
+  const formatted = rel.replace(/_/g, " ").toLowerCase();
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 };
 
 const DEFAULT_CATEGORY = {
@@ -185,6 +206,7 @@ export function KnowledgeGraphManagement() {
   const transformRef = useRef({ x: 0, y: 0, scale: 1 });
   const isDraggingCanvasRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0 });
+  const clickStartPosRef = useRef({ x: 0, y: 0 });
   const draggedNodeRef = useRef<GraphNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
 
@@ -207,13 +229,13 @@ export function KnowledgeGraphManagement() {
         setReportedList(statsData.reported_items);
       }
 
-      const centerTarget = centerNodeName || (graphData.nodes[0] ? graphData.nodes[0].id : null);
-      const angleStep = (2 * Math.PI) / Math.max(graphData.nodes.length - 1, 1);
+      const centerTarget = centerNodeName || null;
+      const angleStep = (2 * Math.PI) / Math.max(graphData.nodes.length, 1);
       let satelliteIdx = 0;
 
       const mappedNodes: GraphNode[] = graphData.nodes.map((n) => {
         const cat = (n.type in CATEGORY_CONFIG ? n.type : "CƠ_QUAN") as GraphNode["category"];
-        const isCenter = n.id === centerTarget;
+        const isCenter = centerTarget ? n.id === centerTarget : false;
 
         let posX = 400;
         let posY = 300;
@@ -239,13 +261,17 @@ export function KnowledgeGraphManagement() {
       nodesRef.current = mappedNodes;
       edgesRef.current = graphData.edges;
 
-      const activeFocus = mappedNodes.find((n) => n.id === centerTarget) || mappedNodes[0];
-      if (activeFocus) {
-        setSelectedNode(activeFocus);
-        setEditingName(activeFocus.label || activeFocus.id);
-        setEditingType(activeFocus.type || "CƠ_QUAN");
-        setEditingAliases((activeFocus.aliases || []).join(", "));
-        setEditingDesc(activeFocus.description || "");
+      if (centerNodeName) {
+        const activeFocus = mappedNodes.find((n) => n.id === centerNodeName);
+        if (activeFocus) {
+          setSelectedNode(activeFocus);
+          setEditingName(activeFocus.label || activeFocus.id);
+          setEditingType(activeFocus.type || "CƠ_QUAN");
+          setEditingAliases((activeFocus.aliases || []).join(", "));
+          setEditingDesc(activeFocus.description || "");
+        }
+      } else {
+        setSelectedNode(null);
       }
     } catch (err) {
       notifyAdminError(err, "Không thể tải sơ đồ tri thức");
@@ -410,6 +436,16 @@ export function KnowledgeGraphManagement() {
 
       particleTime += 0.007;
 
+      const focusNodeId = selectedNode?.id || hoveredNode?.id || null;
+      const connectedNodeIds = new Set<string>();
+      if (focusNodeId) {
+        connectedNodeIds.add(focusNodeId);
+        for (const e of activeEdges) {
+          if (e.source === focusNodeId) connectedNodeIds.add(e.target);
+          if (e.target === focusNodeId) connectedNodeIds.add(e.source);
+        }
+      }
+
       for (let i = 0; i < activeEdges.length; i++) {
         const edge = activeEdges[i];
         const sourceNode = activeNodes.find((n) => n.id === edge.source);
@@ -417,7 +453,12 @@ export function KnowledgeGraphManagement() {
         if (!sourceNode || !targetNode) continue;
 
         const isHighlighted =
-          selectedNode && (selectedNode.id === edge.source || selectedNode.id === edge.target);
+          !!focusNodeId && (focusNodeId === edge.source || focusNodeId === edge.target);
+
+        ctx.save();
+        if (focusNodeId && !isHighlighted) {
+          ctx.globalAlpha = 0.14;
+        }
 
         const dx = targetNode.x - sourceNode.x;
         const dy = targetNode.y - sourceNode.y;
@@ -433,17 +474,11 @@ export function KnowledgeGraphManagement() {
         ctx.beginPath();
         ctx.moveTo(startX, startY);
         ctx.lineTo(endX, endY);
-        ctx.strokeStyle = isHighlighted ? "#0A3268" : "#94A3B8";
-        ctx.lineWidth = isHighlighted ? 2.4 : 1.2;
-        if (!isHighlighted) {
-          ctx.setLineDash([4, 4]);
-        } else {
-          ctx.setLineDash([]);
-        }
+        ctx.strokeStyle = isHighlighted ? "#0A3268" : "#CBD5E1";
+        ctx.lineWidth = isHighlighted ? 2.2 : 1.1;
         ctx.stroke();
-        ctx.setLineDash([]);
 
-        const arrowSize = isHighlighted ? 9 : 7;
+        const arrowSize = isHighlighted ? 8.5 : 6;
         const angle = Math.atan2(endY - startY, endX - startX);
         ctx.beginPath();
         ctx.moveTo(endX, endY);
@@ -456,43 +491,45 @@ export function KnowledgeGraphManagement() {
           endY - arrowSize * Math.sin(angle + Math.PI / 6)
         );
         ctx.closePath();
-        ctx.fillStyle = isHighlighted ? "#0A3268" : "#94A3B8";
+        ctx.fillStyle = isHighlighted ? "#0A3268" : "#CBD5E1";
         ctx.fill();
 
-        if (animateParticles) {
+        if (animateParticles && (!focusNodeId || isHighlighted)) {
           const particleProgress = (particleTime + i * 0.18) % 1;
           const px = startX + (endX - startX) * particleProgress;
           const py = startY + (endY - startY) * particleProgress;
 
           ctx.beginPath();
-          ctx.arc(px, py, isHighlighted ? 3.5 : 2.5, 0, Math.PI * 2);
-          ctx.fillStyle = isHighlighted ? "#2563EB" : "#60A5FA";
-          ctx.shadowColor = "#3B82F6";
-          ctx.shadowBlur = 6;
+          ctx.arc(px, py, isHighlighted ? 3.5 : 2, 0, Math.PI * 2);
+          ctx.fillStyle = isHighlighted ? "#2563EB" : "#93C5FD";
           ctx.fill();
-          ctx.shadowBlur = 0;
         }
 
-        const midX = (startX + endX) / 2;
-        const midY = (startY + endY) / 2;
+        if (isHighlighted) {
+          const midX = (startX + endX) / 2;
+          const midY = (startY + endY) / 2;
+          const relLabel = formatRelationLabel(edge.relation);
 
-        ctx.font = "bold 9px sans-serif";
-        const textWidth = ctx.measureText(edge.relation).width;
-        const badgeW = textWidth + 14;
-        const badgeH = 17;
+          ctx.font = "bold 9.5px sans-serif";
+          const textWidth = ctx.measureText(relLabel).width;
+          const badgeW = textWidth + 14;
+          const badgeH = 18;
 
-        ctx.fillStyle = isHighlighted ? "#EFF6FF" : "#FFFFFF";
-        ctx.strokeStyle = isHighlighted ? "#0A3268" : "#CBD5E1";
-        ctx.lineWidth = isHighlighted ? 1.4 : 1;
-        ctx.beginPath();
-        ctx.roundRect(midX - badgeW / 2, midY - badgeH / 2, badgeW, badgeH, 3);
-        ctx.fill();
-        ctx.stroke();
+          ctx.fillStyle = "#EFF6FF";
+          ctx.strokeStyle = "#0A3268";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.roundRect(midX - badgeW / 2, midY - badgeH / 2, badgeW, badgeH, 3);
+          ctx.fill();
+          ctx.stroke();
 
-        ctx.fillStyle = isHighlighted ? "#0A3268" : "#475569";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(edge.relation, midX, midY + 0.5);
+          ctx.fillStyle = "#0A3268";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(relLabel, midX, midY + 0.5);
+        }
+
+        ctx.restore();
       }
 
       for (const node of activeNodes) {
@@ -500,34 +537,38 @@ export function KnowledgeGraphManagement() {
         const isSelected = selectedNode?.id === node.id;
         const isHovered = hoveredNode?.id === node.id;
         const isReported = node.status === "REPORTED" || !!node.report_reason;
+        const isDimmed = !!focusNodeId && !connectedNodeIds.has(node.id);
+
+        ctx.save();
+        if (isDimmed) {
+          ctx.globalAlpha = 0.2;
+        }
 
         if (isReported) {
           ctx.beginPath();
-          ctx.arc(node.x, node.y, node.radius + 12, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(239, 68, 68, 0.25)";
+          ctx.arc(node.x, node.y, node.radius + 11, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
           ctx.fill();
         }
 
         if (isSelected || isHovered) {
           ctx.beginPath();
-          ctx.arc(node.x, node.y, node.radius + 10, 0, Math.PI * 2);
+          ctx.arc(node.x, node.y, node.radius + 9, 0, Math.PI * 2);
           ctx.fillStyle = config.glow;
           ctx.fill();
 
           ctx.beginPath();
-          ctx.arc(node.x, node.y, node.radius + 5, 0, Math.PI * 2);
+          ctx.arc(node.x, node.y, node.radius + 4.5, 0, Math.PI * 2);
           ctx.strokeStyle = isSelected ? "#0A3268" : config.stroke;
           ctx.lineWidth = 2;
-          ctx.setLineDash([4, 4]);
           ctx.stroke();
-          ctx.setLineDash([]);
         }
 
         ctx.beginPath();
         ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
-        ctx.fillStyle = isReported ? "#EF4444" : config.fill;
+        ctx.fillStyle = isReported ? "#E11D48" : config.fill;
         ctx.fill();
-        ctx.strokeStyle = isReported ? "#FEE2E2" : "#FFFFFF";
+        ctx.strokeStyle = isReported ? "#FFE4E6" : "#FFFFFF";
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
@@ -537,24 +578,28 @@ export function KnowledgeGraphManagement() {
         ctx.textBaseline = "middle";
         ctx.fillText(String(node.degree || 0), node.x, node.y + 0.5);
 
-        ctx.font = "bold 10px sans-serif";
-        const labelWidth = ctx.measureText(node.label).width;
-        const pillW = labelWidth + 16;
-        const pillH = 20;
-        const pillY = node.y + node.radius + 6;
+        if (!isDimmed || transformRef.current.scale > 1.15) {
+          ctx.font = isSelected ? "bold 10.5px sans-serif" : "600 10px sans-serif";
+          const labelWidth = ctx.measureText(node.label).width;
+          const pillW = labelWidth + 14;
+          const pillH = 19;
+          const pillY = node.y + node.radius + 5;
 
-        ctx.fillStyle = isSelected ? "#FFFFFF" : "rgba(255, 255, 255, 0.95)";
-        ctx.strokeStyle = isReported ? "#EF4444" : isSelected ? "#0A3268" : "#CBD5E1";
-        ctx.lineWidth = isSelected ? 1.6 : 1;
-        ctx.beginPath();
-        ctx.roundRect(node.x - pillW / 2, pillY, pillW, pillH, 4);
-        ctx.fill();
-        ctx.stroke();
+          ctx.fillStyle = isSelected ? "#0A3268" : "rgba(255, 255, 255, 0.94)";
+          ctx.strokeStyle = isReported ? "#E11D48" : isSelected ? "#0A3268" : "#CBD5E1";
+          ctx.lineWidth = isSelected ? 1.5 : 1;
+          ctx.beginPath();
+          ctx.roundRect(node.x - pillW / 2, pillY, pillW, pillH, 3);
+          ctx.fill();
+          ctx.stroke();
 
-        ctx.fillStyle = isReported ? "#DC2626" : isSelected ? "#0A3268" : "#0F172A";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(node.label, node.x, pillY + pillH / 2 + 0.5);
+          ctx.fillStyle = isSelected ? "#FFFFFF" : isReported ? "#BE123C" : "#0F172A";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(node.label, node.x, pillY + pillH / 2 + 0.5);
+        }
+
+        ctx.restore();
       }
 
       ctx.restore();
@@ -599,6 +644,7 @@ export function KnowledgeGraphManagement() {
     } else {
       isDraggingCanvasRef.current = true;
       dragStartRef.current = { x: clientX - transformRef.current.x, y: clientY - transformRef.current.y };
+      clickStartPosRef.current = { x: clientX, y: clientY };
     }
   };
 
@@ -629,7 +675,14 @@ export function KnowledgeGraphManagement() {
     setHoveredNode(hit || null);
   };
 
-  const handleMouseUp = () => {
+  const handleMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (isDraggingCanvasRef.current) {
+      const dx = Math.abs(e.clientX - clickStartPosRef.current.x);
+      const dy = Math.abs(e.clientY - clickStartPosRef.current.y);
+      if (dx < 5 && dy < 5) {
+        setSelectedNode(null);
+      }
+    }
     draggedNodeRef.current = null;
     isDraggingCanvasRef.current = false;
   };
@@ -866,10 +919,10 @@ export function KnowledgeGraphManagement() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              Sơ đồ Tri thức Y khoa & Mạng lưới Giải phẫu
+              Bản đồ Tri thức Y khoa (Medical Knowledge Graph)
             </h1>
             <p className="text-xs text-slate-500 mt-1">
-              Bản đồ trực quan hóa các mối liên hệ giữa cơ quan, mạch máu, thần kinh và vùng giải phẫu trong đào tạo y khoa
+              Trực quan hóa cấu trúc thực thể, mối liên kết giải phẫu lâm sàng và phục vụ truy xuất suy luận Graph-RAG
             </p>
           </div>
 
@@ -959,7 +1012,7 @@ export function KnowledgeGraphManagement() {
               >
                 <div className="flex items-center gap-2">
                   <Share2 className="h-4 w-4" />
-                  <span>Danh sách Liên kết ({edgesRef.current.length})</span>
+                  <span>Danh sách Liên kết ({stats.total_triplets})</span>
                 </div>
               </button>
               <button
@@ -1069,7 +1122,7 @@ export function KnowledgeGraphManagement() {
                   isFullscreen ? "h-full" : "h-[620px]"
                 }`}
               >
-                <div className="absolute top-3 left-3 z-10 flex flex-wrap gap-1.5 max-w-xl">
+                <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 max-w-2xl">
                   {Object.entries(CATEGORY_CONFIG).map(([key, cfg]) => {
                     const isVisible = visibleCategories[key];
                     return (
@@ -1088,6 +1141,15 @@ export function KnowledgeGraphManagement() {
                       </button>
                     );
                   })}
+                  {selectedNode && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedNode(null)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold bg-[#0A3268] text-white border border-[#0A3268] hover:bg-blue-800 transition-colors cursor-pointer ml-1"
+                    >
+                      <span>Bỏ chọn • Xem toàn cảnh</span>
+                    </button>
+                  )}
                 </div>
 
                 <canvas
@@ -1101,56 +1163,68 @@ export function KnowledgeGraphManagement() {
                 />
 
                 <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-xs border border-slate-200 px-3 py-1.5 text-[11px] text-slate-500 font-medium">
-                  Kéo chuột để di chuyển canvas • Cuộn để phóng to/thu nhỏ • Kéo thả các nốt để tương tác vật lý
+                  {selectedNode
+                    ? `Đang lấy tiêu điểm: ${selectedNode.label} • Bấm vùng trống hoặc nút "Xem toàn cảnh" để hiển thị toàn bộ mạng lưới`
+                    : "Kéo chuột để di chuyển • Cuộn để phóng to/thu nhỏ • Bấm vào nốt để cô lập mạng lưới liên kết trực tiếp"}
                 </div>
               </div>
 
-              <div className="border border-slate-200 bg-white p-4 flex flex-col justify-between overflow-y-auto max-h-[620px] scrollbar-thin">
+              <div className="border border-slate-200 bg-white flex flex-col justify-between h-[620px] max-h-[620px] overflow-hidden">
                 {selectedNode ? (
-                  <div className="space-y-4">
-                    <div className="border-b border-slate-100 pb-3">
-                      <div className="flex items-center justify-between mb-1.5">
+                  <>
+                    <div className="p-4 border-b border-slate-200 bg-slate-50/70 shrink-0 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
                         <Badge
                           variant="outline"
-                          className={`rounded-none text-[11px] font-bold ${
+                          className={`rounded-none text-[11px] font-bold px-2 py-0.5 ${
                             CATEGORY_CONFIG[selectedNode.category]?.badge || DEFAULT_CATEGORY.badge
                           }`}
                         >
                           {CATEGORY_CONFIG[selectedNode.category]?.label || selectedNode.type}
                         </Badge>
                         {selectedNode.status === "REPORTED" || selectedNode.report_reason ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 border border-rose-200 text-rose-700 text-[10.5px] font-bold">
                             <AlertTriangle className="h-3 w-3 text-rose-600" />
-                            Bị báo cáo
+                            Cần thẩm định
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-bold">
                             <Check className="h-3 w-3 text-emerald-600" />
                             Đã chuẩn hóa
                           </span>
                         )}
                       </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Bậc liên kết: <strong className="text-slate-800 font-mono">{selectedNode.degree || 0}</strong></span>
+                        {selectedNode.source_page && (
+                          <span className="px-1.5 py-0.5 bg-white border border-slate-200 text-slate-700 font-medium">
+                            Nguồn: Trang {selectedNode.source_page}
+                          </span>
+                        )}
+                      </div>
+                    </div>
 
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                          Tên Node (Chuẩn hóa)
+                    <div className="p-4 flex-1 overflow-y-auto space-y-4 scrollbar-thin">
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                          Tên thực thể (Chuẩn hóa)
                         </label>
                         <Input
                           value={editingName}
                           onChange={(e) => setEditingName(e.target.value)}
-                          placeholder="Tên node..."
-                          className="rounded-none text-xs font-bold border-slate-200 h-8 text-slate-900 bg-slate-50/50"
+                          placeholder="Tên thực thể y khoa..."
+                          className="rounded-none text-xs font-bold border-slate-200 h-8.5 text-slate-900 bg-white"
                         />
                       </div>
 
-                      <div className="mt-2 space-y-1">
-                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                          Phân loại thực thể
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                          Phân loại giải phẫu
                         </label>
                         <select
                           value={editingType}
                           onChange={(e) => setEditingType(e.target.value)}
-                          className="w-full h-8 px-2 text-xs bg-white border border-slate-200 rounded-none text-slate-800 focus:outline-none focus:border-[#0A3268]"
+                          className="w-full h-8.5 px-2.5 text-xs bg-white border border-slate-200 rounded-none text-slate-800 focus:outline-none focus:border-[#0A3268]"
                         >
                           <option value="CƠ_QUAN">Cơ quan</option>
                           <option value="MẠCH_MÁU">Mạch máu</option>
@@ -1161,123 +1235,213 @@ export function KnowledgeGraphManagement() {
                         </select>
                       </div>
 
-                      {selectedNode.source_page && (
-                        <div className="mt-2 text-xs text-slate-400 font-mono">
-                          Trang tham chiếu tài liệu: Trang {selectedNode.source_page}
+                      {selectedNode.report_reason && (
+                        <div className="p-2.5 bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+                          <span className="font-bold flex items-center gap-1 text-rose-700">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            Nội dung phản ánh:
+                          </span>
+                          <p className="text-[11px]">{selectedNode.report_reason}</p>
                         </div>
                       )}
-                    </div>
 
-                    {selectedNode.report_reason && (
-                      <div className="p-2.5 bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
-                        <span className="font-bold flex items-center gap-1 text-rose-700">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          Lý do bị báo cáo:
-                        </span>
-                        <p className="text-[11px]">{selectedNode.report_reason}</p>
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                          Thuật ngữ đồng nghĩa / Tiếng Anh
+                        </label>
+                        <Input
+                          value={editingAliases}
+                          onChange={(e) => setEditingAliases(e.target.value)}
+                          placeholder="VD: ĐM nách, Axillary artery..."
+                          className="rounded-none text-xs border-slate-200 h-8.5"
+                        />
                       </div>
-                    )}
 
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
-                        Tên gọi khác / Thuật ngữ đồng nghĩa
-                      </label>
-                      <Input
-                        value={editingAliases}
-                        onChange={(e) => setEditingAliases(e.target.value)}
-                        placeholder="VD: ĐM quay, Radial artery (cách nhau dấu phẩy)"
-                        className="rounded-none text-xs border-slate-200 h-8"
-                      />
-                      <p className="text-[10px] text-slate-400">
-                        Giúp sinh viên và bác sĩ tìm kiếm chính xác khi gõ từ viết tắt hoặc tên tiếng Anh.
-                      </p>
-                    </div>
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                          Mô tả & Liên hệ lâm sàng
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={editingDesc}
+                          onChange={(e) => setEditingDesc(e.target.value)}
+                          placeholder="Nhập mô tả giải phẫu, liên quan lâm sàng..."
+                          className="w-full text-xs p-2 rounded-none border border-slate-200 focus:outline-none focus:border-[#0A3268]"
+                        />
+                      </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
-                        Mô tả / Ghi chú lâm sàng
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={editingDesc}
-                        onChange={(e) => setEditingDesc(e.target.value)}
-                        placeholder="Nhập mô tả giải phẫu, liên quan lâm sàng..."
-                        className="w-full text-xs p-2 rounded-none border border-slate-200 focus:outline-none focus:border-[#0A3268]"
-                      />
-                    </div>
+                      <div className="pt-1 border-t border-slate-100">
+                        <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">
+                          Cấu trúc liên kết trực tiếp (
+                          {
+                            edgesRef.current.filter(
+                              (e) => e.source === selectedNode.id || e.target === selectedNode.id
+                            ).length
+                          }
+                          )
+                        </h4>
+                        <div className="space-y-1.5">
+                          {edgesRef.current
+                            .filter((e) => e.source === selectedNode.id || e.target === selectedNode.id)
+                            .map((edge) => {
+                              const otherNodeId =
+                                edge.source === selectedNode.id ? edge.target : edge.source;
+                              const isSource = edge.source === selectedNode.id;
 
-                    <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                        Các cấu trúc liên quan trực tiếp (
-                        {
-                          edgesRef.current.filter(
-                            (e) => e.source === selectedNode.id || e.target === selectedNode.id
-                          ).length
-                        }
-                        )
-                      </h4>
-                      <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                        {edgesRef.current
-                          .filter((e) => e.source === selectedNode.id || e.target === selectedNode.id)
-                          .map((edge) => {
-                            const otherNodeId =
-                              edge.source === selectedNode.id ? edge.target : edge.source;
-                            const isSource = edge.source === selectedNode.id;
-
-                            return (
-                              <div
-                                key={edge.id}
-                                onClick={() => loadGraphData(otherNodeId)}
-                                className="text-xs p-2 bg-slate-50 border border-slate-200 flex flex-col gap-0.5 hover:border-[#0A3268] hover:bg-blue-50/40 cursor-pointer transition-colors"
-                              >
-                                <div className="flex items-center justify-between text-[11px]">
-                                  <span className="font-semibold text-slate-600 font-mono">
-                                    {isSource ? `→ ${edge.relation}` : `← ${edge.relation}`}
+                              return (
+                                <div
+                                  key={edge.id}
+                                  onClick={() => loadGraphData(otherNodeId)}
+                                  className="text-xs p-2.5 bg-slate-50/80 border border-slate-200 flex items-center justify-between gap-2 hover:border-[#0A3268] hover:bg-blue-50/40 cursor-pointer transition-colors"
+                                >
+                                  <div className="min-w-0">
+                                    <span className="inline-block text-[10.5px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 mb-1">
+                                      {isSource
+                                        ? `→ ${formatRelationLabel(edge.relation)}`
+                                        : `← ${formatRelationLabel(edge.relation)}`}
+                                    </span>
+                                    <p className="font-bold text-slate-900 truncate">{otherNodeId}</p>
+                                  </div>
+                                  <span className="text-[11px] text-[#0A3268] font-semibold shrink-0">
+                                    Xem →
                                   </span>
-                                  <span className="text-[10px] text-blue-600 font-medium">Bấm để xem</span>
                                 </div>
-                                <span className="font-bold text-[#0A3268]">{otherNodeId}</span>
-                              </div>
-                            );
-                          })}
+                              );
+                            })}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="pt-2 flex items-center gap-2">
+                    <div className="p-3.5 border-t border-slate-200 bg-slate-50/80 flex items-center gap-2 shrink-0">
                       <Button
                         size="sm"
                         onClick={handleSaveNodeDetails}
                         disabled={isSavingNode}
-                        className="flex-1 rounded-none bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold h-8 gap-1.5 cursor-pointer"
+                        className="flex-1 rounded-none bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold h-9 gap-1.5 cursor-pointer"
                       >
                         <Save className="h-3.5 w-3.5" />
-                        <span>{isSavingNode ? "Đang lưu..." : "Lưu thông tin"}</span>
+                        <span>{isSavingNode ? "Đang lưu..." : "Lưu cập nhật"}</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleOpenReportModal(selectedNode)}
+                        className="rounded-none border-amber-300 bg-white text-amber-700 hover:bg-amber-50 text-xs font-semibold h-9 px-2.5 cursor-pointer"
+                        title="Báo cáo sai sót"
+                      >
+                        <Flag className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => handleDeleteNode(selectedNode.id, selectedNode.label)}
                         disabled={isDeletingNode}
-                        className="rounded-none border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold h-8 px-2.5 cursor-pointer"
-                        title="Xóa node này khỏi đồ thị"
+                        className="rounded-none border-rose-200 bg-white text-rose-700 hover:bg-rose-50 text-xs font-semibold h-9 px-2.5 cursor-pointer"
+                        title="Xóa thực thể"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="p-4 border-b border-slate-200 bg-slate-50/70 shrink-0 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge
+                          variant="outline"
+                          className="rounded-none text-[11px] font-bold px-2 py-0.5 bg-blue-50 text-blue-700 border-blue-200"
+                        >
+                          CHẾ ĐỘ TOÀN CẢNH
+                        </Badge>
+                        <span className="text-[11px] text-slate-500 font-medium font-mono">
+                          {nodesRef.current.length} thực thể
+                        </span>
+                      </div>
+                      <h4 className="text-xs font-bold text-slate-900">Tổng quan Mạng lưới Tri thức</h4>
+                      <p className="text-[11px] text-slate-500 leading-snug">
+                        Nhấp vào bất kỳ nốt nào trên sơ đồ để kích hoạt tiêu điểm và mở bảng biên tập.
+                      </p>
+                    </div>
+
+                    <div className="p-4 flex-1 overflow-y-auto space-y-4 scrollbar-thin">
+                      <div className="space-y-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                          Phân loại thực thể
+                        </span>
+                        <div className="space-y-1.5">
+                          {Object.entries(CATEGORY_CONFIG).map(([key, cfg]) => {
+                            const count = nodesRef.current.filter((n) => n.category === key).length;
+                            return (
+                              <div
+                                key={key}
+                                className="flex items-center justify-between text-xs p-2 bg-slate-50/80 border border-slate-200/80"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: cfg.fill }} />
+                                  <span className="font-semibold text-slate-800">{cfg.label}</span>
+                                </div>
+                                <span className="font-mono text-slate-500 font-semibold text-[11px]">{count} nốt</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                          Cấu trúc trọng yếu (Top Hubs)
+                        </span>
+                        <div className="space-y-1.5">
+                          {nodesRef.current
+                            .slice()
+                            .sort((a, b) => (b.degree || 0) - (a.degree || 0))
+                            .slice(0, 4)
+                            .map((hub) => (
+                              <button
+                                key={hub.id}
+                                type="button"
+                                onClick={() => setSelectedNode(hub)}
+                                className="w-full text-left text-xs p-2.5 bg-white border border-slate-200 flex items-center justify-between gap-2 hover:border-[#0A3268] hover:bg-blue-50/30 transition-colors cursor-pointer group"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-900 truncate group-hover:text-[#0A3268]">
+                                    {hub.label || hub.id}
+                                  </p>
+                                  <span className="text-[10.5px] text-slate-500">
+                                    {hub.degree || 0} liên kết giải phẫu
+                                  </span>
+                                </div>
+                                <span className="text-[11px] font-semibold text-[#0A3268] shrink-0">
+                                  Xem →
+                                </span>
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+
+                      <div className="p-3 bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-1 leading-relaxed">
+                        <span className="font-bold text-slate-800 block">Thao tác đồ thị:</span>
+                        <p>• Kéo chuột để di chuyển canvas (Pan)</p>
+                        <p>• Cuộn chuột để phóng to / thu nhỏ (Zoom)</p>
+                        <p>• Bấm vùng trống để quay lại toàn cảnh</p>
+                      </div>
+                    </div>
+
+                    <div className="p-3 border-t border-slate-200 bg-slate-50/80 flex items-center justify-between text-xs shrink-0">
+                      <span className="text-[11px] text-slate-500">Đồ thị giải phẫu vMedTAS</span>
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => handleOpenReportModal(selectedNode)}
-                        className="rounded-none border-amber-200 text-amber-700 hover:bg-amber-50 text-xs font-semibold h-8 px-2.5 cursor-pointer"
-                        title="Báo cáo sai sót"
+                        onClick={() => {
+                          const candidate = nodesRef.current[0];
+                          if (candidate) setSelectedNode(candidate);
+                        }}
+                        className="rounded-none text-xs border-slate-300 text-slate-700 hover:bg-slate-100 h-8 font-semibold cursor-pointer"
                       >
-                        <Flag className="h-3.5 w-3.5" />
+                        Khám phá nốt đầu
                       </Button>
                     </div>
-                  </div>
-                ) : (
-                  <div className="text-center py-12 text-slate-400 text-xs">
-                    Bấm chọn một nút trên đồ thị để kiểm tra chi tiết bản thể học
-                  </div>
+                  </>
                 )}
               </div>
             </div>
@@ -1313,8 +1477,8 @@ export function KnowledgeGraphManagement() {
                             {edge.source}
                           </TableCell>
                           <TableCell className="text-xs text-center py-2.5 px-3">
-                            <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                              {edge.relation}
+                            <span className="inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                              {formatRelationLabel(edge.relation)}
                             </span>
                           </TableCell>
                           <TableCell className="text-xs font-semibold text-slate-900 py-2.5 px-3">

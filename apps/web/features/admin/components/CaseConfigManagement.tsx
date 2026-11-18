@@ -290,10 +290,10 @@ export function CaseConfigManagement() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Quản trị Ca bệnh Lâm sàng
+            Quản trị Ca bệnh & Đánh giá Lâm sàng (Mini-CEX / CBD)
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Quản lý vòng đời và phiên bản các ca bệnh khám lâm sàng Mini-CEX và thảo luận tình huống CBD
+            Quản lý vòng đời ca bệnh, kịch bản khám lâm sàng có quan sát Mini-CEX và thảo luận ca bệnh CBD
           </p>
         </div>
 

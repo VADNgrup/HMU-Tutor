@@ -55,6 +55,9 @@ import {
   FileCode,
   Tag,
   Sparkles,
+  Bot,
+  Network,
+  Clock,
 } from "lucide-react";
 import {
   DocumentCategory,
@@ -287,10 +290,10 @@ export function DocumentRepositoryManagement() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <span>Kho Tài liệu & Hướng dẫn Lâm sàng</span>
+            <span>Kho Học liệu & Hướng dẫn Thực hành Lâm sàng</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Lưu trữ, tra cứu tài liệu chuyên môn, giáo trình và phác đồ điều trị chuẩn
+            Lưu trữ, chuẩn hóa học liệu y khoa, giáo trình đào tạo và phác đồ điều trị chuẩn
           </p>
         </div>
 
@@ -625,10 +628,10 @@ export function DocumentRepositoryManagement() {
       </TooltipProvider>
 
       <Dialog open={previewDoc !== null} onOpenChange={(open) => !open && setPreviewDoc(null)}>
-        <DialogContent className="sm:max-w-xl w-[95vw] rounded-none border border-slate-200 p-6 bg-white shadow-xl">
-          <DialogHeader className="border-b border-slate-100 pb-3">
+        <DialogContent className="sm:max-w-2xl w-[95vw] rounded-none border border-slate-200 p-6 sm:p-7 bg-white shadow-xl">
+          <DialogHeader className="border-b border-slate-100 pb-3.5 pr-8">
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <BookOpen className="h-5 w-5 text-[#0A3268]" />
                 <DialogTitle className="text-base font-bold text-slate-900">
                   Thông tin tài liệu
@@ -639,40 +642,124 @@ export function DocumentRepositoryManagement() {
           </DialogHeader>
 
           {previewDoc && (
-            <div className="py-4 space-y-4">
+            <div className="py-4 space-y-5">
               <div>
-                <h4 className="text-sm font-bold text-slate-900 leading-snug">{previewDoc.title}</h4>
+                <h4 className="text-base font-bold text-slate-900 leading-snug">{previewDoc.title}</h4>
                 <p className="text-xs text-slate-500 mt-1 font-mono">{previewDoc.raw_file_name}</p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 p-3.5 bg-slate-50 border border-slate-100 text-xs">
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Chuyên khoa:</span>
-                  <span className="font-semibold text-slate-800">{previewDoc.space_name}</span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 p-4 bg-slate-50 border border-slate-200/80 text-xs">
+                <div className="space-y-1">
+                  <span className="text-slate-400 block text-[11px] font-medium">Chuyên khoa</span>
+                  <span className="font-semibold text-slate-800 block">{previewDoc.space_name}</span>
                 </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Đơn vị ban hành:</span>
-                  <span className="font-semibold text-slate-800">{previewDoc.publisher || "Chưa cập nhật"}</span>
+                <div className="space-y-1">
+                  <span className="text-slate-400 block text-[11px] font-medium">Đơn vị ban hành</span>
+                  <span className="font-semibold text-slate-800 block">{previewDoc.publisher || "Chưa cập nhật"}</span>
                 </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Năm ban hành:</span>
-                  <span className="font-semibold text-slate-800 font-mono">{previewDoc.year || "—"}</span>
+                <div className="space-y-1">
+                  <span className="text-slate-400 block text-[11px] font-medium">Năm ban hành</span>
+                  <span className="font-semibold text-slate-800 font-mono block">{previewDoc.year || "—"}</span>
                 </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Dung lượng tệp:</span>
-                  <span className="font-semibold text-slate-800 font-mono">{formatFileSize(previewDoc.raw_file_size)}</span>
+                <div className="space-y-1">
+                  <span className="text-slate-400 block text-[11px] font-medium">Dung lượng tệp</span>
+                  <span className="font-semibold text-slate-800 font-mono block">{formatFileSize(previewDoc.raw_file_size)}</span>
                 </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Ngày tải lên:</span>
-                  <span className="font-semibold text-slate-800 font-mono">
+                <div className="space-y-1">
+                  <span className="text-slate-400 block text-[11px] font-medium">Ngày tải lên</span>
+                  <span className="font-semibold text-slate-800 font-mono block">
                     {previewDoc.created_at ? new Date(previewDoc.created_at).toLocaleDateString("vi-VN") : "—"}
                   </span>
                 </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Trạng thái hệ thống:</span>
-                  <span className="font-semibold text-emerald-700">
-                    {previewDoc.status?.indexed_chatbot ? "Đã sẵn sàng" : "Đang xử lý"}
+                <div className="space-y-1">
+                  <span className="text-slate-400 block text-[11px] font-medium">Định dạng gốc</span>
+                  <span className="font-semibold text-slate-800 font-mono block uppercase">PDF Document</span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Tiến trình xử lý & Tích hợp tri thức
                   </span>
+                  <span className="text-[11px] text-slate-400 font-medium">3 bước đồng bộ</span>
+                </div>
+
+                <div className="border border-slate-200 divide-y divide-slate-100 bg-white">
+                  <div className="p-3.5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                        <Database className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900">1. Lưu trữ tệp gốc (Kho MinIO)</p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          Lưu trữ tệp PDF nguyên bản an toàn trên hệ thống Object Storage
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>Đã tải lên</span>
+                    </span>
+                  </div>
+
+                  <div className="p-3.5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-700 shrink-0">
+                        <Bot className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900">2. Chỉ mục hóa AI Chatbot (RAG Vector)</p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {previewDoc.status?.indexed_chatbot
+                            ? "Đã trích xuất văn bản & nhúng vector, sẵn sàng để AI trích dẫn"
+                            : "Đang xử lý cắt đoạn văn bản và nhúng tri thức vào cơ sở dữ liệu"}
+                        </p>
+                      </div>
+                    </div>
+                    {previewDoc.status?.indexed_chatbot ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>Đã cập nhật</span>
+                      </span>
+                    ) : previewDoc.status?.error_message ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                        <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
+                        <span>Lỗi xử lý</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                        <RefreshCw className="h-3 w-3 animate-spin text-amber-600" />
+                        <span>Đang đồng bộ</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="p-3.5 flex items-center justify-between gap-4 bg-slate-50/40">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 shrink-0">
+                        <Network className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-800">3. Đồ thị tri thức Y khoa (Knowledge Graph)</p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          Trích xuất thực thể lâm sàng và liên kết mạng lưới tri thức
+                        </p>
+                      </div>
+                    </div>
+                    {previewDoc.status?.synced_kg ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>Đã cập nhật</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                        <Clock className="h-3.5 w-3.5 text-slate-500" />
+                        <span>Chờ tích hợp</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

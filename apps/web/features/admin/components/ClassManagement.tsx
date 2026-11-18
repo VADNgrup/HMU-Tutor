@@ -161,10 +161,10 @@ export function ClassManagement() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Quản lý Lớp học Đào tạo
+            Quản lý Lớp học & Đào tạo Nội trú
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Danh mục các lớp học lâm sàng, niên khóa và trạng thái hoạt động của lớp
+            Quản lý tổ chức lớp học lâm sàng, niên khóa đào tạo nội trú và phân bổ lộ trình học tập
           </p>
         </div>
 

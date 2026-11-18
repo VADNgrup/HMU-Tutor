@@ -28,21 +28,15 @@ import {
   Layers,
   GraduationCap,
   Users,
-  ArrowRight,
   TrendingUp,
   RotateCw,
   Plus,
   Stethoscope,
   ChevronRight,
   Clock,
-  CheckCircle2,
-  Calendar,
   Activity,
-  Award,
-  Sparkles,
-  ShieldCheck,
-  Cpu,
-  Database,
+  ArrowUpRight,
+  BookOpen,
 } from "lucide-react";
 
 export function AdminDashboardOverview() {
@@ -104,11 +98,12 @@ export function AdminDashboardOverview() {
         setRecentTests(tRes.value.items.slice(0, 5));
       }
       if (mcRes.status === "fulfilled") {
-        setMiniCexList(mcRes.value.items.slice(0, 3));
+        setMiniCexList(mcRes.value.items.slice(0, 5));
       }
       if (cbdRes.status === "fulfilled") {
-        setCbdList(cbdRes.value.items.slice(0, 2));
+        setCbdList(cbdRes.value.items.slice(0, 5));
       }
+    } catch {
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -116,13 +111,14 @@ export function AdminDashboardOverview() {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, []);
 
   if (loading) {
     return (
-      <div className="py-24 flex justify-center">
-        <Spinner text="Đang đồng bộ dữ liệu quản trị khảo thí..." />
+      <div className="flex flex-col items-center justify-center py-24 space-y-4">
+        <Spinner size={36} />
+        <p className="text-sm font-semibold text-slate-500">Đang tải dữ liệu khảo thí HMU...</p>
       </div>
     );
   }
@@ -132,7 +128,7 @@ export function AdminDashboardOverview() {
       title: "Đề thi mới được kích hoạt",
       desc: "RESP-THEORY-01 • Chuyên đề Hô hấp",
       time: "10 phút trước",
-      color: "bg-[#0A3268]",
+      color: "bg-blue-600",
     },
     {
       title: "Đồng bộ mô hình IRT 2PL",
@@ -144,7 +140,7 @@ export function AdminDashboardOverview() {
       title: "Cập nhật ca bệnh Mini-CEX",
       desc: "Bệnh án COPD tăng CO2 cấp v1.2",
       time: "2 giờ trước",
-      color: "bg-blue-600",
+      color: "bg-indigo-600",
     },
     {
       title: "Thêm thành viên lớp học",
@@ -156,7 +152,7 @@ export function AdminDashboardOverview() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#0A3268] text-white p-6 sm:p-7 border border-[#082852] shadow-sm relative overflow-hidden">
+      <div className="bg-[#0A3268] text-white p-6 sm:p-7 border border-[#082852] shadow-xs relative overflow-hidden">
         <div className="absolute -right-10 -bottom-10 w-80 h-80 bg-white/5 rounded-full pointer-events-none blur-2xl" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-1.5 max-w-2xl">
@@ -170,10 +166,10 @@ export function AdminDashboardOverview() {
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Bảng Điều phối & Quản lý Khảo thí
+              Tổng quan Vận hành & Chỉ số Năng lực
             </h1>
             <p className="text-xs sm:text-sm text-blue-100 font-normal">
-              Trung tâm giám sát ngân hàng câu hỏi, tổ chức kỳ thi trực tuyến và chuẩn hóa mô hình đo lường IRT
+              Trung tâm giám sát ngân hàng học liệu, điều phối kỳ thi lâm sàng và lượng giá năng lực đào tạo vMedTAS
             </p>
           </div>
 
@@ -202,7 +198,7 @@ export function AdminDashboardOverview() {
 
             <Link
               href="/quan-tri/de-thi/tao-moi"
-              className="rounded-none h-9 px-4 text-xs font-bold bg-white text-[#0A3268] hover:bg-blue-50 inline-flex items-center cursor-pointer shadow-sm transition-colors"
+              className="rounded-none h-9 px-4 text-xs font-bold bg-white text-[#0A3268] hover:bg-blue-50 inline-flex items-center cursor-pointer shadow-xs transition-colors"
             >
               <Plus className="w-3.5 h-3.5 mr-1 text-[#0A3268]" />
               <span>Tạo đề thi mới</span>
@@ -214,60 +210,60 @@ export function AdminDashboardOverview() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
           href="/quan-tri/cau-hoi"
-          className="bg-[#0A3268] text-white p-4.5 border border-[#082852] hover:bg-[#0c3973] transition-all relative overflow-hidden block group shadow-xs"
+          className="bg-white border border-slate-200 p-4.5 hover:border-[#0A3268] hover:shadow-xs transition-all block group relative overflow-hidden"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-blue-200">
+            <span className="text-xs font-bold text-slate-600 uppercase tracking-wide">
               Ngân hàng Câu hỏi
             </span>
-            <div className="w-8 h-8 bg-white/10 border border-white/20 flex items-center justify-center text-white">
-              <FileQuestion className="w-4 h-4" />
+            <div className="w-9 h-9 border border-blue-100 bg-blue-50/80 flex items-center justify-center text-[#0A3268]">
+              <FileQuestion className="w-4 h-4 stroke-[2.2]" />
             </div>
           </div>
 
-          <div className="flex items-baseline justify-between gap-2 mt-1">
-            <span className="text-3xl font-black text-white font-mono tracking-tight">
+          <div className="flex items-baseline justify-between gap-2 mt-2">
+            <span className="text-3xl font-black text-slate-900 tracking-tight">
               {stats.questionsCount}
             </span>
-            <span className="inline-flex items-center text-xs font-bold text-emerald-300 bg-white/10 border border-white/20 px-1.5 py-0.5">
+            <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5">
               <TrendingUp className="w-3 h-3 mr-0.5" />
               +12.5%
             </span>
           </div>
 
-          <p className="text-[11px] text-blue-200 mt-1">
+          <p className="text-xs text-slate-500 mt-1.5 font-medium">
             MCQ & Tự luận lâm sàng
           </p>
 
-          <div className="h-9 w-full mt-2 -mb-1 opacity-90">
+          <div className="h-9 w-full mt-3 -mb-1 opacity-80">
             <svg viewBox="0 0 180 36" preserveAspectRatio="none" className="w-full h-full">
               <defs>
-                <linearGradient id="grad-blue-card" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.3" />
-                  <stop offset="100%" stopColor="#ffffff" stopOpacity="0.0" />
+                <linearGradient id="grad-blue-metric" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0A3268" stopOpacity="0.2" />
+                  <stop offset="100%" stopColor="#0A3268" stopOpacity="0.0" />
                 </linearGradient>
               </defs>
-              <path d="M0,22 C30,20 60,30 90,14 C120,24 150,6 180,10 L180,36 L0,36 Z" fill="url(#grad-blue-card)" />
-              <path d="M0,22 C30,20 60,30 90,14 C120,24 150,6 180,10" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
+              <path d="M0,22 C30,20 60,30 90,14 C120,24 150,6 180,10 L180,36 L0,36 Z" fill="url(#grad-blue-metric)" />
+              <path d="M0,22 C30,20 60,30 90,14 C120,24 150,6 180,10" fill="none" stroke="#0A3268" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </div>
         </Link>
 
         <Link
           href="/quan-tri/de-thi"
-          className="bg-white border border-slate-200/90 p-4.5 hover:border-[#0A3268] hover:shadow-xs transition-all relative overflow-hidden block group"
+          className="bg-white border border-slate-200 p-4.5 hover:border-[#0A3268] hover:shadow-xs transition-all block group relative overflow-hidden"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-600">
+            <span className="text-xs font-bold text-slate-600 uppercase tracking-wide">
               Đề thi Khảo thí
             </span>
-            <div className="w-8 h-8 border border-blue-100 bg-blue-50 flex items-center justify-center text-[#0A3268]">
-              <Layers className="w-4 h-4" />
+            <div className="w-9 h-9 border border-indigo-100 bg-indigo-50/80 flex items-center justify-center text-indigo-700">
+              <Layers className="w-4 h-4 stroke-[2.2]" />
             </div>
           </div>
 
-          <div className="flex items-baseline justify-between gap-2 mt-1">
-            <span className="text-3xl font-black text-slate-900 font-mono tracking-tight">
+          <div className="flex items-baseline justify-between gap-2 mt-2">
+            <span className="text-3xl font-black text-slate-900 tracking-tight">
               {stats.testsCount}
             </span>
             <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5">
@@ -276,39 +272,39 @@ export function AdminDashboardOverview() {
             </span>
           </div>
 
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1.5 font-medium">
             Kỳ thi trực tuyến đang mở
           </p>
 
-          <div className="h-9 w-full mt-2 -mb-1">
+          <div className="h-9 w-full mt-3 -mb-1 opacity-80">
             <svg viewBox="0 0 180 36" preserveAspectRatio="none" className="w-full h-full">
               <defs>
                 <linearGradient id="grad-indigo-card" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0A3268" stopOpacity="0.2" />
-                  <stop offset="100%" stopColor="#0A3268" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="#4f46e5" stopOpacity="0.2" />
+                  <stop offset="100%" stopColor="#4f46e5" stopOpacity="0.0" />
                 </linearGradient>
               </defs>
               <path d="M0,26 C30,24 60,15 90,19 C120,8 150,12 180,4 L180,36 L0,36 Z" fill="url(#grad-indigo-card)" />
-              <path d="M0,26 C30,24 60,15 90,19 C120,8 150,12 180,4" fill="none" stroke="#0A3268" strokeWidth="2" strokeLinecap="round" />
+              <path d="M0,26 C30,24 60,15 90,19 C120,8 150,12 180,4" fill="none" stroke="#4f46e5" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </div>
         </Link>
 
         <Link
           href="/quan-tri/ca-benh"
-          className="bg-white border border-slate-200/90 p-4.5 hover:border-[#0A3268] hover:shadow-xs transition-all relative overflow-hidden block group"
+          className="bg-white border border-slate-200 p-4.5 hover:border-[#0A3268] hover:shadow-xs transition-all block group relative overflow-hidden"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-600">
+            <span className="text-xs font-bold text-slate-600 uppercase tracking-wide">
               Ca bệnh Lâm sàng
             </span>
-            <div className="w-8 h-8 border border-teal-100 bg-teal-50 flex items-center justify-center text-teal-700">
-              <Stethoscope className="w-4 h-4" />
+            <div className="w-9 h-9 border border-teal-100 bg-teal-50/80 flex items-center justify-center text-teal-700">
+              <Stethoscope className="w-4 h-4 stroke-[2.2]" />
             </div>
           </div>
 
-          <div className="flex items-baseline justify-between gap-2 mt-1">
-            <span className="text-3xl font-black text-slate-900 font-mono tracking-tight">
+          <div className="flex items-baseline justify-between gap-2 mt-2">
+            <span className="text-3xl font-black text-slate-900 tracking-tight">
               {stats.miniCexCount + stats.cbdCount}
             </span>
             <span className="inline-flex items-center text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.5">
@@ -316,11 +312,11 @@ export function AdminDashboardOverview() {
             </span>
           </div>
 
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1.5 font-medium">
             {stats.miniCexCount} Mini-CEX • {stats.cbdCount} CBD
           </p>
 
-          <div className="h-9 w-full mt-2 -mb-1">
+          <div className="h-9 w-full mt-3 -mb-1 opacity-80">
             <svg viewBox="0 0 180 36" preserveAspectRatio="none" className="w-full h-full">
               <defs>
                 <linearGradient id="grad-teal-card" x1="0" y1="0" x2="0" y2="1">
@@ -336,40 +332,40 @@ export function AdminDashboardOverview() {
 
         <Link
           href="/quan-tri/nguoi-dung"
-          className="bg-white border border-slate-200/90 p-4.5 hover:border-[#0A3268] hover:shadow-xs transition-all relative overflow-hidden block group"
+          className="bg-white border border-slate-200 p-4.5 hover:border-[#0A3268] hover:shadow-xs transition-all block group relative overflow-hidden"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-600">
+            <span className="text-xs font-bold text-slate-600 uppercase tracking-wide">
               Học viên & Lớp học
             </span>
-            <div className="w-8 h-8 border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-700">
-              <Users className="w-4 h-4" />
+            <div className="w-9 h-9 border border-amber-100 bg-amber-50/80 flex items-center justify-center text-amber-700">
+              <Users className="w-4 h-4 stroke-[2.2]" />
             </div>
           </div>
 
-          <div className="flex items-baseline justify-between gap-2 mt-1">
-            <span className="text-3xl font-black text-slate-900 font-mono tracking-tight">
+          <div className="flex items-baseline justify-between gap-2 mt-2">
+            <span className="text-3xl font-black text-slate-900 tracking-tight">
               {stats.usersCount}
             </span>
-            <span className="inline-flex items-center text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5">
+            <span className="inline-flex items-center text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5">
               {stats.classesCount} lớp học
             </span>
           </div>
 
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1.5 font-medium">
             {stats.usersByRole.RESIDENT} BSNT • {stats.usersByRole.TEACHER} Giảng viên
           </p>
 
-          <div className="h-9 w-full mt-2 -mb-1">
+          <div className="h-9 w-full mt-3 -mb-1 opacity-80">
             <svg viewBox="0 0 180 36" preserveAspectRatio="none" className="w-full h-full">
               <defs>
                 <linearGradient id="grad-amber-card" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0A3268" stopOpacity="0.2" />
-                  <stop offset="100%" stopColor="#0A3268" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="#d97706" stopOpacity="0.2" />
+                  <stop offset="100%" stopColor="#d97706" stopOpacity="0.0" />
                 </linearGradient>
               </defs>
               <path d="M0,18 C30,13 60,22 90,10 C120,14 150,8 180,3 L180,36 L0,36 Z" fill="url(#grad-amber-card)" />
-              <path d="M0,18 C30,13 60,22 90,10 C120,14 150,8 180,3" fill="none" stroke="#0A3268" strokeWidth="2" strokeLinecap="round" />
+              <path d="M0,18 C30,13 60,22 90,10 C120,14 150,8 180,3" fill="none" stroke="#d97706" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </div>
         </Link>
@@ -498,7 +494,7 @@ export function AdminDashboardOverview() {
                   <circle cx="80" cy="80" r="58" fill="none" stroke="#F59E0B" strokeWidth="20" strokeDasharray="364.4" strokeDashoffset="335" strokeLinecap="round" />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                  <span className="text-2xl font-black text-[#0A3268] font-mono tracking-tight">
+                  <span className="text-2xl font-black text-[#0A3268] tracking-tight">
                     {stats.questionsCount}
                   </span>
                   <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
@@ -507,34 +503,34 @@ export function AdminDashboardOverview() {
                 </div>
               </div>
 
-              <div className="w-full space-y-2 pt-2 border-t border-slate-100 text-xs">
+              <div className="w-full space-y-2.5 pt-3 border-t border-slate-100 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-slate-700 font-medium">
                     <span className="w-2.5 h-2.5 bg-[#0A3268]" />
                     Nội Hô hấp (RESP)
                   </span>
-                  <span className="font-mono font-bold text-slate-900">55%</span>
+                  <span className="font-bold text-slate-900">55%</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-slate-700 font-medium">
                     <span className="w-2.5 h-2.5 bg-[#0D9488]" />
                     Tim mạch (CARD)
                   </span>
-                  <span className="font-mono font-bold text-slate-900">25%</span>
+                  <span className="font-bold text-slate-900">25%</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-slate-700 font-medium">
                     <span className="w-2.5 h-2.5 bg-[#6366F1]" />
                     Cấp cứu & Hồi sức (ICU)
                   </span>
-                  <span className="font-mono font-bold text-slate-900">12%</span>
+                  <span className="font-bold text-slate-900">12%</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-slate-700 font-medium">
                     <span className="w-2.5 h-2.5 bg-[#F59E0B]" />
                     Ngoại khoa (SURG)
                   </span>
-                  <span className="font-mono font-bold text-slate-900">8%</span>
+                  <span className="font-bold text-slate-900">8%</span>
                 </div>
               </div>
             </CardContent>
@@ -586,7 +582,7 @@ export function AdminDashboardOverview() {
                   <Table className="w-full">
                     <TableHeader className="bg-slate-50/70 border-b border-slate-200">
                       <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-36 text-xs font-bold text-slate-700 uppercase py-3 px-4">
+                        <TableHead className="w-40 text-xs font-bold text-slate-700 uppercase py-3 px-4">
                           Mã đề
                         </TableHead>
                         <TableHead className="text-xs font-bold text-slate-700 uppercase py-3 px-4">
@@ -616,34 +612,37 @@ export function AdminDashboardOverview() {
                       ) : (
                         recentTests.map((t) => (
                           <TableRow key={t.id} className="hover:bg-slate-50/70 text-xs">
-                            <TableCell className="py-3 px-4 font-mono font-bold text-[#0A3268]">
-                              {t.code}
+                            <TableCell className="py-3 px-4 font-semibold text-slate-900">
+                              <span className="bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-[#0A3268]">
+                                {t.code}
+                              </span>
                             </TableCell>
                             <TableCell className="py-3 px-4">
                               <span className="font-bold text-slate-900 block truncate max-w-sm">
                                 {t.title}
                               </span>
-                              <span className="text-[11px] text-slate-400">
+                              <span className="text-[11px] text-slate-500">
                                 {t.topic_name || t.topic_code}
                               </span>
                             </TableCell>
-                            <TableCell className="py-3 px-2 text-center font-mono font-semibold">
+                            <TableCell className="py-3 px-2 text-center font-bold text-slate-700">
                               {t.questions.length}
                             </TableCell>
-                            <TableCell className="py-3 px-2 text-center text-slate-600 font-mono">
+                            <TableCell className="py-3 px-2 text-center text-slate-600 font-medium">
                               {Math.round((t.time_limit_seconds || 1800) / 60)} phút
                             </TableCell>
                             <TableCell className="py-3 px-2 text-center">
-                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 border bg-emerald-50 text-emerald-700 border-emerald-200">
+                              <span className="text-[10.5px] font-bold uppercase px-2.5 py-0.5 border bg-emerald-50 text-emerald-700 border-emerald-200">
                                 Ban hành
                               </span>
                             </TableCell>
                             <TableCell className="py-3 px-2 text-center">
                               <Link
                                 href={`/quan-tri/de-thi/${t.id}`}
-                                className="text-xs font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 hover:underline"
                               >
-                                Chỉnh sửa
+                                <span>Chỉnh sửa</span>
+                                <ArrowUpRight className="w-3 h-3" />
                               </Link>
                             </TableCell>
                           </TableRow>
@@ -686,12 +685,14 @@ export function AdminDashboardOverview() {
                           const isMini = "max_minutes" in c || !("advance_policy" in c);
                           return (
                             <TableRow key={c.id} className="hover:bg-slate-50/70 text-xs">
-                              <TableCell className="py-3 px-4 font-mono font-bold text-[#0A3268]">
-                                {c.code}
+                              <TableCell className="py-3 px-4 font-semibold text-slate-900">
+                                <span className="bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-[#0A3268]">
+                                  {c.code}
+                                </span>
                               </TableCell>
                               <TableCell className="py-3 px-2 text-center">
                                 <span
-                                  className={`text-[10px] font-bold uppercase px-2 py-0.5 border ${
+                                  className={`text-[10.5px] font-bold uppercase px-2 py-0.5 border ${
                                     isMini
                                       ? "bg-blue-50 text-blue-700 border-blue-200"
                                       : "bg-purple-50 text-purple-700 border-purple-200"
@@ -703,11 +704,11 @@ export function AdminDashboardOverview() {
                               <TableCell className="py-3 px-4 text-slate-900 truncate max-w-xs font-medium">
                                 {c.medical_record_code || c.code} (v{c.version})
                               </TableCell>
-                              <TableCell className="py-3 px-2 text-center font-mono">
+                              <TableCell className="py-3 px-2 text-center font-bold text-slate-700">
                                 {c.criterias?.length || 0}
                               </TableCell>
                               <TableCell className="py-3 px-2 text-center">
-                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 border bg-emerald-50 text-emerald-700 border-emerald-200">
+                                <span className="text-[10.5px] font-bold uppercase px-2.5 py-0.5 border bg-emerald-50 text-emerald-700 border-emerald-200">
                                   {c.status === "PUBLISHED" ? "Ban hành" : "Bản nháp"}
                                 </span>
                               </TableCell>
@@ -735,20 +736,20 @@ export function AdminDashboardOverview() {
               </CardDescription>
             </CardHeader>
             <CardContent className="p-5">
-              <div className="space-y-4">
+              <div className="relative pl-4 space-y-6 before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200">
                 {recentActivities.map((act, idx) => (
-                  <div key={idx} className="flex items-start gap-3 text-xs">
-                    <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${act.color}`} />
-                    <div className="space-y-0.5 flex-1 min-w-0">
+                  <div key={idx} className="relative flex items-start gap-3 text-xs">
+                    <span className={`absolute -left-4 top-1 w-2.5 h-2.5 rounded-full border-2 border-white ring-2 ring-slate-100 ${act.color}`} />
+                    <div className="space-y-1 flex-1 min-w-0 pl-1">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-slate-900 truncate">
+                        <span className="font-bold text-slate-900 truncate text-[12.5px]">
                           {act.title}
                         </span>
-                        <span className="text-[10px] text-slate-400 shrink-0 font-mono">
+                        <span className="text-[11px] text-slate-500 shrink-0 font-medium">
                           {act.time}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-snug">
+                      <p className="text-xs text-slate-600 leading-snug">
                         {act.desc}
                       </p>
                     </div>

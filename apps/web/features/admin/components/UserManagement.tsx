@@ -156,10 +156,10 @@ export function UserManagement() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Quản lý Tài khoản & Phân quyền
+            Quản lý Người dùng & Phân quyền Truy cập (RBAC)
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Danh mục người dùng hệ thống HMU, quản lý quyền hạn của Giảng viên, Bác sĩ nội trú và Sinh viên
+            Quản trị vòng đời tài khoản, xác thực SSO và phân quyền vai trò Giảng viên, Bác sĩ nội trú, Sinh viên
           </p>
         </div>
 

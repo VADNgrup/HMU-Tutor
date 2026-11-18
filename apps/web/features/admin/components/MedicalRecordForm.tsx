@@ -92,16 +92,77 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
   return <form onSubmit={handleSave} className="space-y-5">
     <fieldset disabled={readOnly || saving} className="space-y-5">
       {item && (
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3 text-xs text-slate-500">
-          <span>Mã bệnh án: <strong className="font-mono text-slate-700">{form.code}</strong></span>
-          <span>Phiên bản: <strong className="font-mono text-slate-700">v{form.version}</strong></span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+          <div className="flex items-center gap-4 text-xs">
+            <span>Mã: <strong className="font-mono text-slate-900 text-sm">{form.code}</strong></span>
+            <span className="text-slate-300">•</span>
+            <span>Phiên bản: <strong className="font-mono text-slate-900 text-sm">v{form.version}</strong></span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500">Trạng thái:</span>
+            <div className="inline-flex border border-slate-300 bg-slate-100 p-0.5">
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, is_active: true })}
+                className={`px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                  form.is_active
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Hoạt động
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, is_active: false })}
+                className={`px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                  !form.is_active
+                    ? "bg-rose-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Tạm dừng
+              </button>
+            </div>
+          </div>
         </div>
       )}
+
+      {!item && (
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200">
+          <span className="text-xs font-semibold text-slate-600">Trạng thái phát hành ca bệnh:</span>
+          <div className="inline-flex border border-slate-300 bg-slate-100 p-0.5">
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, is_active: true })}
+              className={`px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                form.is_active
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Hoạt động
+            </button>
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, is_active: false })}
+              className={`px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                !form.is_active
+                  ? "bg-rose-600 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Tạm dừng
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Tiêu đề ca bệnh" required placeholder="Nhập tiêu đề ca bệnh..." value={form.title} onChange={(title) => setForm({ ...form, title })} />
         <Field label="Chuyên ngành" required placeholder="Ví dụ: Hô hấp, Tim mạch..." value={form.specialty} onChange={(specialty) => setForm({ ...form, specialty })} />
       </div>
-      <label className="flex gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />Đang hoạt động</label>
       <CaseDetailSection title="Thông tin bệnh nhân" className="border border-slate-200 bg-slate-50 p-4 space-y-3">
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Tên hiển thị" required value={form.patient_info.display_name} onChange={(display_name) => setForm({ ...form, patient_info: { ...form.patient_info, display_name } })} />

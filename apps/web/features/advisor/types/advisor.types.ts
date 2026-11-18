@@ -14,6 +14,14 @@ export interface LearningProfileResponse {
   updated_at?: string | null;
 }
 
+export interface LearningPathReadingMaterial {
+  id: string;
+  title: string;
+  category: string;
+  publisher?: string;
+  raw_file_name?: string;
+}
+
 export interface LearningPathStepResponse {
   id: string;
   step_order: number;
@@ -22,6 +30,10 @@ export interface LearningPathStepResponse {
     weak_competency?: { framework_id: string; framework_version: number; competency_code: string; competency_name?: string | null; level: number | null };
     weak_topic?: { topic_code: string; topic_name?: string | null; level: number | null };
     topic_codes?: string[];
+    prerequisites?: string[];
+    why_reason?: string;
+    next_step?: string;
+    reading_materials?: LearningPathReadingMaterial[];
     theory_tests?: LearningPathActivity[];
     assessments?: LearningPathActivity[];
     title?: string;

@@ -74,6 +74,10 @@ export interface AdminQuestionListResponse {
 export interface AdminTestQuestionItem {
   question_id: string;
   max_score: number;
+  question_version?: number;
+  question_snapshot?: QuestionContent;
+  topic_codes?: string[];
+  competency_refs?: QuestionCompetencyRef[];
 }
 
 export interface AdminTestItem {

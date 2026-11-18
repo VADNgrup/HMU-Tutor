@@ -370,11 +370,11 @@ export function TrainingTreeManagement() {
           <div className="flex items-center gap-2.5">
             <GitFork className="w-6 h-6 text-[#0A3268]" />
             <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              Quản trị Cây Đào tạo & Cấu hình IRT
+              Cấu trúc Khung Năng lực & Mô hình Đo lường IRT
             </h1>
           </div>
           <p className="text-sm text-slate-500 mt-1">
-            Mô hình hóa năng lực đa tầng và tinh chỉnh tham số đo lường chuẩn hóa IRT (Item Response Theory)
+            Mô hình hóa khung năng lực y khoa đa tầng và chuẩn hóa tham số đo lường IRT (Item Response Theory)
           </p>
         </div>
 

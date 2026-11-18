@@ -116,6 +116,17 @@ async def replace_test(test_id: str, request: TestReplaceRequest):
     )
 
 async def deactivate(model, document_id: str, expected_version: int):
+    document = await get_document(model, document_id)
+    if model is TheoryQuestion and getattr(document, "status", None) == "DRAFT":
+        oid = require_object_id(document_id)
+        is_used = await TheoryTest.find({"questions.question_id": oid}).count() > 0
+        if not is_used:
+            deleted = await model.get_motor_collection().delete_one(
+                {"_id": oid, "version": expected_version, "status": "DRAFT"}
+            )
+            if deleted.deleted_count == 0:
+                raise TheoryError("Document changed; reload and retry", 409)
+            return
     await _replace(model, document_id, expected_version, {"is_active": False})
 
 def test_summary(document: TheoryTest) -> TestSummaryResponse:
