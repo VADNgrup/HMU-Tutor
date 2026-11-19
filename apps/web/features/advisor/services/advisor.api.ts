@@ -8,6 +8,7 @@ import {
   SessionMessageListResponse,
 } from "../types/advisor.types";
 import { TheoryTestSession } from "@/features/dashboard/types/dashboard.types";
+import type { FrameworkProgress } from "@/features/dashboard/types/dashboard.types";
 
 export interface SessionListResponse {
   items: TheoryTestSession[];
@@ -28,6 +29,17 @@ export async function fetchAdvisorFramework(id: string) {
     id: string; code: string; name: string; version: number;
     domain_competencies: Array<{ code: string; name: string; competencies: Array<{ code: string; name: string }> }>;
   }>(`/api/v1/training/competency-frameworks/${id}`);
+}
+
+export function withFrameworkMetadata(progress: FrameworkProgress[], frameworks: Awaited<ReturnType<typeof fetchAdvisorFramework>>[]) {
+  return progress.map((item) => {
+    const framework = frameworks.find((definition) => definition.id === item.framework_id && definition.version === item.framework_version);
+    return { ...item, framework_name: framework?.name ?? item.framework_name, framework_code: framework?.code ?? item.framework_code,
+      domain_competencies: item.domain_competencies?.map((domain) => ({ ...domain,
+        domain_name: framework?.domain_competencies.find((definition) => definition.code === domain.domain_code)?.name ?? domain.domain_name,
+      })),
+    };
+  });
 }
 
 export async function fetchMyLearningPath(): Promise<LearningPathStepResponse[]> {

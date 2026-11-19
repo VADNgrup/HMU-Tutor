@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LearningProfileResponse } from "../types/advisor.types";
+import { LearningProfileResponse } from "@/features/dashboard/types/dashboard.types";
 import { Spinner } from "@/components/common/Spinner";
 import { Layers } from "lucide-react";
 
@@ -18,13 +18,15 @@ export function AdvisorCompetencyProfile({
   loading,
   error,
   borderless = false,
+  compact = false,
 }: {
   profile: LearningProfileResponse | null;
   loading: boolean;
   error: string;
   borderless?: boolean;
+  compact?: boolean;
 }) {
-  const frameworks = profile?.framework_progress || [];
+  const frameworks = Array.isArray(profile?.framework_progress) ? profile.framework_progress : [];
   const [activeTab, setActiveTab] = useState<string>("ALL");
 
   const displayedFrameworks =
@@ -119,14 +121,15 @@ export function AdvisorCompetencyProfile({
                 </span>
               </div>
 
+              <div className={compact ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3" : "space-y-3"}>
               {(framework.domain_competencies || []).map((domain) => {
                 const level = domain.level;
                 const assessed = level !== null && level !== undefined;
                 const maxLevel = domain.estimate?.milestone_probabilities?.length || 5;
 
                 return (
-                  <div key={domain.domain_code} className="space-y-1.5 bg-slate-50/50 p-2.5 border border-slate-100">
-                    <div className="flex items-center justify-between gap-3 text-xs sm:text-sm">
+                  <div key={domain.domain_code} className={`space-y-1.5 bg-slate-50/50 border border-slate-100 ${compact ? "p-4" : "p-2.5"}`}>
+                    <div className={`flex gap-3 text-xs sm:text-sm ${compact ? "h-full flex-col justify-between" : "items-center justify-between"}`}>
                       <div className="flex items-center gap-2 font-bold text-slate-800">
                         <span
                           className={`h-2 w-2 rounded-full shrink-0 ${
@@ -144,7 +147,7 @@ export function AdvisorCompetencyProfile({
                       </span>
                     </div>
 
-                    <div
+                    {!compact && <><div
                       className="h-2 w-full bg-slate-200/80 overflow-hidden"
                       role="meter"
                       aria-label={`Level ${domain.domain_code}`}
@@ -173,10 +176,11 @@ export function AdvisorCompetencyProfile({
                       {domain.estimate?.evidence_count !== undefined && (
                         <span>{domain.estimate.evidence_count} bằng chứng đánh giá</span>
                       )}
-                    </div>
+                    </div></>}
                   </div>
                 );
               })}
+              </div>
             </div>
           ))}
         </div>

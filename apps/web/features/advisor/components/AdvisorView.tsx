@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import {
   fetchMyLearningProfile,
   fetchAdvisorFramework,
+  withFrameworkMetadata,
   fetchMyLearningPath,
   consultAdvisorAgent,
   getOrCreateAdvisorSession,
@@ -215,13 +216,7 @@ export function AdvisorView() {
       if (cancelled) return;
       const frameworks = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
       if (results.some((result) => result.status === "rejected")) setNameError("Không tải được tên năng lực. Vui lòng tải lại trang.");
-      if (currentProfile) setProfile({ ...currentProfile, framework_progress: currentProfile.framework_progress.map((progress) => {
-        const framework = frameworks.find((item) => item.id === progress.framework_id && item.version === progress.framework_version);
-        return { ...progress, framework_name: framework?.name, framework_code: framework?.code, domain_competencies: progress.domain_competencies?.map((domain) => {
-          const definition = framework?.domain_competencies.find((item) => item.code === domain.domain_code);
-          return { ...domain, domain_name: definition?.name };
-        }) };
-      }) });
+      if (currentProfile) setProfile({ ...currentProfile, framework_progress: withFrameworkMetadata(currentProfile.framework_progress, frameworks) });
       setPaths(loadedPaths.map((step) => {
         const ref = step.content?.weak_competency;
         if (!ref) return step;
