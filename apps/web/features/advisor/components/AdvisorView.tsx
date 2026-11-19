@@ -9,6 +9,7 @@ import {
   withFrameworkMetadata,
   fetchMyLearningPath,
   consultAdvisorAgent,
+  streamAdvisorConsult,
   getOrCreateAdvisorSession,
   createNewAdvisorSession,
   listAdvisorSessionMessages,
@@ -32,6 +33,10 @@ import {
   Loader2,
   Layers,
   Compass,
+  Zap,
+  Brain,
+  Plus,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -180,6 +185,9 @@ export function AdvisorView() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const speechRecognitionRef = useRef<any>(null);
   const [isExecuting, setIsExecuting] = useState(false);
+  const [advisorMode, setAdvisorMode] = useState<"fast" | "reasoning">("fast");
+  const [showModeDropdown, setShowModeDropdown] = useState(false);
+  const [streamingStatus, setStreamingStatus] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [profile, setProfile] = useState<LearningProfileResponse | null>(null);
   const [paths, setPaths] = useState<LearningPathStepResponse[]>([]);
@@ -335,52 +343,103 @@ export function AdvisorView() {
     setInputMessage("");
     setSelectedImage(null);
 
-    setMessages((prev) => [
-      ...prev,
-      {
-        sender: "user",
-        text: userText || (userImage ? "[Hình ảnh ca bệnh]" : ""),
-        imageUrl: userImage || undefined,
-        time: "Vừa xong",
-      },
-    ]);
+    const userMsg: DisplayMessage = {
+      sender: "user",
+      text: userText || (userImage ? "[Hình ảnh ca bệnh]" : ""),
+      imageUrl: userImage || undefined,
+      time: "Vừa xong",
+    };
 
+    const aiMsgId = `ai_stream_${Date.now()}`;
+    const initialAiMsg: DisplayMessage = {
+      id: aiMsgId,
+      sender: "ai",
+      text: "",
+      time: "Vừa xong",
+    };
+
+    setMessages((prev) => [...prev, userMsg, initialAiMsg]);
     setIsExecuting(true);
+    setStreamingStatus(advisorMode === "reasoning" ? "Đang phân tích ca bệnh và tra cứu y văn..." : "Đang tra cứu dữ liệu y khoa...");
 
     try {
-      const response: MultiAgentConsultResponse = await consultAdvisorAgent({
-        question: userText || "Vui lòng phân tích hình ảnh lâm sàng được đính kèm.",
-        user_id: user?.id || "guest_learner",
-        session_id: sessionId || `sess_${Date.now()}`,
-        context: userImage ? { attached_image: userImage } : undefined,
-      });
-
-      if (response.session_id && response.session_id !== sessionId) {
-        setSessionId(response.session_id);
-      }
-
-      setMessages((prev) => [
-        ...prev,
+      await streamAdvisorConsult(
         {
-          sender: "ai",
-          text: response.advisor_analysis || "Hệ thống đã tiếp nhận dữ liệu hội chẩn.",
-          time: "Vừa xong",
-          graphRelations: response.graph_relations || [],
-          databaseChunks: response.database_chunks || [],
-          mcpFindings: response.third_party_mcp?.result?.findings,
+          question: userText || "Vui lòng phân tích hình ảnh lâm sàng được đính kèm.",
+          user_id: user?.id || "guest_learner",
+          session_id: sessionId || `sess_${Date.now()}`,
+          context: userImage ? { attached_image: userImage } : undefined,
+          mode: advisorMode,
         },
-      ]);
+        {
+          onStatus: (status) => {
+            setStreamingStatus(status);
+          },
+          onContext: (ctx) => {
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === aiMsgId
+                  ? {
+                      ...msg,
+                      graphRelations: ctx.graph_relations || msg.graphRelations,
+                      databaseChunks: ctx.database_chunks || msg.databaseChunks,
+                      mcpFindings: ctx.third_party_mcp?.result?.findings || msg.mcpFindings,
+                    }
+                  : msg
+              )
+            );
+          },
+          onDelta: (delta) => {
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === aiMsgId
+                  ? { ...msg, text: msg.text + delta }
+                  : msg
+              )
+            );
+          },
+          onDone: (response) => {
+            if (response.session_id && response.session_id !== sessionId) {
+              setSessionId(response.session_id);
+            }
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === aiMsgId
+                  ? {
+                      ...msg,
+                      text: msg.text || response.advisor_analysis || "Hệ thống đã tiếp nhận dữ liệu hội chẩn.",
+                      graphRelations: response.graph_relations || msg.graphRelations,
+                      databaseChunks: response.database_chunks || msg.databaseChunks,
+                      mcpFindings: response.third_party_mcp?.result?.findings || msg.mcpFindings,
+                    }
+                  : msg
+              )
+            );
+            setStreamingStatus(null);
+          },
+          onError: () => {
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === aiMsgId && !msg.text
+                  ? { ...msg, text: "Hiện tại không thể kết nối AI cố vấn. Vui lòng thử lại sau." }
+                  : msg
+              )
+            );
+            setStreamingStatus(null);
+          },
+        }
+      );
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: "ai",
-          text: "Hiện tại không thể kết nối AI cố vấn. Vui lòng thử lại sau.",
-          time: "Vừa xong",
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === aiMsgId && !msg.text
+            ? { ...msg, text: "Hiện tại không thể kết nối AI cố vấn. Vui lòng thử lại sau." }
+            : msg
+        )
+      );
     } finally {
       setIsExecuting(false);
+      setStreamingStatus(null);
     }
   };
 
@@ -504,10 +563,6 @@ export function AdvisorView() {
     setIsListening(false);
   };
 
-  const handlePromptClick = (text: string) => {
-    setInputMessage(text);
-  };
-
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -567,105 +622,77 @@ export function AdvisorView() {
                 </div>
               </div>
             ) : (
-              messages.map((m, idx) => (
-              <div key={idx} className="space-y-1">
-                {m.time && (
-                  <div className="text-center text-[11px] text-slate-400 font-medium py-0.5">
-                    {m.time}
-                  </div>
-                )}
-                <div
-                  className={`flex items-start gap-2.5 ${
-                    m.sender === "user" ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  {m.sender === "ai" && (
-                    <div className="h-7 w-7 rounded-full bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200 mt-0.5 overflow-hidden">
-                      <Image
-                        src="/chatbot-v2.png"
-                        alt="AI"
-                        width={20}
-                        height={20}
-                        className="object-contain"
-                      />
-                    </div>
-                  )}
-
-                  <div
-                    className={`p-3.5 rounded-none max-w-[88%] text-xs sm:text-sm leading-relaxed space-y-2 ${
-                      m.sender === "user"
-                        ? "bg-[#0A3268] text-white font-normal"
-                        : "bg-white text-slate-800 border border-slate-200"
-                    }`}
-                  >
-                    {m.imageUrl && (
-                      <div className="overflow-hidden border border-white/20 bg-black/10 max-w-[240px]">
-                        <img
-                          src={m.imageUrl}
-                          alt="Đính kèm ca bệnh"
-                          className="w-full h-auto max-h-[200px] object-cover"
-                        />
+              messages.map((m, idx) => {
+                return (
+                  <div key={m.id || idx} className="space-y-1">
+                    {m.time && (
+                      <div className="text-center text-[11px] text-slate-400 font-medium py-0.5">
+                        {m.time}
                       </div>
                     )}
-                    {m.sender === "ai" ? (
-                      renderFormattedMessage(m.text)
-                    ) : (
-                      <p className="whitespace-pre-wrap">{m.text}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )))}
+                    <div
+                      className={`flex items-start gap-2.5 ${
+                        m.sender === "user" ? "justify-end" : "justify-start"
+                      }`}
+                    >
+                      {m.sender === "ai" && (
+                        <div className="h-7 w-7 rounded-full bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200 mt-0.5 overflow-hidden">
+                          <Image
+                            src="/chatbot-v2.png"
+                            alt="AI"
+                            width={20}
+                            height={20}
+                            className="object-contain"
+                          />
+                        </div>
+                      )}
 
-            {isExecuting && (
-              <div className="flex items-start gap-2.5 justify-start">
-                <div className="h-7 w-7 rounded-full bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200 mt-0.5 overflow-hidden">
-                  <Image
-                    src="/chatbot-v2.png"
-                    alt="AI"
-                    width={20}
-                    height={20}
-                    className="object-contain"
-                  />
-                </div>
-                <div className="p-3 rounded-none max-w-[85%] bg-white border border-slate-200">
-                  <div className="flex items-center gap-1.5 py-1 px-1">
-                    <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
-                    <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
-                    <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                      <div
+                        className={`p-3.5 max-w-[85%] text-xs sm:text-sm leading-relaxed space-y-2 shadow-xs ${
+                          m.sender === "user"
+                            ? "bg-[#0A3268] text-white font-normal rounded-2xl rounded-tr-xs"
+                            : "bg-white text-slate-800 border border-slate-200/90 rounded-2xl rounded-tl-xs"
+                        }`}
+                      >
+                        {m.imageUrl && (
+                          <div className="overflow-hidden border border-white/20 bg-black/10 max-w-[240px]">
+                            <img
+                              src={m.imageUrl}
+                              alt="Đính kèm ca bệnh"
+                              className="w-full h-auto max-h-[200px] object-cover"
+                            />
+                          </div>
+                        )}
+                        {m.sender === "ai" ? (
+                          m.text ? (
+                            renderFormattedMessage(m.text)
+                          ) : (
+                            <div className="flex items-center gap-1.5 py-1 px-1">
+                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
+                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
+                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                            </div>
+                          )
+                        ) : (
+                          <p className="whitespace-pre-wrap">{m.text}</p>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
+                );
+              })
             )}
 
             <div ref={chatEndRef} />
           </div>
 
-          <div className="p-2.5 border-t border-slate-100 bg-white flex flex-wrap gap-1.5">
-            {[
-              "Giải phẫu khớp gối và dây chằng chéo trước",
-              "Khí máu động mạch (ABG) toan chuyển hoá",
-              "Phác đồ xử trí sốc phản vệ Adrenaline",
-              "Gãy xương vùng cẳng tay kiểu Monteggia",
-            ].map((prompt, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => handlePromptClick(prompt)}
-                className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-none text-left leading-snug transition-colors cursor-pointer"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
-
-          <div className="p-3 border-t border-slate-100 bg-white space-y-2">
+          <div className="p-3 bg-white border-t border-slate-100">
             {selectedImage && (
-              <div className="relative inline-block border border-slate-200 bg-slate-50 p-1">
+              <div className="relative inline-block border border-slate-200 bg-slate-50 p-1 mb-2 rounded-lg">
                 <img
                   src={selectedImage}
                   alt="Ảnh ca bệnh"
-                  className="h-16 w-16 object-cover"
+                  className="h-14 w-14 object-cover rounded-md"
                 />
                 <button
                   type="button"
@@ -686,7 +713,14 @@ export function AdvisorView() {
               className="hidden"
             />
 
-            <form onSubmit={handleSendMessage} className="flex items-center gap-1.5 sm:gap-2">
+            <form
+              onSubmit={handleSendMessage}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-full border bg-slate-50/70 transition-all ${
+                isListening
+                  ? "border-red-400 bg-red-50/30 ring-2 ring-red-400/20"
+                  : "border-slate-200 focus-within:border-slate-400 focus-within:bg-white focus-within:shadow-sm"
+              }`}
+            >
               <input
                 type="text"
                 value={inputMessage}
@@ -695,21 +729,86 @@ export function AdvisorView() {
                 placeholder={
                   selectedImage
                     ? "Nhập câu hỏi hoặc mô tả cho hình ảnh..."
-                    : "Nhập thắc mắc lâm sàng, triệu chứng, giải phẫu ca bệnh..."
+                    : "Hỏi AI Cố vấn lâm sàng..."
                 }
-                className={`flex-1 h-10 px-3.5 text-xs sm:text-sm border rounded-none focus:outline-none focus:border-blue-600 focus:bg-white transition-all disabled:bg-slate-100 ${
-                  isListening
-                    ? "bg-red-50/40 border-red-300 text-red-950"
-                    : "bg-slate-50 border-slate-200"
-                }`}
+                className="flex-1 bg-transparent text-sm text-slate-800 placeholder-slate-400 focus:outline-none disabled:text-slate-400"
               />
+
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowModeDropdown((prev) => !prev)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer border ${
+                    advisorMode === "reasoning"
+                      ? "bg-blue-50/80 border-blue-200 text-blue-700"
+                      : "bg-white border-slate-200/90 text-slate-600 hover:bg-slate-100/70"
+                  }`}
+                >
+                  {advisorMode === "reasoning" ? (
+                    <>
+                      <Brain className="h-3.5 w-3.5 text-blue-600" />
+                      <span>Suy luận</span>
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                      <span>Nhanh</span>
+                    </>
+                  )}
+                  <ChevronDown className="h-3 w-3 text-slate-400" />
+                </button>
+
+                {showModeDropdown && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowModeDropdown(false)}
+                    />
+                    <div className="absolute right-0 bottom-full mb-2 w-60 bg-white rounded-xl shadow-lg border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdvisorMode("fast");
+                          setShowModeDropdown(false);
+                        }}
+                        className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 hover:bg-slate-50 transition-colors cursor-pointer ${
+                          advisorMode === "fast" ? "bg-slate-50/80" : ""
+                        }`}
+                      >
+                        <Zap className="h-4 w-4 text-amber-500 fill-amber-500 mt-0.5 shrink-0" />
+                        <div>
+                          <div className="text-xs font-semibold text-slate-800">Nhanh</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">Giải đáp ngay thắc mắc thường gặp</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdvisorMode("reasoning");
+                          setShowModeDropdown(false);
+                        }}
+                        className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 hover:bg-slate-50 transition-colors cursor-pointer ${
+                          advisorMode === "reasoning" ? "bg-slate-50/80" : ""
+                        }`}
+                      >
+                        <Brain className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
+                        <div>
+                          <div className="text-xs font-semibold text-slate-800">Suy luận</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">Phân tích kỹ lưỡng, suy nghĩ từng bước</div>
+                        </div>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
 
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isExecuting}
-                className="p-2 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none transition-colors cursor-pointer shrink-0 disabled:opacity-40"
-                title="Tải lên hình ảnh ca bệnh (X-quang, CT, ECG, lâm sàng...)"
+                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-full transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+                title="Tải ảnh lâm sàng (X-quang, CT, giải phẫu...)"
               >
                 <ImageIcon className="h-4.5 w-4.5" />
               </button>
@@ -718,12 +817,12 @@ export function AdvisorView() {
                 type="button"
                 onClick={toggleVoiceInput}
                 disabled={isExecuting}
-                className={`p-2 rounded-none transition-colors cursor-pointer shrink-0 disabled:opacity-40 ${
+                className={`p-1.5 rounded-full transition-colors cursor-pointer shrink-0 disabled:opacity-40 ${
                   isListening
-                    ? "bg-red-50 text-red-600 animate-pulse hover:bg-red-100"
-                    : "text-slate-500 hover:text-[#0A3268] hover:bg-slate-100"
+                    ? "bg-red-100 text-red-600 animate-pulse hover:bg-red-200"
+                    : "text-slate-500 hover:text-slate-800 hover:bg-slate-200/60"
                 }`}
-                title={isListening ? "Đang ghi âm (nhấn để dừng)" : "Nói để nhập câu hỏi"}
+                title={isListening ? "Đang ghi âm (nhấn để dừng)" : "Nói để nhập"}
               >
                 {isListening ? <MicOff className="h-4.5 w-4.5" /> : <Mic className="h-4.5 w-4.5" />}
               </button>
@@ -731,15 +830,12 @@ export function AdvisorView() {
               <button
                 type="submit"
                 disabled={(!inputMessage.trim() && !selectedImage) || isExecuting}
-                className="h-10 w-10 flex items-center justify-center rounded-none bg-[#0A3268] text-white hover:bg-blue-700 disabled:opacity-40 transition-colors cursor-pointer shrink-0"
+                className="h-8 w-8 flex items-center justify-center rounded-full bg-[#0A3268] text-white hover:bg-blue-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shrink-0 shadow-xs"
+                title="Gửi câu hỏi"
               >
-                {isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               </button>
             </form>
-            <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
-              <span>Hỗ trợ: Nhập chữ, Ghi âm giọng nói, Tải ảnh lâm sàng</span>
-              <span>Phím tắt Enter để gửi</span>
-            </div>
           </div>
         </div>
 

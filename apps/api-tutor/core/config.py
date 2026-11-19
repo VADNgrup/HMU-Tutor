@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     # ===== CORS =====
     ALLOWED_ORIGINS: str = "http://localhost:3000"
 
+    KAFKA_BOOTSTRAP_SERVERS: str = "localhost:8003"
+
     DEBUG: bool = True
 
 

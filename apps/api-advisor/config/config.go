@@ -18,6 +18,7 @@ type Config struct {
 	OpenAIBaseURL string
 	OpenAIAPIKey  string
 	ModelName     string
+	KafkaBrokers  string
 }
 
 func LoadConfig() *Config {
@@ -75,6 +76,11 @@ func LoadConfig() *Config {
 		modelName = "gpt-4o-mini"
 	}
 
+	kafkaBrokers := os.Getenv("KAFKA_BOOTSTRAP_SERVERS")
+	if kafkaBrokers == "" {
+		kafkaBrokers = "localhost:8003"
+	}
+
 	return &Config{
 		Port:          port,
 		GinMode:       ginMode,
@@ -87,5 +93,6 @@ func LoadConfig() *Config {
 		OpenAIBaseURL: openAIBaseURL,
 		OpenAIAPIKey:  openAIAPIKey,
 		ModelName:     modelName,
+		KafkaBrokers:  kafkaBrokers,
 	}
 }
