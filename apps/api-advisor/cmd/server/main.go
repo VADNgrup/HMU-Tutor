@@ -15,6 +15,7 @@ import (
 	"hmu/api-advisor/internal/agent"
 	"hmu/api-advisor/internal/api"
 	"hmu/api-advisor/internal/graph"
+	"hmu/api-advisor/internal/kafka"
 	"hmu/api-advisor/internal/retrieval"
 	"hmu/api-advisor/internal/storage"
 )
@@ -71,7 +72,15 @@ func main() {
 		clinicalAdvisor,
 	)
 
-	router := api.NewRouter(retriever, clinicalAdvisor, orchestrator, mongoStorage)
+	var kafkaProd *kafka.Producer
+	if cfg.KafkaBrokers != "" {
+		kafkaProd = kafka.NewProducer([]string{cfg.KafkaBrokers})
+		defer func() {
+			_ = kafkaProd.Close()
+		}()
+	}
+
+	router := api.NewRouter(retriever, clinicalAdvisor, orchestrator, mongoStorage, kafkaProd)
 
 	addr := fmt.Sprintf(":%s", cfg.Port)
 	log.Printf("api-advisor starting on port %s", cfg.Port)

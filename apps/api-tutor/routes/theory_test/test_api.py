@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, Query
 from core.dependencies import get_current_user
+from core.kafka import kafka_producer
 from models.theory_test.session import SessionStatus, TheoryTestSession
 from models.theory_test.test import TheoryTest
 from models.user import User
@@ -107,6 +108,14 @@ async def submit(
 ):
     try:
         session = await session_service.submit(session_id, str(current_user.id), request)
+        await kafka_producer.send_event(
+            "hmu.exam.theory.submitted",
+            {
+                "session_id": str(session.id),
+                "user_id": str(current_user.id),
+                "is_adaptive": False,
+            },
+        )
         return session_service.public_session(session)
     except TheoryError as error:
         raise theory_http_error(error) from error

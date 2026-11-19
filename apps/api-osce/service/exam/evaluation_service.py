@@ -11,6 +11,7 @@ from service.exam.interview_station_handler import InterviewStationHandler
 from service.exam.station_type_handler import StationTypeHandler
 from service.exam.theory_station_handler import TheoryStationHandler
 from service.exam.video_checkpoint_station_handler import VideoCheckpointStationHandler
+from core.kafka import kafka_producer
 
 
 class EvaluationService:
@@ -84,4 +85,11 @@ class EvaluationService:
         if not still_pending:
             await self.session_helper.update(
                 session_id, {"status": SessionStatus.COMPLETED, "finished_at": datetime.utcnow()}
+            )
+            await kafka_producer.send_event(
+                "hmu.exam.osce.evaluated",
+                {
+                    "session_id": str(session_id),
+                    "status": "COMPLETED",
+                },
             )

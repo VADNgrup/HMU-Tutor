@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from core.kafka import kafka_producer
 from beanie import PydanticObjectId
 from pymongo import ReturnDocument
 from core.objectid import parse_object_id
@@ -188,11 +189,21 @@ async def save_evaluation_result(*, result_id, expected_version, evaluation: Eva
 async def finalize_action_plan(result):
     if result.status == ResultStatus.FINALIZED:
         return result
-    return await _atomic_update(
+    updated = await _atomic_update(
         result_id=result.id, expected_version=result.version,
         required_statuses=[ResultStatus.DRAFT],
         fields={"status": ResultStatus.FINALIZED.value, "finalized_at": utc_now()},
     )
+    if updated:
+        await kafka_producer.send_event(
+            "hmu.exam.osce.evaluated",
+            {
+                "result_id": str(updated.id),
+                "session_id": str(updated.session_id),
+                "status": "FINALIZED",
+            },
+        )
+    return updated
 
 
 async def save_learnerfeedback(result, request):

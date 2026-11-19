@@ -12,6 +12,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 
 	"hmu/api-advisor/internal/agent"
+	"hmu/api-advisor/internal/kafka"
 	"hmu/api-advisor/internal/retrieval"
 	"hmu/api-advisor/internal/storage"
 )
@@ -22,6 +23,7 @@ type Router struct {
 	agentEngine  *agent.Engine
 	orchestrator *agent.OrchestratorAgent
 	mongo        *storage.MongoDB
+	kafkaProd    *kafka.Producer
 }
 
 func NewRouter(
@@ -29,6 +31,7 @@ func NewRouter(
 	ae *agent.Engine,
 	orch *agent.OrchestratorAgent,
 	m *storage.MongoDB,
+	kp *kafka.Producer,
 ) *Router {
 	router := gin.Default()
 
@@ -43,6 +46,7 @@ func NewRouter(
 		agentEngine:  ae,
 		orchestrator: orch,
 		mongo:        m,
+		kafkaProd:    kp,
 	}
 
 	rt.setupRoutes()
@@ -175,6 +179,16 @@ func (r *Router) handleOrchestratorConsult(c *gin.Context) {
 		opts,
 	)
 
+	if r.kafkaProd != nil {
+		_ = r.kafkaProd.PublishEvent(ctx, "hmu.advisor.consultation.logged", sessID, map[string]interface{}{
+			"session_id": sessID,
+			"user_id":    req.UserID,
+			"question":   req.Question,
+			"mode":       req.Mode,
+			"timestamp":  now.Format(time.RFC3339),
+		})
+	}
+
 	c.JSON(http.StatusOK, res)
 }
 
@@ -255,6 +269,16 @@ func (r *Router) streamConsult(c *gin.Context, req *agent.MultiAgentConsultation
 		},
 		opts,
 	)
+
+	if r.kafkaProd != nil {
+		_ = r.kafkaProd.PublishEvent(ctx, "hmu.advisor.consultation.logged", sessID, map[string]interface{}{
+			"session_id": sessID,
+			"user_id":    req.UserID,
+			"question":   req.Question,
+			"mode":       req.Mode,
+			"timestamp":  now.Format(time.RFC3339),
+		})
+	}
 }
 
 func (r *Router) handleGetOrCreateSession(c *gin.Context) {

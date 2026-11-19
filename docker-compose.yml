@@ -12,8 +12,10 @@ services:
       - PORT=8000
       - ADVISOR_API_URL=http://api-advisor:8002
       - MONGO_URI=mongodb://mongo:27017/hmu
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
     depends_on:
       - mongo
+      - kafka
     restart: unless-stopped
 
   api-osce:
@@ -26,8 +28,10 @@ services:
     environment:
       - PORT=8001
       - MONGO_URI=mongodb://mongo:27017/hmu
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
     depends_on:
       - mongo
+      - kafka
     restart: unless-stopped
 
   api-advisor:
@@ -43,8 +47,10 @@ services:
       - MONGO_URI=mongodb://mongo:27017
       - MONGO_DB_NAME=hmu
       - STORAGE_PATH=/app/data/files
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
     depends_on:
       - mongo
+      - kafka
     restart: unless-stopped
 
   mongo:
@@ -56,5 +62,27 @@ services:
       - mongo_data:/data/db
     restart: always
 
+  kafka:
+    image: docker.redpanda.com/redpandadata/redpanda:latest
+    container_name: hmu-kafka
+    ports:
+      - "8003:9092"
+    command:
+      - redpanda
+      - start
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --overprovisioned
+      - --kafka-addr
+      - PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - PLAINTEXT://localhost:8003
+    volumes:
+      - kafka_data:/var/lib/redpanda/data
+    restart: always
+
 volumes:
   mongo_data:
+  kafka_data:

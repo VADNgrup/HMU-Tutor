@@ -33,6 +33,7 @@ from routes.training.competency_framework_api import router as competency_framew
 from routes.training.curriculum_api import router as curriculum_router
 from routes.training.knowledge_topic_api import router as knowledge_topic_router
 from services.learning.evidence_sync_service import run_evidence_sync_loop
+from core.kafka import kafka_producer, kafka_consumer
 from routes.learning.irt_config_api import router as irt_config_router
 from routes.document_api import router as document_router
 from routes.kg_api import router as kg_router
@@ -41,12 +42,16 @@ from routes.kg_api import router as kg_router
 async def lifespan(app: FastAPI):
     await asyncio.to_thread(get_model)
     await init_db()
+    await kafka_producer.start()
+    await kafka_consumer.start()
     theory_expiry_task = asyncio.create_task(run_expiry_loop())
     assessment_expiry_task = asyncio.create_task(run_assessment_expiry_loop())
     evidence_sync_task = asyncio.create_task(run_evidence_sync_loop())
     try:
         yield
     finally:
+        await kafka_consumer.stop()
+        await kafka_producer.stop()
         theory_expiry_task.cancel()
         assessment_expiry_task.cancel()
         evidence_sync_task.cancel()
