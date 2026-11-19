@@ -91,6 +91,8 @@ export interface MultiAgentConsultRequest {
   user_id?: string;
   question: string;
   context?: Record<string, any>;
+  mode?: "fast" | "reasoning";
+  stream?: boolean;
 }
 
 export interface MultiAgentConsultResponse {

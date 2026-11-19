@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -125,4 +126,99 @@ func (e *Engine) callLLM(systemPrompt, userPrompt string) (string, error) {
 	}
 
 	return "", fmt.Errorf("empty completion response")
+}
+
+func (e *Engine) StreamLLM(systemPrompt, userPrompt string, onDelta func(string) error) error {
+	if e.openAIAPIKey == "" {
+		mockText := "Hệ thống đang hoạt động ở chế độ mô phỏng. Đây là phản hồi lâm sàng dựa trên dữ liệu đối chiếu."
+		words := strings.Fields(mockText)
+		for _, w := range words {
+			if err := onDelta(w + " "); err != nil {
+				return err
+			}
+			time.Sleep(30 * time.Millisecond)
+		}
+		return nil
+	}
+
+	payload := map[string]interface{}{
+		"model": e.modelName,
+		"messages": []map[string]string{
+			{"role": "system", "content": systemPrompt},
+			{"role": "user", "content": userPrompt},
+		},
+		"temperature": 0.2,
+		"stream":      true,
+	}
+
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+
+	req, err := http.NewRequest("POST", e.openAIBaseURL+"/chat/completions", bytes.NewBuffer(body))
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+e.openAIAPIKey)
+
+	client := &http.Client{Timeout: 60 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode != http.StatusOK {
+		resBody, _ := io.ReadAll(res.Body)
+		_ = onDelta("Đã có sự cố khi kết nối tới dịch vụ AI. Vui lòng thử lại sau.")
+		return fmt.Errorf("openai error status: %d, body: %s", res.StatusCode, string(resBody))
+	}
+
+	reader := bufio.NewReader(res.Body)
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			return err
+		}
+
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+
+		dataStr := strings.TrimPrefix(line, "data: ")
+		if dataStr == "[DONE]" {
+			break
+		}
+
+		var streamChunk struct {
+			Choices []struct {
+				Delta struct {
+					Content string `json:"content"`
+				} `json:"delta"`
+			} `json:"choices"`
+		}
+
+		if err := json.Unmarshal([]byte(dataStr), &streamChunk); err != nil {
+			continue
+		}
+
+		if len(streamChunk.Choices) > 0 && streamChunk.Choices[0].Delta.Content != "" {
+			if err := onDelta(streamChunk.Choices[0].Delta.Content); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }

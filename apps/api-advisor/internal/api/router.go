@@ -59,6 +59,7 @@ func (r *Router) setupRoutes() {
 		apiV1.POST("/search", r.handleSearch)
 		apiV1.POST("/agent/run", r.handleAgentRun)
 		apiV1.POST("/orchestrator/consult", r.handleOrchestratorConsult)
+		apiV1.POST("/orchestrator/consult/stream", r.handleOrchestratorConsultStream)
 		apiV1.GET("/documents", r.handleListDocuments)
 		apiV1.GET("/sessions", r.handleGetOrCreateSession)
 		apiV1.POST("/sessions", r.handleCreateSession)
@@ -110,6 +111,11 @@ func (r *Router) handleOrchestratorConsult(c *gin.Context) {
 	var req agent.MultiAgentConsultationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if req.Stream {
+		r.streamConsult(c, &req)
 		return
 	}
 
@@ -170,6 +176,85 @@ func (r *Router) handleOrchestratorConsult(c *gin.Context) {
 	)
 
 	c.JSON(http.StatusOK, res)
+}
+
+func (r *Router) handleOrchestratorConsultStream(c *gin.Context) {
+	var req agent.MultiAgentConsultationRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	r.streamConsult(c, &req)
+}
+
+func (r *Router) streamConsult(c *gin.Context, req *agent.MultiAgentConsultationRequest) {
+	ctx := c.Request.Context()
+	sessID := req.SessionID
+	if sessID == "" {
+		sessID = fmt.Sprintf("sess_%d", time.Now().UnixNano())
+		req.SessionID = sessID
+	}
+
+	userMsg := storage.ChatMessage{
+		ID:        fmt.Sprintf("msg_%d_user", time.Now().UnixNano()),
+		SessionID: sessID,
+		UserID:    req.UserID,
+		Sender:    "user",
+		Text:      req.Question,
+		CreatedAt: time.Now(),
+	}
+	_, _ = r.mongo.Messages.InsertOne(ctx, userMsg)
+
+	c.Header("Content-Type", "text/event-stream")
+	c.Header("Cache-Control", "no-cache")
+	c.Header("Connection", "keep-alive")
+	c.Header("Transfer-Encoding", "chunked")
+	c.Writer.Flush()
+
+	emit := func(eventType string, data interface{}) error {
+		c.SSEvent(eventType, data)
+		c.Writer.Flush()
+		return nil
+	}
+
+	res, err := r.orchestrator.ConsultStream(req, emit)
+	if err != nil {
+		_ = emit("error", map[string]string{"message": err.Error()})
+		return
+	}
+
+	aiMsg := storage.ChatMessage{
+		ID:             fmt.Sprintf("msg_%d_ai", time.Now().UnixNano()),
+		SessionID:      sessID,
+		UserID:         req.UserID,
+		Sender:         "ai",
+		Text:           res.AdvisorAnalysis,
+		GraphRelations: res.GraphRelations,
+		DatabaseChunks: res.DatabaseChunks,
+		CreatedAt:      time.Now(),
+	}
+	if res.ThirdPartyMCP != nil && res.ThirdPartyMCP.Result != nil {
+		aiMsg.MCPFindings = res.ThirdPartyMCP.Result["findings"]
+	}
+	_, _ = r.mongo.Messages.InsertOne(ctx, aiMsg)
+
+	now := time.Now()
+	opts := options.Update().SetUpsert(true)
+	_, _ = r.mongo.Sessions.UpdateOne(
+		ctx,
+		bson.M{"_id": sessID},
+		bson.M{
+			"$set": bson.M{
+				"user_id":    req.UserID,
+				"updated_at": now,
+			},
+			"$setOnInsert": bson.M{
+				"title":      req.Question,
+				"created_at": now,
+			},
+		},
+		opts,
+	)
 }
 
 func (r *Router) handleGetOrCreateSession(c *gin.Context) {
