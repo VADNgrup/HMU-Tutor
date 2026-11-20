@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { TopicCompetencySelector } from "./TopicCompetencySelector";
+import { topicCompetencyOptions, inferTopicCompetencyPairs, topicCompetencyPayload, type TopicCompetencyPair } from "../utils/topic-competency";
+import { generateAutoCode as createAutoCode } from "@/lib/utils";
 import { fetchAdminQuestions, createAdminQuestion, updateAdminQuestion, deleteAdminQuestion, updateAdminQuestionStatus, copyAdminQuestionVersion, fetchCompetencyFrameworks, fetchTrainingTree, fetchAdminSpecialties, fetchAdminKnowledgeTopics } from "../services/admin.api";
 import { AdminQuestionItem, QuestionCompetencyRef, QuestionIRT, CompetencyFrameworkSummary, TrainingTreeNode } from "../types/admin.types";
 import { formatAdminError, notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
@@ -50,7 +53,7 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { toast } from "sonner";
-import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy, X, CheckCircle2, Archive } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy, CheckCircle2, Archive } from "lucide-react";
 
 export function QuestionBankManagement() {
   const [questions, setQuestions] = useState<AdminQuestionItem[]>([]);
@@ -71,12 +74,11 @@ export function QuestionBankManagement() {
   const [frameworks, setFrameworks] = useState<CompetencyFrameworkSummary[]>([]);
   const [specialties, setSpecialties] = useState<Array<{ code: string; name: string }>>([]);
   const [topics, setTopics] = useState<Array<{ id?: string; code: string; name: string; specialty_code: string }>>([]);
-  const [topicSearch, setTopicSearch] = useState("");
-  const [topicSpecialtyFilter, setTopicSpecialtyFilter] = useState("ALL");
   const [specialtyError, setSpecialtyError] = useState("");
   const [frameworkTrees, setFrameworkTrees] = useState<TrainingTreeNode[]>([]);
   const [formError, setFormError] = useState("");
   const [metadataError, setMetadataError] = useState("");
+  const [formPairs, setFormPairs] = useState<TopicCompetencyPair[] | null>(null);
   const [formTopicCodes, setFormTopicCodes] = useState("");
   const [formCompetencyRefs, setFormCompetencyRefs] = useState<QuestionCompetencyRef[]>([]);
   const [formIRT, setFormIRT] = useState<QuestionIRT>({ model: "2pl", a: 1, b: 0, eta: 0, tau: [], score_values: [] });
@@ -120,29 +122,13 @@ export function QuestionBankManagement() {
       .filter(Boolean);
   }, [formTopicCodes]);
 
-  const filteredTopics = useMemo(() => {
-    return topics.filter((t) => {
-      if (topicSpecialtyFilter !== "ALL" && t.specialty_code !== topicSpecialtyFilter) {
-        return false;
-      }
-      if (topicSearch.trim()) {
-        const q = topicSearch.toLowerCase().trim();
-        return (
-          t.name.toLowerCase().includes(q) ||
-          t.code.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [topics, topicSpecialtyFilter, topicSearch]);
-
-  const toggleTopic = (code: string) => {
-    const isSelected = selectedTopicCodes.includes(code);
-    if (isSelected) {
-      setFormTopicCodes(selectedTopicCodes.filter((c) => c !== code).join(", "));
-    } else {
-      setFormTopicCodes([...selectedTopicCodes, code].join(", "));
-    }
+  const pairOptions = topicCompetencyOptions(frameworkTrees, topics);
+  const selectedPairs = formPairs ?? inferTopicCompetencyPairs(selectedTopicCodes, formCompetencyRefs, pairOptions);
+  const changePairs = (pairs: TopicCompetencyPair[]) => {
+    setFormPairs(pairs);
+    const payload = topicCompetencyPayload(pairs);
+    setFormTopicCodes(payload.topic_codes.join(", "));
+    setFormCompetencyRefs(payload.competency_refs);
   };
 
   const loadData = async () => {
@@ -206,16 +192,13 @@ export function QuestionBankManagement() {
   }, []);
 
   const generateAutoCode = (type: "MCQ" | "SA" = "MCQ") => {
-    const timestamp = Date.now().toString(36).toUpperCase().slice(-5);
-    const random = Math.floor(100 + Math.random() * 900);
-    return `${type}-Q${timestamp}${random}`;
+    return createAutoCode(`${type}-Q`);
   };
 
   const resetForm = () => {
     setFormError("");
+    setFormPairs(null);
     setFormTopicCodes("");
-    setTopicSearch("");
-    setTopicSpecialtyFilter("ALL");
     setFormCompetencyRefs([]);
     setFormIRT({ model: "2pl", a: 1, b: 0, eta: 0, tau: [], score_values: [] });
     setFormTau("");
@@ -236,8 +219,7 @@ export function QuestionBankManagement() {
   const handleOpenEdit = (q: AdminQuestionItem) => {
     if (q.status !== "DRAFT") { void handleCopyQuestion(q); return; }
     setFormError("");
-    setTopicSearch("");
-    setTopicSpecialtyFilter("ALL");
+    setFormPairs(null);
     setFormTopicCodes((q.topic_codes || []).join(", "));
     setFormCompetencyRefs(q.competency_refs || []);
     setFormIRT(q.irt || { model: q.content.type === "MCQ" ? "2pl" : "gpcm", a: 1, b: 0, eta: 0, tau: [], score_values: [] });
@@ -291,9 +273,9 @@ export function QuestionBankManagement() {
     }
     const topicCodes = [...new Set(formTopicCodes.split(",").map((code) => code.trim()).filter(Boolean))];
     if (!topicCodes.length || !formCompetencyRefs.length) {
-      const msg = "Vui lòng gắn ít nhất một chuyên đề bài học và chọn khung năng lực áp dụng.";
+      const msg = "Vui lòng chọn ít nhất một thẻ Chủ đề – Năng lực.";
       setFormError(msg);
-      toast.error("Chưa gắn chuyên đề hoặc năng lực", { description: msg, duration: 6000 });
+      toast.error("Chưa chọn thẻ Chủ đề – Năng lực", { description: msg, duration: 6000 });
       return;
     }
     if (formType === "MCQ" && [formOptA, formOptB, formOptC, formOptD].some((value) => !value.trim())) {
@@ -1081,167 +1063,8 @@ export function QuestionBankManagement() {
                     </div>
                   )}
                 </div>
-              </div>
 
-              {/* CỘT PHẢI (50%): CHUYÊN ĐỀ, KHUNG NĂNG LỰC & IRT */}
-              <div className="space-y-4">
-                {/* 1. CHUYÊN ĐỀ BÀI HỌC */}
-                <div className="border border-slate-200 bg-slate-50/60 p-4 space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-200/70">
-                    <Label className="text-sm font-bold uppercase tracking-wide text-slate-800">
-                      Chuyên đề bài học ({selectedTopicCodes.length})
-                    </Label>
-                    {selectedTopicCodes.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setFormTopicCodes("")}
-                        className="text-xs text-red-600 hover:text-red-700 font-semibold cursor-pointer"
-                      >
-                        Xóa tất cả
-                      </button>
-                    )}
-                  </div>
-
-                  {selectedTopicCodes.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 p-2 bg-white border border-slate-200 max-h-28 overflow-y-auto">
-                      {selectedTopicCodes.map((code) => {
-                        const t = topics.find((item) => item.code === code);
-                        return (
-                          <span
-                            key={code}
-                            className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-[#0A3268] text-xs px-2 py-1"
-                          >
-                            <span className="font-semibold truncate max-w-[220px]" title={t?.name || code}>
-                              {t?.name || code}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => toggleTopic(code)}
-                              className="text-slate-400 hover:text-red-600 font-bold cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex-1">
-                        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                        <Input
-                          value={topicSearch}
-                          onChange={(e) => setTopicSearch(e.target.value)}
-                          placeholder="Tìm theo tên/mã chuyên đề..."
-                          className="pl-8 h-9 rounded-none border-slate-200 text-xs sm:text-sm bg-white"
-                        />
-                      </div>
-                      <Select
-                        value={topicSpecialtyFilter}
-                        onValueChange={(val) => setTopicSpecialtyFilter(val || "ALL")}
-                      >
-                        <SelectTrigger className="w-36 h-9 rounded-none border-slate-200 text-xs bg-white">
-                          <SelectValue placeholder="Bộ môn" />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-none">
-                          <SelectItem value="ALL">Tất cả chuyên ngành</SelectItem>
-                          {specialties.map((s) => (
-                            <SelectItem key={s.code} value={s.code}>
-                              {s.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="border border-slate-200 bg-white max-h-48 overflow-y-auto divide-y divide-slate-100">
-                      {filteredTopics.length > 0 ? (
-                        filteredTopics.slice(0, 40).map((t) => {
-                          const isSelected = selectedTopicCodes.includes(t.code);
-                          return (
-                            <div
-                              key={t.code}
-                              onClick={() => toggleTopic(t.code)}
-                              className={`p-2.5 flex items-center justify-between gap-3 text-xs cursor-pointer ${
-                                isSelected ? "bg-blue-50/80 font-medium" : "hover:bg-slate-50"
-                              }`}
-                            >
-                              <div className="min-w-0 space-y-0.5">
-                                <p className="text-slate-900 truncate leading-tight text-xs sm:text-[13px] font-semibold">{t.name}</p>
-                                <span className="font-mono text-[11px] text-slate-500">{t.code}</span>
-                              </div>
-                              <span className={`text-[11px] font-bold px-2 py-0.5 border shrink-0 ${isSelected ? "bg-[#0A3268] text-white border-[#0A3268]" : "bg-white text-slate-600 border-slate-200"}`}>
-                                {isSelected ? "Đã chọn" : "+ Chọn"}
-                              </span>
-                            </div>
-                          );
-                        })
-                      ) : (
-                        <div className="p-4 text-center text-xs text-slate-400">Không tìm thấy bài học</div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. KHUNG NĂNG LỰC ÁP DỤNG */}
-                <div className="border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-200/70">
-                    <Label className="text-sm font-bold uppercase tracking-wide text-slate-800">
-                      Khung năng lực áp dụng
-                    </Label>
-                    <span className="text-xs text-blue-700 font-bold">
-                      {formCompetencyRefs.length} tiêu chí đã chọn
-                    </span>
-                  </div>
-
-                  {metadataError && <p role="alert" className="text-xs text-red-600">{metadataError}</p>}
-
-                  <div className="max-h-52 overflow-y-auto space-y-2 bg-white border border-slate-200 p-3">
-                    {competencyOptions.map((option) => (
-                      <label
-                        key={`${option.ref.framework_id}-${option.ref.framework_version}-${option.ref.competency_code}`}
-                        className="flex items-start gap-2.5 text-xs sm:text-[12.5px] text-slate-700 cursor-pointer hover:text-slate-950"
-                      >
-                        <input
-                          type="checkbox"
-                          className="mt-0.5 h-3.5 w-3.5 text-blue-600 cursor-pointer"
-                          checked={formCompetencyRefs.some((ref) => sameRef(ref, option.ref))}
-                          onChange={(e) =>
-                            setFormCompetencyRefs((prev) =>
-                              e.target.checked
-                                ? [...prev, option.ref]
-                                : prev.filter((ref) => !sameRef(ref, option.ref))
-                            )
-                          }
-                        />
-                        <span className="leading-snug break-words">{option.name}</span>
-                      </label>
-                    ))}
-                    {formCompetencyRefs
-                      .filter((ref) => !competencyOptions.some((option) => sameRef(option.ref, ref)))
-                      .map((ref) => (
-                        <label
-                          key={`${ref.framework_id}-${ref.framework_version}-${ref.competency_code}`}
-                          className="flex items-start gap-2.5 text-xs sm:text-[12.5px] text-slate-700 cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked
-                            onChange={() =>
-                              setFormCompetencyRefs((prev) =>
-                                prev.filter((item) => !sameRef(item, ref))
-                              )
-                            }
-                          />
-                          <span className="break-all">{competencyName(ref)}</span>
-                        </label>
-                      ))}
-                  </div>
-                </div>
-
-                {/* 3. THAM SỐ IRT (GỌN GÀNG) */}
+                {/* THAM SỐ IRT */}
                 <div className="border border-slate-200 bg-slate-50/60 p-4 space-y-3">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200/70">
                     <Label className="text-sm font-bold uppercase tracking-wide text-slate-800">
@@ -1334,6 +1157,13 @@ export function QuestionBankManagement() {
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* CỘT PHẢI (50%): CHỦ ĐỀ - NĂNG LỰC */}
+              <div className="space-y-4">
+                {(metadataError || specialtyError) && <p className="text-xs text-red-600">{metadataError || specialtyError}</p>}
+                <TopicCompetencySelector options={pairOptions} selected={selectedPairs} topicCodes={selectedTopicCodes} competencyRefs={formCompetencyRefs} specialties={specialties} disabled={creating || !!metadataError || !!specialtyError} onChange={changePairs} />
+
               </div>
             </div>
 

@@ -13,7 +13,7 @@ import {
 } from "../types/admin.types";
 
 export async function fetchAdminSpecialties() {
-  return await fetchApi<Array<{ id: string; code: string; name: string }>>("/api/v1/specialties");
+  return await fetchApi<Array<{ id: string; code: string; name: string; major_specialty?: string }>>("/api/v1/specialties");
 }
 
 export async function fetchAdminKnowledgeTopics(limit = 100, offset = 0) {

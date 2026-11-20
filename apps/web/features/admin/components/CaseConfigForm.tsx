@@ -1,9 +1,11 @@
 "use client";
 
-import { CaseTopicSelector, TopicOption, TopicSpecialtyOption } from "./CaseTopicSelector";
+import type { TopicOption, TopicSpecialtyOption } from "./CaseTopicSelector";
+import { TopicCompetencySelector } from "./TopicCompetencySelector";
+import { topicCompetencyOptions, inferTopicCompetencyPairs, topicCompetencyPayload, type TopicCompetencyPair } from "../utils/topic-competency";
 import { CaseDetailSection } from "./CaseDetailSection";
 import { useEffect, useState } from "react";
-import { CaseMiniCEXConfigItem, CaseCBDConfigItem, CaseConfigPayload, CaseCriterion, CasePerformanceLevel, CaseRubricItem, MedicalRecordSummary, QuestionCompetencyRef, TrainingTreeNode } from "../types/admin.types";
+import { CaseMiniCEXConfigItem, CaseCBDConfigItem, CaseConfigPayload, CaseCriterion, CasePerformanceLevel, CaseRubricItem, MedicalRecordSummary, TrainingTreeNode } from "../types/admin.types";
 import { notifyAdminError, notifyAdminSuccess, formatAdminError } from "../utils/admin-error";
 import { fetchAdminKnowledgeTopics, fetchAdminSpecialties, fetchMedicalRecords, fetchCaseRubrics, fetchCaseRubric, fetchCompetencyFrameworks, fetchTrainingTree, createCaseMiniCexConfig, createCaseCbdConfig, updateCaseMiniCexConfig, updateCaseCbdConfig } from "../services/admin.api";
 import { Button } from "@/components/ui/button";
@@ -48,6 +50,7 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
       advance_policy: cbdItem?.advance_policy || { min_questions_per_criterion: 2, max_questions_per_criterion: 3, max_total_questions: 10 },
     }),
   }));
+  const [criterionPairs, setCriterionPairs] = useState<Record<string, TopicCompetencyPair[]>>({});
   const [criteria, setCriteria] = useState<CaseCriterion[]>(item?.criterias || []);
   const [records, setRecords] = useState<MedicalRecordSummary[]>([]);
   const [rubrics, setRubrics] = useState<CaseRubricItem[]>([]);
@@ -60,10 +63,7 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
   const [optionError, setOptionError] = useState("");
   const [irtLists, setIrtLists] = useState<Record<string, { tau: string; scores: string }>>(() => Object.fromEntries((item?.criterias || []).map((criterion) => [criterion.criterion_code, { tau: (criterion.irt?.tau || []).join(', '), scores: (criterion.irt?.score_values || []).join(', ') }])));
   const lines = (values: string[]) => values.map((value) => value.trim()).filter(Boolean);
-  const sameRef = (a: QuestionCompetencyRef, b: QuestionCompetencyRef) => a.framework_id === b.framework_id && a.framework_version === b.framework_version && a.competency_code === b.competency_code;
-  const competencyOptions = trees.flatMap((tree) => (tree.children || []).flatMap((domain) => (domain.children || []).map((node) => ({
-    ref: { framework_id: tree.document_id, framework_version: tree.version || 1, competency_code: node.code }, name: `${tree.name} (v${tree.version}) / ${node.name}`,
-  }))));
+  const pairOptions = topicCompetencyOptions(trees, topics);
   const setCriterion = (index: number, value: CaseCriterion) => setCriteria((prev) => prev.map((row, i) => i === index ? value : row));
 
   useEffect(() => {
@@ -98,6 +98,7 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
       setForm((prev) => ({ ...prev, rubric_id: id, rubric_version: rubric.version }));
       setCriteria(rubric.criterias.map((criterion) => ({ ...criterion, topic_codes: [], competency_refs: [], irt: null, observations: [], questions: [] })));
       setIrtLists({});
+      setCriterionPairs({});
     } catch (err) { setError(err instanceof Error ? err.message : "Không tải được rubric."); }
     finally { setLoading(false); }
   };
@@ -203,15 +204,10 @@ export function CaseConfigForm({ kind, item, readOnly = false, onSaved, onClose 
         {!criteria.length && <p className="text-sm text-slate-500">Chọn rubric để tải các tiêu chí đánh giá.</p>}
         {criteria.map((criterion, index) => <CaseDetailSection key={criterion.criterion_code} title={`${criterion.criterion_code} \u2014 ${criterion.name}`} className="border border-slate-200 p-4 space-y-4">
           <Field label="Mô tả tiêu chí" multiline value={criterion.description} onChange={(description) => setCriterion(index, { ...criterion, description })} />
-          <div className="border border-slate-200 bg-slate-50 p-3 space-y-2">
-            <CaseTopicSelector topics={topics} specialties={specialties} selectedTopicCodes={criterion.topic_codes} onChange={(topic_codes) => setCriterion(index, { ...criterion, topic_codes })} />
-            <p className="text-[11px] text-slate-500">Lưu ý: Mỗi chủ đề gắn vào tiêu chí bắt buộc phải có ít nhất 1 năng lực chung với khung năng lực của tiêu chí này trong Cây đào tạo.</p>
-          </div>
-          <div className="border border-slate-200 bg-slate-50 p-3 space-y-2">
-            <Label className="text-xs font-bold">Khung năng lực áp dụng</Label>
-            <div className="max-h-48 overflow-y-auto space-y-2">{competencyOptions.map((option) => <label key={`${option.ref.framework_id}-${option.ref.competency_code}`} className="flex items-start gap-2 text-xs"><input type="checkbox" checked={criterion.competency_refs.some((ref) => sameRef(ref, option.ref))} onChange={(e) => setCriterion(index, { ...criterion, competency_refs: e.target.checked ? [...criterion.competency_refs, option.ref] : criterion.competency_refs.filter((ref) => !sameRef(ref, option.ref)) })} /><span>{option.name}</span></label>)}</div>
-            {criterion.competency_refs.filter((ref) => !competencyOptions.some((option) => sameRef(ref, option.ref))).map((ref) => <p key={`${ref.framework_id}-${ref.competency_code}`} className="text-xs break-all">{ref.framework_id} (v{ref.framework_version}) / {ref.competency_code}</p>)}
-          </div>
+          <TopicCompetencySelector options={pairOptions} selected={criterionPairs[criterion.criterion_code] ?? inferTopicCompetencyPairs(criterion.topic_codes, criterion.competency_refs, pairOptions)} topicCodes={criterion.topic_codes} competencyRefs={criterion.competency_refs} specialties={specialties} readOnly={readOnly} disabled={readOnly || saving || loading || !!optionError} onChange={(pairs) => {
+            setCriterionPairs((prev) => ({ ...prev, [criterion.criterion_code]: pairs }));
+            setCriterion(index, { ...criterion, ...topicCompetencyPayload(pairs) });
+          }} />
           <div className="border border-slate-200 bg-slate-50 p-3 space-y-3">
             <h5 className="text-xs font-bold">Tham số IRT (GPCM)</h5>
             {(['a', 'eta'] as const).map((key) => <Field key={key} label={key} type="number" step="any" value={criterion.irt?.[key] ?? ''} onChange={(value) => setCriterion(index, { ...criterion, irt: { ...(criterion.irt || { model: 'gpcm', a: 1, b: 0, eta: 0, tau: [], score_values: [] }), [key]: value ? Number(value) : NaN } })} />)}

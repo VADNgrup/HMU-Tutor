@@ -1,9 +1,9 @@
-import { TrainingTreeManagement } from "@/features/admin/components/TrainingTreeManagement";
+﻿import { TrainingManagementPage } from "@/features/admin/components/TrainingManagementPage";
 
 export const metadata = {
-  title: "Khung Năng lực & Mô hình IRT | Quản trị vMedTAS",
+  title: "Khung đào tạo & Cây năng lực | Quản trị vMedTAS",
 };
 
 export default function TrainingTreePage() {
-  return <TrainingTreeManagement />;
+  return <TrainingManagementPage />;
 }
