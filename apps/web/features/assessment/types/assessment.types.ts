@@ -30,6 +30,7 @@ export interface SessionQuestionItem {
   question_seq: number;
   type: "MCQ" | "SA";
   stem: string;
+  image_url?: string | null;
   options?: MCQOption[] | null;
   max_score: number;
   user_answer?: {

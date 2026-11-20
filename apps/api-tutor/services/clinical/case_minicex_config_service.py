@@ -1,3 +1,4 @@
+from services.clinical.medical_record_service import medical_record_ids
 from datetime import datetime, timezone
 import re
 from math import isfinite
@@ -111,7 +112,7 @@ async def create(request: CaseMiniCEXConfigCreateRequest, created_by: str):
         raise AssessmentVersionConflictError("Case config code/version already exists") from error
     return document
 
-async def list(*, q=None, medical_record_id=None, status=None, offset=0, limit=20, latest_only=False):
+async def list(*, q=None, medical_record_id=None, status=None, offset=0, limit=20, latest_only=False, specialty_code=None):
     query = {}
     if q:
         query["$or"] = [{field: {"$regex": re.escape(q), "$options": "i"}} for field in ("code", "title")]
@@ -119,6 +120,11 @@ async def list(*, q=None, medical_record_id=None, status=None, offset=0, limit=2
         query["medical_record_id"] = object_id(medical_record_id)
     if status is not None:
         query["status"] = status
+    if specialty_code is not None:
+        ids = await medical_record_ids(specialty_code)
+        if medical_record_id is not None:
+            ids = [record_id for record_id in ids if record_id == query["medical_record_id"]]
+        query["medical_record_id"] = {"$in": ids}
     if latest_only:
         rows = await ClinicalCaseMiniCEXConfig.get_motor_collection().aggregate([
             {"$match": {"status": "PUBLISHED", "approved_at": {"$ne": None}}},

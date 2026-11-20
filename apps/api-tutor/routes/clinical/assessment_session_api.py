@@ -109,7 +109,7 @@ async def list_messages(
         )
         total = await assessment_interaction_service.count_interactions(session_id=session_id)
         return CAInteractionPublicListResponse(
-            items=items,
+            items=[assessment_interaction_service.public_interaction(item) for item in items],
             total=total,
             offset=offset,
             limit=limit,

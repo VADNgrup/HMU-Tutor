@@ -114,6 +114,7 @@ export interface CAInteractionItem {
     | "PATIENT_MESSAGE"
     | "SYSTEM_EVENT";
   content?: Record<string, unknown> | string | null;
+  image_urls?: string[];
   created_at: string;
 }
 

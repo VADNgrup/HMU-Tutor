@@ -13,6 +13,7 @@ class CAInteractionPublicResponse(BaseModel):
     source_type: InteractionActor
     interaction_type: InteractionType
     content: str
+    image_urls: list[str] = Field(default_factory=list)
     created_at: datetime
 
     @field_validator("id", "session_id", mode="before")

@@ -29,7 +29,8 @@ async def list(latest_only: bool = False, q: str | None = None, medical_record_i
                user: User = Depends(get_current_user)):
     try:
         items, total = await service.list(q=q, medical_record_id=medical_record_id, status=status, offset=offset, limit=limit,
-            latest_only=latest_only or user.role in {UserRole.STUDENT, UserRole.RESIDENT})
+            latest_only=latest_only or user.role in {UserRole.STUDENT, UserRole.RESIDENT},
+            specialty_code=(user.specialty_code or "") if latest_only or user.role in {UserRole.STUDENT, UserRole.RESIDENT} else None)
         return {"items": items, "total": total, "offset": offset, "limit": limit}
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error

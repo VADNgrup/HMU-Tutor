@@ -1,4 +1,10 @@
 import { fetchApi } from "@/lib/api-client";
+
+export async function uploadMedicalImage(file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return fetchApi<{ image_url: string }>("/api/v1/images", { method: "POST", body });
+}
 import {
   AdminQuestionListResponse,
   AdminQuestionItem,
@@ -37,6 +43,7 @@ export async function createAdminQuestion(payload: {
   content: {
     type: "MCQ" | "SA";
     stem: string;
+    image_url?: string | null;
     mcq_content?: {
       options: Array<{ key: string; text: string }>;
       correct_key: string;
@@ -64,6 +71,7 @@ export async function createAdminQuestion(payload: {
   const contentPayload: Record<string, unknown> = {
     type: payload.content.type,
     stem: payload.content.stem,
+    image_url: payload.content.image_url,
   };
 
   if (payload.content.type === "MCQ") {
@@ -107,6 +115,7 @@ export async function updateAdminQuestion(
     content: {
       type: "MCQ" | "SA";
       stem: string;
+    image_url?: string | null;
       mcq_content?: {
         options: Array<{ key: string; text: string }>;
         correct_key: string;
@@ -135,6 +144,7 @@ export async function updateAdminQuestion(
   const contentPayload: Record<string, unknown> = {
     type: payload.content.type,
     stem: payload.content.stem,
+    image_url: payload.content.image_url,
   };
 
   if (payload.content.type === "MCQ") {
@@ -426,9 +436,10 @@ export async function fetchClassLearningPaths(classId: string) {
   );
 }
 
+// Options for applying competencies; management lists use training.api.ts.
 export async function fetchCompetencyFrameworks(limit: number = 50, offset: number = 0) {
   return await fetchApi<{ items: import("../types/admin.types").CompetencyFrameworkSummary[]; total: number }>(
-    `/api/v1/training/competency-frameworks?limit=${limit}&offset=${offset}`
+    `/api/v1/training/competency-frameworks?limit=${limit}&offset=${offset}&status=PUBLISHED`
   );
 }
 

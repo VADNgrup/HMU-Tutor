@@ -1,5 +1,7 @@
 "use client";
 
+import { ClinicalImages } from "./ClinicalImages";
+
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import {
@@ -773,6 +775,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                               {inv.result}
                             </div>
 
+                            <ClinicalImages urls={inv.image_url ? [inv.image_url] : []} />
                             {inv.interpretation && (
                               <div className="p-2.5 bg-blue-50/60 rounded-lg border border-blue-100 text-[11px] text-blue-900 leading-relaxed">
                                 <strong className="font-semibold text-blue-950 block mb-0.5">Biện luận gợi ý:</strong>

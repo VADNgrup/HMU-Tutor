@@ -44,7 +44,7 @@ export function TrainingConfigForm({ kind, item, readOnly, topicRevision, onMana
       try {
         const [options, topicItems, frameworkItems] = await Promise.all([
           fetchAdminSpecialties(), kind === "curriculum" ? allTrainingItems("topic") : Promise.resolve([]),
-          kind === "topic" ? allTrainingItems("framework") : Promise.resolve([]),
+          kind === "topic" ? allTrainingItems("framework", { status: "PUBLISHED" }) : Promise.resolve([]),
         ]);
         if (!cancelled) { setSpecialties(options); setTopics(topicItems.filter((row): row is TopicItem => "competency_refs" in row)); setFrameworks(frameworkItems.filter((row): row is FrameworkItem => "domain_competencies" in row)); }
       } catch (err) { if (!cancelled) setOptionError(err instanceof Error ? err.message : "Không tải được dữ liệu lựa chọn."); }

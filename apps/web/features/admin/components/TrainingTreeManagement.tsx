@@ -519,6 +519,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
                       <label className="text-xs font-bold text-slate-800">K Evidence gần nhất (k)</label>
                       <input
                         type="number"
+                        placeholder="VD: 20"
                         value={policyForm.k}
                         onChange={(e) => setPolicyForm({ ...policyForm, k: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
@@ -528,6 +529,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
                       <label className="text-xs font-bold text-slate-800">Min Evidence (min_evidence)</label>
                       <input
                         type="number"
+                        placeholder="VD: 5"
                         value={policyForm.min_evidence}
                         onChange={(e) => setPolicyForm({ ...policyForm, min_evidence: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
@@ -538,6 +540,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
                       <input
                         type="number"
                         step="0.05"
+                        placeholder="VD: 0.8"
                         value={policyForm.q}
                         onChange={(e) => setPolicyForm({ ...policyForm, q: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
@@ -548,6 +551,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
                       <input
                         type="number"
                         step="0.1"
+                        placeholder="VD: 0.5"
                         value={policyForm.max_sd}
                         onChange={(e) => setPolicyForm({ ...policyForm, max_sd: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
@@ -570,6 +574,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
                       <input
                         type="number"
                         step="0.1"
+                        placeholder="VD: 1.0"
                         value={nodeForm.loading}
                         onChange={(e) => setNodeForm({ ...nodeForm, loading: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
@@ -580,6 +585,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
                       <input
                         type="number"
                         step="0.1"
+                        placeholder="VD: 0"
                         value={nodeForm.mean}
                         onChange={(e) => setNodeForm({ ...nodeForm, mean: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
@@ -590,6 +596,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
                       <input
                         type="number"
                         step="0.1"
+                        placeholder="VD: 1.0"
                         value={nodeForm.sd}
                         onChange={(e) => setNodeForm({ ...nodeForm, sd: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
@@ -608,7 +615,8 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
                           <input
                             type="number"
                             step="0.25"
-                            value={cut}
+                            placeholder={`VD: ${[-2, -1, 0, 1, 2][idx]}`}
+                        value={cut}
                             onChange={(e) => {
                               const nextCut = [...(nodeForm.cutpoints || [0, 0, 0, 0, 0])];
                               nextCut[idx] = Number(e.target.value);

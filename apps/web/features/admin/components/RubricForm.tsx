@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { evidenceTypes, saveRubric, type AssessmentType, type RubricContent, type RubricCriterion, type RubricDetail } from "../services/rubric.api";
+import { assessmentTypeLabels, evidenceTypeLabels, evidenceTypes, saveRubric, type AssessmentType, type RubricContent, type RubricCriterion, type RubricDetail } from "../services/rubric.api";
 import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 
 const fieldClass = "w-full min-h-24 rounded-none border-slate-200 bg-white text-sm leading-relaxed";
@@ -24,19 +24,19 @@ export function RubricForm({ item, readOnly, onClose, onSaved }: { item?: Rubric
     const duplicate = (values: (string | number)[]) => new Set(values).size !== values.length;
     if (duplicate(content.criterias.map(c => c.criterion_code.trim())) || content.criterias.some(c => !c.levels.length || duplicate(c.levels.map(l => l.level)) || duplicate(c.evidence_requirements.map(e => e.requirement_code.trim())))) { setError("Mã tiêu chí, mã bằng chứng và số mức đánh giá phải duy nhất trong phạm vi tương ứng; mỗi tiêu chí cần ít nhất một mức."); return; }
     setBusy(true);
-    try { await saveRubric(content, { code: code.trim(), version: version.trim() }, item?.id); notifyAdminSuccess("Đã lưu rubric"); onSaved(); }
-    catch (err) { notifyAdminError(err, "Không thể lưu rubric"); setError(err instanceof Error ? err.message : "Không thể lưu rubric."); }
+    try { await saveRubric(content, { code: code.trim(), version: version.trim() }, item?.id); notifyAdminSuccess("Đã lưu bộ tiêu chí"); onSaved(); }
+    catch (err) { notifyAdminError(err, "Không thể lưu bộ tiêu chí"); setError(err instanceof Error ? err.message : "Không thể lưu bộ tiêu chí."); }
     finally { setBusy(false); }
   }
   return <form onSubmit={submit} className="space-y-5">
     <fieldset disabled={readOnly || busy} className="min-w-0 space-y-5">
       {item && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 text-xs text-slate-500"><span>Mã tham chiếu: <strong className="font-mono text-slate-700">{item.code}</strong></span><span>Phiên bản: <strong className="font-mono text-slate-700">v{item.version}</strong></span></div>}
       {!item && <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Mã rubric *"><Input className="rounded-none border-slate-200 bg-white text-sm" required pattern=".*\S.*" value={code} disabled={!!item} onChange={e => setCode(e.target.value)} /></Field>
+        <Field label="Mã bộ tiêu chí *"><Input className="rounded-none border-slate-200 bg-white text-sm" required pattern=".*\S.*" value={code} disabled={!!item} onChange={e => setCode(e.target.value)} /></Field>
         <Field label="Phiên bản *"><Input className="rounded-none border-slate-200 bg-white text-sm" required pattern=".*\S.*" value={version} disabled={!!item} onChange={e => setVersion(e.target.value)} /></Field>
       </div>}
-      <Field label="Tên rubric *"><Input className="rounded-none border-slate-200 bg-white text-sm" placeholder="Nhập tên bộ tiêu chí lượng giá..." required pattern=".*\S.*" value={content.name} onChange={e => setContent({ ...content, name: e.target.value })} /></Field>
-      <Field label="Loại đánh giá"><Select value={content.assessment_type} disabled={readOnly || busy} onValueChange={value => { if (value) setContent({ ...content, assessment_type: value as AssessmentType }); }}><SelectTrigger className="w-full rounded-none border-slate-200 bg-white text-sm"><SelectValue /></SelectTrigger><SelectContent>{["MINI_CEX", "CBD", "DOPS"].map(t => <SelectItem key={t} value={t}>{t === "MINI_CEX" ? "Mini-CEX" : t}</SelectItem>)}</SelectContent></Select></Field>
+      <Field label="Tên bộ tiêu chí *"><Input className="rounded-none border-slate-200 bg-white text-sm" placeholder="Nhập tên bộ tiêu chí lượng giá..." required pattern=".*\S.*" value={content.name} onChange={e => setContent({ ...content, name: e.target.value })} /></Field>
+      <Field label="Loại đánh giá"><Select value={content.assessment_type} disabled={readOnly || busy} onValueChange={value => { if (value) setContent({ ...content, assessment_type: value as AssessmentType }); }}><SelectTrigger className="w-full rounded-none border-slate-200 bg-white text-sm"><SelectValue /></SelectTrigger><SelectContent>{["MINI_CEX", "CBD", "DOPS"].map(t => <SelectItem key={t} value={t}>{assessmentTypeLabels[t as AssessmentType]}</SelectItem>)}</SelectContent></Select></Field>
       <Field label="Mô tả *"><Textarea required className={fieldClass} value={content.description} onChange={e => setContent({ ...content, description: e.target.value })} /></Field>
       <CaseDetailSection title={`Tiêu chí đánh giá (${content.criterias.length})`} className="space-y-4">
       {content.criterias.map((criterion, index) => <CaseDetailSection key={index} title={`${criterion.criterion_code || index + 1} — ${criterion.name}`} className="border border-slate-200 p-4 space-y-4">
@@ -60,7 +60,7 @@ export function RubricForm({ item, readOnly, onClose, onSaved }: { item?: Rubric
         </CaseDetailSection><CaseDetailSection title="Yêu cầu bằng chứng" className="space-y-3">
         {criterion.evidence_requirements.map((evidence, ei) => <CaseDetailSection key={ei} title={evidence.requirement_code || `#${ei + 1}`} className="border border-slate-200 bg-slate-50 p-3 space-y-3">
           <div className="grid gap-4 sm:grid-cols-2"><Field label="Mã bằng chứng *"><Input className="rounded-none border-slate-200 bg-white text-sm" required pattern=".*\S.*" value={evidence.requirement_code} onChange={e => changeCriterion(index, { evidence_requirements: criterion.evidence_requirements.map((v, i) => i === ei ? { ...v, requirement_code: e.target.value } : v) })} /></Field>
-          <Field label="Loại tương tác"><select className="h-10 w-full rounded-none border border-slate-200 bg-white px-3 text-sm" value={evidence.evidence_type} onChange={e => changeCriterion(index, { evidence_requirements: criterion.evidence_requirements.map((v, i) => i === ei ? { ...v, evidence_type: e.target.value as typeof evidence.evidence_type } : v) })}>{evidenceTypes.map(t => <option key={t}>{t}</option>)}</select></Field></div>
+          <Field label="Loại tương tác"><select className="h-10 w-full rounded-none border border-slate-200 bg-white px-3 text-sm" value={evidence.evidence_type} onChange={e => changeCriterion(index, { evidence_requirements: criterion.evidence_requirements.map((v, i) => i === ei ? { ...v, evidence_type: e.target.value as typeof evidence.evidence_type } : v) })}>{evidenceTypes.map(t => <option key={t} value={t}>{evidenceTypeLabels[t]}</option>)}</select></Field></div>
           <Field label="Mô tả bằng chứng *"><Textarea required className={fieldClass} value={evidence.description} onChange={e => changeCriterion(index, { evidence_requirements: criterion.evidence_requirements.map((v, i) => i === ei ? { ...v, description: e.target.value } : v) })} /></Field>
           <div className="flex items-center gap-4"><label className="flex gap-2 text-sm"><input type="checkbox" checked={evidence.required} onChange={e => changeCriterion(index, { evidence_requirements: criterion.evidence_requirements.map((v, i) => i === ei ? { ...v, required: e.target.checked } : v) })} />Bắt buộc</label>{!readOnly && <Button type="button" variant="ghost" onClick={() => changeCriterion(index, { evidence_requirements: criterion.evidence_requirements.filter((_, i) => i !== ei) })}>Xóa bằng chứng</Button>}</div>
         </CaseDetailSection>)}
@@ -71,6 +71,6 @@ export function RubricForm({ item, readOnly, onClose, onSaved }: { item?: Rubric
       </CaseDetailSection>
     </fieldset>
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-    <div className="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-5"><Button type="button" variant="outline" className="h-10 rounded-none border-slate-200 px-5" disabled={busy} onClick={onClose}>Đóng</Button>{!readOnly && <Button type="submit" disabled={busy} className="h-10 rounded-none bg-[#0A3268] px-5 font-bold hover:bg-blue-800">{busy ? "Đang lưu..." : "Lưu rubric"}</Button>}</div>
+    <div className="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-5"><Button type="button" variant="outline" className="h-10 rounded-none border-slate-200 px-5" disabled={busy} onClick={onClose}>Đóng</Button>{!readOnly && <Button type="submit" disabled={busy} className="h-10 rounded-none bg-[#0A3268] px-5 font-bold hover:bg-blue-800">{busy ? "Đang lưu..." : "Lưu bộ tiêu chí"}</Button>}</div>
   </form>;
 }

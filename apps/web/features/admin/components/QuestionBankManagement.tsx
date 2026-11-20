@@ -1,5 +1,7 @@
 "use client";
 
+import { ClinicalImages } from "@/features/minicex/components/ClinicalImages";
+import { uploadMedicalImage } from "../services/admin.api";
 import { useEffect, useState, useMemo } from "react";
 import { TopicCompetencySelector } from "./TopicCompetencySelector";
 import { topicCompetencyOptions, inferTopicCompetencyPairs, topicCompetencyPayload, type TopicCompetencyPair } from "../utils/topic-competency";
@@ -102,6 +104,8 @@ export function QuestionBankManagement() {
   const [formCode, setFormCode] = useState("");
   const [formType, setFormType] = useState<"MCQ" | "SA">("MCQ");
   const [formStem, setFormStem] = useState("");
+  const [formImageUrl, setFormImageUrl] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [formCorrectKey, setFormCorrectKey] = useState("A");
   const [formOptA, setFormOptA] = useState("");
   const [formOptB, setFormOptB] = useState("");
@@ -207,6 +211,7 @@ export function QuestionBankManagement() {
     setFormCode(generateAutoCode("MCQ"));
     setFormType("MCQ");
     setFormStem("");
+    setFormImageUrl(null);
     setFormOptA("");
     setFormOptB("");
     setFormOptC("");
@@ -229,6 +234,7 @@ export function QuestionBankManagement() {
     setFormCode(q.code);
     setFormType(q.content.type);
     setFormStem(q.content.stem);
+    setFormImageUrl(q.content.image_url || null);
     if (q.content.type === "MCQ") {
       const opts = q.content.mcq_content?.options || q.content.options || [];
       const correctKey = q.content.mcq_content?.correct_key || q.content.correct_key || "A";
@@ -265,6 +271,7 @@ export function QuestionBankManagement() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingImage || creating) return;
     if (!formCode.trim() || !formStem.trim()) {
       const msg = "Vui lòng nhập nội dung câu hỏi.";
       setFormError(msg);
@@ -338,6 +345,7 @@ export function QuestionBankManagement() {
           content: {
             type: formType,
             stem: formStem.trim(),
+            image_url: formImageUrl,
             options,
             correct_key: formType === "MCQ" ? formCorrectKey : undefined,
             reference_answer: formType === "SA" ? formReferenceAnswer.trim() || undefined : undefined,
@@ -356,6 +364,7 @@ export function QuestionBankManagement() {
           content: {
             type: formType,
             stem: formStem.trim(),
+            image_url: formImageUrl,
             options,
             correct_key: formType === "MCQ" ? formCorrectKey : undefined,
             reference_answer: formType === "SA" ? formReferenceAnswer.trim() || undefined : undefined,
@@ -791,6 +800,7 @@ export function QuestionBankManagement() {
       <Dialog
         open={showAddModal}
         onOpenChange={(open) => {
+          if (uploadingImage || creating) return;
           setShowAddModal(open);
           if (!open) resetForm();
         }}
@@ -879,7 +889,28 @@ export function QuestionBankManagement() {
                       onChange={(e) => setFormStem(e.target.value)}
                       className="rounded-none border-slate-200 text-sm sm:text-base resize-y leading-relaxed font-normal p-3"
                     />
+                    <div className="space-y-2">
+                    <Label htmlFor="question-image">Hình ảnh câu hỏi (JPEG, PNG, WebP, GIF · tối đa 10 MB)</Label>
+                    <Input id="question-image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={creating || uploadingImage} onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (!file) return;
+                      if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || !file.size || file.size > 10 * 1024 * 1024) {
+                        toast.error("Chọn ảnh JPEG, PNG, WebP hoặc GIF, tối đa 10 MB.");
+                        return;
+                      }
+                      setUploadingImage(true);
+                      try { setFormImageUrl((await uploadMedicalImage(file)).image_url); }
+                      catch (error) { notifyAdminError(error, "Không tải được hình ảnh"); }
+                      finally { setUploadingImage(false); }
+                    }} />
+                    {uploadingImage && <p role="status" className="text-xs text-slate-500">Đang tải hình ảnh...</p>}
+                    {formImageUrl && <>
+                      <ClinicalImages urls={[formImageUrl]} alt="Hình ảnh câu hỏi" />
+                      <Button type="button" variant="ghost" disabled={creating || uploadingImage} onClick={() => setFormImageUrl(null)}>Bỏ ảnh</Button>
+                    </>}
                   </div>
+                </div>
                 </div>
 
                 {/* PHƯƠNG ÁN ĐÁP ÁN */}
@@ -1097,6 +1128,7 @@ export function QuestionBankManagement() {
                       <Label htmlFor="qirt-a" className="text-xs font-semibold text-slate-600">Độ phân biệt (a)</Label>
                       <Input
                         id="qirt-a"
+                        placeholder="VD: 1.0 (> 0)"
                         type="number"
                         step="any"
                         required
@@ -1112,6 +1144,7 @@ export function QuestionBankManagement() {
                       <Label htmlFor="qirt-b" className="text-xs font-semibold text-slate-600">Độ khó (b)</Label>
                       <Input
                         id="qirt-b"
+                        placeholder="VD: 0"
                         type="number"
                         step="any"
                         required
@@ -1126,6 +1159,7 @@ export function QuestionBankManagement() {
                         <Label htmlFor="qirt-eta" className="text-xs font-semibold text-slate-600">Tham số eta</Label>
                         <Input
                           id="qirt-eta"
+                        placeholder="VD: 0"
                           type="number"
                           step="any"
                           required
@@ -1138,6 +1172,7 @@ export function QuestionBankManagement() {
                         <Label htmlFor="qirttau" className="text-xs font-semibold text-slate-600">tau (phẩy)</Label>
                         <Input
                           id="qirttau"
+                        placeholder="VD: -1, 0, 1"
                           required
                           value={formTau}
                           onChange={(e) => setFormTau(e.target.value)}
@@ -1148,6 +1183,7 @@ export function QuestionBankManagement() {
                         <Label htmlFor="qirtscores" className="text-xs font-semibold text-slate-600">Mức điểm (phẩy)</Label>
                         <Input
                           id="qirtscores"
+                        placeholder="1, 2, 3, 4"
                           required
                           value={formScoreValues}
                           onChange={(e) => setFormScoreValues(e.target.value)}
@@ -1171,6 +1207,7 @@ export function QuestionBankManagement() {
               <Button
                 type="button"
                 variant="outline"
+                disabled={creating || uploadingImage}
                 onClick={() => setShowAddModal(false)}
                 className="rounded-none h-10 px-5 text-sm font-medium border-slate-200 cursor-pointer"
               >
@@ -1178,7 +1215,7 @@ export function QuestionBankManagement() {
               </Button>
               <Button
                 type="submit"
-                disabled={creating}
+                disabled={creating || uploadingImage}
                 className="rounded-none h-10 px-6 text-sm font-bold bg-[#0A3268] hover:bg-blue-800 text-white shadow-none cursor-pointer disabled:opacity-50"
               >
                 {creating ? "Đang lưu..." : editingQuestion ? "Cập nhật câu hỏi" : "Lưu vào ngân hàng"}
@@ -1262,6 +1299,7 @@ export function QuestionBankManagement() {
                   <div className="p-4 bg-slate-50 border border-slate-200 text-sm text-slate-900 leading-relaxed break-words whitespace-pre-wrap">
                     {viewingQuestion.content.stem}
                   </div>
+                  {viewingQuestion.content.image_url && <ClinicalImages urls={[viewingQuestion.content.image_url]} alt="Hình ảnh câu hỏi" />}
                 </div>
 
                 {isMcq && (

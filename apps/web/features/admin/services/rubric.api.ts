@@ -1,6 +1,16 @@
 import { fetchApi } from "@/lib/api-client";
 
 export type AssessmentType = "MINI_CEX" | "CBD" | "DOPS";
+export const assessmentTypeLabels: Record<AssessmentType, string> = {
+  MINI_CEX: "Đánh giá lâm sàng ngắn (Mini-CEX)",
+  CBD: "Thảo luận ca bệnh (CBD)",
+  DOPS: "Quan sát trực tiếp kỹ năng thực hành (DOPS)",
+};
+export const evidenceTypeLabels = {
+  MESSAGE: "Hội thoại", CLINICAL_ACTION: "Thao tác lâm sàng", PHYSICAL_EXAM: "Khám thực thể",
+  INVESTIGATION: "Cận lâm sàng", CASE_PRESENTATION: "Trình bày ca bệnh", REASONING_ANSWER: "Trả lời lập luận lâm sàng",
+  SELF_ASSESSMENT: "Tự đánh giá", FEEDBACK: "Phản hồi", ACTION_PLAN: "Kế hoạch hành động", REFLECTION: "Tự phản tư",
+};
 export const evidenceTypes = ["MESSAGE", "CLINICAL_ACTION", "PHYSICAL_EXAM", "INVESTIGATION", "CASE_PRESENTATION", "REASONING_ANSWER", "SELF_ASSESSMENT", "FEEDBACK", "ACTION_PLAN", "REFLECTION"] as const;
 export interface RubricCriterion {
   criterion_code: string; name: string; description: string; weight: number;

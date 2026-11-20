@@ -1,5 +1,7 @@
 "use client";
 
+import { ClinicalImages } from "./ClinicalImages";
+
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -851,6 +853,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                               <span>#seq {item.sequence_number}</span>
                             </div>
                             <p className="text-slate-800 whitespace-pre-wrap">{text}</p>
+                            <ClinicalImages urls={item.image_urls || []} />
                           </div>
                         );
                       })}
@@ -904,6 +907,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                               <span>#seq {item.sequence_number}</span>
                             </div>
                             <p className="text-slate-800 whitespace-pre-wrap">{text}</p>
+                            <ClinicalImages urls={item.image_urls || []} />
                           </div>
                         );
                       })}

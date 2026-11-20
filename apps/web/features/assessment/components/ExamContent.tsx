@@ -1,5 +1,7 @@
 "use client";
 
+import { ClinicalImages } from "@/features/minicex/components/ClinicalImages";
+
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -384,6 +386,7 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
                     <p className="text-base font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap">
                       {item.stem}
                     </p>
+                    {item.image_url && <ClinicalImages urls={[item.image_url]} alt="Hình ảnh câu hỏi" />}
 
                     {isMCQ && (
                       <div className="space-y-2.5 pt-2">

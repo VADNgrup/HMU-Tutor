@@ -3,6 +3,18 @@ from core.objectid import parse_object_id
 from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
 from models.clinical.enums import AssessmentPhase, InteractionActor, InteractionType
 from services.clinical.errors import AssessmentValidationError
+from schemas.clinical.assessment_interaction import CAInteractionPublicResponse
+
+def public_interaction(value) -> CAInteractionPublicResponse:
+    response = CAInteractionPublicResponse.model_validate(value)
+    metadata = value.get("metadata", {}) if isinstance(value, dict) else getattr(value, "metadata", {})
+    images = list(response.image_urls)
+    for action in (metadata or {}).get("lookup", {}).get("actions", []):
+        if action.get("status") == "EXECUTED":
+            images.extend(action.get("image_urls") or [action.get("image_url")])
+    response.image_urls = list(dict.fromkeys(url for url in images if isinstance(url, str) and url))
+    return response
+
 
 def require_object_id(value: str) -> PydanticObjectId:
     object_id = parse_object_id(value)

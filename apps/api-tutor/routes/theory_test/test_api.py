@@ -3,6 +3,7 @@ from core.dependencies import get_current_user
 from core.kafka import kafka_producer
 from models.theory_test.session import SessionStatus, TheoryTestSession
 from models.theory_test.test import TheoryTest
+from models.training.knowledge_topic import TrainingKnowledgeTopic
 from models.user import User
 from schemas.theory_test.theory_test import (
     SaveAnswersRequest, SessionListResponse, SessionResponse,
@@ -22,9 +23,10 @@ async def list_tests(
     offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
 ):
-    query = {"is_active": True}
+    topics = await TrainingKnowledgeTopic.find({"specialty_code": current_user.specialty_code}).to_list() if current_user.specialty_code else []
+    query = {"is_active": True, "topic_code": {"$in": [topic.code for topic in topics]}}
     if topic_code is not None:
-        query["topic_code"] = topic_code
+        query["topic_code"]["$in"] = [topic.code for topic in topics if topic.code == topic_code]
     page = await bank_service.list_documents(TheoryTest, query, offset, limit)
     page["items"] = [bank_service.test_summary(item) for item in page["items"]]
     return page

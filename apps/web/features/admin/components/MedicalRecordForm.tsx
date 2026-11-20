@@ -4,7 +4,7 @@ import { CaseDetailSection } from "./CaseDetailSection";
 import { useState } from "react";
 import { MedicalInvestigation, MedicalRecordItem, MedicalRecordPayload } from "../types/admin.types";
 import { notifyAdminError, notifyAdminSuccess, formatAdminError } from "../utils/admin-error";
-import { createMedicalRecord, updateMedicalRecord } from "../services/admin.api";
+import { createMedicalRecord, updateMedicalRecord, uploadMedicalImage } from "../services/admin.api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,12 +18,25 @@ function Field({ label, value, onChange, required = false, multiline = false, ty
   </label>;
 }
 
-function Investigations({ items, onChange }: { items: MedicalInvestigation[]; onChange: (items: MedicalInvestigation[]) => void }) {
+function Investigations({ items, onChange, onUpload }: { items: MedicalInvestigation[]; onChange: (items: MedicalInvestigation[]) => void; onUpload: (file: File) => Promise<string> }) {
   return <div className="space-y-3">
     {items.map((item, index) => <CaseDetailSection key={index} title={item.name || `C\u1eadn l\u00e2m s\u00e0ng #${index + 1}`} className="border border-slate-200 p-3 space-y-3">
       <div className="flex justify-between"><span className="text-xs font-bold">Cận lâm sàng #{index + 1}</span><Button type="button" variant="ghost" onClick={() => onChange(items.filter((_, i) => i !== index))}>Xóa</Button></div>
       <div className="grid sm:grid-cols-2 gap-3">
-        {([['name', 'Tên xét nghiệm'], ['action_code', 'Mã thao tác'], ['image_url', 'URL hình ảnh'], ['result', 'Kết quả'], ['interpretation', 'Diễn giải']] as const).map(([key, label]) => <Field key={key} label={label} value={item[key] || ""} required={key === "name" || key === "result"} multiline={key === "result" || key === "interpretation"} onChange={(value) => onChange(items.map((row, i) => i === index ? { ...row, [key]: value || null } : row))} />)}
+        {([['name', 'Tên xét nghiệm'], ['action_code', 'Mã thao tác'], ['result', 'Kết quả'], ['interpretation', 'Diễn giải']] as const).map(([key, label]) => <Field key={key} label={label} value={item[key] || ""} required={key === "name" || key === "result"} multiline={key === "result" || key === "interpretation"} onChange={(value) => onChange(items.map((row, i) => i === index ? { ...row, [key]: value || null } : row))} />)}
+        <label className="block space-y-1.5">
+          <span className="text-xs font-bold text-slate-700">Hình ảnh (JPEG, PNG, WebP, GIF · tối đa 10 MB)</span>
+          <Input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="rounded-none border-slate-200 bg-white text-sm" onChange={async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            try {
+              const image_url = await onUpload(file);
+              onChange(items.map((row, i) => i === index ? { ...row, image_url } : row));
+            } catch (error) { notifyAdminError(error, "Không tải được hình ảnh"); }
+          }} />
+          {item.image_url && <span className="block break-all text-xs text-slate-500">Ảnh đã lưu: {item.image_url}</span>}
+        </label>
       </div>
       <Field label="Thuộc tính bổ sung (mỗi dòng tên=giá trị)" multiline value={Object.entries(item.qualifiers).map(([key, value]) => `${key}=${value}`).join('\n')} onChange={(value) => onChange(items.map((row, i) => i === index ? { ...row, qualifiers: Object.fromEntries(value.split('\n').map((line) => { const pos = line.indexOf('='); return pos < 0 ? [line, ''] : [line.slice(0, pos), line.slice(pos + 1)]; })) } : row))} />
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={item.available_on_request} onChange={(e) => onChange(items.map((row, i) => i === index ? { ...row, available_on_request: e.target.checked } : row))} />Chỉ cung cấp khi được yêu cầu</label>
@@ -49,6 +62,15 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
     diagnosis: [], prognosis: "", clinical_course: [], case_summary: { summary_text: "", syndromes: [] },
   });
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const uploadImage = async (file: File) => {
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || !file.size || file.size > 10 * 1024 * 1024) {
+      throw new Error("Chọn ảnh JPEG, PNG, WebP hoặc GIF, tối đa 10 MB.");
+    }
+    setUploading(true);
+    try { return (await uploadMedicalImage(file)).image_url; }
+    finally { setUploading(false); }
+  };
   const [error, setError] = useState("");
   const objective = form.clinical_examination.objective_finding;
   const setObjective = (value: typeof objective) => setForm({ ...form, clinical_examination: { ...form.clinical_examination, objective_finding: value } });
@@ -56,7 +78,7 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || uploading) return;
     if (![form.code, form.version, form.title, form.specialty, form.patient_info.display_name, form.patient_info.sex, form.hpi.chief_complaint, form.hpi.present_illness].every((value) => value.trim())) {
       setError("Vui lòng nhập đầy đủ mã, phiên bản, tiêu đề, chuyên ngành, thông tin bệnh nhân và bệnh sử."); return;
     }
@@ -90,7 +112,8 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
   };
 
   return <form onSubmit={handleSave} className="space-y-5">
-    <fieldset disabled={readOnly || saving} className="space-y-5">
+    {uploading && <p role="status" className="text-sm text-slate-600">Đang tải hình ảnh...</p>}
+    <fieldset disabled={readOnly || saving || uploading} className="space-y-5">
       {item && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
           <div className="flex items-center gap-4 text-xs">
@@ -161,7 +184,13 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
 
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Tiêu đề ca bệnh" required placeholder="Nhập tiêu đề ca bệnh..." value={form.title} onChange={(title) => setForm({ ...form, title })} />
-        <Field label="Chuyên ngành" required placeholder="Ví dụ: Hô hấp, Tim mạch..." value={form.specialty} onChange={(specialty) => setForm({ ...form, specialty })} />
+        <label className="block space-y-1.5">
+          <span className="text-xs font-bold text-slate-700">Chuyên ngành</span>
+          <select required value={form.specialty} onChange={(event) => setForm({ ...form, specialty: event.target.value })} className="h-10 w-full rounded-none border border-slate-200 bg-white px-3 text-sm">
+            <option value="" disabled>Chọn chuyên ngành</option>
+            {["Hô hấp", "Tim mạch", "Chấn thương chỉnh hình"].map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
+          </select>
+        </label>
       </div>
       <CaseDetailSection title="Thông tin bệnh nhân" className="border border-slate-200 bg-slate-50 p-4 space-y-3">
         <div className="grid sm:grid-cols-2 gap-3">
@@ -194,7 +223,7 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
         </CaseDetailSection>)}
         <Button type="button" variant="outline" className="rounded-none" onClick={() => setObjective({ ...objective, physical_examination: [...objective.physical_examination, { system: '', examination: '', finding: '', qualifiers: {}, critical: false }] })}>+ Thêm mục khám</Button>
         <h4 className="text-xs font-bold">Cận lâm sàng</h4>
-        <Investigations items={objective.investigations} onChange={(investigations) => setObjective({ ...objective, investigations })} />
+        <Investigations onUpload={uploadImage} items={objective.investigations} onChange={(investigations) => setObjective({ ...objective, investigations })} />
       </CaseDetailSection>
       <Field label="Chẩn đoán (mỗi dòng một mục)" multiline value={form.diagnosis.join('\n')} onChange={(value) => setForm({ ...form, diagnosis: value.split('\n') })} />
       <Field label="Tiên lượng" multiline value={form.prognosis || ''} onChange={(prognosis) => setForm({ ...form, prognosis })} />
@@ -202,7 +231,7 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
         {form.clinical_course.map((row, index, items) => <CaseDetailSection key={index} title={row.timestamp ? row.timestamp.replace("T", " ") : `Di\u1ec5n bi\u1ebfn #${index + 1}`} className="border border-slate-200 p-3 space-y-3">
           <Field label="Thời điểm" type="datetime-local" required value={row.timestamp} onChange={(timestamp) => setForm({ ...form, clinical_course: items.map((item, i) => i === index ? { ...item, timestamp } : item) })} />
           {([['clinical_finding', 'Tình trạng lâm sàng'], ['treatment', 'Điều trị'], ['outcome', 'Kết quả']] as const).map(([key, label]) => <Field key={key} label={label} multiline required={key === 'clinical_finding'} value={row[key] || ''} onChange={(value) => setForm({ ...form, clinical_course: items.map((item, i) => i === index ? { ...item, [key]: value } : item) })} />)}
-          <Investigations items={row.investigations} onChange={(investigations) => setForm({ ...form, clinical_course: items.map((item, i) => i === index ? { ...item, investigations } : item) })} />
+          <Investigations onUpload={uploadImage} items={row.investigations} onChange={(investigations) => setForm({ ...form, clinical_course: items.map((item, i) => i === index ? { ...item, investigations } : item) })} />
           <Button type="button" variant="outline" onClick={() => setForm({ ...form, clinical_course: items.filter((_, i) => i !== index) })}>Xóa diễn biến</Button>
         </CaseDetailSection>)}
         <Button type="button" variant="outline" className="rounded-none" onClick={() => setForm({ ...form, clinical_course: [...form.clinical_course, { timestamp: '', clinical_finding: '', investigations: [], treatment: '', outcome: '' }] })}>+ Thêm diễn biến</Button>
@@ -218,6 +247,6 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
       </CaseDetailSection>
     </fieldset>
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-    <div className="flex justify-end gap-2 border-t border-slate-200 pt-4"><Button type="button" variant="outline" disabled={saving} onClick={onClose} className="rounded-none">{readOnly ? 'Đóng' : 'Hủy bỏ'}</Button>{!readOnly && <Button type="submit" disabled={saving} className="rounded-none bg-[#0A3268] text-white">{saving ? 'Đang lưu...' : item ? 'Lưu thay đổi' : 'Thêm ca bệnh'}</Button>}</div>
+    <div className="flex justify-end gap-2 border-t border-slate-200 pt-4"><Button type="button" variant="outline" disabled={saving || uploading} onClick={onClose} className="rounded-none">{readOnly ? 'Đóng' : 'Hủy bỏ'}</Button>{!readOnly && <Button type="submit" disabled={saving || uploading} className="rounded-none bg-[#0A3268] text-white">{saving ? 'Đang lưu...' : item ? 'Lưu thay đổi' : 'Thêm ca bệnh'}</Button>}</div>
   </form>;
 }

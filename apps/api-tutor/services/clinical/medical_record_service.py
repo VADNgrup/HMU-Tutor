@@ -4,9 +4,22 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from pydantic import ValidationError
 from models import ClinicalMedicalRecord, ClinicalAssessmentSession
+from models.specialty import Specialty
 from schemas.clinical.medical_record import MRCreateRequest, MRReplaceRequest
 from services.clinical.assessment_session_service import require_object_id
 from services.clinical.errors import MedicalRecordNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
+
+async def medical_record_ids(specialty_code: str | None):
+    if not specialty_code:
+        return []
+    specialty = await Specialty.find_one({"code": specialty_code})
+    # Accept both specialty codes and the names stored in medical records.
+    values = [specialty_code]
+    if specialty:
+        values.append(specialty.name)
+    records = await ClinicalMedicalRecord.find({"specialty": {"$in": values}}).to_list()
+    return [record.id for record in records]
+
 
 async def create(request: MRCreateRequest, created_by: str) -> ClinicalMedicalRecord:
     document = ClinicalMedicalRecord(
