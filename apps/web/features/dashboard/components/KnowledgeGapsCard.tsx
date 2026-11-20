@@ -17,6 +17,20 @@ export interface KnowledgeGapItem {
   status: "Cần củng cố" | "Chưa đạt";
 }
 
+const KNOWN_COMPETENCY_NAMES: Record<string, string> = {
+  MK1: "Áp dụng kiến thức y học cơ sở giải thích cơ chế bệnh sinh, triệu chứng & tiên lượng",
+  MK2: "Kiến thức chẩn đoán & diễn giải kết quả xét nghiệm cận lâm sàng",
+  MK3: "Kiến thức điều trị & xây dựng kế hoạch quản lý bệnh nội khoa",
+  PC1: "Khai thác bệnh sử và khám lâm sàng toàn diện",
+  PC2: "Thực hiện và phân tích các thủ thuật lâm sàng cơ bản",
+  PC3: "Biện luận chẩn đoán và ra quyết định lâm sàng",
+  ICS1: "Kỹ năng giao tiếp với người bệnh và gia đình người bệnh",
+  ICS2: "Hợp tác và làm việc nhóm hiệu quả trong môi trường y tế",
+  SBP1: "Thực hành y khoa an toàn và tối ưu nguồn lực y tế",
+  PBLI1: "Học tập và cải thiện chuyên môn dựa trên y học chứng cứ",
+  P1: "Y đức, tính chuyên nghiệp và trách nhiệm nghề nghiệp",
+};
+
 interface KnowledgeGapsCardProps {
   loading?: boolean;
   profile?: LearningProfileResponse | null;
@@ -45,7 +59,7 @@ export function KnowledgeGapsCard({
                 list.push({
                   id: comp.competency_code,
                   topicCode: comp.competency_code,
-                  title: comp.competency_name || comp.competency_code,
+                  title: comp.competency_name || KNOWN_COMPETENCY_NAMES[comp.competency_code] || comp.competency_code,
                   specialty: dom.domain_name || "Chuyên khoa",
                   accuracyRate: Math.max(15, Math.min(85, lvl * 20 + 10)),
                   incorrectQuestions: Math.max(2, 6 - lvl),
@@ -61,7 +75,7 @@ export function KnowledgeGapsCard({
               list.push({
                 id: comp.competency_id,
                 topicCode: comp.competency_id,
-                title: comp.competency_name || comp.competency_id,
+                title: comp.competency_name || KNOWN_COMPETENCY_NAMES[comp.competency_id] || comp.competency_id,
                 specialty: "Năng lực chuẩn",
                 accuracyRate: Math.max(15, Math.min(85, comp.current_level * 20 + 10)),
                 incorrectQuestions: Math.max(2, 6 - comp.current_level),
