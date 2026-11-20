@@ -62,6 +62,18 @@ export async function getOrCreateAdvisorSession(
   return await res.json();
 }
 
+export async function listUserAdvisorSessions(
+  userId: string
+): Promise<{ sessions: ChatSessionResponse[]; count: number }> {
+  const res = await fetch(
+    `${ADVISOR_BASE_URL}/api/v1/sessions/list?user_id=${encodeURIComponent(userId)}`
+  );
+  if (!res.ok) {
+    return { sessions: [], count: 0 };
+  }
+  return await res.json();
+}
+
 export async function createNewAdvisorSession(
   userId: string,
   title?: string

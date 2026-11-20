@@ -23,20 +23,20 @@ import {
   type TrainingCompetency,
 } from "../services/training.api";
 import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
-import { Plus, Trash2, ChevronRight, FolderTree, Award, Search, X } from "lucide-react";
+import { Plus, Trash2, FolderTree, Award, Search, X } from "lucide-react";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block space-y-1.5">
-      <span className="text-xs font-bold text-slate-700">{label}</span>
+    <label className="block space-y-2">
+      <span className="text-sm font-bold text-slate-800">{label}</span>
       {children}
     </label>
   );
 }
 
-const inputClass = "rounded-none border-slate-200 bg-white text-sm";
-const selectClass = "h-10 w-full rounded-none border border-slate-200 bg-white px-3 text-sm";
-const sectionClass = "border border-slate-200 p-4 space-y-3";
+const inputClass = "rounded-none border-slate-200 bg-white text-base h-11 px-3.5 focus-visible:ring-1 focus-visible:ring-[#0A3268]";
+const selectClass = "h-11 w-full rounded-none border border-slate-200 bg-white px-3.5 text-base focus:outline-none focus:ring-1 focus:ring-[#0A3268]";
+const sectionClass = "border border-slate-200 p-5 space-y-4";
 
 function blank(kind: TrainingKind): TrainingContent {
   const common = { code: generateAutoCode({ framework: "CF-", curriculum: "CUR-", topic: "TOPIC-" }[kind]), name: "" };
@@ -110,11 +110,11 @@ export function TrainingConfigForm({
     try {
       const content = "keywords" in form ? { ...form, keywords: form.keywords.map((value) => value.trim()).filter(Boolean) } : form;
       await saveTrainingItem(kind, content, item?.id);
-      notifyAdminSuccess("Đã lưu cấu hình đào tạo");
+      notifyAdminSuccess("Đã lưu thành công");
       onSaved();
     } catch (err) {
-      notifyAdminError(err, "Không lưu được cấu hình");
-      setError(err instanceof Error ? err.message : "Không lưu được cấu hình.");
+      notifyAdminError(err, "Không lưu được dữ liệu");
+      setError(err instanceof Error ? err.message : "Không lưu được dữ liệu.");
     } finally {
       setBusy(false);
     }
@@ -129,7 +129,7 @@ export function TrainingConfigForm({
     }
   }
 
-  if (loading) return <Spinner text="Đang tải dữ liệu cấu hình..." />;
+  if (loading) return <Spinner text="Đang tải dữ liệu..." />;
 
   const domainList = "domain_competencies" in form ? form.domain_competencies : [];
   const currentDomain = domainList[selectedDomainIndex];
@@ -161,33 +161,74 @@ export function TrainingConfigForm({
     );
   });
 
+  const titlePlaceholder =
+    kind === "framework"
+      ? "Ví dụ: Khung năng lực Bác sĩ Nội trú Ngoại khoa 2026..."
+      : kind === "curriculum"
+      ? "Ví dụ: Chương trình đào tạo Bác sĩ Nội trú Hô hấp (Khóa 2024-2027)..."
+      : "Ví dụ: Điều trị phẫu thuật gãy xương bằng khung cố định ngoài...";
+
+  const titleLabel =
+    kind === "framework"
+      ? "Tên Khung năng lực *"
+      : kind === "curriculum"
+      ? "Tên Khung chương trình đào tạo *"
+      : "Tên Bài học / Chuyên đề *";
+
   return (
     <form onSubmit={submit} className="space-y-5">
       {optionError && <p role="alert" className="text-sm text-red-600">{optionError}</p>}
       <fieldset disabled={readOnly || busy || !!optionError} className="min-w-0 space-y-5">
-        {item && (
-          <div className="flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-3 text-xs text-slate-500">
-            <span>
-              Mã tham chiếu: <strong className="font-mono text-slate-700">{item.code}</strong>
-            </span>
-            <span>
-              Phiên bản: <strong className="font-mono text-slate-700">v{"version" in item ? item.version : item.graph_version}</strong>
-            </span>
-          </div>
-        )}
+        <Field label={titleLabel}>
+          <Input
+            className={`${inputClass} text-base font-medium`}
+            required
+            placeholder={titlePlaceholder}
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
+        </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Mã cấu hình *">
-            <Input
-              className={inputClass}
-              required
-              disabled={!!item && kind === "topic"}
-              value={form.code}
-              onChange={(e) => setForm({ ...form, code: e.target.value })}
-            />
-          </Field>
+          {"major_specialty" in form ? (
+            <Field label="Nhóm chuyên ngành *">
+              <Input
+                className={inputClass}
+                list="training-major-specialties"
+                placeholder="VD: Ngoại khoa, Nội khoa..."
+                required
+                value={form.major_specialty}
+                onChange={(e) => setForm({ ...form, major_specialty: e.target.value })}
+              />
+              <datalist id="training-major-specialties">
+                {[...new Set(specialties.map((s) => s.major_specialty).filter(Boolean))].map((value) => (
+                  <option key={value} value={value} />
+                ))}
+              </datalist>
+            </Field>
+          ) : (
+            <Field label="Chuyên ngành đào tạo *">
+              <select
+                className={selectClass}
+                required
+                value={form.specialty_code}
+                onChange={(e) => setForm({ ...form, specialty_code: e.target.value })}
+              >
+                <option value="">-- Chọn chuyên ngành --</option>
+                {form.specialty_code && !specialties.some((s) => s.code === form.specialty_code) && (
+                  <option value={form.specialty_code}>{specialties.find(s => s.code === form.specialty_code)?.name || form.specialty_code}</option>
+                )}
+                {specialties.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
           {"version" in form && (
-            <Field label="Phiên bản *">
+            <Field label="Phiên bản áp dụng">
               <Input
                 className={inputClass}
                 type="number"
@@ -202,46 +243,6 @@ export function TrainingConfigForm({
           )}
         </div>
 
-        <Field label="Tên cấu hình *">
-          <Input className={inputClass} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        </Field>
-
-        {"major_specialty" in form ? (
-          <Field label="Nhóm chuyên ngành *">
-            <Input
-              className={inputClass}
-              list="training-major-specialties"
-              required
-              value={form.major_specialty}
-              onChange={(e) => setForm({ ...form, major_specialty: e.target.value })}
-            />
-            <datalist id="training-major-specialties">
-              {[...new Set(specialties.map((s) => s.major_specialty).filter(Boolean))].map((value) => (
-                <option key={value} value={value} />
-              ))}
-            </datalist>
-          </Field>
-        ) : (
-          <Field label="Chuyên ngành *">
-            <select
-              className={selectClass}
-              required
-              value={form.specialty_code}
-              onChange={(e) => setForm({ ...form, specialty_code: e.target.value })}
-            >
-              <option value="">Chọn chuyên ngành</option>
-              {form.specialty_code && !specialties.some((s) => s.code === form.specialty_code) && (
-                <option>{form.specialty_code}</option>
-              )}
-              {specialties.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
         {"domain_competencies" in form && (
           <div className="border border-slate-200 bg-white">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5">
@@ -253,14 +254,14 @@ export function TrainingConfigForm({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-none h-8 text-xs font-bold gap-1.5 border-slate-300 bg-white"
+                  className="rounded-none h-8 text-xs font-bold gap-1.5 border-slate-300 bg-white cursor-pointer"
                   onClick={() => {
                     const newIndex = form.domain_competencies.length;
                     setForm({
                       ...form,
                       domain_competencies: [
                         ...form.domain_competencies,
-                        { code: generateAutoCode("DOMAIN-"), name: "Miền năng lực mới", irt: null, competencies: [] },
+                        { code: generateAutoCode("DOMAIN-"), name: `Miền năng lực ${newIndex + 1}`, irt: null, competencies: [] },
                       ],
                     });
                     setSelectedDomainIndex(newIndex);
@@ -273,33 +274,33 @@ export function TrainingConfigForm({
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 min-h-[420px]">
-              <div className="md:col-span-4 border-r border-slate-200 bg-slate-50/50 p-2 space-y-1.5 overflow-y-auto max-h-[500px]">
+            <div className="grid grid-cols-1 md:grid-cols-12 min-h-[500px]">
+              <div className="md:col-span-5 border-r border-slate-200 bg-slate-50/50 p-2.5 space-y-2 overflow-y-auto max-h-[600px]">
                 {domainList.map((domain, di) => {
                   const isDomainSelected = selectedDomainIndex === di && selectedCompIndex === null;
                   return (
-                    <div key={di} className="space-y-1">
+                    <div key={di} className="space-y-1.5">
                       <div
                         onClick={() => {
                           setSelectedDomainIndex(di);
                           setSelectedCompIndex(null);
                         }}
-                        className={`group flex items-center justify-between px-3 py-2 text-xs font-bold cursor-pointer transition-colors ${
+                        className={`group flex items-start justify-between p-2.5 text-sm font-bold cursor-pointer transition-colors ${
                           isDomainSelected
                             ? "bg-[#0A3268] text-white"
-                            : "bg-white text-slate-800 border border-slate-200/80 hover:bg-slate-100"
+                            : "bg-white text-slate-800 border border-slate-200 hover:bg-slate-100"
                         }`}
                       >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <FolderTree className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">{domain.code}: {domain.name || "Chưa đặt tên"}</span>
+                        <div className="flex items-start gap-2 min-w-0 pr-1">
+                          <FolderTree className="h-4 w-4 shrink-0 mt-0.5" />
+                          <span className="leading-snug break-words">{domain.name || `Miền ${di + 1}`}</span>
                         </div>
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded-none font-mono ${isDomainSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
+                        <span className={`text-xs px-2 py-0.5 shrink-0 rounded-none font-mono ${isDomainSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
                           {domain.competencies.length} NL
                         </span>
                       </div>
 
-                      <div className="pl-3 space-y-1 border-l-2 border-slate-200 ml-2">
+                      <div className="pl-3 space-y-1.5 border-l-2 border-slate-200 ml-2">
                         {domain.competencies.map((comp, ci) => {
                           const isCompSelected = selectedDomainIndex === di && selectedCompIndex === ci;
                           return (
@@ -309,17 +310,17 @@ export function TrainingConfigForm({
                                 setSelectedDomainIndex(di);
                                 setSelectedCompIndex(ci);
                               }}
-                              className={`flex items-center justify-between px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                              className={`flex items-start justify-between p-2 text-sm font-medium cursor-pointer transition-colors ${
                                 isCompSelected
                                   ? "bg-blue-100 text-[#0A3268] font-bold border-l-2 border-[#0A3268]"
-                                  : "bg-white text-slate-600 border border-slate-100 hover:bg-slate-50"
+                                  : "bg-white text-slate-700 border border-slate-100 hover:bg-slate-50"
                               }`}
                             >
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <Award className="h-3 w-3 shrink-0 text-slate-400" />
-                                <span className="truncate">{comp.code}: {comp.name || "Chưa đặt tên"}</span>
+                              <div className="flex items-start gap-2 min-w-0 pr-1">
+                                <Award className="h-4 w-4 shrink-0 mt-0.5 text-slate-400" />
+                                <span className="leading-snug break-words">{comp.name || `Năng lực ${ci + 1}`}</span>
                               </div>
-                              <span className="text-[10px] text-slate-400 font-mono">
+                              <span className="text-xs text-slate-400 shrink-0 font-mono whitespace-nowrap">
                                 {comp.milestones.length} mốc
                               </span>
                             </div>
@@ -330,13 +331,13 @@ export function TrainingConfigForm({
                           <button
                             type="button"
                             onClick={() => {
-                              const newComp = { code: generateAutoCode("COMP-"), name: "Năng lực mới", irt: null, milestones: [] };
+                              const newComp = { code: generateAutoCode("COMP-"), name: `Năng lực mới ${domain.competencies.length + 1}`, irt: null, milestones: [] };
                               changeDomain(di, { ...domain, competencies: [...domain.competencies, newComp] });
                               setSelectedCompIndex(domain.competencies.length);
                             }}
-                            className="w-full text-left flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline px-2 py-1"
+                            className="w-full text-left flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:underline px-2 py-1.5 cursor-pointer"
                           >
-                            <Plus className="h-3 w-3" />
+                            <Plus className="h-3.5 w-3.5" />
                             <span>Thêm năng lực vào miền</span>
                           </button>
                         )}
@@ -350,7 +351,7 @@ export function TrainingConfigForm({
                 )}
               </div>
 
-              <div className="md:col-span-8 p-4 bg-white overflow-y-auto max-h-[500px]">
+              <div className="md:col-span-7 p-5 bg-white overflow-y-auto max-h-[600px]">
                 {currentCompetency && selectedCompIndex !== null ? (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -379,42 +380,26 @@ export function TrainingConfigForm({
                       )}
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="Mã năng lực *">
-                        <Input
-                          className={inputClass}
-                          required
-                          value={currentCompetency.code}
-                          onChange={(e) =>
-                            changeDomain(selectedDomainIndex, {
-                              ...currentDomain,
-                              competencies: currentDomain.competencies.map((c, i) =>
-                                i === selectedCompIndex ? { ...c, code: e.target.value } : c
-                              ),
-                            })
-                          }
-                        />
-                      </Field>
-                      <Field label="Tên năng lực *">
-                        <Input
-                          className={inputClass}
-                          required
-                          value={currentCompetency.name}
-                          onChange={(e) =>
-                            changeDomain(selectedDomainIndex, {
-                              ...currentDomain,
-                              competencies: currentDomain.competencies.map((c, i) =>
-                                i === selectedCompIndex ? { ...c, name: e.target.value } : c
-                              ),
-                            })
-                          }
-                        />
-                      </Field>
-                    </div>
+                    <Field label="Tên năng lực cốt lõi *">
+                      <Input
+                        className={inputClass}
+                        required
+                        placeholder="VD: Khám, phát hiện và chẩn đoán gãy xương kín..."
+                        value={currentCompetency.name}
+                        onChange={(e) =>
+                          changeDomain(selectedDomainIndex, {
+                            ...currentDomain,
+                            competencies: currentDomain.competencies.map((c, i) =>
+                              i === selectedCompIndex ? { ...c, name: e.target.value } : c
+                            ),
+                          })
+                        }
+                      />
+                    </Field>
 
-                    <div className="space-y-3 pt-2">
+                    <div className="space-y-4 pt-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800">
+                        <span className="text-sm font-bold text-slate-800">
                           Các mốc đánh giá năng lực (Milestones: Mức 1 – Mức 5)
                         </span>
                         {!readOnly && (
@@ -422,7 +407,7 @@ export function TrainingConfigForm({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="rounded-none h-7 text-xs border-slate-300"
+                            className="rounded-none h-8 text-xs font-semibold border-slate-300 cursor-pointer hover:bg-slate-50"
                             onClick={() => {
                               const nextLevel = `Mức ${currentCompetency.milestones.length + 1}`;
                               changeDomain(selectedDomainIndex, {
@@ -435,15 +420,15 @@ export function TrainingConfigForm({
                               });
                             }}
                           >
-                            <Plus className="h-3 w-3 mr-1" />
+                            <Plus className="h-3.5 w-3.5 mr-1" />
                             <span>Thêm mốc</span>
                           </Button>
                         )}
                       </div>
 
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         {currentCompetency.milestones.map((m, mi) => (
-                          <div key={mi} className="grid items-start gap-2 sm:grid-cols-[100px_1fr_auto] border border-slate-200 bg-slate-50/50 p-2.5">
+                          <div key={mi} className="grid items-start gap-3 sm:grid-cols-[140px_1fr_auto] border border-slate-200 bg-slate-50/60 p-3.5">
                             <Field label="Mức độ">
                               <Input
                                 className={inputClass}
@@ -468,8 +453,9 @@ export function TrainingConfigForm({
                             </Field>
                             <Field label="Mô tả hành vi / tiêu chí đạt chuẩn">
                               <Textarea
-                                className={`${inputClass} min-h-[60px]`}
+                                className="rounded-none border-slate-200 bg-white text-sm p-3 min-h-[75px] leading-relaxed focus-visible:ring-1 focus-visible:ring-[#0A3268]"
                                 required
+                                placeholder="Mô tả cụ thể hành vi lâm sàng học viên cần đạt được..."
                                 value={m.description}
                                 onChange={(e) =>
                                   changeDomain(selectedDomainIndex, {
@@ -493,7 +479,7 @@ export function TrainingConfigForm({
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 mt-5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-none cursor-pointer"
+                                className="h-9 w-9 mt-7 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-none cursor-pointer"
                                 onClick={() =>
                                   changeDomain(selectedDomainIndex, {
                                     ...currentDomain,
@@ -546,37 +532,28 @@ export function TrainingConfigForm({
                       )}
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="Mã miền *">
-                        <Input
-                          className={inputClass}
-                          required
-                          value={currentDomain.code}
-                          onChange={(e) => changeDomain(selectedDomainIndex, { ...currentDomain, code: e.target.value })}
-                        />
-                      </Field>
-                      <Field label="Tên miền *">
-                        <Input
-                          className={inputClass}
-                          required
-                          value={currentDomain.name}
-                          onChange={(e) => changeDomain(selectedDomainIndex, { ...currentDomain, name: e.target.value })}
-                        />
-                      </Field>
-                    </div>
+                    <Field label="Tên miền năng lực *">
+                      <Input
+                        className={inputClass}
+                        required
+                        placeholder="VD: Thực hành lâm sàng và xử trí cấp cứu..."
+                        value={currentDomain.name}
+                        onChange={(e) => changeDomain(selectedDomainIndex, { ...currentDomain, name: e.target.value })}
+                      />
+                    </Field>
 
                     <div className="border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 space-y-2">
                       <p className="font-bold text-slate-800">Danh sách năng lực cốt lõi trong miền ({currentDomain.competencies.length}):</p>
                       <p className="text-slate-500">
-                        Chọn một năng lực ở cây danh mục bên trái để biên tập chi tiết các mốc đánh giá (Milestones) hoặc thêm năng lực mới.
+                        Chọn một năng lực ở danh mục bên trái để biên tập chi tiết các mốc đánh giá (Milestones) hoặc bấm nút dưới để thêm mới.
                       </p>
                       {!readOnly && (
                         <Button
                           type="button"
                           size="sm"
-                          className="rounded-none bg-[#0A3268] text-white font-bold h-8 text-xs gap-1"
+                          className="rounded-none bg-[#0A3268] text-white font-bold h-8 text-xs gap-1 cursor-pointer"
                           onClick={() => {
-                            const newComp = { code: generateAutoCode("COMP-"), name: "Năng lực mới", irt: null, milestones: [] };
+                            const newComp = { code: generateAutoCode("COMP-"), name: `Năng lực mới ${currentDomain.competencies.length + 1}`, irt: null, milestones: [] };
                             changeDomain(selectedDomainIndex, { ...currentDomain, competencies: [...currentDomain.competencies, newComp] });
                             setSelectedCompIndex(currentDomain.competencies.length);
                           }}
@@ -611,27 +588,15 @@ export function TrainingConfigForm({
               {form.courses.map((course, ci) => (
                 <CaseDetailSection
                   key={ci}
-                  title={`${course.code || `Học phần ${ci + 1}`} — ${course.name}`}
+                  title={course.name || `Học phần ${ci + 1}`}
                   className={sectionClass}
                 >
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <Field label="Mã học phần *">
-                      <Input
-                        className={inputClass}
-                        required
-                        value={course.code}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            courses: form.courses.map((c, i) => (i === ci ? { ...c, code: e.target.value } : c)),
-                          })
-                        }
-                      />
-                    </Field>
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Tên học phần *">
                       <Input
                         className={inputClass}
                         required
+                        placeholder="VD: Cấp cứu chấn thương ban đầu..."
                         value={course.name}
                         onChange={(e) =>
                           setForm({
@@ -641,7 +606,7 @@ export function TrainingConfigForm({
                         }
                       />
                     </Field>
-                    <Field label="Năm học (Round) *">
+                    <Field label="Năm học đào tạo (Năm 1, 2, 3...) *">
                       <Input
                         className={inputClass}
                         type="number"
@@ -678,7 +643,7 @@ export function TrainingConfigForm({
                       <Button
                         type="button"
                         variant="ghost"
-                        className="text-rose-600 hover:bg-rose-50 text-xs font-bold rounded-none"
+                        className="text-rose-600 hover:bg-rose-50 text-xs font-bold rounded-none cursor-pointer"
                         onClick={() =>
                           setForm({
                             ...form,
@@ -698,13 +663,13 @@ export function TrainingConfigForm({
                 <Button
                   type="button"
                   variant="outline"
-                  className="rounded-none border-dashed border-slate-300 w-full py-4 text-xs font-bold text-slate-700 hover:bg-slate-50 gap-2"
+                  className="rounded-none border-dashed border-slate-300 w-full py-4 text-xs font-bold text-slate-700 hover:bg-slate-50 gap-2 cursor-pointer"
                   onClick={() =>
                     setForm({
                       ...form,
                       courses: [
                         ...form.courses,
-                        { code: generateAutoCode("COURSE-"), name: "Học phần mới", round: 1, topic_codes: [] },
+                        { code: generateAutoCode("COURSE-"), name: `Học phần mới ${form.courses.length + 1}`, round: 1, topic_codes: [] },
                       ],
                     })
                   }
@@ -719,10 +684,10 @@ export function TrainingConfigForm({
 
         {"competency_refs" in form && (
           <div className="space-y-4">
-            <Field label="Mô tả chuyên đề / bài học">
+            <Field label="Mô tả tóm tắt nội dung bài học">
               <Textarea
                 className={`${inputClass} min-h-[80px]`}
-                placeholder="Mô tả nội dung bài học hoặc dẫn chiếu mục lục tài liệu..."
+                placeholder="Mục tiêu bài học, tài liệu dẫn chiếu hoặc tóm tắt chuyên môn..."
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
               />
@@ -744,7 +709,7 @@ export function TrainingConfigForm({
                     Năng lực chuẩn đầu ra liên kết ({form.competency_refs.length} đã chọn)
                   </span>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Bài học này trang bị hoặc đánh giá các năng lực nào trong Khung năng lực?
+                    Bài học này trang bị hoặc đánh giá các năng lực nào trong Khung chuẩn đầu ra?
                   </p>
                 </div>
               </div>
@@ -765,9 +730,7 @@ export function TrainingConfigForm({
                         className="rounded-none bg-white border-blue-300 text-blue-900 py-1 px-2.5 text-xs font-medium flex items-center gap-1.5 shadow-2xs"
                       >
                         <Award className="h-3.5 w-3.5 text-blue-700" />
-                        <span>
-                          <strong>{ref.competency_code}</strong>: {match?.competencyName || ref.competency_code}
-                        </span>
+                        <span>{match?.competencyName || ref.competency_code}</span>
                         {!readOnly && (
                           <button
                             type="button"
@@ -799,7 +762,7 @@ export function TrainingConfigForm({
                 <div className="relative mb-3">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <Input
-                    placeholder="Tìm kiếm năng lực theo mã, tên hoặc khung..."
+                    placeholder="Tìm kiếm năng lực chuẩn đầu ra..."
                     value={compSearchQuery}
                     onChange={(e) => setCompSearchQuery(e.target.value)}
                     className="pl-9 h-9 text-xs rounded-none border-slate-200"
@@ -855,10 +818,7 @@ export function TrainingConfigForm({
                           className="mt-0.5 h-3.5 w-3.5 rounded-none border-slate-300 text-[#0A3268]"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold text-[#0A3268]">{comp.competencyCode}</span>
-                            <span className="truncate">{comp.competencyName}</span>
-                          </div>
+                          <p className="text-slate-800 font-medium">{comp.competencyName}</p>
                           <span className="text-[10px] text-slate-400">
                             {comp.frameworkName} (v{comp.frameworkVersion}) &bull; {comp.domainName}
                           </span>

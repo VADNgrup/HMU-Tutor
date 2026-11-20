@@ -436,7 +436,7 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
                     : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >
-                AI gợi ý đề
+                Chọn ngẫu nhiên đề
               </button>
             </div>
 

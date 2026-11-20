@@ -532,8 +532,9 @@ export function QuestionBankManagement() {
                 </SelectTrigger>
                 <SelectContent className="rounded-none">
                   <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
-                  <SelectItem value="PUBLISHED">Đã xuất bản</SelectItem>
+                  <SelectItem value="PUBLISHED">Đã ban hành</SelectItem>
                   <SelectItem value="DRAFT">Bản nháp</SelectItem>
+                  <SelectItem value="ARCHIVED">Đã lưu trữ</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -557,27 +558,31 @@ export function QuestionBankManagement() {
             <div className="w-full overflow-hidden">
               <Table className="w-full table-fixed">
                 <colgroup>
-                  <col className="w-12" />
-                  <col className="w-[62%]" />
+                  <col className="w-14" />
+                  <col className="w-[52%]" />
                   <col className="w-[16%]" />
+                  <col className="w-[10%]" />
                   <col className="w-[12%]" />
                   <col className="w-32" />
                 </colgroup>
                 <TableHeader className="bg-slate-50 border-b border-slate-200">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-12 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-1">
+                    <TableHead className="w-14 text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-2">
                       STT
                     </TableHead>
-                    <TableHead className="text-left text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
+                    <TableHead className="text-left text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-4">
                       Nội dung câu hỏi
                     </TableHead>
-                    <TableHead className="text-left text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="text-left text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-3">
                       Chuyên ngành
                     </TableHead>
-                    <TableHead className="text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-2">
                       Định dạng
                     </TableHead>
-                    <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-2">
+                      Trạng thái
+                    </TableHead>
+                    <TableHead className="w-32 text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-2">
                       Thao tác
                     </TableHead>
                   </TableRow>
@@ -594,48 +599,45 @@ export function QuestionBankManagement() {
 
                     return (
                       <TableRow key={q.id} className="hover:bg-slate-50/80 transition-colors">
-                        <TableCell className="w-12 text-center align-top py-3.5 px-1 text-xs font-semibold text-slate-500 font-mono">
+                        <TableCell className="w-14 text-center align-top py-4 px-2 text-base font-bold text-slate-500 font-mono">
                           {itemIndex}
                         </TableCell>
-                        <TableCell className="align-top py-3.5 px-3 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold text-xs text-slate-800 font-mono">
-                              {q.code}
-                            </span>
-                            {q.status && (
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                                  q.status === "PUBLISHED"
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    : q.status === "DRAFT"
-                                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                                    : "bg-slate-100 text-slate-600 border-slate-200"
-                                }`}
-                              >
-                                {q.status === "PUBLISHED" ? "Đã xuất bản" : q.status === "DRAFT" ? "Bản nháp" : "Lưu trữ"}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs sm:text-[13px] font-medium text-slate-900 leading-relaxed break-words whitespace-normal">
+                        <TableCell className="align-top py-4 px-4">
+                          <p className="text-base font-semibold text-slate-900 leading-relaxed break-words whitespace-normal">
                             {q.content.stem}
                           </p>
                         </TableCell>
-                        <TableCell className="align-top py-3.5 px-2">
-                          <p className="text-xs font-medium text-slate-700 truncate" title={specName || "Chưa gán bộ môn"}>
+                        <TableCell className="align-top py-4 px-3">
+                          <p className="text-sm sm:text-base font-medium text-slate-800" title={specName || "Chưa gán bộ môn"}>
                             {specName || "Chưa gán"}
                           </p>
                         </TableCell>
-                        <TableCell className="text-center align-top py-3.5 px-2">
+                        <TableCell className="text-center align-top py-4 px-2">
                           <span
-                            className={`text-xs font-semibold ${
+                            className={`text-sm sm:text-base font-bold ${
                               isMcq ? "text-blue-700" : "text-purple-700"
                             }`}
                           >
                             {isMcq ? "Trắc nghiệm" : "Tự luận"}
                           </span>
                         </TableCell>
-                        <TableCell className="text-center align-top py-3.5 px-2">
-                          <div className="flex items-center justify-center gap-0.5">
+                        <TableCell className="text-center align-top py-4 px-2">
+                          {q.status && (
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-none text-xs sm:text-sm font-bold border ${
+                                q.status === "PUBLISHED"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : q.status === "DRAFT"
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                              }`}
+                            >
+                              {q.status === "PUBLISHED" ? "Đã ban hành" : q.status === "DRAFT" ? "Bản nháp" : "Đã lưu trữ"}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-center align-top py-4 px-2">
+                          <div className="flex items-center justify-center gap-1">
                             <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon" disabled={actionLoading} aria-label={q.status === "PUBLISHED" ? "Lưu trữ câu hỏi" : "Ban hành câu hỏi"} onClick={() => handleStatusChange(q, q.status === "PUBLISHED" ? "ARCHIVED" : "PUBLISHED")} className={`h-7 w-7 rounded-none cursor-pointer ${q.status === "PUBLISHED" ? "text-slate-500 hover:text-amber-700 hover:bg-amber-50" : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"}`}>{q.status === "PUBLISHED" ? <Archive className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}</Button>} /><TooltipContent side="top">{q.status === "PUBLISHED" ? "Lưu trữ câu hỏi" : "Ban hành câu hỏi"}</TooltipContent></Tooltip>
                             <Tooltip>
                               <TooltipTrigger

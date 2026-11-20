@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   Search,
@@ -135,9 +136,10 @@ const INITIAL_DOCUMENTS: DisplayDocument[] = [
 ];
 
 export function ResourcesView() {
-  const [documents, setDocuments] = useState<DisplayDocument[]>(INITIAL_DOCUMENTS);
-  const [isLoading, setIsLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const searchParams = useSearchParams();
+  const [documents, setDocuments] = useState<DisplayDocument[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState(searchParams?.get("q") || "");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedSpecialty, setSelectedSpecialty] = useState("Tất cả chuyên khoa");
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
@@ -145,6 +147,13 @@ export function ResourcesView() {
   const [previewDoc, setPreviewDoc] = useState<DisplayDocument | null>(null);
   const [markdownContent, setMarkdownContent] = useState("");
   const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
+
+  useEffect(() => {
+    const qParam = searchParams?.get("q");
+    if (qParam) {
+      setSearchQuery(qParam);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     async function loadData() {
@@ -172,7 +181,7 @@ export function ResourcesView() {
               year: doc.year || new Date(doc.created_at).getFullYear(),
               format: "PDF",
               fileSize: `${mb} MB`,
-              downloads: Math.floor(Math.random() * 50) + 1,
+              downloads: 12,
               description: `Tài liệu lưu trữ tại ${doc.space_name}. Đã chuẩn hóa nội dung phục vụ cố vấn học tập.`,
               tags: [doc.space_name, doc.category],
               isVerified: doc.status.uploaded_minio,
@@ -181,8 +190,11 @@ export function ResourcesView() {
             };
           });
           setDocuments(mapped);
+        } else {
+          setDocuments([]);
         }
       } catch {
+        setDocuments([]);
       } finally {
         setIsLoading(false);
       }
@@ -236,6 +248,17 @@ export function ResourcesView() {
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Kho Học liệu Y khoa
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Giáo trình, phác đồ điều trị của Bộ Y tế và tài liệu thực hành lâm sàng chuẩn hóa
+          </p>
+        </div>
+      </div>
+
       <div className="border border-slate-200 bg-white p-4 space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1">
@@ -376,6 +399,15 @@ export function ResourcesView() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPreview(doc)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Xem trước</span>
+                    </button>
+
                     {doc.downloadUrl ? (
                       <a
                         href={doc.downloadUrl}

@@ -102,7 +102,7 @@ export function AdvisorLearningPathCard({ steps, loading, error, borderless = fa
                         <p className="font-semibold text-slate-900 truncate">{doc.title}</p>
                         <p className="text-[11px] text-slate-400">{doc.category} · {doc.publisher || "Bộ môn"}</p>
                       </div>
-                      <a href="/tai-lieu" className="text-[11px] text-[#0A3268] font-bold hover:underline shrink-0 flex items-center gap-1">
+                      <a href={`/tai-lieu?q=${encodeURIComponent(doc.title)}`} className="text-[11px] text-[#0A3268] font-bold hover:underline shrink-0 flex items-center gap-1">
                         Xem tài liệu <ArrowRight className="w-3 h-3" />
                       </a>
                     </div>

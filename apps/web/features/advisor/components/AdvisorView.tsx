@@ -13,6 +13,7 @@ import {
   getOrCreateAdvisorSession,
   createNewAdvisorSession,
   listAdvisorSessionMessages,
+  listUserAdvisorSessions,
 } from "../services/advisor.api";
 import {
   LearningProfileResponse,
@@ -20,6 +21,7 @@ import {
   MultiAgentConsultResponse,
   GraphRelationItem,
   DatabaseChunkCitation,
+  ChatSessionResponse,
 } from "../types/advisor.types";
 import { AdvisorCompetencyProfile } from "./AdvisorCompetencyProfile";
 import { AdvisorLearningPathCard } from "./AdvisorLearningPathCard";
@@ -37,6 +39,9 @@ import {
   Brain,
   Plus,
   ChevronDown,
+  AlertTriangle,
+  History,
+  MessageSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -189,6 +194,8 @@ export function AdvisorView() {
   const [showModeDropdown, setShowModeDropdown] = useState(false);
   const [streamingStatus, setStreamingStatus] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [sessionList, setSessionList] = useState<ChatSessionResponse[]>([]);
+  const [showSessionDropdown, setShowSessionDropdown] = useState(false);
   const [profile, setProfile] = useState<LearningProfileResponse | null>(null);
   const [paths, setPaths] = useState<LearningPathStepResponse[]>([]);
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -243,14 +250,19 @@ export function AdvisorView() {
     let isMounted = true;
     const userId = user?.id || "guest_learner";
 
-    async function loadSessionHistory() {
+    async function loadSessionHistory(targetSessionId?: string) {
       try {
         setLoadingHistory(true);
-        const session = await getOrCreateAdvisorSession(userId);
+        const currentSessionId = targetSessionId || (await getOrCreateAdvisorSession(userId)).id;
         if (!isMounted) return;
-        setSessionId(session.id);
+        setSessionId(currentSessionId);
 
-        const history = await listAdvisorSessionMessages(session.id);
+        try {
+          const listRes = await listUserAdvisorSessions(userId);
+          if (isMounted) setSessionList(listRes.sessions || []);
+        } catch {}
+
+        const history = await listAdvisorSessionMessages(currentSessionId);
         if (!isMounted) return;
 
         if (history.messages && history.messages.length > 0) {
@@ -300,6 +312,44 @@ export function AdvisorView() {
     };
   }, [user?.id, user?.full_name]);
 
+  const handleSelectSession = async (sId: string) => {
+    setShowSessionDropdown(false);
+    if (sId === sessionId) return;
+    setLoadingHistory(true);
+    try {
+      setSessionId(sId);
+      const history = await listAdvisorSessionMessages(sId);
+      if (history.messages && history.messages.length > 0) {
+        setMessages(
+          history.messages.map((m) => ({
+            id: m.id,
+            sender: m.sender,
+            text: m.text,
+            time: new Date(m.created_at).toLocaleTimeString("vi-VN", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            graphRelations: m.graph_relations,
+            databaseChunks: m.database_chunks,
+            mcpFindings: m.mcp_findings,
+          }))
+        );
+      } else {
+        setMessages([
+          {
+            sender: "ai",
+            text: "Cuộc trò chuyện này chưa có tin nhắn nào.",
+            time: "Vừa xong",
+          },
+        ]);
+      }
+    } catch {
+      toast.error("Không tải được phiên trò chuyện");
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isExecuting]);
@@ -312,6 +362,7 @@ export function AdvisorView() {
         `Tư vấn lâm sàng ${new Date().toLocaleDateString("vi-VN")}`
       );
       setSessionId(newSession.id);
+      setSessionList((prev) => [newSession, ...prev]);
       setMessages([
         {
           sender: "ai",
@@ -602,14 +653,64 @@ export function AdvisorView() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleResetConversation}
-              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-              title="Làm mới cuộc trò chuyện"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowSessionDropdown((prev) => !prev)}
+                  className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer rounded flex items-center gap-1"
+                  title="Lịch sử các phiên tư vấn"
+                >
+                  <History className="h-4 w-4" />
+                  <ChevronDown className="h-3 w-3 text-slate-400" />
+                </button>
+
+                {showSessionDropdown && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowSessionDropdown(false)}
+                    />
+                    <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 shadow-xl z-50 max-h-72 overflow-y-auto">
+                      <div className="p-2 border-b border-slate-100 bg-slate-50 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                        Phiên tư vấn gần đây
+                      </div>
+                      {sessionList.length === 0 ? (
+                        <div className="p-3 text-xs text-slate-400 text-center">Chưa có phiên lưu trữ</div>
+                      ) : (
+                        sessionList.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => handleSelectSession(s.id)}
+                            className={`w-full text-left p-2.5 text-xs border-b border-slate-50 hover:bg-slate-50 transition-colors cursor-pointer flex items-start gap-2 ${
+                              s.id === sessionId ? "bg-blue-50 text-blue-900 font-semibold" : "text-slate-700"
+                            }`}
+                          >
+                            <MessageSquare className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-400" />
+                            <div className="flex-1 min-w-0">
+                              <p className="truncate text-xs">{s.title || "Tư vấn lâm sàng"}</p>
+                              <span className="text-[10px] text-slate-400 block mt-0.5">
+                                {new Date(s.updated_at || s.created_at).toLocaleDateString("vi-VN")}
+                              </span>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleResetConversation}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer rounded"
+                title="Tạo cuộc trò chuyện mới"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 p-3.5 sm:p-4 overflow-y-auto space-y-4 bg-slate-50/50">
@@ -685,6 +786,13 @@ export function AdvisorView() {
 
             <div ref={chatEndRef} />
           </div>
+
+          {streamingStatus && (
+            <div className="px-4 py-1.5 bg-blue-50/80 border-t border-blue-100 flex items-center gap-2 text-xs text-blue-700 animate-pulse">
+              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              <span className="truncate">{streamingStatus}</span>
+            </div>
+          )}
 
           <div className="p-3 bg-white border-t border-slate-100">
             {selectedImage && (
@@ -836,6 +944,13 @@ export function AdvisorView() {
                 {isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               </button>
             </form>
+
+            <div className="mt-2 flex items-center justify-center gap-1.5 text-[10px] text-slate-400">
+              <AlertTriangle className="h-3 w-3 text-amber-500 shrink-0" />
+              <span>
+                vMedTAS AI đóng vai trò cố vấn hỗ trợ học tập, không thay thế cho quyết định chẩn đoán lâm sàng thực tế.
+              </span>
+            </div>
           </div>
         </div>
 

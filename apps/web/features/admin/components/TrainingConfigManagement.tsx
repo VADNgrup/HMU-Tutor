@@ -14,6 +14,7 @@ import { Spinner } from "@/components/common/Spinner";
 import { listTrainingItems, getTrainingItem, deleteTrainingItem, allTrainingItems, saveTrainingItem, trainingContent, type TrainingKind, type TrainingItem } from "../services/training.api";
 import { copyTrainingTreeVersion, updateContentStatus, fetchAdminSpecialties } from "../services/admin.api";
 import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
+import { formatSpecialtyName } from "@/lib/utils";
 import { TrainingConfigForm } from "./TrainingConfigForm";
 
 const labels = {
@@ -65,12 +66,11 @@ export function TrainingConfigManagement({
   }, [refreshTrigger]);
 
   useEffect(() => {
-    if (kind !== "topic") return;
     let cancelled = false;
     fetchAdminSpecialties().then(items => { if (!cancelled) setSpecialties(items); })
       .catch(err => { if (!cancelled) notifyAdminError(err, "Không tải được bộ lọc chuyên ngành"); });
     return () => { cancelled = true; };
-  }, [kind]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +81,7 @@ export function TrainingConfigManagement({
         if (kind === "topic" && specialty) query.set("specialty_code", specialty);
         const result = await listTrainingItems(kind, query);
         if (!cancelled) { setItems(result.items); setTotal(result.total); const last = Math.max(1, Math.ceil(result.total / pageSize)); if (page > last) setPage(last); }
-      } catch (err) { if (!cancelled) { setItems([]); setTotal(0); setError(err instanceof Error ? err.message : "Không tải được danh sách cấu hình."); } }
+      } catch (err) { if (!cancelled) { setItems([]); setTotal(0); setError(err instanceof Error ? err.message : "Không tải được danh sách."); } }
       finally { if (!cancelled) setLoading(false); }
     }, 200);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -93,7 +93,7 @@ export function TrainingConfigManagement({
     if (mode === "edit" && "status" in item && item.status !== "DRAFT") { await copyItem(item); return; }
     setBusy(true);
     try { setModal({ mode, item: await getTrainingItem(kind, item.id) }); }
-    catch (err) { notifyAdminError(err, "Không tải được chi tiết cấu hình"); }
+    catch (err) { notifyAdminError(err, "Không tải được chi tiết"); }
     finally { setBusy(false); }
   }
 
@@ -120,7 +120,7 @@ export function TrainingConfigManagement({
         copy = await getTrainingItem(kind, (result as { id: string }).id);
       }
       setPage(1); setSearch(""); setItems(previous => [copy, ...previous].slice(0, pageSize)); setTotal(value => value + 1);
-      setModal({ mode: "edit", item: copy }); changed(); notifyAdminSuccess("Đã tạo bản sao cấu hình");
+      setModal({ mode: "edit", item: copy }); changed(); notifyAdminSuccess("Đã tạo bản sao thành công");
     } catch (err) { notifyAdminError(err, "Không thể tạo bản sao"); }
     finally { setBusy(false); }
   }
@@ -128,7 +128,7 @@ export function TrainingConfigManagement({
   async function setStatus(item: TrainingItem) {
     if (kind === "curriculum" || !("status" in item)) return;
     setBusy(true);
-    try { await updateContentStatus(kind, item.id, item.status === "PUBLISHED" ? "ARCHIVED" : "PUBLISHED"); changed(); notifyAdminSuccess("Đã cập nhật trạng thái cấu hình"); }
+    try { await updateContentStatus(kind, item.id, item.status === "PUBLISHED" ? "ARCHIVED" : "PUBLISHED"); changed(); notifyAdminSuccess("Đã cập nhật trạng thái"); }
     catch (err) { notifyAdminError(err, "Không thể cập nhật trạng thái"); }
     finally { setBusy(false); }
   }
@@ -140,12 +140,12 @@ export function TrainingConfigManagement({
       if (kind === "topic") {
         const curricula = await allTrainingItems("curriculum");
         if (curricula.some(item => "courses" in item && item.courses.some(course => course.topic_codes.includes(deleting.code)))) {
-          throw new Error("Chủ đề đang được sử dụng trong chương trình đào tạo. Hãy gỡ chủ đề khỏi học phần và lưu chương trình trước khi xóa.");
+          throw new Error("Bài học đang được sử dụng trong chương trình đào tạo. Hãy gỡ bài học khỏi học phần trước khi xóa.");
         }
       }
-      await deleteTrainingItem(kind, deleting.id); setDeleting(null); changed(); notifyAdminSuccess("Đã xóa cấu hình");
+      await deleteTrainingItem(kind, deleting.id); setDeleting(null); changed(); notifyAdminSuccess("Đã xóa thành công");
     }
-    catch (err) { notifyAdminError(err, "Không thể xóa cấu hình"); }
+    catch (err) { notifyAdminError(err, "Không thể xóa"); }
     finally { setBusy(false); }
   }
 
@@ -215,12 +215,12 @@ export function TrainingConfigManagement({
             <div className="relative flex-1">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
-                className="h-10 rounded-none border-slate-200 pl-10 text-xs focus-visible:ring-[#0A3268]"
-                aria-label="Tìm cấu hình đào tạo"
+                className="h-10 rounded-none border-slate-200 pl-10 text-sm focus-visible:ring-[#0A3268]"
+                aria-label="Tìm kiếm đào tạo"
                 placeholder={
                   kind === "topic"
-                    ? "Tìm bài học theo mã hoặc tên bài học..."
-                    : "Tìm theo mã hoặc tên cấu hình..."
+                    ? "Tìm bài học / chuyên đề theo tên..."
+                    : "Tìm kiếm theo tên cấu hình đào tạo..."
                 }
                 value={search}
                 onChange={(e) => {
@@ -233,7 +233,7 @@ export function TrainingConfigManagement({
             {kind === "topic" && (
               <select
                 aria-label="Lọc chủ đề theo chuyên ngành"
-                className="h-10 rounded-none border border-slate-200 bg-white px-3 text-xs sm:w-64 focus:outline-none focus:ring-1 focus:ring-[#0A3268]"
+                className="h-10 rounded-none border border-slate-200 bg-white px-3 text-sm sm:w-64 focus:outline-none focus:ring-1 focus:ring-[#0A3268]"
                 value={specialty}
                 onChange={(e) => {
                   setSpecialty(e.target.value);
@@ -244,7 +244,7 @@ export function TrainingConfigManagement({
                 <option value="">Tất cả chuyên ngành</option>
                 {specialties.map((item) => (
                   <option key={item.code} value={item.code}>
-                    {item.name} ({item.code})
+                    {item.name}
                   </option>
                 ))}
               </select>
@@ -265,19 +265,18 @@ export function TrainingConfigManagement({
                 <TableHeader className="border-b border-slate-200 bg-slate-50">
                   <TableRow>
                     {[
-                      "STT",
-                      kind === "topic" ? "Mã bài học" : "Mã cấu hình",
-                      kind === "topic" ? "Tên bài học / Chuyên đề" : "Tên cấu hình",
-                      "Chuyên ngành",
-                      "Phiên bản",
-                      "Trạng thái",
-                      "Thao tác",
-                    ].map((title) => (
+                      { title: "STT", cls: "w-16 text-center px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
+                      { title: kind === "topic" ? "Tên bài học / Chuyên đề" : "Tên cấu hình đào tạo", cls: "px-4 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
+                      { title: "Chuyên ngành", cls: "w-48 px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
+                      { title: "Phiên bản", cls: "w-28 text-center px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
+                      { title: "Trạng thái", cls: "w-36 text-center px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
+                      { title: "Thao tác", cls: "w-36 text-center px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
+                    ].map((col) => (
                       <TableHead
-                        key={title}
-                        className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-700"
+                        key={col.title}
+                        className={col.cls}
                       >
-                        {title}
+                        {col.title}
                       </TableHead>
                     ))}
                   </TableRow>
@@ -285,32 +284,31 @@ export function TrainingConfigManagement({
                 <TableBody className="divide-y divide-slate-100">
                   {!items.length && (
                     <TableRow>
-                      <TableCell colSpan={7} className="py-12 text-center text-slate-500">
+                      <TableCell colSpan={6} className="py-12 text-center text-slate-500">
                         Không tìm thấy bản ghi nào.
                       </TableCell>
                     </TableRow>
                   )}
                   {items.map((item, index) => (
                     <TableRow key={item.id} className="hover:bg-slate-50/70 transition-colors">
-                      <TableCell className="w-14 px-2 py-3 text-center font-mono text-xs font-semibold text-slate-600">
+                      <TableCell className="w-16 px-3 py-4 text-center font-mono text-sm font-semibold text-slate-600 align-middle">
                         {(page - 1) * pageSize + index + 1}
                       </TableCell>
-                      <TableCell className="w-60 break-all px-3 py-3 font-mono text-xs font-bold text-[#0A3268]">
-                        {item.code}
-                      </TableCell>
-                      <TableCell className="min-w-52 whitespace-normal px-3 py-3 text-sm font-medium text-slate-900">
+                      <TableCell className="min-w-64 whitespace-normal px-4 py-4 text-[15px] font-semibold text-slate-900 leading-snug align-middle">
                         {item.name}
                       </TableCell>
-                      <TableCell className="px-3 py-3 text-xs">
-                        {"major_specialty" in item ? item.major_specialty : item.specialty_code}
+                      <TableCell className="w-48 px-3 py-4 text-sm text-slate-700 font-medium align-middle">
+                        {"major_specialty" in item
+                          ? formatSpecialtyName(item.major_specialty)
+                          : specialties.find((s) => s.code === item.specialty_code)?.name || formatSpecialtyName(item.specialty_code)}
                       </TableCell>
-                      <TableCell className="px-3 py-3 text-center font-mono text-xs font-bold text-slate-700">
+                      <TableCell className="w-28 px-3 py-4 text-center font-mono text-sm font-bold text-slate-700 align-middle">
                         v{"version" in item ? item.version : item.graph_version}
                       </TableCell>
-                      <TableCell className="px-2 py-3">
+                      <TableCell className="w-36 px-3 py-4 text-center align-middle">
                         <Badge
                           variant="outline"
-                          className={`rounded-none text-xs font-bold py-0.5 px-2.5 ${
+                          className={`rounded-none text-sm font-bold py-1 px-3 ${
                             "status" in item
                               ? item.status === "PUBLISHED"
                                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
@@ -329,7 +327,7 @@ export function TrainingConfigManagement({
                             : "Tạm dừng"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="px-2 py-3">
+                      <TableCell className="w-36 px-3 py-4 text-center align-middle">
                         <div className="flex items-center justify-center gap-1">
                           {action("Chỉnh sửa", Edit2, () => openItem(item, "edit"))}
                           {action("Xem chi tiết", Eye, () => openItem(item, "view"))}
@@ -397,14 +395,14 @@ export function TrainingConfigManagement({
 
         <Dialog open={!!modal} onOpenChange={(open) => { if (!open) setModal(null); }}>
           <DialogContent
-            style={{ width: "95vw", maxWidth: 1152 }}
-            className="max-h-[90vh] overflow-y-auto rounded-none bg-white p-6 sm:p-8"
+            style={{ width: "96vw", maxWidth: 1440 }}
+            className="max-h-[92vh] overflow-y-auto rounded-none bg-white p-6 sm:p-8"
           >
             <DialogHeader>
-              <DialogTitle>
+              <DialogTitle className="text-xl font-extrabold text-slate-900 tracking-tight">
                 {modal?.mode === "view" ? "Chi tiết" : modal?.mode === "edit" ? "Chỉnh sửa" : "Thêm mới"} — {labels[kind]}
               </DialogTitle>
-              <DialogDescription>
+              <DialogDescription className="text-sm text-slate-500">
                 {kind === "framework"
                   ? "Cấu hình chuẩn đầu ra y khoa theo các miền năng lực và mốc đánh giá."
                   : kind === "curriculum"
@@ -434,7 +432,7 @@ export function TrainingConfigManagement({
             <AlertDialogHeader>
               <DialogTitle>Xóa bản ghi?</DialogTitle>
               <AlertDialogDescription>
-                Xóa {deleting?.name} ({deleting?.code}). Các bản ghi đang được tham chiếu trong chương trình đào tạo sẽ không được phép xóa.
+                Xóa {deleting?.name}. Các bản ghi đang được tham chiếu trong chương trình đào tạo sẽ không được phép xóa.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

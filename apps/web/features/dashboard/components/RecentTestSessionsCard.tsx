@@ -1,6 +1,4 @@
-import Link from "next/link";
-import Image from "next/image";
-import { History } from "lucide-react";
+import { History, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/common/Spinner";
 import { TheoryTestSession } from "../types/dashboard.types";
@@ -12,47 +10,35 @@ interface RecentTestSessionsCardProps {
 
 export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessionsCardProps) {
   return (
-    <Card className="rounded-xl border-slate-200 bg-white shadow-none h-full min-h-[480px] flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between py-4 px-5 border-b border-slate-100">
+    <Card className="rounded-none border-slate-200 bg-white shadow-none h-[520px] max-h-[520px] flex flex-col">
+      <CardHeader className="flex flex-row items-center justify-between py-4 px-6 border-b border-slate-100">
         <div className="flex items-center gap-3">
-          <History className="w-6 h-6 text-slate-800 shrink-0" />
+          <History className="w-6 h-6 text-[#0A3268] shrink-0" />
           <div>
-            <CardTitle className="text-base font-bold text-slate-900 tracking-normal">
-              Lịch sử thi
+            <CardTitle className="text-lg font-bold text-slate-900 tracking-normal">
+              Lịch sử làm bài gần nhất
             </CardTitle>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Kết quả các bài thi lý thuyết gần nhất
+            <p className="text-sm text-slate-500 mt-0.5">
+              Kết quả các bài thi lý thuyết và đánh giá năng lực gần đây
             </p>
           </div>
         </div>
-        <Link
-          href="/danh-gia"
-          className="text-xs text-blue-600 font-medium hover:underline"
-        >
-          Xem tất cả
-        </Link>
       </CardHeader>
 
-      <CardContent className={`flex-1 ${sessions.length === 0 ? "p-5 flex flex-col justify-center" : "p-0 overflow-y-auto"}`}>
+      <CardContent className="flex-1 p-0 overflow-y-auto">
         {loading ? (
           <div className="flex flex-1 items-center justify-center py-16">
             <Spinner size={32} />
           </div>
         ) : sessions.length === 0 ? (
-          <div className="p-8 text-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 space-y-3 h-full flex flex-col items-center justify-center">
-            <Image
-              src="/empty-history.png"
-              alt="Chưa có lịch sử"
-              width={160}
-              height={160}
-              className="object-contain opacity-90 mx-auto"
-            />
+          <div className="h-full p-12 text-center bg-slate-50/50 space-y-3 flex flex-col items-center justify-center">
+            <FileText className="w-12 h-12 text-slate-300" />
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-slate-800">
+              <p className="text-base font-bold text-slate-800">
                 Chưa có lịch sử làm bài thi
               </p>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-                Các kết quả bài kiểm tra lý thuyết và đánh giá năng lực lâm sàng sẽ được lưu tại đây.
+              <p className="text-sm text-slate-400 max-w-sm mx-auto leading-relaxed">
+                Các kết quả bài kiểm tra lý thuyết và đánh giá năng lực lâm sàng sẽ được lưu tại đây sau khi hoàn thành.
               </p>
             </div>
           </div>
@@ -82,25 +68,33 @@ export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessions
               return (
                 <div
                   key={s.id}
-                  className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+                  className="px-6 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
                 >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1.5" />
-                    <div className="space-y-0.5 min-w-0">
-                      <p className="text-xs sm:text-sm text-slate-800 truncate">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-none bg-[#0A3268] shrink-0" />
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-base font-semibold text-slate-900 truncate">
                         {s.test_snapshot?.title || "Bài kiểm tra đánh giá năng lực"}
                       </p>
-                      <p className="text-[11px] text-slate-400">
-                        Nộp: {formattedDate}
-                      </p>
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        {s.test_snapshot?.topic_name && (
+                          <>
+                            <span className="font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-none">
+                              {s.test_snapshot.topic_name}
+                            </span>
+                            <span>•</span>
+                          </>
+                        )}
+                        <span>Nộp bài: {formattedDate}</span>
+                      </div>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span className="text-base sm:text-lg font-bold text-blue-700">
+                    <span className="text-lg font-extrabold text-[#0A3268]">
                       {score}
                     </span>
-                    <span className="text-xs sm:text-sm font-medium text-slate-500">
+                    <span className="text-sm font-semibold text-slate-500">
                       /{maxScore}đ
                     </span>
                   </div>

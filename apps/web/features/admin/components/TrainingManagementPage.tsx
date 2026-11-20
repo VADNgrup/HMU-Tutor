@@ -9,7 +9,7 @@ import { TrainingConfigManagement } from "./TrainingConfigManagement";
 const specialties = [
   { code: "RESP", name: "Hô hấp" },
   { code: "CARD", name: "Tim mạch" },
-  { code: "ORTHO", name: "Chấn thương chỉnh hình (CTCH)" },
+  { code: "ORTHO", name: "Chấn thương chỉnh hình" },
 ];
 
 export function TrainingManagementPage() {
@@ -62,7 +62,7 @@ export function TrainingManagementPage() {
         <button
           type="button"
           onClick={() => setTab("framework")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-3 rounded-none text-sm font-bold transition-colors cursor-pointer ${
             tab === "framework"
               ? "bg-[#0A3268] text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -75,7 +75,7 @@ export function TrainingManagementPage() {
         <button
           type="button"
           onClick={() => setTab("topic")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-3 rounded-none text-sm font-bold transition-colors cursor-pointer ${
             tab === "topic"
               ? "bg-[#0A3268] text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -88,7 +88,7 @@ export function TrainingManagementPage() {
         <button
           type="button"
           onClick={() => setTab("curriculum")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-3 rounded-none text-sm font-bold transition-colors cursor-pointer ${
             tab === "curriculum"
               ? "bg-[#0A3268] text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -101,7 +101,7 @@ export function TrainingManagementPage() {
         <button
           type="button"
           onClick={() => setTab("tree")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-3 rounded-none text-sm font-bold transition-colors cursor-pointer ${
             tab === "tree"
               ? "bg-[#0A3268] text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -120,7 +120,7 @@ export function TrainingManagementPage() {
                 key={specialty.code}
                 type="button"
                 onClick={() => setSpecialtyTab(specialty.code)}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold transition-colors cursor-pointer ${
+                className={`flex items-center gap-2 px-5 py-3 rounded-none text-sm font-bold transition-colors cursor-pointer ${
                   specialtyTab === specialty.code
                     ? "bg-[#0A3268] text-white"
                     : "text-slate-600 hover:bg-slate-100"

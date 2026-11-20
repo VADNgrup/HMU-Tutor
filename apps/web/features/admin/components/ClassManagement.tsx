@@ -225,20 +225,20 @@ export function ClassManagement() {
                 <TableBody className="divide-y divide-slate-100">
                   {classes.map((cls, idx) => (
                     <TableRow key={cls.id} className="hover:bg-slate-50/70 transition-colors">
-                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-xs font-semibold text-slate-600 font-mono">
+                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-base font-bold text-slate-500 font-mono">
                         {idx + 1}
                       </TableCell>
-                      <TableCell className="align-middle py-3.5 px-4 font-bold text-slate-900 text-sm">
+                      <TableCell className="align-middle py-3.5 px-4 font-bold text-slate-900 text-base">
                         {cls.name}
                       </TableCell>
-                      <TableCell className="w-44 align-middle py-3.5 px-3 text-sm text-slate-600 font-medium font-mono">
+                      <TableCell className="w-44 align-middle py-3.5 px-3 text-base text-slate-600 font-medium font-mono">
                         {cls.academic_year || "2025 - 2026"}
                       </TableCell>
                       <TableCell className="w-36 text-center align-middle py-3.5 px-2">
-                        <span className="font-bold text-sm text-slate-800 font-mono">
+                        <span className="font-bold text-base text-slate-800 font-mono">
                           {cls.members?.length || cls.members_count || 0}
                         </span>
-                        <span className="text-xs text-slate-500 ml-1">học viên</span>
+                        <span className="text-sm text-slate-500 ml-1">học viên</span>
                       </TableCell>
                       <TableCell className="w-32 text-center align-middle py-3.5 px-2">
                         {cls.is_active ? (

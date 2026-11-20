@@ -250,8 +250,6 @@ Tuyệt đối không bịa đặt nguồn tham khảo. Trả lời rõ ràng, l
 			SessionID:       req.SessionID,
 			Question:        req.Question,
 			Moderation:      modResult,
-			GraphRelations:  graphRels,
-			DatabaseChunks:  dbChunks,
 			WebSources:      webResults,
 			ThirdPartyMCP:   mcpRes,
 			AdvisorAnalysis: analysisText,
@@ -276,8 +274,6 @@ Tuyệt đối không bịa đặt nguồn tham khảo. Trả lời rõ ràng, m
 		SessionID:       req.SessionID,
 		Question:        req.Question,
 		Moderation:      modResult,
-		GraphRelations:  graphRels,
-		DatabaseChunks:  dbChunks,
 		AdvisorAnalysis: analysisText,
 		Timestamp:       time.Now().Format(time.RFC3339),
 	}, nil
@@ -305,8 +301,6 @@ func (o *OrchestratorAgent) ConsultStream(req *MultiAgentConsultationRequest, em
 		graphRels, dbChunks, webResults, mcpRes := o.fetchDeepResources(req.Question)
 
 		_ = emit("context", map[string]interface{}{
-			"graph_relations": graphRels,
-			"database_chunks": dbChunks,
 			"web_sources":     webResults,
 			"third_party_mcp": mcpRes,
 		})
@@ -337,8 +331,6 @@ Tuyệt đối không bịa đặt nguồn tham khảo. Trả lời rõ ràng, l
 			SessionID:       req.SessionID,
 			Question:        req.Question,
 			Moderation:      modResult,
-			GraphRelations:  graphRels,
-			DatabaseChunks:  dbChunks,
 			WebSources:      webResults,
 			ThirdPartyMCP:   mcpRes,
 			AdvisorAnalysis: fullAnalysis.String(),
@@ -351,10 +343,7 @@ Tuyệt đối không bịa đặt nguồn tham khảo. Trả lời rõ ràng, l
 	_ = emit("status", "Đang tra cứu dữ liệu y khoa...")
 	graphRels, dbChunks := o.fetchFastResources(req.Question)
 
-	_ = emit("context", map[string]interface{}{
-		"graph_relations": graphRels,
-		"database_chunks": dbChunks,
-	})
+	_ = emit("context", map[string]interface{}{})
 
 	_ = emit("status", "Đang soạn câu trả lời...")
 	synthesisContext := o.buildSynthesisContext(graphRels, dbChunks, nil)
@@ -379,8 +368,6 @@ Tuyệt đối không bịa đặt nguồn tham khảo. Trả lời rõ ràng, m
 		SessionID:       req.SessionID,
 		Question:        req.Question,
 		Moderation:      modResult,
-		GraphRelations:  graphRels,
-		DatabaseChunks:  dbChunks,
 		AdvisorAnalysis: fullAnalysis.String(),
 		Timestamp:       time.Now().Format(time.RFC3339),
 	}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
 import { fetchAdminUsers, updateAdminUser, fetchAdminSpecialties, fetchAdminClasses, fetchAdminClassRoster, addClassMember, removeClassMember } from "../services/admin.api";
 import { AdminUserItem, AdminClassItem } from "../types/admin.types";
 import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
@@ -35,6 +36,8 @@ const roleNameMap: Record<string, string> = {
 };
 
 export function UserManagement() {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "SYSTEM_ADMIN";
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -120,6 +123,16 @@ export function UserManagement() {
     const matchRole = roleFilter === "ALL" || u.role === roleFilter;
     return matchSearch && matchRole;
   });
+
+  if (!isSuperAdmin) {
+    return (
+      <Card className="p-12 text-center border-dashed rounded-none bg-white">
+        <Users className="h-12 w-12 text-slate-300 mx-auto mb-3" />
+        <h3 className="text-base font-bold text-slate-800">Quyền truy cập bị giới hạn</h3>
+        <p className="text-sm text-slate-500 mt-1">Chức năng quản trị người dùng và phân quyền RBAC chỉ dành cho Quản trị viên hệ thống.</p>
+      </Card>
+    );
+  }
 
   const renderRoleBadge = (role: AdminUserItem["role"]) => {
     switch (role) {
@@ -262,10 +275,10 @@ export function UserManagement() {
 
                   return (
                     <TableRow key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                      <TableCell className="w-14 text-center align-middle py-3 px-2 text-xs font-semibold text-slate-600 font-mono">
+                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-base font-bold text-slate-500 font-mono">
                         {idx + 1}
                       </TableCell>
-                      <TableCell className="align-middle py-3 px-4">
+                      <TableCell className="align-middle py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <Avatar className="h-9 w-9 rounded-full border border-slate-200 shrink-0">
                             {u.avatar_url && <AvatarImage src={u.avatar_url} alt={u.full_name} className="rounded-full" />}
@@ -274,8 +287,8 @@ export function UserManagement() {
                             </AvatarFallback>
                           </Avatar>
                           <div className="space-y-0.5 min-w-0">
-                            <p className="font-bold text-slate-900 text-sm truncate">{u.full_name}</p>
-                            <p className="text-xs text-slate-500 font-mono truncate">{u.email}</p>
+                            <p className="font-bold text-slate-900 text-base truncate">{u.full_name}</p>
+                            <p className="text-sm text-slate-500 font-mono truncate">{u.email}</p>
                           </div>
                         </div>
                       </TableCell>
