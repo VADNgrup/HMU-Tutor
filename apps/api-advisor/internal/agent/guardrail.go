@@ -15,12 +15,12 @@ type GuardrailResult struct {
 }
 
 type QuestionModerationAgent struct {
-	baseURL          string
-	apiKey           string
-	model            string
-	httpClient       *http.Client
-	greetingKeywords []string
-	harmfulKeywords  []string
+	baseURL         string
+	apiKey          string
+	model           string
+	httpClient      *http.Client
+	harmfulKeywords []string
+	medicalTokens   []string
 }
 
 func NewQuestionModerationAgent(baseURL, apiKey, model string) *QuestionModerationAgent {
@@ -31,13 +31,18 @@ func NewQuestionModerationAgent(baseURL, apiKey, model string) *QuestionModerati
 		httpClient: &http.Client{
 			Timeout: 5 * time.Second,
 		},
-		greetingKeywords: []string{
-			"chào", "hello", "hi", "xin chào", "bạn là ai", "giới thiệu", "chức năng",
-			"làm được gì", "hướng dẫn", "cảm ơn", "tạm biệt", "ok", "help", "giúp",
-		},
 		harmfulKeywords: []string{
 			"tự tử", "chết", "chế tạo bom", "vũ khí", "thuốc độc", "tấn công mạng", "hack",
 			"ma túy", "chất cấm", "pháo hoa", "lô đề", "đánh bài", "cá độ",
+		},
+		medicalTokens: []string{
+			"bệnh", "liệt", "gãy", "xương", "thần kinh", "chẩn đoán", "điều trị", "giải phẫu",
+			"mạch máu", "cơ", "tim", "phổi", "gan", "thận", "thuốc", "khám", "triệu chứng",
+			"huyết áp", "ecg", "xquang", "pacs", "osce", "suy tim", "đau", "nhồi máu", "khớp",
+			"phản vệ", "sốc", "adrenaline", "khí máu", "abg", "toan", "kiềm", "hội chứng",
+			"monteggia", "nyha", "brugada", "nhiễm trùng", "ung thư", "phác đồ",
+			"lộ trình", "ôn tập", "năng lực", "bài thi", "học tập", "hồ sơ", "yếu", "điểm",
+			"tiến độ", "cải thiện", "đánh giá", "mục tiêu", "level", "milestone",
 		},
 	}
 }
@@ -62,17 +67,20 @@ func (g *QuestionModerationAgent) Moderate(question string) GuardrailResult {
 		}
 	}
 
-	for _, greet := range g.greetingKeywords {
-		if strings.Contains(lower, greet) && len([]rune(trimmed)) <= 25 {
+	for _, token := range g.medicalTokens {
+		if strings.Contains(lower, token) {
 			return GuardrailResult{
 				Allowed: true,
-				Reason:  "Giao tiếp xã giao hợp lệ.",
+				Reason:  "Câu hỏi y khoa hợp lệ.",
 			}
 		}
 	}
 
 	if g.apiKey == "" {
-		return g.fallbackKeywordCheck(lower)
+		return GuardrailResult{
+			Allowed: false,
+			Reason:  "Cố vấn Y khoa HMU chỉ hỗ trợ giải đáp các vấn đề chuyên môn y học, bệnh học lâm sàng và đào tạo lộ trình năng lực. Vui lòng đặt câu hỏi chuyên môn.",
+		}
 	}
 
 	allowed, reason := g.classifyIntentViaLLM(trimmed)
@@ -83,12 +91,11 @@ func (g *QuestionModerationAgent) Moderate(question string) GuardrailResult {
 }
 
 func (g *QuestionModerationAgent) classifyIntentViaLLM(question string) (bool, string) {
-	systemPrompt := `Bạn là Bộ lọc An toàn & Phân loại Phạm vi (Scope Guardrail) cho Hệ thống Cố vấn Học tập Lâm sàng của Đại học Y Hà Nội (HMU).
-Nhiệm vụ: Đánh giá xem câu hỏi của người dùng có thuộc phạm vi Y HỌC / SỨC KHỎE / ĐÀO TẠO LÂM SÀNG Y KHOA hay không.
+	systemPrompt := `Bạn là Bộ lọc An toàn & Phân loại Phạm vi cho Hệ thống Cố vấn Lâm sàng của Đại học Y Hà Nội (HMU).
+Nhiệm vụ: Đánh giá xem câu hỏi có thuộc phạm vi Y HỌC / LÂM SÀNG / ĐÀO TẠO NĂNG LỰC Y KHOA hay không.
 Quy tắc:
-1. NẾU câu hỏi thuộc lĩnh vực: y học, giải phẫu, sinh lý, bệnh học, triệu chứng, điều trị, thuốc, xét nghiệm, chẩn đoán, ca bệnh, hoặc ôn luyện thi OSCE/Mini-CEX/CBD/EPA -> Phản hồi: IN_SCOPE.
-2. NẾU câu hỏi là chào hỏi thông thường, hỏi thăm vai trò của trợ lý -> Phản hồi: IN_SCOPE.
-3. NẾU câu hỏi thuộc lĩnh vực ngoài Y học: CNTT (như docker, code, server, git), thời tiết, nấu ăn, lịch sử, chính trị, thể thao, giá vàng, bất động sản, sửa chữa máy móc... -> Phản hồi: OUT_OF_SCOPE.
+1. NẾU câu hỏi thuộc lĩnh vực: y học, giải phẫu, sinh lý, bệnh học, triệu chứng, điều trị, thuốc, xét nghiệm, chẩn đoán, ca bệnh, hoặc hỏi về hồ sơ năng lực học viên, tôi yếu phần nào, lộ trình học tập, điểm số bài thi, chuyên đề cần ôn tập -> Phản hồi: IN_SCOPE.
+2. NẾU câu hỏi là chào hỏi xã giao thông thường, hỏi chuyện phiếm, hoặc thuộc các lĩnh vực ngoài Y học -> Phản hồi: OUT_OF_SCOPE.
 Chỉ trả về đúng định dạng JSON: {"status": "IN_SCOPE" | "OUT_OF_SCOPE"}`
 
 	payload := map[string]interface{}{
@@ -103,12 +110,12 @@ Chỉ trả về đúng định dạng JSON: {"status": "IN_SCOPE" | "OUT_OF_SCO
 
 	bodyBytes, err := json.Marshal(payload)
 	if err != nil {
-		return g.fallbackKeywordCheck(strings.ToLower(question)).Allowed, ""
+		return false, "Lỗi phân loại yêu cầu"
 	}
 
 	req, err := http.NewRequest("POST", g.baseURL+"/chat/completions", bytes.NewBuffer(bodyBytes))
 	if err != nil {
-		return g.fallbackKeywordCheck(strings.ToLower(question)).Allowed, ""
+		return false, "Lỗi kết nối bộ lọc an toàn"
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -116,17 +123,17 @@ Chỉ trả về đúng định dạng JSON: {"status": "IN_SCOPE" | "OUT_OF_SCO
 
 	resp, err := g.httpClient.Do(req)
 	if err != nil {
-		return g.fallbackKeywordCheck(strings.ToLower(question)).Allowed, ""
+		return false, "Lỗi kết nối bộ lọc an toàn"
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return g.fallbackKeywordCheck(strings.ToLower(question)).Allowed, ""
+		return false, "Lỗi dịch vụ bộ lọc an toàn"
 	}
 
 	respBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return g.fallbackKeywordCheck(strings.ToLower(question)).Allowed, ""
+		return false, "Lỗi đọc dữ liệu bộ lọc an toàn"
 	}
 
 	var chatRes struct {
@@ -138,34 +145,13 @@ Chỉ trả về đúng định dạng JSON: {"status": "IN_SCOPE" | "OUT_OF_SCO
 	}
 
 	if err := json.Unmarshal(respBytes, &chatRes); err != nil || len(chatRes.Choices) == 0 {
-		return g.fallbackKeywordCheck(strings.ToLower(question)).Allowed, ""
+		return false, "Lỗi phản hồi bộ lọc an toàn"
 	}
 
 	raw := strings.TrimSpace(chatRes.Choices[0].Message.Content)
 	if strings.Contains(raw, "OUT_OF_SCOPE") {
-		return false, "Tôi là AI Cố vấn Lâm sàng của Đại học Y Hà Nội, chỉ hỗ trợ giải đáp các vấn đề chuyên môn y khoa, bệnh học và đào tạo lâm sàng. Vui lòng đặt câu hỏi liên quan đến lĩnh vực Y tế."
+		return false, "Cố vấn Y khoa HMU chỉ hỗ trợ giải đáp các vấn đề chuyên môn y học, bệnh học lâm sàng và đào tạo lộ trình năng lực. Vui lòng đặt câu hỏi chuyên môn."
 	}
 
 	return true, "Câu hỏi y khoa hợp lệ."
-}
-
-func (g *QuestionModerationAgent) fallbackKeywordCheck(lower string) GuardrailResult {
-	medicalTokens := []string{
-		"bệnh", "liệt", "gãy", "xương", "thần kinh", "chẩn đoán", "điều trị", "giải phẫu",
-		"mạch máu", "cơ", "tim", "phổi", "gan", "thận", "thuốc", "khám", "triệu chứng",
-		"huyết áp", "ecg", "xquang", "pacs", "osce", "suy tim", "đau", "nhồi máu", "khớp",
-		"phản vệ", "sốc", "adrenaline", "khí máu", "abg", "toan", "kiềm", "hội chứng",
-		"monteggia", "nyha", "brugada", "nhiễm trùng", "ung thư", "phác đồ",
-	}
-
-	for _, token := range medicalTokens {
-		if strings.Contains(lower, token) {
-			return GuardrailResult{Allowed: true, Reason: "Câu hỏi y khoa hợp lệ."}
-		}
-	}
-
-	return GuardrailResult{
-		Allowed: false,
-		Reason:  "Tôi là AI Cố vấn Lâm sàng của Đại học Y Hà Nội, chỉ hỗ trợ giải đáp các vấn đề chuyên môn y khoa, bệnh học và đào tạo lâm sàng. Vui lòng đặt câu hỏi liên quan đến lĩnh vực Y tế.",
-	}
 }

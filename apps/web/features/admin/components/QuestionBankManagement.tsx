@@ -53,7 +53,8 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { toast } from "sonner";
-import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy, CheckCircle2, Archive } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy, CheckCircle2, Archive, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 export function QuestionBankManagement() {
   const [questions, setQuestions] = useState<AdminQuestionItem[]>([]);
@@ -560,29 +561,29 @@ export function QuestionBankManagement() {
                 <colgroup>
                   <col className="w-14" />
                   <col className="w-[52%]" />
-                  <col className="w-[16%]" />
+                  <col className="w-[18%]" />
                   <col className="w-[10%]" />
                   <col className="w-[12%]" />
-                  <col className="w-32" />
+                  <col className="w-16" />
                 </colgroup>
                 <TableHeader className="bg-slate-50 border-b border-slate-200">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-14 text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-2">
+                    <TableHead className="w-14 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                       STT
                     </TableHead>
-                    <TableHead className="text-left text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-4">
+                    <TableHead className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
                       Nội dung câu hỏi
                     </TableHead>
-                    <TableHead className="text-left text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-3">
+                    <TableHead className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
                       Chuyên ngành
                     </TableHead>
-                    <TableHead className="text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-2">
+                    <TableHead className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                       Định dạng
                     </TableHead>
-                    <TableHead className="text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-2">
+                    <TableHead className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                       Trạng thái
                     </TableHead>
-                    <TableHead className="w-32 text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-2">
+                    <TableHead className="w-16 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                       Thao tác
                     </TableHead>
                   </TableRow>
@@ -598,33 +599,33 @@ export function QuestionBankManagement() {
                     }))].join(", ");
 
                     return (
-                      <TableRow key={q.id} className="hover:bg-slate-50/80 transition-colors">
-                        <TableCell className="w-14 text-center align-top py-4 px-2 text-base font-bold text-slate-500 font-mono">
+                      <TableRow
+                        key={q.id}
+                        className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
+                        onClick={() => setViewingQuestion(q)}
+                      >
+                        <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-400 font-mono">
                           {itemIndex}
                         </TableCell>
-                        <TableCell className="align-top py-4 px-4">
-                          <p className="text-base font-semibold text-slate-900 leading-relaxed break-words whitespace-normal">
+                        <TableCell className="align-middle py-3.5 px-4">
+                          <p className="text-sm text-slate-800 leading-relaxed break-words whitespace-normal group-hover:text-[#0A3268] transition-colors">
                             {q.content.stem}
                           </p>
                         </TableCell>
-                        <TableCell className="align-top py-4 px-3">
-                          <p className="text-sm sm:text-base font-medium text-slate-800" title={specName || "Chưa gán bộ môn"}>
+                        <TableCell className="align-middle py-3.5 px-3">
+                          <p className="text-xs text-slate-600 truncate" title={specName || "Chưa gán bộ môn"}>
                             {specName || "Chưa gán"}
                           </p>
                         </TableCell>
-                        <TableCell className="text-center align-top py-4 px-2">
-                          <span
-                            className={`text-sm sm:text-base font-bold ${
-                              isMcq ? "text-blue-700" : "text-purple-700"
-                            }`}
-                          >
-                            {isMcq ? "Trắc nghiệm" : "Tự luận"}
+                        <TableCell className="text-center align-middle py-3.5 px-2">
+                          <span className="inline-flex items-center px-2 py-0.5 text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-none font-mono">
+                            {isMcq ? "MCQ" : "SA"}
                           </span>
                         </TableCell>
-                        <TableCell className="text-center align-top py-4 px-2">
+                        <TableCell className="text-center align-middle py-3.5 px-2">
                           {q.status && (
                             <span
-                              className={`inline-flex items-center px-2.5 py-1 rounded-none text-xs sm:text-sm font-bold border ${
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-none text-xs font-bold border ${
                                 q.status === "PUBLISHED"
                                   ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                   : q.status === "DRAFT"
@@ -636,74 +637,77 @@ export function QuestionBankManagement() {
                             </span>
                           )}
                         </TableCell>
-                        <TableCell className="text-center align-top py-4 px-2">
-                          <div className="flex items-center justify-center gap-1">
-                            <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon" disabled={actionLoading} aria-label={q.status === "PUBLISHED" ? "Lưu trữ câu hỏi" : "Ban hành câu hỏi"} onClick={() => handleStatusChange(q, q.status === "PUBLISHED" ? "ARCHIVED" : "PUBLISHED")} className={`h-7 w-7 rounded-none cursor-pointer ${q.status === "PUBLISHED" ? "text-slate-500 hover:text-amber-700 hover:bg-amber-50" : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"}`}>{q.status === "PUBLISHED" ? <Archive className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}</Button>} /><TooltipContent side="top">{q.status === "PUBLISHED" ? "Lưu trữ câu hỏi" : "Ban hành câu hỏi"}</TooltipContent></Tooltip>
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleOpenEdit(q)}
-                                    className="h-7 w-7 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer"
-                                  >
-                                    <Edit2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Chỉnh sửa</TooltipContent>
-                            </Tooltip>
+                        <TableCell
+                          className="text-center align-middle py-3.5 px-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={actionLoading}
+                                  className="h-8 w-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-none cursor-pointer"
+                                  aria-label="Tùy chọn thao tác"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <DropdownMenuContent align="end" className="w-44 rounded-none border border-slate-200 shadow-md">
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => setViewingQuestion(q)}
+                              >
+                                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Xem chi tiết</span>
+                              </DropdownMenuItem>
 
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setViewingQuestion(q)}
-                                    className="h-7 w-7 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-none cursor-pointer"
-                                  >
-                                    <Eye className="h-3.5 w-3.5" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Xem chi tiết</TooltipContent>
-                            </Tooltip>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => handleOpenEdit(q)}
+                              >
+                                <Edit2 className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Chỉnh sửa</span>
+                              </DropdownMenuItem>
 
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleCopyQuestion(q)}
-                                    className="h-7 w-7 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-none cursor-pointer"
-                                  >
-                                    <Copy className="h-3.5 w-3.5" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Nhân bản</TooltipContent>
-                            </Tooltip>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => handleCopyQuestion(q)}
+                              >
+                                <Copy className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Nhân bản</span>
+                              </DropdownMenuItem>
 
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={actionLoading || q.status !== "DRAFT"}
-                                    onClick={() => setDeleteTarget(q)}
-                                    className="h-7 w-7 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Xóa</TooltipContent>
-                            </Tooltip>
-                          </div>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2 text-slate-700"
+                                onClick={() => handleStatusChange(q, q.status === "PUBLISHED" ? "ARCHIVED" : "PUBLISHED")}
+                              >
+                                {q.status === "PUBLISHED" ? (
+                                  <>
+                                    <Archive className="h-3.5 w-3.5 text-amber-600" />
+                                    <span>Lưu trữ</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                    <span>Ban hành</span>
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+
+                              {q.status === "DRAFT" && (
+                                <DropdownMenuItem
+                                  className="cursor-pointer text-xs flex items-center gap-2 py-2 text-rose-600 focus:text-rose-700"
+                                  onClick={() => setDeleteTarget(q)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <span>Xóa câu hỏi</span>
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     );

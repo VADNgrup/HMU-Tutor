@@ -108,109 +108,78 @@ export function KnowledgeGapsCard({
   }, [profile, learningPath]);
 
   return (
-    <Card className="rounded-none border-slate-200 bg-white shadow-none h-[520px] max-h-[520px] flex flex-col">
+    <Card className="rounded-none border border-slate-200 bg-white shadow-none h-[520px] max-h-[520px] flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between py-4 px-6 border-b border-slate-100">
-        <div className="flex items-center gap-3.5">
-          <AlertCircle className="w-6 h-6 text-rose-600 stroke-[2.2] shrink-0" />
+        <div className="flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
           <div>
-            <CardTitle className="text-lg font-bold text-slate-900 tracking-normal">
+            <CardTitle className="text-base font-bold text-slate-900 tracking-normal">
               Lỗ hổng kiến thức hiện tại
             </CardTitle>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 mt-0.5">
               Chuyên đề có tỷ lệ trả lời đúng thấp cần tập trung ôn tập
             </p>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="flex-1 p-4 overflow-y-auto">
+      <CardContent className="flex-1 p-0 overflow-y-auto divide-y divide-slate-100">
         {loading ? (
           <div className="flex flex-1 items-center justify-center py-16">
             <Spinner size={32} />
           </div>
         ) : gaps.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
-            <CheckCircle2 className="w-12 h-12 text-emerald-500" />
+          <div className="h-full p-12 text-center bg-slate-50/50 space-y-3 flex flex-col items-center justify-center">
+            <CheckCircle2 className="w-10 h-10 text-emerald-500" />
             <div className="space-y-1">
-              <p className="text-base font-bold text-slate-800">
+              <p className="text-sm font-bold text-slate-800">
                 Chưa ghi nhận lỗ hổng kiến thức lớn
               </p>
-              <p className="text-sm text-slate-500 max-w-xs leading-relaxed">
+              <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
                 Người học đang duy trì mức năng lực tốt hoặc cần thực hiện thêm bài lượng giá để hệ thống phân tích chi tiết.
               </p>
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
-            {gaps.map((gap) => {
-              const isDanger = gap.status === "Chưa đạt";
+          gaps.map((gap) => {
+            const isDanger = gap.status === "Chưa đạt";
 
-              return (
-                <div
-                  key={gap.id}
-                  className="p-4 rounded-none border border-slate-200 bg-white hover:border-[#0A3268] transition-all space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                      <span
-                        className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${
-                          isDanger ? "bg-rose-500 ring-4 ring-rose-50" : "bg-amber-500 ring-4 ring-amber-50"
-                        }`}
-                      />
-                      <div className="space-y-1.5 min-w-0">
-                        <p className="text-base font-semibold text-slate-900 leading-snug">
-                          {gap.title}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-500">
-                          <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-none text-xs">
-                            {gap.topicCode}
-                          </span>
-                          <span>•</span>
-                          <span>{gap.specialty}</span>
-                          <span>•</span>
-                          <span className={isDanger ? "text-rose-600 font-medium" : "text-amber-700 font-medium"}>
-                            Sai {gap.incorrectQuestions}/{gap.totalQuestions} câu
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <div className="text-right">
-                        <div
-                          className={`text-base font-extrabold ${
-                            isDanger ? "text-rose-600" : "text-amber-600"
-                          }`}
-                        >
-                          {gap.accuracyRate}%
-                        </div>
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded-none text-[11px] font-bold tracking-wider uppercase ${
-                            isDanger
-                              ? "bg-rose-50 text-rose-600 border border-rose-200"
-                              : "bg-amber-50 text-amber-700 border border-amber-200"
-                          }`}
-                        >
-                          {gap.status}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="w-full bg-slate-100 rounded-none h-1.5 overflow-hidden">
-                    <div
-                      className={`h-full rounded-none ${
-                        isDanger
-                          ? "bg-rose-500"
-                          : "bg-amber-500"
-                      }`}
-                      style={{ width: `${gap.accuracyRate}%` }}
-                    />
+            return (
+              <div
+                key={gap.id}
+                className="px-6 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
+              >
+                <div className="space-y-1 min-w-0">
+                  <p
+                    className="text-sm font-bold text-slate-900 truncate"
+                    title={gap.title}
+                  >
+                    {gap.title}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-none">
+                      {gap.topicCode}
+                    </span>
+                    <span>•</span>
+                    <span>{gap.specialty}</span>
+                    <span>•</span>
+                    <span className={isDanger ? "text-rose-600 font-medium" : "text-amber-700 font-medium"}>
+                      Sai {gap.incorrectQuestions}/{gap.totalQuestions} câu
+                    </span>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+
+                <div className="text-right shrink-0">
+                  <span className={`text-base font-extrabold font-mono ${isDanger ? "text-rose-600" : "text-amber-600"}`}>
+                    {gap.accuracyRate}%
+                  </span>
+                  <div className="text-[11px] font-semibold text-slate-400">
+                    {gap.status}
+                  </div>
+                </div>
+              </div>
+            );
+          })
         )}
       </CardContent>
     </Card>

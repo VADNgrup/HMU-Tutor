@@ -66,6 +66,10 @@ function renderFormattedMessage(content: string) {
           return <div key={idx} className="h-1" />;
         }
 
+        if (trimmed === "---" || trimmed === "***") {
+          return <hr key={idx} className="my-2 border-slate-200" />;
+        }
+
         if (trimmed.startsWith("###### ")) {
           const title = trimmed.replace(/^######\s+/, "");
           return (
@@ -73,7 +77,7 @@ function renderFormattedMessage(content: string) {
               key={idx}
               className="font-bold text-slate-800 text-xs pt-1 pb-0.5"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h6>
           );
         }
@@ -85,7 +89,7 @@ function renderFormattedMessage(content: string) {
               key={idx}
               className="font-bold text-slate-800 text-xs pt-1 pb-0.5"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h5>
           );
         }
@@ -97,7 +101,7 @@ function renderFormattedMessage(content: string) {
               key={idx}
               className="font-bold text-slate-900 text-xs sm:text-sm pt-1.5 pb-0.5"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h4>
           );
         }
@@ -109,7 +113,7 @@ function renderFormattedMessage(content: string) {
               key={idx}
               className="font-bold text-slate-900 text-xs sm:text-sm pt-1.5 pb-0.5 border-b border-slate-100"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h4>
           );
         }
@@ -121,7 +125,7 @@ function renderFormattedMessage(content: string) {
               key={idx}
               className="font-bold text-slate-900 text-sm sm:text-base pt-2 pb-1 border-b border-slate-200"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h3>
           );
         }
@@ -133,7 +137,7 @@ function renderFormattedMessage(content: string) {
               key={idx}
               className="font-extrabold text-slate-900 text-sm sm:text-base pt-2 pb-1"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h2>
           );
         }
@@ -148,7 +152,7 @@ function renderFormattedMessage(content: string) {
             >
               <span className="text-slate-400 mt-1.5 text-[8px] shrink-0">•</span>
               <div className="flex-1 text-slate-700">
-                {renderInlineBold(bullet)}
+                {renderInlineMarkdown(bullet)}
               </div>
             </div>
           );
@@ -156,7 +160,7 @@ function renderFormattedMessage(content: string) {
 
         return (
           <p key={idx} className="text-slate-700">
-            {renderInlineBold(line)}
+            {renderInlineMarkdown(line)}
           </p>
         );
       })}
@@ -164,8 +168,8 @@ function renderFormattedMessage(content: string) {
   );
 }
 
-function renderInlineBold(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+function renderInlineMarkdown(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       const boldText = part.slice(2, -2);
@@ -173,6 +177,14 @@ function renderInlineBold(text: string) {
         <strong key={i} className="font-semibold text-slate-900">
           {boldText}
         </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      const italicText = part.slice(1, -1);
+      return (
+        <em key={i} className="italic text-slate-600">
+          {italicText}
+        </em>
       );
     }
     return part;
@@ -411,7 +423,6 @@ export function AdvisorView() {
 
     setMessages((prev) => [...prev, userMsg, initialAiMsg]);
     setIsExecuting(true);
-    setStreamingStatus(advisorMode === "reasoning" ? "Đang phân tích ca bệnh và tra cứu y văn..." : "Đang tra cứu dữ liệu y khoa...");
 
     try {
       await streamAdvisorConsult(
@@ -423,9 +434,7 @@ export function AdvisorView() {
           mode: advisorMode,
         },
         {
-          onStatus: (status) => {
-            setStreamingStatus(status);
-          },
+          onStatus: () => {},
           onContext: (ctx) => {
             setMessages((prev) =>
               prev.map((msg) =>
@@ -786,13 +795,6 @@ export function AdvisorView() {
 
             <div ref={chatEndRef} />
           </div>
-
-          {streamingStatus && (
-            <div className="px-4 py-1.5 bg-blue-50/80 border-t border-blue-100 flex items-center gap-2 text-xs text-blue-700 animate-pulse">
-              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-              <span className="truncate">{streamingStatus}</span>
-            </div>
-          )}
 
           <div className="p-3 bg-white border-t border-slate-100">
             {selectedImage && (

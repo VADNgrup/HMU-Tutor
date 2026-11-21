@@ -1,7 +1,13 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Eye, Edit2, Trash2, Copy, CheckCircle2, Archive, Search, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Eye, Edit2, Trash2, Copy, CheckCircle2, Archive, Search, RefreshCw, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -270,7 +276,7 @@ export function TrainingConfigManagement({
                       { title: "Chuyên ngành", cls: "w-48 px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
                       { title: "Phiên bản", cls: "w-28 text-center px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
                       { title: "Trạng thái", cls: "w-36 text-center px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
-                      { title: "Thao tác", cls: "w-36 text-center px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
+                      { title: "Thao tác", cls: "w-20 text-center px-3 py-3.5 text-sm font-bold uppercase tracking-wider text-slate-800" },
                     ].map((col) => (
                       <TableHead
                         key={col.title}
@@ -290,19 +296,19 @@ export function TrainingConfigManagement({
                     </TableRow>
                   )}
                   {items.map((item, index) => (
-                    <TableRow key={item.id} className="hover:bg-slate-50/70 transition-colors">
-                      <TableCell className="w-16 px-3 py-4 text-center font-mono text-sm font-semibold text-slate-600 align-middle">
+                    <TableRow key={item.id} onClick={() => openItem(item, "view")} className="hover:bg-slate-50/70 transition-colors cursor-pointer group">
+                      <TableCell className="w-16 px-3 py-4 text-center font-mono text-sm text-slate-500 align-middle">
                         {(page - 1) * pageSize + index + 1}
                       </TableCell>
-                      <TableCell className="min-w-64 whitespace-normal px-4 py-4 text-[15px] font-semibold text-slate-900 leading-snug align-middle">
+                      <TableCell className="min-w-64 whitespace-normal px-4 py-4 text-sm text-slate-800 group-hover:text-sky-700 transition-colors leading-snug align-middle">
                         {item.name}
                       </TableCell>
-                      <TableCell className="w-48 px-3 py-4 text-sm text-slate-700 font-medium align-middle">
+                      <TableCell className="w-48 px-3 py-4 text-sm text-slate-600 align-middle">
                         {"major_specialty" in item
                           ? formatSpecialtyName(item.major_specialty)
                           : specialties.find((s) => s.code === item.specialty_code)?.name || formatSpecialtyName(item.specialty_code)}
                       </TableCell>
-                      <TableCell className="w-28 px-3 py-4 text-center font-mono text-sm font-bold text-slate-700 align-middle">
+                      <TableCell className="w-28 px-3 py-4 text-center font-mono text-sm text-slate-600 align-middle">
                         v{"version" in item ? item.version : item.graph_version}
                       </TableCell>
                       <TableCell className="w-36 px-3 py-4 text-center align-middle">
@@ -327,28 +333,70 @@ export function TrainingConfigManagement({
                             : "Tạm dừng"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="w-36 px-3 py-4 text-center align-middle">
-                        <div className="flex items-center justify-center gap-1">
-                          {action("Chỉnh sửa", Edit2, () => openItem(item, "edit"))}
-                          {action("Xem chi tiết", Eye, () => openItem(item, "view"))}
-                          {action("Tạo bản sao", Copy, () => copyItem(item))}
-                          {"status" in item &&
-                            action(
-                              item.status === "PUBLISHED" ? "Lưu trữ" : "Ban hành",
-                              item.status === "PUBLISHED" ? Archive : CheckCircle2,
-                              () => setStatus(item),
-                              item.status === "PUBLISHED"
-                                ? "text-slate-500 hover:bg-amber-50"
-                                : "text-emerald-600 hover:bg-emerald-50"
+                      <TableCell className="w-20 px-3 py-4 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-none cursor-pointer"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            }
+                          />
+                          <DropdownMenuContent align="end" className="w-44 rounded-none border-slate-200 shadow-md">
+                            <DropdownMenuItem
+                              onClick={() => openItem(item, "view")}
+                              className="cursor-pointer text-slate-700 hover:text-slate-900 rounded-none"
+                            >
+                              <Eye className="h-4 w-4 mr-2 text-slate-500" />
+                              Xem chi tiết
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => openItem(item, "edit")}
+                              className="cursor-pointer text-slate-700 hover:text-slate-900 rounded-none"
+                            >
+                              <Edit2 className="h-4 w-4 mr-2 text-sky-600" />
+                              Chỉnh sửa
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => copyItem(item)}
+                              className="cursor-pointer text-slate-700 hover:text-slate-900 rounded-none"
+                            >
+                              <Copy className="h-4 w-4 mr-2 text-slate-500" />
+                              Tạo bản sao
+                            </DropdownMenuItem>
+                            {"status" in item && (
+                              <DropdownMenuItem
+                                onClick={() => setStatus(item)}
+                                className={item.status === "PUBLISHED" ? "cursor-pointer text-amber-700 hover:text-amber-800 rounded-none" : "cursor-pointer text-emerald-700 hover:text-emerald-800 rounded-none"}
+                              >
+                                {item.status === "PUBLISHED" ? (
+                                  <>
+                                    <Archive className="h-4 w-4 mr-2 text-amber-600" />
+                                    Lưu trữ
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-4 w-4 mr-2 text-emerald-600" />
+                                    Ban hành
+                                  </>
+                                )}
+                              </DropdownMenuItem>
                             )}
-                          {(!("status" in item) || item.status === "DRAFT") &&
-                            action(
-                              "Xóa",
-                              Trash2,
-                              () => setDeleting(item),
-                              "text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                            {(!("status" in item) || item.status === "DRAFT") && (
+                              <DropdownMenuItem
+                                onClick={() => setDeleting(item)}
+                                className="cursor-pointer text-rose-600 hover:text-rose-700 rounded-none"
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Xóa bản ghi
+                              </DropdownMenuItem>
                             )}
-                        </div>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   ))}

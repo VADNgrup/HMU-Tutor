@@ -59,7 +59,9 @@ import {
   Search,
   Layers,
   ExternalLink,
+  MoreHorizontal,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 export function TestManagement() {
   const [tests, setTests] = useState<AdminTestItem[]>([]);
@@ -231,35 +233,35 @@ export function TestManagement() {
             <div className="overflow-x-auto">
               <Table className="w-full min-w-[920px] table-fixed">
                 <colgroup>
-                  <col className="w-16" />
+                  <col className="w-14" />
                   <col />
                   <col className="w-36" />
-                  <col className="w-64" />
+                  <col className="w-56" />
+                  <col className="w-24" />
                   <col className="w-28" />
-                  <col className="w-28" />
-                  <col className="w-32" />
+                  <col className="w-16" />
                 </colgroup>
                 <TableHeader className="bg-slate-50 border-b border-slate-200">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-16 text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-3">
+                    <TableHead className="w-14 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                       STT
                     </TableHead>
-                    <TableHead className="text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-4">
+                    <TableHead className="text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
                       Tên đề thi
                     </TableHead>
-                    <TableHead className="w-36 text-left text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-3">
+                    <TableHead className="w-36 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
                       Chuyên ngành
                     </TableHead>
-                    <TableHead className="w-64 text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-4">
+                    <TableHead className="w-56 text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
                       Chủ đề
                     </TableHead>
-                    <TableHead className="w-28 text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-3">
+                    <TableHead className="w-24 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
                       Số câu
                     </TableHead>
-                    <TableHead className="w-28 text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-3">
+                    <TableHead className="w-28 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
                       Thời lượng
                     </TableHead>
-                    <TableHead className="w-32 text-center text-sm font-bold text-slate-800 uppercase tracking-wider py-3.5 px-3">
+                    <TableHead className="w-16 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                       Thao tác
                     </TableHead>
                   </TableRow>
@@ -270,81 +272,78 @@ export function TestManagement() {
                     const spec = getSpecialtyFromTopic(t.topic_code);
 
                     return (
-                      <TableRow key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                        <TableCell className="w-16 text-center align-middle py-4 px-3 text-base font-bold text-slate-500 font-mono">
+                      <TableRow
+                        key={t.id}
+                        className="hover:bg-slate-50/70 transition-colors cursor-pointer group"
+                        onClick={() => setViewingTest(t)}
+                      >
+                        <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-400 font-mono">
                           {itemIndex}
                         </TableCell>
-                        <TableCell className="align-middle py-4 px-4">
-                          <p className="text-base font-semibold text-slate-900 leading-snug break-words whitespace-normal">
+                        <TableCell className="align-middle py-3.5 px-4">
+                          <p className="text-sm text-slate-800 leading-snug break-words whitespace-normal group-hover:text-[#0A3268] transition-colors">
                             {t.title}
                           </p>
                         </TableCell>
-                        <TableCell className="w-36 align-middle py-4 px-3">
-                          <p className="text-base font-medium text-slate-800 break-words" title={spec.label}>
+                        <TableCell className="w-36 align-middle py-3.5 px-3">
+                          <p className="text-xs text-slate-600 truncate" title={spec.label}>
                             {spec.label}
                           </p>
                         </TableCell>
-                        <TableCell className="w-64 align-middle py-4 px-4">
-                          <p className="text-base text-slate-700 leading-relaxed break-words whitespace-normal">
+                        <TableCell className="w-56 align-middle py-3.5 px-4">
+                          <p className="text-xs text-slate-600 truncate" title={t.topic_name || t.topic_code}>
                             {t.topic_name || t.topic_code}
                           </p>
                         </TableCell>
-                        <TableCell className="w-28 text-center align-middle py-4 px-3 text-base font-semibold font-mono text-slate-800">
+                        <TableCell className="w-24 text-center align-middle py-3.5 px-3 text-xs font-mono text-slate-600">
                           {t.questions.length} câu
                         </TableCell>
-                        <TableCell className="w-28 text-center align-middle py-4 px-3 text-base font-semibold font-mono text-slate-800">
+                        <TableCell className="w-28 text-center align-middle py-3.5 px-3 text-xs font-mono text-slate-600">
                           {t.time_limit_seconds ? Math.round(t.time_limit_seconds / 60) : 15} phút
                         </TableCell>
-                        <TableCell className="w-32 text-center align-middle py-4 px-3">
-                          <div className="flex items-center justify-center gap-1">
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Link
-                                    href={`/quan-tri/de-thi/${t.id}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center justify-center h-8 w-8 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer transition-colors"
-                                  >
-                                    <Edit2 className="h-4 w-4" />
-                                  </Link>
-                                }
-                              />
-                              <TooltipContent side="top">Chỉnh sửa đề thi</TooltipContent>
-                            </Tooltip>
+                        <TableCell
+                          className="w-16 text-center align-middle py-3.5 px-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-none cursor-pointer"
+                                  aria-label="Tùy chọn thao tác"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <DropdownMenuContent align="end" className="w-44 rounded-none border border-slate-200 shadow-md">
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => setViewingTest(t)}
+                              >
+                                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Xem chi tiết</span>
+                              </DropdownMenuItem>
 
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setViewingTest(t)}
-                                    className="h-8 w-8 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer"
-                                  >
-                                    <Eye className="h-4 w-4" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Xem chi tiết đề thi</TooltipContent>
-                            </Tooltip>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => window.open(`/quan-tri/de-thi/${t.id}`, "_blank")}
+                              >
+                                <Edit2 className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Chỉnh sửa đề thi</span>
+                              </DropdownMenuItem>
 
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setDeleteTarget(t)}
-                                    className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Xóa đề thi</TooltipContent>
-                            </Tooltip>
-                          </div>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2 text-rose-600 focus:text-rose-700"
+                                onClick={() => setDeleteTarget(t)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Xóa đề thi</span>
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     );

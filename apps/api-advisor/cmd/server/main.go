@@ -60,16 +60,29 @@ func main() {
 		cfg.OpenAIAPIKey,
 		cfg.ModelName,
 	)
+	tutorRouter := agent.NewTutorRouter(
+		cfg.OpenAIBaseURL,
+		cfg.OpenAIAPIKey,
+		cfg.ModelName,
+	)
+	answerVerifier := agent.NewAnswerVerifier(
+		cfg.OpenAIBaseURL,
+		cfg.OpenAIAPIKey,
+		cfg.ModelName,
+	)
 	webAgent := agent.NewWebSearchAgent()
 	mcpAgent := agent.NewMCPAgent()
 
 	orchestrator := agent.NewOrchestratorAgent(
 		moderator,
+		tutorRouter,
+		answerVerifier,
 		kgAgent,
 		retriever,
 		webAgent,
 		mcpAgent,
 		clinicalAdvisor,
+		mongoStorage,
 	)
 
 	var kafkaProd *kafka.Producer

@@ -138,26 +138,26 @@ export function UserManagement() {
     switch (role) {
       case "SYSTEM_ADMIN":
         return (
-          <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-xs font-bold rounded-full py-0.5 px-3">
+          <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-xs font-bold rounded-none py-0.5 px-2.5 font-bold">
             Quản trị viên
           </Badge>
         );
       case "TEACHER":
         return (
-          <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-bold rounded-full py-0.5 px-3">
+          <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-bold rounded-none py-0.5 px-2.5 font-bold">
             Giảng viên
           </Badge>
         );
       case "RESIDENT":
         return (
-          <Badge className="bg-teal-50 text-teal-700 border-teal-200 text-xs font-bold rounded-full py-0.5 px-3">
+          <Badge className="bg-teal-50 text-teal-700 border-teal-200 text-xs font-bold rounded-none py-0.5 px-2.5 font-bold">
             Bác sĩ Nội trú
           </Badge>
         );
       case "STUDENT":
       default:
         return (
-          <Badge variant="outline" className="text-slate-700 text-xs font-semibold rounded-full py-0.5 px-3 border-slate-200">
+          <Badge variant="outline" className="text-slate-700 text-xs font-semibold rounded-none py-0.5 px-2.5 font-bold border-slate-200">
             Sinh viên
           </Badge>
         );
@@ -275,7 +275,7 @@ export function UserManagement() {
 
                   return (
                     <TableRow key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-base font-bold text-slate-500 font-mono">
+                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-500 font-mono">
                         {idx + 1}
                       </TableCell>
                       <TableCell className="align-middle py-3.5 px-4">
@@ -287,8 +287,8 @@ export function UserManagement() {
                             </AvatarFallback>
                           </Avatar>
                           <div className="space-y-0.5 min-w-0">
-                            <p className="font-bold text-slate-900 text-base truncate">{u.full_name}</p>
-                            <p className="text-sm text-slate-500 font-mono truncate">{u.email}</p>
+                            <p className="font-medium text-slate-800 text-sm truncate">{u.full_name}</p>
+                            <p className="text-xs text-slate-500 font-mono truncate">{u.email}</p>
                           </div>
                         </div>
                       </TableCell>
@@ -311,7 +311,7 @@ export function UserManagement() {
                             disabled={isUpdating}
                             onValueChange={(val) => { if (val) handleUserChange(u.id, { role: val as AdminUserItem["role"] }); }}
                           >
-                            <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer">
+                            <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-normal text-slate-700 bg-white cursor-pointer">
                               <SelectValue>
                                 {roleNameMap[u.role] || u.role}
                               </SelectValue>
@@ -327,13 +327,13 @@ export function UserManagement() {
                       </TableCell>
                       <TableCell className="w-[180px] align-middle py-3 px-2"><div className="flex justify-center">
                         <Select value={u.specialty_code || "__none__"} disabled={isUpdating || !specialties.length} onValueChange={(value) => { if (value) handleUserChange(u.id, { specialty_code: value === "__none__" ? null : value }); }}>
-                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer"><SelectValue className="truncate">{specialties.find((item) => item.code === u.specialty_code)?.name || u.specialty_code || "Chưa chọn"}</SelectValue></SelectTrigger>
+                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-normal text-slate-700 bg-white cursor-pointer"><SelectValue className="truncate">{specialties.find((item) => item.code === u.specialty_code)?.name || u.specialty_code || "Chưa chọn"}</SelectValue></SelectTrigger>
                           <SelectContent className="rounded-none bg-white border border-slate-200 shadow-md"><SelectItem value="__none__">Chưa chọn</SelectItem>{specialties.map((item) => <SelectItem key={item.code} value={item.code}>{item.name}</SelectItem>)}</SelectContent>
                         </Select>
                       </div></TableCell>
                       <TableCell className="w-[180px] align-middle py-3 px-2"><div className="flex justify-center">
                         {u.role === "RESIDENT" || u.role === "STUDENT" ? <Select multiple value={classes.filter((cls) => members[cls.id]?.includes(u.id)).map((cls) => cls.id)} disabled={isUpdating || !classes.length} onValueChange={(values) => handleClassChange(u, values)}>
-                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer"><SelectValue className="truncate">{classes.filter((cls) => members[cls.id]?.includes(u.id)).map((cls) => cls.name).join(", ") || "Chưa chọn"}</SelectValue></SelectTrigger>
+                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-normal text-slate-700 bg-white cursor-pointer"><SelectValue className="truncate">{classes.filter((cls) => members[cls.id]?.includes(u.id)).map((cls) => cls.name).join(", ") || "Chưa chọn"}</SelectValue></SelectTrigger>
                           <SelectContent className="rounded-none bg-white border border-slate-200 shadow-md">{classes.filter((cls) => cls.is_active || members[cls.id]?.includes(u.id)).map((cls) => <SelectItem key={cls.id} value={cls.id}>{cls.name}</SelectItem>)}</SelectContent>
                         </Select> : <span className="text-xs text-slate-400">—</span>}
                       </div></TableCell>
