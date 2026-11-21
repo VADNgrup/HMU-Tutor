@@ -1,8 +1,9 @@
 import { fetchApi } from "@/lib/api-client";
-import type { ContentStatus, IRTNodeConfig, IRTPolicyConfig, QuestionCompetencyRef } from "../types/admin.types";
+import type { CompetencyType, ContentStatus, IRTNodeConfig, IRTPolicyConfig, QuestionCompetencyRef } from "../types/admin.types";
 
 export type TrainingKind = "framework" | "curriculum" | "topic";
-export interface TrainingCompetency { code: string; name: string; irt: IRTNodeConfig | null; milestones: { level: string; description: string }[] }
+export type { CompetencyType } from "../types/admin.types";
+export interface TrainingCompetency { code: string; name: string; type: CompetencyType; irt: IRTNodeConfig | null; milestones: { level: string; description: string }[] }
 export interface TrainingDomain { code: string; name: string; irt: IRTNodeConfig | null; competencies: TrainingCompetency[] }
 export interface FrameworkContent { code: string; name: string; version: number; major_specialty: string; irt: (IRTPolicyConfig & { model_version?: string }) | null; domain_competencies: TrainingDomain[] }
 export interface CurriculumContent { code: string; name: string; version: number; specialty_code: string; is_active: boolean; courses: { code: string; name: string; round: number; topic_codes: string[] }[] }

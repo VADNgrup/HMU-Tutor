@@ -75,7 +75,8 @@ async def get_tree(framework_id):
                                     }
                             )
                         )
-            competencies.append(tree_node("competency", framework, competency.code, competency.name, competency.irt, topic_nodes))
+            competencies.append(tree_node("competency", framework, competency.code, competency.name,
+                                          competency.irt, topic_nodes, competency_type=competency.type))
         domains.append(tree_node("domain", framework, domain.code, domain.name, domain.irt, competencies))
     return tree_node("framework", framework, framework.code, framework.name, framework.irt, domains)
 

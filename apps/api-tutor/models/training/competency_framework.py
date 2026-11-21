@@ -1,6 +1,7 @@
 from models.learning_irt import ContentStatus
 from models.learning_irt import IRTNode, IRTPolicy
 from datetime import datetime, timezone
+from typing import Literal
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo import IndexModel
@@ -10,11 +11,15 @@ class Milestone(BaseModel):
     level: str = Field(min_length=1)
     description: str = Field(min_length=1)
 
+CompetencyType = Literal["SKILL", "KNOWLEDGE"]
+
 class Competency(BaseModel):
     irt: IRTNode | None = None
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
+    # Keep frameworks created before competency types readable.
+    type: CompetencyType = "SKILL"
     milestones: list[Milestone] = Field(default_factory=list)
 
 class DomainCompetency(BaseModel):

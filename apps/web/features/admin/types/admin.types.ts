@@ -339,7 +339,10 @@ export interface IRTPolicyConfig {
   max_sd?: number;
 }
 
+export type CompetencyType = "SKILL" | "KNOWLEDGE";
+
 export interface TrainingTreeNode {
+  competency_type?: CompetencyType;
   kind: "framework" | "domain" | "competency" | "topic";
   document_id: string;
   code: string;
