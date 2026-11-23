@@ -47,7 +47,7 @@ class ClinicalCaseMiniCEXConfig(Document):
     version: int = Field(default=1, ge=1)
     title: str
     medical_record_id: PydanticObjectId
-    medical_record_version: str
+    medical_record_version: int
     difficulty_level: str 
     timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
     actions: list[CaseAction] = Field(default_factory=list)

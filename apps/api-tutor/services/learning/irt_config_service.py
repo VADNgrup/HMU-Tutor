@@ -198,8 +198,10 @@ async def copy_version(kind, document_id, request):
     if kind == "framework":
         if request.version is not None and (not isinstance(request.version, int) or request.version < 1):
             raise HTTPException(422, "Framework version must be a positive integer")
-        latest = await model.find({"code": code}).sort("-version").first_or_none()
+        from models.training.competency_framework import framework_code
+        latest = await model.find({"major_specialty": source.major_specialty}).sort("-version").first_or_none()
         values["version"] = request.version or (latest.version + 1 if latest else 1)
+        code = framework_code(source.major_specialty, values["version"])
     elif kind == "question":
         values["version"] = 1
     else:

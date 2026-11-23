@@ -41,8 +41,9 @@ class ClinicalCaseCBDConfig(Document):
     version: int = Field(default=1, ge=1)
     title: str
     medical_record_id: PydanticObjectId
-    medical_record_version: str
-    mode: Literal["basic"] = "basic"
+    medical_record_version: int
+    mode: Literal["basic", "advance"] = "basic"
+    max_generate_question: int = Field(default=3, ge=1, strict=True)
     timing: CBDTimingPolicy = Field(default_factory=CBDTimingPolicy)
     skills: dict[str, IRTItem | None] = Field(default_factory=dict)
     questions: list[CBDQuestion] = Field(default_factory=list)

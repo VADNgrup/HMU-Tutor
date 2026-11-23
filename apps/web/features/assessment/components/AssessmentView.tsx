@@ -484,7 +484,7 @@ export function AssessmentView() {
                         <div className="space-y-1.5 min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-semibold text-indigo-800 bg-indigo-50 px-2 py-0.5 border border-indigo-200">
-                              CBD Basic Mode
+                              {cfg.mode === "advance" ? "CBD Advance Mode" : "CBD Basic Mode"}
                             </span>
                             <span className="text-[11px] font-mono text-slate-400">{cfg.code}</span>
                           </div>

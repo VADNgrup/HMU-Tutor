@@ -103,7 +103,7 @@ class CASessionDetailResponse(CASessionSummaryResponse):
     draft_revision: int = 0
     presentation_timed_out: bool = False
     medical_record_id: str
-    medical_record_version: str
+    medical_record_version: int
     topic_codes: list[str] = Field(default_factory=list)
     assessment_context: CAContextPayload | None = None
     cancelled_at: datetime | None = None

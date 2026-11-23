@@ -13,16 +13,25 @@ FORM_PATH = Path(__file__).resolve().parent / "prompts/vi/CBD.json"
 
 
 async def evaluate_basic(llm, session, config, interactions, case_context):
-    answers = {item.metadata.get("question_code"): item for item in interactions
+    answers = [item for item in interactions
                if item.source_type == InteractionActor.LEARNER
-               and item.interaction_type == InteractionType.REASONING_ANSWER}
+               and item.interaction_type == InteractionType.REASONING_ANSWER]
+    generated_questions = {item.metadata["question_code"]: {key: value for key, value in item.metadata["generated_question"].items() if key != "irt"}
+                           for item in interactions if "generated_question" in item.metadata}
     packets = []
+    by_question = {}
     for question in config.questions:
-        answer = answers.get(question.code)
-        packets.append({"question": question.model_dump(mode="json", exclude={"irt"}),
-                        "evidence_id": str(answer.id) if answer else None,
-                        "answer": answer.content if answer else None,
-                        "sa_grade": answer.metadata.get("sa_grade") if answer else None})
+        matching = [answer for answer in answers
+                    if answer.metadata.get("base_question_code", answer.metadata.get("question_code")) == question.code]
+        evidence = [{"question": generated_questions.get(answer.metadata["question_code"],
+                            question.model_dump(mode="json", exclude={"irt"})),
+                     "original_question": question.model_dump(mode="json", exclude={"irt"}),
+                     "evidence_id": str(answer.id), "answer": answer.content,
+                     "sa_grade": answer.metadata.get("sa_grade"),
+                     "advance_grade": answer.metadata.get("advance_grade")}
+                    for answer in matching]
+        by_question[question.code] = evidence
+        packets.extend(evidence)
     codes = set(config.skills) | {p.competency_code for q in config.questions for p in q.topic_competency}
     frameworks = await TrainingCompetencyFramework.find({"domain_competencies.competencies.code": {"$in": list(codes)}}).to_list()
     competencies = {c.code: c for f in frameworks for d in f.domain_competencies for c in d.competencies}
@@ -52,14 +61,14 @@ async def evaluate_basic(llm, session, config, interactions, case_context):
             code=code, competency_code=competency_code, competency_name=competency.name,
             question_code=question_code, topic_code=topic_code, irt=irt,
             status=decision.status, level=decision.level, comment=decision.comment,
-            interaction_ids=[answers[p["question"]["code"]].id for p in observed if p["evidence_id"] in cited],
+            interaction_ids=[answer.id for answer in answers if str(answer.id) in cited],
         ))
 
     for code, irt in config.skills.items():
         await assess(f"skill:{code}", code, packets, irt)
-    for question, packet in zip(config.questions, packets):
+    for question in config.questions:
         for pair in question.topic_competency:
             await assess(f"question:{question.code}:{pair.topic_code}:{pair.competency_code}",
-                         pair.competency_code, [packet], question.irt, question.code, pair.topic_code)
+                         pair.competency_code, by_question[question.code], question.irt, question.code, pair.topic_code)
 
     return scores, await render_form(llm, session, scores, FORM_PATH, "cbd")

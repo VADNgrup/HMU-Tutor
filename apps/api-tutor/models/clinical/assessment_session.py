@@ -24,10 +24,11 @@ class ClinicalAssessmentSession(Document):
     learner_id: PydanticObjectId
     class_id: PydanticObjectId | None = None
     medical_record_id: PydanticObjectId
-    medical_record_version: str
+    medical_record_version: int
     topic_codes: list[str] = Field(default_factory=list)
     case_cbd_config_ref: CaseCBDConfigRef | None = None
     current_question_index: int = Field(default=0, ge=0)
+    current_question_code: str | None = None
     case_minicex_config_ref: CaseMiniCEXConfigRef | None = None
     assessment_context: AssessmentContext | None = None
     status: SessionStatus = SessionStatus.DRAFT

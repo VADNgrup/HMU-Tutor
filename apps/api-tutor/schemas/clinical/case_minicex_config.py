@@ -12,7 +12,7 @@ class CaseMiniCEXConfigContent(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     title: str = Field(min_length=1)
     medical_record_id: PydanticObjectId
-    medical_record_version: str = Field(min_length=1)
+    medical_record_version: int = Field(ge=1)
     difficulty_level: str = "Medium"
     timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
     actions: list[CaseAction] = Field(default_factory=list)
