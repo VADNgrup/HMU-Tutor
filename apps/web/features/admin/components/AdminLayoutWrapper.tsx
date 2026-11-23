@@ -5,7 +5,6 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Spinner } from "@/components/common/Spinner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -13,7 +12,6 @@ import {
   GraduationCap,
   Users,
   LayoutDashboard,
-  Layers,
   Activity,
   GitFork,
   ArrowLeft,
@@ -23,7 +21,6 @@ import {
   BookOpen,
   Network,
   Stethoscope,
-  ClipboardCheck,
   FileCheck2,
 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -179,7 +176,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               }`}
             >
               <Stethoscope className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/tram-osce" ? "text-blue-700" : "text-slate-500"}`} />
-              <span>Trạm OSCE</span>
+              <span>OSCE Studio</span>
             </Link>
 
             <Link

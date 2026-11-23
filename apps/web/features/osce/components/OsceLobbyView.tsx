@@ -180,7 +180,7 @@ export function OsceLobbyView() {
                 Trạm Biện luận & Phân tích cận lâm sàng
               </option>
               <option value="CLINICAL_3D">
-                CLINICAL_3D - Trạm Mô phỏng lâm sàng 3D tương tác
+                Trạm Mô phỏng 2D/3D tương tác
               </option>
             </select>
           </div>
