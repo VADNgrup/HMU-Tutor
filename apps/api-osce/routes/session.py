@@ -75,8 +75,12 @@ async def submit_station(
     user: User = Depends(get_current_user),
 ):
     answers = {str(a.question_id): a.answer_text for a in payload.answers}
+    raw_payload: dict = dict(answers)
+    if payload.telemetry is not None:
+        raw_payload["telemetry"] = payload.telemetry
+        raw_payload["answers"] = answers
     return await service.submit_station(
-        session_id, payload.attempt_id, answers, _owner_filter(user), sync_eval=sync_eval
+        session_id, payload.attempt_id, raw_payload, _owner_filter(user), sync_eval=sync_eval
     )
 
 

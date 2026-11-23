@@ -11,6 +11,7 @@ class StationType(str, Enum):
     THEORY = "THEORY"
     PATIENT_INTERVIEW = "PATIENT_INTERVIEW"
     VIDEO_CHECKPOINT = "VIDEO_CHECKPOINT"
+    CLINICAL_3D = "CLINICAL_3D"
 
 
 class QuestionType(str, Enum):
@@ -66,4 +67,6 @@ class MediaType(str, Enum):
     AUDIO = "AUDIO"
     VIDEO = "VIDEO"
     DOCUMENT = "DOCUMENT"
+    MODEL_3D = "MODEL_3D"
+    HTML_BUNDLE = "HTML_BUNDLE"
 

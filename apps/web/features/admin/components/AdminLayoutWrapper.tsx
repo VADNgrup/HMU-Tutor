@@ -22,6 +22,7 @@ import {
   Menu,
   BookOpen,
   Network,
+  Stethoscope,
 } from "lucide-react";
 import { useState } from "react";
 import {
@@ -44,6 +45,7 @@ const adminNavItems = [
   { label: "Tổng quan", href: "/quan-tri", icon: LayoutDashboard },
   { label: "Ngân hàng Câu hỏi", href: "/quan-tri/cau-hoi", icon: FileQuestion },
   { label: "Đề thi Lý thuyết", href: "/quan-tri/de-thi", icon: Layers },
+  { label: "Trạm thi OSCE 3D", href: "/quan-tri/tram-osce", icon: Stethoscope },
   { label: "Ca bệnh Lâm sàng", href: "/quan-tri/ca-benh", icon: Activity },
   { label: "Cây Đào tạo & IRT", href: "/quan-tri/cay-nang-luc", icon: GitFork },
   { label: "Kho Tài liệu Y khoa", href: "/quan-tri/tai-lieu", icon: BookOpen },

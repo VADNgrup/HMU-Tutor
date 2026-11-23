@@ -44,6 +44,10 @@ export function OsceLobbyView() {
       specialty: "Nội khoa",
       subject: "Tim mạch",
     },
+    CLINICAL_3D: {
+      specialty: "Nội khoa",
+      subject: "Tim mạch",
+    },
   };
 
   useEffect(() => {
@@ -174,6 +178,9 @@ export function OsceLobbyView() {
               </option>
               <option value="THEORY">
                 THEORY - Trạm Lý thuyết lâm sàng (Tim mạch)
+              </option>
+              <option value="CLINICAL_3D">
+                CLINICAL_3D - Trạm Mô phỏng lâm sàng 3D tương tác
               </option>
             </select>
           </div>

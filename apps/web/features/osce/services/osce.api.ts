@@ -109,12 +109,14 @@ export async function fetchCurrentStation(sessionId: string): Promise<CurrentSta
       explanation: q.explanation,
       media_url: q.media_url,
     })),
+    clinical_3d: data.station_type === "CLINICAL_3D" ? st : undefined,
   };
 }
 
 export async function submitStation(sessionId: string, payload: {
   attempt_id: string;
   answers: Array<{ question_id: string; answer_text: string }>;
+  telemetry?: any;
 }): Promise<{ is_finished: boolean; status?: string }> {
   const res = await fetch(`${OSCE_BASE_URL}/sessions/${sessionId}/current-station/submit?sync_eval=true`, {
     method: "POST",

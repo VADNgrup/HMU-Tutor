@@ -76,11 +76,17 @@ class MinioClient:
         bucket_name: str | None = None,
         nullable: bool = True,
         expires: timedelta = timedelta(days=7),
+        response_headers: dict | None = None,
     ) -> str:
         bucket_name = bucket_name or self.bucket_name
         if not nullable:
             self.file_exists(filename, bucket_name=bucket_name, nullable=False)
-        return self.client.presigned_get_object(bucket_name=bucket_name, object_name=filename, expires=expires)
+        return self.client.presigned_get_object(
+            bucket_name=bucket_name,
+            object_name=filename,
+            expires=expires,
+            response_headers=response_headers,
+        )
 
     def create_multipart_upload(
         self,
