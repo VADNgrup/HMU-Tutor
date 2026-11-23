@@ -24,10 +24,10 @@ import {
 
 const navItems = [
   { label: "Trang chủ", href: "/trang-chu" },
-  { label: "Cố vấn ảo", href: "/co-van" },
-  { label: "Đánh giá và ôn luyện", href: "/danh-gia" },
-  { label: "Kho tài liệu", href: "/tai-lieu" },
-  { label: "Ôn tập OSCE", href: "/chay-tram" },
+  { label: "Cố vấn Học tập", href: "/co-van" },
+  { label: "Đánh giá Năng lực", href: "/danh-gia" },
+  { label: "Thi Chạy trạm OSCE", href: "/chay-tram" },
+  { label: "Kho Học liệu", href: "/tai-lieu" },
 ];
 
 const roleLabelMap: Record<string, string> = {
@@ -40,18 +40,23 @@ const roleLabelMap: Record<string, string> = {
 export function Header() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const displayName = user?.full_name || "BS. Văn A";
-  const displayRole = user?.role ? roleLabelMap[user.role] || user.role : "Bác sĩ Nội trú";
+  const displayName = user?.full_name || (loading ? "Đang tải..." : "Học viên");
+  const displayRole = user?.role ? roleLabelMap[user.role] || user.role : (loading ? "" : "Người học");
   const initials = displayName
     .split(" ")
     .filter(Boolean)
     .slice(-2)
     .map((n) => n[0])
     .join("")
-    .toUpperCase();
+    .toUpperCase() || "U";
+
+  const isNavItemActive = (href: string) => {
+    if (href === "/trang-chu") return pathname === "/trang-chu";
+    return pathname === href || pathname.startsWith(href + "/");
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-slate-100 bg-white/95 backdrop-blur-md">
@@ -83,7 +88,7 @@ export function Header() {
               </SheetHeader>
               <nav className="flex flex-col gap-1.5">
                 {navItems.map((item) => {
-                  const isActive = pathname === item.href;
+                  const isActive = isNavItemActive(item.href);
                   return (
                     <Link
                       key={item.href}
@@ -125,7 +130,7 @@ export function Header() {
 
         <nav className="hidden lg:flex items-center gap-6 xl:gap-8">
           {navItems.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = isNavItemActive(item.href);
             return (
               <Link
                 key={item.href}

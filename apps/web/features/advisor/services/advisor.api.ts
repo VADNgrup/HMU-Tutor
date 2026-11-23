@@ -34,10 +34,24 @@ export async function fetchAdvisorFramework(id: string) {
 export function withFrameworkMetadata(progress: FrameworkProgress[], frameworks: Awaited<ReturnType<typeof fetchAdvisorFramework>>[]) {
   return progress.map((item) => {
     const framework = frameworks.find((definition) => definition.id === item.framework_id && definition.version === item.framework_version);
-    return { ...item, framework_name: framework?.name ?? item.framework_name, framework_code: framework?.code ?? item.framework_code,
-      domain_competencies: item.domain_competencies?.map((domain) => ({ ...domain,
-        domain_name: framework?.domain_competencies.find((definition) => definition.code === domain.domain_code)?.name ?? domain.domain_name,
-      })),
+    return {
+      ...item,
+      framework_name: framework?.name ?? item.framework_name,
+      framework_code: framework?.code ?? item.framework_code,
+      domain_competencies: item.domain_competencies?.map((domain) => {
+        const domainDef = framework?.domain_competencies.find((definition) => definition.code === domain.domain_code);
+        return {
+          ...domain,
+          domain_name: domainDef?.name ?? domain.domain_name,
+          competencies: domain.competencies?.map((comp) => {
+            const compDef = domainDef?.competencies?.find((c) => c.code === comp.competency_code);
+            return {
+              ...comp,
+              competency_name: compDef?.name ?? comp.competency_name,
+            };
+          }),
+        };
+      }),
     };
   });
 }
@@ -58,6 +72,18 @@ export async function getOrCreateAdvisorSession(
   );
   if (!res.ok) {
     throw new Error(`Failed to get session: ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function listUserAdvisorSessions(
+  userId: string
+): Promise<{ sessions: ChatSessionResponse[]; count: number }> {
+  const res = await fetch(
+    `${ADVISOR_BASE_URL}/api/v1/sessions/list?user_id=${encodeURIComponent(userId)}`
+  );
+  if (!res.ok) {
+    return { sessions: [], count: 0 };
   }
   return await res.json();
 }

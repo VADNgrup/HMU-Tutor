@@ -317,7 +317,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
             {getNodeIcon()}
 
             <span
-              className={`font-mono text-xs px-2 py-0.5 rounded-none border shrink-0 ${
+              className={`font-mono text-xs sm:text-sm px-2 py-0.5 rounded-none border shrink-0 ${
                 node.kind === "framework"
                   ? "bg-blue-50 text-[#0A3268] border-blue-200 font-bold"
                   : node.kind === "topic"
@@ -329,14 +329,14 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
             </span>
 
             <span
-              className={`text-sm leading-snug break-words whitespace-normal ${
+              className={`leading-snug break-words whitespace-normal ${
                 node.kind === "framework"
-                  ? "font-bold text-slate-900"
+                  ? "text-base sm:text-lg font-bold text-slate-900"
                   : node.kind === "domain"
-                  ? "font-semibold text-slate-900"
+                  ? "text-base font-bold text-slate-900"
                   : node.kind === "competency"
-                  ? "font-medium text-slate-800"
-                  : "text-slate-700"
+                  ? "text-base font-semibold text-slate-900"
+                  : "text-[15px] font-medium text-slate-800"
               }`}
             >
               {node.name}

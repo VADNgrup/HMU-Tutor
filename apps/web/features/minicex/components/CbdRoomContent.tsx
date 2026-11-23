@@ -532,6 +532,23 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                 <FileText className="h-4 w-4" />
                 Hồ sơ lâm sàng chi tiết
               </button>
+
+              {(session.phase === "SELF_ASSESSMENT" ||
+                session.phase === "FEEDBACK" ||
+                session.phase === "ACTION_PLAN" ||
+                session.phase === "COMPLETED") && (
+                <button
+                  onClick={() => setActiveTab("evaluation")}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    activeTab === "evaluation"
+                      ? "bg-[#0A3268] text-white"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  <Award className="h-4 w-4" />
+                  Đánh giá & Phản hồi
+                </button>
+              )}
             </div>
 
             {/* TAB 1: DISCUSSION */}

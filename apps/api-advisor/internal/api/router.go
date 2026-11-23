@@ -66,6 +66,7 @@ func (r *Router) setupRoutes() {
 		apiV1.POST("/orchestrator/consult/stream", r.handleOrchestratorConsultStream)
 		apiV1.GET("/documents", r.handleListDocuments)
 		apiV1.GET("/sessions", r.handleGetOrCreateSession)
+		apiV1.GET("/sessions/list", r.handleListSessions)
 		apiV1.POST("/sessions", r.handleCreateSession)
 		apiV1.GET("/sessions/:session_id/messages", r.handleListSessionMessages)
 	}
@@ -313,6 +314,37 @@ func (r *Router) handleGetOrCreateSession(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, session)
+}
+
+func (r *Router) handleListSessions(c *gin.Context) {
+	ctx := c.Request.Context()
+	userID := c.Query("user_id")
+	if userID == "" {
+		userID = "guest_learner"
+	}
+
+	opts := options.Find().SetSort(bson.D{{Key: "updated_at", Value: -1}}).SetLimit(30)
+	cursor, err := r.mongo.Sessions.Find(ctx, bson.M{"user_id": userID}, opts)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	defer cursor.Close(ctx)
+
+	var sessions []storage.ChatSession
+	if err := cursor.All(ctx, &sessions); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	if sessions == nil {
+		sessions = []storage.ChatSession{}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"sessions": sessions,
+		"count":    len(sessions),
+	})
 }
 
 func (r *Router) handleCreateSession(c *gin.Context) {

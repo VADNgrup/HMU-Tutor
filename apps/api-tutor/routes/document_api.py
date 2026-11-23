@@ -326,6 +326,41 @@ async def get_document_markdown(
         )
 
 
+@router.get("/{document_id}/view")
+async def view_raw_document(
+    document_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    doc = await KnowledgeDocument.get(document_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu")
+
+    def read_raw():
+        client = get_minio()
+        res = client.get_object(settings.MINIO_BUCKET, doc.raw_file_path)
+        try:
+            return res.read()
+        finally:
+            res.close()
+            res.release_conn()
+
+    try:
+        content = await run_in_threadpool(read_raw)
+        encoded_filename = urllib.parse.quote(doc.raw_file_name)
+        return Response(
+            content=content,
+            media_type=doc.raw_content_type or "application/pdf",
+            headers={
+                "Content-Disposition": f"inline; filename*=UTF-8''{encoded_filename}",
+            },
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Không đọc được tệp tin gốc từ MinIO: {str(e)}",
+        )
+
+
 @router.get("/{document_id}/download")
 async def download_raw_document(
     document_id: str,

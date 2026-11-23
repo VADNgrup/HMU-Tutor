@@ -168,7 +168,7 @@ export function LearningPathCard({ steps, loading }: LearningPathCardProps) {
                                 </p>
                               </div>
                               <Link
-                                href="/tai-lieu"
+                                href={`/tai-lieu?q=${encodeURIComponent(doc.title)}`}
                                 className="text-[11px] text-[#0A3268] font-bold hover:underline shrink-0 flex items-center gap-1"
                               >
                                 <span>Xem tài liệu</span>

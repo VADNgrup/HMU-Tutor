@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
 import { fetchAdminUsers, updateAdminUser, fetchAdminSpecialties, fetchAdminClasses, fetchAdminClassRoster, addClassMember, removeClassMember } from "../services/admin.api";
 import { AdminUserItem, AdminClassItem } from "../types/admin.types";
 import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
@@ -35,6 +36,8 @@ const roleNameMap: Record<string, string> = {
 };
 
 export function UserManagement() {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "SYSTEM_ADMIN";
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -121,30 +124,40 @@ export function UserManagement() {
     return matchSearch && matchRole;
   });
 
+  if (!isSuperAdmin) {
+    return (
+      <Card className="p-12 text-center border-dashed rounded-none bg-white">
+        <Users className="h-12 w-12 text-slate-300 mx-auto mb-3" />
+        <h3 className="text-base font-bold text-slate-800">Quyền truy cập bị giới hạn</h3>
+        <p className="text-sm text-slate-500 mt-1">Chức năng quản trị người dùng và phân quyền RBAC chỉ dành cho Quản trị viên hệ thống.</p>
+      </Card>
+    );
+  }
+
   const renderRoleBadge = (role: AdminUserItem["role"]) => {
     switch (role) {
       case "SYSTEM_ADMIN":
         return (
-          <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-xs font-bold rounded-full py-0.5 px-3">
+          <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-xs font-bold rounded-none py-0.5 px-2.5 font-bold">
             Quản trị viên
           </Badge>
         );
       case "TEACHER":
         return (
-          <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-bold rounded-full py-0.5 px-3">
+          <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-bold rounded-none py-0.5 px-2.5 font-bold">
             Giảng viên
           </Badge>
         );
       case "RESIDENT":
         return (
-          <Badge className="bg-teal-50 text-teal-700 border-teal-200 text-xs font-bold rounded-full py-0.5 px-3">
+          <Badge className="bg-teal-50 text-teal-700 border-teal-200 text-xs font-bold rounded-none py-0.5 px-2.5 font-bold">
             Bác sĩ Nội trú
           </Badge>
         );
       case "STUDENT":
       default:
         return (
-          <Badge variant="outline" className="text-slate-700 text-xs font-semibold rounded-full py-0.5 px-3 border-slate-200">
+          <Badge variant="outline" className="text-slate-700 text-xs font-semibold rounded-none py-0.5 px-2.5 font-bold border-slate-200">
             Sinh viên
           </Badge>
         );
@@ -262,10 +275,10 @@ export function UserManagement() {
 
                   return (
                     <TableRow key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                      <TableCell className="w-14 text-center align-middle py-3 px-2 text-xs font-semibold text-slate-600 font-mono">
+                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-500 font-mono">
                         {idx + 1}
                       </TableCell>
-                      <TableCell className="align-middle py-3 px-4">
+                      <TableCell className="align-middle py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <Avatar className="h-9 w-9 rounded-full border border-slate-200 shrink-0">
                             {u.avatar_url && <AvatarImage src={u.avatar_url} alt={u.full_name} className="rounded-full" />}
@@ -274,7 +287,7 @@ export function UserManagement() {
                             </AvatarFallback>
                           </Avatar>
                           <div className="space-y-0.5 min-w-0">
-                            <p className="font-bold text-slate-900 text-sm truncate">{u.full_name}</p>
+                            <p className="font-medium text-slate-800 text-sm truncate">{u.full_name}</p>
                             <p className="text-xs text-slate-500 font-mono truncate">{u.email}</p>
                           </div>
                         </div>
@@ -298,7 +311,7 @@ export function UserManagement() {
                             disabled={isUpdating}
                             onValueChange={(val) => { if (val) handleUserChange(u.id, { role: val as AdminUserItem["role"] }); }}
                           >
-                            <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer">
+                            <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-normal text-slate-700 bg-white cursor-pointer">
                               <SelectValue>
                                 {roleNameMap[u.role] || u.role}
                               </SelectValue>
@@ -314,13 +327,13 @@ export function UserManagement() {
                       </TableCell>
                       <TableCell className="w-[180px] align-middle py-3 px-2"><div className="flex justify-center">
                         <Select value={u.specialty_code || "__none__"} disabled={isUpdating || !specialties.length} onValueChange={(value) => { if (value) handleUserChange(u.id, { specialty_code: value === "__none__" ? null : value }); }}>
-                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer"><SelectValue className="truncate">{specialties.find((item) => item.code === u.specialty_code)?.name || u.specialty_code || "Chưa chọn"}</SelectValue></SelectTrigger>
+                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-normal text-slate-700 bg-white cursor-pointer"><SelectValue className="truncate">{specialties.find((item) => item.code === u.specialty_code)?.name || u.specialty_code || "Chưa chọn"}</SelectValue></SelectTrigger>
                           <SelectContent className="rounded-none bg-white border border-slate-200 shadow-md"><SelectItem value="__none__">Chưa chọn</SelectItem>{specialties.map((item) => <SelectItem key={item.code} value={item.code}>{item.name}</SelectItem>)}</SelectContent>
                         </Select>
                       </div></TableCell>
                       <TableCell className="w-[180px] align-middle py-3 px-2"><div className="flex justify-center">
                         {u.role === "RESIDENT" || u.role === "STUDENT" ? <Select multiple value={classes.filter((cls) => members[cls.id]?.includes(u.id)).map((cls) => cls.id)} disabled={isUpdating || !classes.length} onValueChange={(values) => handleClassChange(u, values)}>
-                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-semibold bg-white cursor-pointer"><SelectValue className="truncate">{classes.filter((cls) => members[cls.id]?.includes(u.id)).map((cls) => cls.name).join(", ") || "Chưa chọn"}</SelectValue></SelectTrigger>
+                          <SelectTrigger className="w-40 h-8 rounded-none border-slate-200 text-xs font-normal text-slate-700 bg-white cursor-pointer"><SelectValue className="truncate">{classes.filter((cls) => members[cls.id]?.includes(u.id)).map((cls) => cls.name).join(", ") || "Chưa chọn"}</SelectValue></SelectTrigger>
                           <SelectContent className="rounded-none bg-white border border-slate-200 shadow-md">{classes.filter((cls) => cls.is_active || members[cls.id]?.includes(u.id)).map((cls) => <SelectItem key={cls.id} value={cls.id}>{cls.name}</SelectItem>)}</SelectContent>
                         </Select> : <span className="text-xs text-slate-400">—</span>}
                       </div></TableCell>

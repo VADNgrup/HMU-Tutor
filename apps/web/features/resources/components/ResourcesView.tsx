@@ -1,6 +1,89 @@
 "use client";
 
+
+function renderInlineMarkdown(text: string) {
+  const parts = text.split(/(\bhttps?:\/\/[^\s)]+|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (!part) return null;
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={i} className="font-bold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={i} className="italic text-slate-700">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code key={i} className="px-1.5 py-0.5 bg-slate-100 text-slate-800 text-xs font-mono border border-slate-200">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
+function renderMarkdownArticle(content: string) {
+  const lines = content.split("\n");
+  return (
+    <div className="space-y-2 text-slate-800 leading-relaxed text-sm">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={idx} className="h-1.5" />;
+        }
+        if (trimmed === "---" || trimmed === "***") {
+          return <hr key={idx} className="my-3 border-slate-200" />;
+        }
+        if (trimmed.startsWith("# ")) {
+          return (
+            <h1 key={idx} className="text-lg font-bold text-slate-900 pt-3 pb-1.5 border-b border-slate-200">
+              {renderInlineMarkdown(trimmed.replace(/^#\s+/, ""))}
+            </h1>
+          );
+        }
+        if (trimmed.startsWith("## ")) {
+          return (
+            <h2 key={idx} className="text-base font-bold text-slate-900 pt-2.5 pb-1 border-b border-slate-100">
+              {renderInlineMarkdown(trimmed.replace(/^##\s+/, ""))}
+            </h2>
+          );
+        }
+        if (trimmed.startsWith("### ")) {
+          return (
+            <h3 key={idx} className="text-sm font-bold text-slate-900 pt-2 pb-0.5">
+              {renderInlineMarkdown(trimmed.replace(/^###\s+/, ""))}
+            </h3>
+          );
+        }
+        if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+          const bullet = trimmed.replace(/^[-*]\s+/, "");
+          const isNested = line.startsWith("  ") || line.startsWith("\t");
+          return (
+            <div key={idx} className={`flex items-start gap-2 ${isNested ? "pl-5" : "pl-1.5"}`}>
+              <span className="text-[#0A3268] mt-1.5 text-[8px] shrink-0 font-bold">•</span>
+              <div className="flex-1 text-slate-700">{renderInlineMarkdown(bullet)}</div>
+            </div>
+          );
+        }
+        return (
+          <p key={idx} className="text-slate-700">
+            {renderInlineMarkdown(line)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   Search,
@@ -30,6 +113,7 @@ import {
   getKnowledgeDocuments,
   getDocumentDownloadUrl,
   fetchDocumentMarkdown,
+  fetchDocumentBlob,
 } from "../services/document.api";
 
 interface DisplayDocument {
@@ -135,16 +219,37 @@ const INITIAL_DOCUMENTS: DisplayDocument[] = [
 ];
 
 export function ResourcesView() {
-  const [documents, setDocuments] = useState<DisplayDocument[]>(INITIAL_DOCUMENTS);
-  const [isLoading, setIsLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const searchParams = useSearchParams();
+  const [documents, setDocuments] = useState<DisplayDocument[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState(searchParams?.get("q") || "");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedSpecialty, setSelectedSpecialty] = useState("Tất cả chuyên khoa");
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    try {
+      const saved = localStorage.getItem("hmu_bookmarked_doc_ids");
+      if (saved) {
+        setBookmarkedIds(JSON.parse(saved));
+      }
+    } catch {}
+  }, []);
+  const [showOnlyBookmarked, setShowOnlyBookmarked] = useState(false);
 
   const [previewDoc, setPreviewDoc] = useState<DisplayDocument | null>(null);
   const [markdownContent, setMarkdownContent] = useState("");
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
+
+  useEffect(() => {
+    const qParam = searchParams?.get("q");
+    if (qParam) {
+      setSearchQuery(qParam);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     async function loadData() {
@@ -172,7 +277,7 @@ export function ResourcesView() {
               year: doc.year || new Date(doc.created_at).getFullYear(),
               format: "PDF",
               fileSize: `${mb} MB`,
-              downloads: Math.floor(Math.random() * 50) + 1,
+              downloads: 12,
               description: `Tài liệu lưu trữ tại ${doc.space_name}. Đã chuẩn hóa nội dung phục vụ cố vấn học tập.`,
               tags: [doc.space_name, doc.category],
               isVerified: doc.status.uploaded_minio,
@@ -181,8 +286,11 @@ export function ResourcesView() {
             };
           });
           setDocuments(mapped);
+        } else {
+          setDocuments([]);
         }
       } catch {
+        setDocuments([]);
       } finally {
         setIsLoading(false);
       }
@@ -190,20 +298,42 @@ export function ResourcesView() {
     loadData();
   }, []);
 
-  const toggleBookmark = (id: string) => {
-    setBookmarkedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  const toggleBookmark = (id: string, title?: string) => {
+    setBookmarkedIds((prev) => {
+      const isMarked = prev.includes(id);
+      const updated = isMarked ? prev.filter((item) => item !== id) : [...prev, id];
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("hmu_bookmarked_doc_ids", JSON.stringify(updated));
+        } catch {}
+      }
+      if (isMarked) {
+        toast.info(title ? `Đã bỏ đánh dấu: ${title}` : "Đã bỏ đánh dấu tài liệu");
+      } else {
+        toast.success(title ? `Đã lưu vào danh sách đánh dấu: ${title}` : "Đã đánh dấu tài liệu thành công");
+      }
+      return updated;
+    });
   };
 
   const handleOpenPreview = async (doc: DisplayDocument) => {
+    if (pdfBlobUrl) {
+      URL.revokeObjectURL(pdfBlobUrl);
+      setPdfBlobUrl(null);
+    }
     setPreviewDoc(doc);
     setMarkdownContent("");
     setIsLoadingMarkdown(true);
     try {
       if (doc.isRealDb) {
-        const content = await fetchDocumentMarkdown(doc.id);
-        setMarkdownContent(content);
+        try {
+          const blob = await fetchDocumentBlob(doc.id);
+          const url = URL.createObjectURL(blob);
+          setPdfBlobUrl(url);
+        } catch {
+          const content = await fetchDocumentMarkdown(doc.id);
+          setMarkdownContent(content);
+        }
       } else {
         setMarkdownContent(`# ${doc.title}\n\n**Đơn vị ban hành:** ${doc.publisher}\n**Năm:** ${doc.year}\n\n${doc.description}`);
       }
@@ -212,6 +342,14 @@ export function ResourcesView() {
     } finally {
       setIsLoadingMarkdown(false);
     }
+  };
+
+  const handleClosePreview = () => {
+    if (pdfBlobUrl) {
+      URL.revokeObjectURL(pdfBlobUrl);
+      setPdfBlobUrl(null);
+    }
+    setPreviewDoc(null);
   };
 
   const filteredDocs = useMemo(() => {
@@ -230,12 +368,24 @@ export function ResourcesView() {
         doc.tags.some((t) => t.toLowerCase().includes(q)) ||
         doc.publisher.toLowerCase().includes(q);
 
-      return matchCategory && matchSpecialty && matchSearch;
+      const matchBookmark = !showOnlyBookmarked || bookmarkedIds.includes(doc.id);
+      return matchCategory && matchSpecialty && matchSearch && matchBookmark;
     });
   }, [documents, searchQuery, selectedCategory, selectedSpecialty]);
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Kho Học liệu Y khoa
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Giáo trình, phác đồ điều trị của Bộ Y tế và tài liệu thực hành lâm sàng chuẩn hóa
+          </p>
+        </div>
+      </div>
+
       <div className="border border-slate-200 bg-white p-4 space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1">
@@ -267,6 +417,18 @@ export function ResourcesView() {
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar border-t border-slate-100 pt-3">
+          <button
+            type="button"
+            onClick={() => setShowOnlyBookmarked((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer mr-2 shrink-0 ${
+              showOnlyBookmarked
+                ? "bg-amber-500 text-white shadow-xs"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5" fill={showOnlyBookmarked ? "currentColor" : "none"} />
+            <span>Đã đánh dấu ({mounted ? bookmarkedIds.length : 0})</span>
+          </button>
           <span className="text-xs font-semibold text-slate-500 mr-1 shrink-0 flex items-center gap-1">
             <Filter className="w-3.5 h-3.5" /> Phân loại:
           </span>
@@ -312,7 +474,8 @@ export function ResourcesView() {
             return (
               <div
                 key={doc.id}
-                className="border border-slate-200 bg-white p-5 flex flex-col justify-between hover:border-blue-300 transition-colors space-y-4 group"
+                onClick={() => handleOpenPreview(doc)}
+                className="border border-slate-200 bg-white p-5 flex flex-col justify-between hover:border-blue-300 transition-colors space-y-4 group cursor-pointer"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -330,7 +493,7 @@ export function ResourcesView() {
 
                     <button
                       type="button"
-                      onClick={() => toggleBookmark(doc.id)}
+                      onClick={(e) => { e.stopPropagation(); toggleBookmark(doc.id, doc.title); }}
                       className={`p-1 transition-colors cursor-pointer ${
                         isBookmarked
                           ? "text-blue-700"
@@ -374,29 +537,6 @@ export function ResourcesView() {
                       Năm ban hành: {doc.year}
                     </p>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {doc.downloadUrl ? (
-                      <a
-                        href={doc.downloadUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Tải về</span>
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => toast.success(`Bắt đầu tải xuống: ${doc.title}`)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Tải về</span>
-                      </button>
-                    )}
-                  </div>
                 </div>
               </div>
             );
@@ -404,9 +544,9 @@ export function ResourcesView() {
         </div>
       )}
 
-      <Dialog open={previewDoc !== null} onOpenChange={(open) => !open && setPreviewDoc(null)}>
-        <DialogContent className="sm:max-w-4xl w-[95vw] max-h-[85vh] flex flex-col rounded-none border border-slate-200 p-6 bg-white shadow-xl">
-          <DialogHeader className="border-b border-slate-100 pb-3">
+      <Dialog open={previewDoc !== null} onOpenChange={(open) => !open && handleClosePreview()}>
+        <DialogContent className="sm:max-w-7xl w-[98vw] h-[95vh] flex flex-col rounded-none border border-slate-200 p-4 gap-2 bg-white shadow-2xl">
+          <DialogHeader className="border-b border-slate-100 pb-2.5 pr-8">
             <div className="flex items-center gap-2">
               <BookOpen className="h-5 w-5 text-[#0A3268]" />
               <DialogTitle className="text-base font-bold text-slate-900">
@@ -418,44 +558,28 @@ export function ResourcesView() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto py-3">
+          <div className="flex-1 min-h-0 w-full pt-1">
             {isLoadingMarkdown ? (
-              <div className="flex flex-col items-center justify-center py-20 text-xs text-slate-500 gap-2">
+              <div className="flex flex-col items-center justify-center h-full text-xs text-slate-500 gap-2">
                 <RefreshCw className="h-6 w-6 animate-spin text-[#0A3268]" />
-                <span>Đang tải nội dung...</span>
+                <span>Đang tải tài liệu PDF...</span>
+              </div>
+            ) : pdfBlobUrl ? (
+              <div className="w-full h-full border border-slate-200 bg-slate-100 overflow-hidden">
+                <iframe
+                  src={`${pdfBlobUrl}#toolbar=0&navpanes=0&scrollbar=1`}
+                  className="w-full h-full border-0"
+                  title={previewDoc?.title || "Tài liệu PDF"}
+                />
               </div>
             ) : (
-              <div className="p-4 bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 leading-relaxed whitespace-pre-wrap select-text max-h-[55vh] overflow-y-auto">
-                {markdownContent}
+              <div className="p-6 bg-slate-50 border border-slate-200 select-text h-full overflow-y-auto">
+                {renderMarkdownArticle(markdownContent)}
               </div>
             )}
           </div>
 
-          <DialogFooter className="pt-3 border-t border-slate-100 flex items-center justify-between w-full">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                navigator.clipboard.writeText(markdownContent);
-                toast.success("Đã sao chép nội dung văn bản");
-              }}
-              disabled={!markdownContent || isLoadingMarkdown}
-              className="rounded-none text-xs h-8 px-3 gap-1.5 cursor-pointer"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              <span>Sao chép</span>
-            </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setPreviewDoc(null)}
-              className="rounded-none text-xs h-8 px-4 cursor-pointer"
-            >
-              Đóng
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

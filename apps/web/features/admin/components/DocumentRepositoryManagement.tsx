@@ -58,7 +58,9 @@ import {
   Bot,
   Network,
   Clock,
+  MoreHorizontal,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import {
   DocumentCategory,
   DOCUMENT_CATEGORIES,
@@ -454,28 +456,28 @@ export function DocumentRepositoryManagement() {
             <Table className="w-full">
               <TableHeader className="bg-slate-50 border-b border-slate-200">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-12 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-12 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                     STT
                   </TableHead>
-                  <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
+                  <TableHead className="text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
                     Tên tài liệu &amp; Nguồn gốc xuất bản
                   </TableHead>
-                  <TableHead className="w-40 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-40 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                     Chuyên khoa
                   </TableHead>
-                  <TableHead className="w-44 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-44 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                     Phân loại
                   </TableHead>
-                  <TableHead className="w-40 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-40 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                     Trạng thái
                   </TableHead>
-                  <TableHead className="w-28 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-28 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                     Dung lượng
                   </TableHead>
-                  <TableHead className="w-28 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-28 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                     Ngày tải lên
                   </TableHead>
-                  <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-16 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                     Thao tác
                   </TableHead>
                 </TableRow>
@@ -559,56 +561,49 @@ export function DocumentRepositoryManagement() {
                         <TableCell className="w-28 text-center align-middle py-3 px-2 font-mono text-xs text-slate-500">
                           {doc.created_at ? new Date(doc.created_at).toLocaleDateString("vi-VN") : "—"}
                         </TableCell>
-                        <TableCell className="w-32 text-center align-middle py-3 px-2">
-                          <div className="flex items-center justify-center gap-1">
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleOpenPreview(doc)}
-                                    className="h-8 w-8 text-slate-600 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer"
-                                  >
-                                    <Eye className="h-4 w-4" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Xem thông tin chi tiết</TooltipContent>
-                            </Tooltip>
+                        <TableCell
+                          className="w-16 text-center align-middle py-3 px-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-none cursor-pointer"
+                                  aria-label="Tùy chọn thao tác"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <DropdownMenuContent align="end" className="w-44 rounded-none border border-slate-200 shadow-md">
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => handleOpenPreview(doc)}
+                              >
+                                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Xem chi tiết</span>
+                              </DropdownMenuItem>
 
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <a
-                                    href={getDocumentDownloadUrl(docId)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center justify-center h-8 w-8 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-none cursor-pointer transition-colors"
-                                  >
-                                    <Download className="h-4 w-4" />
-                                  </a>
-                                }
-                              />
-                              <TooltipContent side="top">Tải tệp tin gốc</TooltipContent>
-                            </Tooltip>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => window.open(getDocumentDownloadUrl(docId), "_blank")}
+                              >
+                                <Download className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Tải tệp tin gốc</span>
+                              </DropdownMenuItem>
 
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setDeletingDoc(doc)}
-                                    className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Xóa tài liệu</TooltipContent>
-                            </Tooltip>
-                          </div>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2 text-rose-600 focus:text-rose-700"
+                                onClick={() => setDeletingDoc(doc)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Xóa tài liệu</span>
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     );

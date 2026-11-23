@@ -3,14 +3,77 @@
 import { useState } from "react";
 import { LearningProfileResponse } from "@/features/dashboard/types/dashboard.types";
 import { Spinner } from "@/components/common/Spinner";
-import { Layers } from "lucide-react";
+import {
+  Layers,
+  BookOpen,
+  Stethoscope,
+  Users,
+  ShieldCheck,
+  TrendingUp,
+  Award,
+  Activity,
+} from "lucide-react";
 
-const statusLabels: Record<string, string> = {
-  uncalibrated: "Chưa có cấu hình đánh giá",
-  insufficient_evidence: "Chưa đủ dữ liệu đánh giá",
-  insufficient_precision: "Chưa đủ độ tin cậy để xác định level",
-  below_first_milestone: "Chưa đạt mức 1",
-  estimated: "Đã ước lượng năng lực",
+const getDomainMeta = (code: string) => {
+  const c = (code || "").toUpperCase();
+  if (c.includes("MK")) {
+    return {
+      Icon: BookOpen,
+      bg: "bg-blue-50",
+      text: "text-blue-700",
+      border: "border-blue-200",
+      bar: "bg-[#0A3268]",
+      label: "Kiến thức",
+    };
+  }
+  if (c.includes("PC")) {
+    return {
+      Icon: Stethoscope,
+      bg: "bg-teal-50",
+      text: "text-teal-700",
+      border: "border-teal-200",
+      bar: "bg-teal-600",
+      label: "Lâm sàng",
+    };
+  }
+  if (c.includes("ICS")) {
+    return {
+      Icon: Users,
+      bg: "bg-indigo-50",
+      text: "text-indigo-700",
+      border: "border-indigo-200",
+      bar: "bg-indigo-600",
+      label: "Giao tiếp",
+    };
+  }
+  if (c.includes("SBP")) {
+    return {
+      Icon: ShieldCheck,
+      bg: "bg-purple-50",
+      text: "text-purple-700",
+      border: "border-purple-200",
+      bar: "bg-purple-600",
+      label: "Hệ thống y tế",
+    };
+  }
+  if (c.includes("PBLI")) {
+    return {
+      Icon: TrendingUp,
+      bg: "bg-amber-50",
+      text: "text-amber-800",
+      border: "border-amber-200",
+      bar: "bg-amber-600",
+      label: "Cải tiến",
+    };
+  }
+  return {
+    Icon: Award,
+    bg: "bg-rose-50",
+    text: "text-rose-700",
+    border: "border-rose-200",
+    bar: "bg-rose-600",
+    label: "Chuyên nghiệp",
+  };
 };
 
 export function AdvisorCompetencyProfile({
@@ -37,22 +100,22 @@ export function AdvisorCompetencyProfile({
         );
 
   return (
-    <div className={`p-5 rounded-none space-y-4 ${borderless ? "bg-white" : "border border-slate-200 bg-white shadow-none"}`}>
+    <div className={`p-5 sm:p-6 rounded-none space-y-5 ${borderless ? "bg-white" : "border border-slate-200 bg-white shadow-none"}`}>
       {!borderless && (
         <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <Layers className="h-4.5 w-4.5 text-[#0A3268]" />
+              <Layers className="h-5 w-5 text-[#0A3268]" />
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
                 Ma trận năng lực hiện tại
               </h3>
             </div>
             <p className="text-xs sm:text-sm text-slate-500">
-              Các miền năng lực và level từ hồ sơ học tập của bạn
+              Các miền năng lực cốt lõi và mức độ thành thạo tích lũy từ kết quả khảo thí
             </p>
           </div>
           {profile?.updated_at && (
-            <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 border border-slate-200">
+            <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 border border-slate-200">
               Cập nhật: {new Date(profile.updated_at).toLocaleDateString("vi-VN")}
             </span>
           )}
@@ -64,7 +127,7 @@ export function AdvisorCompetencyProfile({
           <button
             type="button"
             onClick={() => setActiveTab("ALL")}
-            className={`px-2.5 py-1 text-xs font-semibold rounded-none border transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 text-xs font-bold rounded-none border transition-colors cursor-pointer ${
               activeTab === "ALL"
                 ? "bg-[#0A3268] text-white border-[#0A3268]"
                 : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -82,7 +145,7 @@ export function AdvisorCompetencyProfile({
                 type="button"
                 onClick={() => setActiveTab(key)}
                 title={name}
-                className={`px-3 py-1 text-xs font-semibold rounded-none border transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-bold rounded-none border transition-colors cursor-pointer ${
                   isSelected
                     ? "bg-[#0A3268] text-white border-[#0A3268]"
                     : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -96,90 +159,118 @@ export function AdvisorCompetencyProfile({
       )}
 
       {loading ? (
-        <Spinner text="Đang tải hồ sơ năng lực..." />
+        <div className="py-12 flex justify-center">
+          <Spinner text="Đang tải hồ sơ năng lực..." />
+        </div>
       ) : error ? (
         <p role="alert" className="text-sm text-red-600">
           {error}
         </p>
       ) : !frameworks.some((framework) => framework.domain_competencies?.length) ? (
-        <p className="py-6 text-sm text-slate-500 text-center">
-          Chưa có dữ liệu miền năng lực.
-        </p>
+        <div className="py-12 text-center text-sm text-slate-500">
+          Chưa có dữ liệu miền năng lực nào được thiết lập.
+        </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {displayedFrameworks.map((framework) => (
             <div
               key={`${framework.framework_id}-${framework.framework_version}`}
-              className="space-y-3 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0"
+              className="space-y-4 pb-4 border-b border-slate-100 last:border-b-0 last:pb-0"
             >
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                  {framework.framework_name || framework.framework_code || framework.framework_id} · v{framework.framework_version}
-                </p>
-                <span className="text-[11px] text-slate-400 font-medium">
-                  {framework.domain_competencies?.length || 0} miền năng lực
-                </span>
-              </div>
+              <div className="flex flex-col space-y-3">
+                {(framework.domain_competencies || []).map((domain) => {
+                  const level = domain.level;
+                  const assessed = level !== null && level !== undefined;
+                  const currentLevel = assessed ? Math.max(1, Math.min(5, Number(level))) : 0;
+                  const meta = getDomainMeta(domain.domain_code);
+                  const DomainIcon = meta.Icon;
 
-              <div className={compact ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3" : "space-y-3"}>
-              {(framework.domain_competencies || []).map((domain) => {
-                const level = domain.level;
-                const assessed = level !== null && level !== undefined;
-                const maxLevel = domain.estimate?.milestone_probabilities?.length || 5;
-
-                return (
-                  <div key={domain.domain_code} className={`space-y-1.5 bg-slate-50/50 border border-slate-100 ${compact ? "p-4" : "p-2.5"}`}>
-                    <div className={`flex gap-3 text-xs sm:text-sm ${compact ? "h-full flex-col justify-between" : "items-center justify-between"}`}>
-                      <div className="flex items-center gap-2 font-bold text-slate-800">
-                        <span
-                          className={`h-2 w-2 rounded-full shrink-0 ${
-                            assessed ? "bg-blue-600" : "bg-slate-400"
-                          }`}
-                        />
-                        <span>
-                          {domain.domain_name
-                            ? `${domain.domain_code} — ${domain.domain_name}`
-                            : domain.domain_code}
-                        </span>
-                      </div>
-                      <span className="font-bold text-slate-900 text-sm shrink-0">
-                        {assessed ? `Level ${level}` : "Chưa xác định"}
-                      </span>
-                    </div>
-
-                    {!compact && <><div
-                      className="h-2 w-full bg-slate-200/80 overflow-hidden"
-                      role="meter"
-                      aria-label={`Level ${domain.domain_code}`}
-                      aria-valuemin={0}
-                      aria-valuemax={maxLevel}
-                      aria-valuenow={assessed ? level : undefined}
-                      aria-valuetext={assessed ? `Level ${level}` : "Chưa xác định"}
+                  return (
+                    <div
+                      key={domain.domain_code}
+                      className="p-3.5 sm:p-4 bg-white border border-slate-200 hover:border-[#0A3268] hover:shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
                     >
-                      <div
-                        className="h-full bg-blue-600 transition-all duration-300"
-                        style={{
-                          width: `${
-                            assessed
-                              ? Math.min(100, Math.max(0, (level / maxLevel) * 100))
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
+                      <div className="flex items-center gap-3 md:w-5/12 min-w-0">
+                        <div className={`w-9 h-9 border ${meta.border} ${meta.bg} flex items-center justify-center shrink-0`}>
+                          <DomainIcon className={`w-4 h-4 ${meta.text}`} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className={`text-[11px] font-bold font-mono px-1.5 py-0.5 border ${meta.border} ${meta.bg} ${meta.text} shrink-0`}>
+                              {domain.domain_code}
+                            </span>
+                            <span className="text-xs text-slate-500 font-medium truncate">
+                              {meta.label}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              • {domain.competencies?.length ? `${domain.competencies.length} năng lực nhánh` : "Chuẩn nội trú"}
+                            </span>
+                          </div>
+                          <h4
+                            className="text-sm font-bold text-slate-900 leading-snug truncate"
+                            title={domain.domain_name || domain.domain_code}
+                          >
+                            {domain.domain_name || domain.domain_code}
+                          </h4>
+                        </div>
+                      </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500">
-                      <span>
-                        {statusLabels[domain.estimate?.status || ""] ||
-                          (assessed ? "Đã xác định level" : "Chưa xác định level")}
-                      </span>
-                      {domain.estimate?.evidence_count !== undefined && (
-                        <span>{domain.estimate.evidence_count} bằng chứng đánh giá</span>
-                      )}
-                    </div></>}
-                  </div>
-                );
-              })}
+                      <div className="md:w-4/12 flex flex-col justify-center space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-500 font-medium">Bậc tích lũy</span>
+                          <span className="font-mono font-bold text-slate-800">
+                            {assessed ? `Mức ${currentLevel}/5` : "0/5"}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-5 gap-1.5 h-2 w-full">
+                          {[1, 2, 3, 4, 5].map((step) => {
+                            const isFilled = assessed && currentLevel >= step;
+                            return (
+                              <div
+                                key={step}
+                                className={`h-full transition-all ${
+                                  isFilled
+                                    ? meta.bar
+                                    : "bg-slate-100 border border-slate-200/60"
+                                }`}
+                                title={`Mức ${step}`}
+                              />
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium">
+                          <span>Mức 1</span>
+                          <span className="text-slate-600 font-semibold">Chuẩn tốt nghiệp (Mức 3)</span>
+                          <span>Mức 5</span>
+                        </div>
+                      </div>
+
+                      <div className="md:w-3/12 flex items-center justify-between md:justify-end gap-3 shrink-0 border-t md:border-t-0 pt-2 md:pt-0 border-slate-100">
+                        <span className={`text-xs ${assessed ? "text-emerald-700 font-medium" : "text-slate-400"}`}>
+                          {assessed
+                            ? domain.estimate?.evidence_count
+                              ? `${domain.estimate.evidence_count} bằng chứng`
+                              : "Đã hiệu chuẩn"
+                            : "Chờ làm bài thi"}
+                        </span>
+
+                        <div>
+                          {assessed ? (
+                            <span className="inline-flex items-center px-2.5 py-1 text-xs font-extrabold bg-blue-50 text-blue-800 border border-blue-200 font-mono">
+                              Level {currentLevel} / 5
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-1 text-xs font-medium bg-slate-50 text-slate-500 border border-slate-200">
+                              Chưa đánh giá
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ))}

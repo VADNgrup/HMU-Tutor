@@ -158,33 +158,33 @@ export function OsceLobbyView() {
           </div>
         )}
 
-        <div className="space-y-4 text-xs">
+        <div className="space-y-4 text-sm">
           <div className="space-y-1.5">
-            <label className="font-semibold text-slate-700">1. Loại trạm thi (station_type)</label>
+            <label className="font-semibold text-slate-800">1. Hình thức trạm thi</label>
             <select
               value={stationType}
               onChange={(e) => handleStationTypeChange(e.target.value as OsceStationType)}
-              className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] font-medium"
+              className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] font-medium text-sm"
             >
               <option value="VIDEO_CHECKPOINT">
-                VIDEO_CHECKPOINT - Trạm Video Checkpoint (Thủ thuật ngoại khoa)
+                Trạm Video Checkpoint (Kỹ năng & Thủ thuật lâm sàng)
               </option>
               <option value="PATIENT_INTERVIEW">
-                PATIENT_INTERVIEW - Trạm Phỏng vấn bệnh nhân ảo AI (Khai thác bệnh sử)
+                Trạm Hỏi bệnh & Khám ảo AI (Giao tiếp & Khai thác bệnh sử)
               </option>
               <option value="THEORY">
-                THEORY - Trạm Lý thuyết lâm sàng (Tim mạch)
+                Trạm Biện luận & Phân tích cận lâm sàng
               </option>
             </select>
           </div>
 
           <div className="space-y-1.5">
-            <label className="font-semibold text-slate-700">2. Chuyên khoa (specialty)</label>
+            <label className="font-semibold text-slate-800">2. Chuyên ngành</label>
             {currentSpecialties.length > 1 ? (
               <select
                 value={specialty}
                 onChange={(e) => handleSpecialtyChange(e.target.value)}
-                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
+                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] text-sm"
               >
                 {currentSpecialties.map((spec) => (
                   <option key={spec} value={spec}>
@@ -197,13 +197,13 @@ export function OsceLobbyView() {
                 type="text"
                 value={specialty}
                 onChange={(e) => handleSpecialtyChange(e.target.value)}
-                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
+                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] text-sm"
               />
             )}
           </div>
 
           <div className="space-y-1.5">
-            <label className="font-semibold text-slate-700">3. Bộ môn / Ngân hàng trạm (subject)</label>
+            <label className="font-semibold text-slate-800">3. Chủ đề / Ngân hàng trạm</label>
             {currentSubjects.length > 0 ? (
               <select
                 value={subject}
@@ -211,7 +211,7 @@ export function OsceLobbyView() {
                   setSubject(e.target.value);
                   setStationCount(1);
                 }}
-                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
+                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] text-sm"
               >
                 {currentSubjects.map((subj) => {
                   const key = `${specialty}|${subj}`;
@@ -228,15 +228,15 @@ export function OsceLobbyView() {
                 type="text"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
+                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] text-sm"
               />
             )}
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="font-semibold text-slate-700">4. Số lượng trạm (station_count)</label>
-              <span className="text-[11px] text-slate-400">
+              <label className="font-semibold text-slate-800">4. Số lượng trạm</label>
+              <span className="text-xs text-slate-500 font-medium">
                 Tối đa khả dụng: {availableStationsCount} trạm
               </span>
             </div>

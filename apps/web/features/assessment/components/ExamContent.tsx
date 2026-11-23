@@ -104,6 +104,12 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
     return () => clearInterval(timer);
   }, [timeLeftSeconds, session?.status]);
 
+  useEffect(() => {
+    if (timeLeftSeconds === 0 && session && session.status !== "SUBMITTED" && !submitting) {
+      void handleConfirmSubmit();
+    }
+  }, [timeLeftSeconds, session, submitting]);
+
   const handleSelectMCQ = async (itemId: string, optionKey: string) => {
     if (!session || session.status === "SUBMITTED") return;
 
@@ -270,7 +276,7 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
               </SheetContent>
             </Sheet>
 
-            <span className="text-xl font-bold tracking-tight hidden sm:inline">OSCE</span>
+            <span className="text-xl font-bold tracking-tight hidden sm:inline">Lượng giá Lý thuyết</span>
             <span className="text-xs text-blue-200 border-l border-blue-800/80 pl-2.5 font-normal hidden md:inline">
               Khảo thí trắc nghiệm & Tự luận Y khoa
             </span>

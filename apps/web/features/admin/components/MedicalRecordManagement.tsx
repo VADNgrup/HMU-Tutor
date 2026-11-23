@@ -14,7 +14,8 @@ import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { Spinner } from "@/components/common/Spinner";
-import { Plus, Eye, Edit2, Trash2, Search, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { Plus, Eye, Edit2, Trash2, Search, ChevronLeft, ChevronRight, RefreshCw, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 interface MedicalRecordManagementProps {
   createTrigger?: number;
@@ -94,42 +95,142 @@ export function MedicalRecordManagement({
   };
 
   return <div className="space-y-6">
-    <Card className="rounded-none border-slate-200/80 bg-white shadow-xs p-4">
-      <div className="relative w-full"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input placeholder="Tìm kiếm ca bệnh theo mã ca bệnh hoặc tiêu đề..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="pl-10 h-10 rounded-none text-xs border-slate-200 focus-visible:ring-[#0A3268]" /></div>
-    </Card>
-    {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-    {loading ? <div className="py-20 flex justify-center"><Spinner text="Đang tải ca bệnh..." /></div> : <TooltipProvider delay={100}><Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
-      <div className="overflow-x-auto"><Table className="w-full">
-        <colgroup><col className="w-14" /><col className="w-60" /><col /><col className="w-32" /><col className="w-20" /><col className="w-36" /><col className="w-32" /></colgroup>
-        <TableHeader className="bg-slate-50 border-b border-slate-200"><TableRow className="hover:bg-transparent">
-        <TableHead className="w-14 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">STT</TableHead>
-        <TableHead className="w-60 text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">Mã ca bệnh</TableHead>
-        <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">Tiêu đề ca lâm sàng</TableHead>
-        <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">Chuyên ngành</TableHead>
-        <TableHead className="w-20 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">Phiên bản</TableHead>
-        <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">Trạng thái</TableHead>
-        <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">Thao tác</TableHead>
-      </TableRow></TableHeader><TableBody className="divide-y divide-slate-100">
-        {!items.length && <TableRow><TableCell colSpan={7} className="text-center py-12 text-slate-500">Không tìm thấy ca bệnh.</TableCell></TableRow>}
-        {items.map((item, index) => <TableRow key={item.id} className="hover:bg-slate-50/70 transition-colors">
-          <TableCell className="w-14 text-center align-middle py-3 px-2 text-xs font-semibold text-slate-600 font-mono">{(page - 1) * pageSize + index + 1}</TableCell>
-          <TableCell className="w-60 font-mono text-xs font-bold text-[#0A3268] align-middle py-3 px-3 break-all">{item.code}</TableCell>
-          <TableCell className="align-middle py-3 px-3 whitespace-normal"><p className="text-sm font-medium text-slate-900 leading-snug break-words">{item.title}</p></TableCell>
-          <TableCell className="w-32 text-center align-middle py-3 px-2 text-xs font-semibold text-slate-700 whitespace-normal">{item.specialty}</TableCell>
-          <TableCell className="w-20 text-xs font-mono text-center align-middle py-3 px-2 font-bold text-slate-700">v{item.version}</TableCell>
-          <TableCell className="w-36 text-center align-middle py-3 px-2"><Badge variant={item.is_active ? 'default' : 'outline'} className={item.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold rounded-none py-0.5 px-2.5' : 'bg-rose-50 text-rose-700 border-rose-200 text-xs font-bold rounded-none py-0.5 px-2.5'}>{item.is_active ? 'Hoạt động' : 'Tạm dừng'}</Badge></TableCell>
-          <TableCell className="w-32 text-center align-middle py-3 px-2"><div className="flex items-center justify-center gap-1">
-            <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon" disabled={busy} aria-label="Chỉnh sửa ca bệnh" className="h-8 w-8 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer" onClick={() => openRecord(item.id, 'edit')}><Edit2 className="h-4 w-4" /></Button>} /><TooltipContent side="top">Chỉnh sửa ca bệnh</TooltipContent></Tooltip>
-            <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon" disabled={busy} aria-label="Xem chi tiết ca bệnh" className="h-8 w-8 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer" onClick={() => openRecord(item.id, 'view')}><Eye className="h-4 w-4" /></Button>} /><TooltipContent side="top">Xem chi tiết ca bệnh</TooltipContent></Tooltip>
-            <Tooltip><TooltipTrigger render={<Button variant="ghost" size="icon" disabled={busy} aria-label="Xóa ca bệnh" className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer disabled:opacity-40" onClick={() => setDeleteTarget(item)}><Trash2 className="h-4 w-4" /></Button>} /><TooltipContent side="top">Xóa ca bệnh</TooltipContent></Tooltip>
-          </div></TableCell>
-        </TableRow>)}
-      </TableBody></Table></div>
-      <div className="px-5 py-4 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm">
-        <span className="text-slate-600 font-medium">Hiển thị <span className="font-bold text-slate-900">{items.length ? (page - 1) * pageSize + 1 : 0}</span> – <span className="font-bold text-slate-900">{Math.min(page * pageSize, total)}</span> trên tổng số <span className="font-bold text-slate-900">{total}</span> ca bệnh</span>
-        <div className="flex items-center gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="h-9 px-3 rounded-none border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer gap-1.5 text-xs font-semibold"><ChevronLeft className="h-4 w-4" />Trước</Button><span className="flex items-center px-2 font-mono font-bold text-slate-800 text-sm">{page} / {pages}</span><Button variant="outline" disabled={page >= pages} onClick={() => setPage((value) => value + 1)} className="h-9 px-3 rounded-none border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer gap-1.5 text-xs font-semibold">Sau<ChevronRight className="h-4 w-4" /></Button></div>
+    <Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
+      <div className="p-4 border-b border-slate-200 bg-white">
+        <div className="relative w-full">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder="Tìm kiếm ca bệnh theo tiêu đề..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            className="pl-10 h-10 rounded-none text-xs border-slate-200 focus-visible:ring-[#0A3268]"
+          />
+        </div>
       </div>
-    </Card></TooltipProvider>}
+      {error && <p role="alert" className="p-4 text-sm text-red-600">{error}</p>}
+      {loading ? (
+        <div className="py-20 flex justify-center"><Spinner text="Đang tải ca bệnh..." /></div>
+      ) : (
+        <div>
+          <div className="overflow-x-auto">
+            <Table className="w-full">
+              <colgroup>
+                <col className="w-14" />
+                <col />
+                <col className="w-40" />
+                <col className="w-24" />
+                <col className="w-36" />
+                <col className="w-16" />
+              </colgroup>
+              <TableHeader className="bg-slate-50 border-b border-slate-200">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-14 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">STT</TableHead>
+                  <TableHead className="text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">Tiêu đề ca lâm sàng</TableHead>
+                  <TableHead className="w-40 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">Chuyên ngành</TableHead>
+                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">Phiên bản</TableHead>
+                  <TableHead className="w-36 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">Trạng thái</TableHead>
+                  <TableHead className="w-16 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-slate-100">
+                {!items.length && (
+                  <TableRow><TableCell colSpan={6} className="text-center py-12 text-slate-500">Không tìm thấy ca bệnh.</TableCell></TableRow>
+                )}
+                {items.map((item, index) => (
+                  <TableRow
+                    key={item.id}
+                    className="hover:bg-slate-50/70 transition-colors cursor-pointer group"
+                    onClick={() => openRecord(item.id, 'view')}
+                  >
+                    <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-400 font-mono">
+                      {(page - 1) * pageSize + index + 1}
+                    </TableCell>
+                    <TableCell className="align-middle py-3.5 px-4 whitespace-normal">
+                      <p className="text-sm text-slate-800 leading-snug break-words group-hover:text-[#0A3268] transition-colors">{item.title}</p>
+                    </TableCell>
+                    <TableCell className="w-40 text-center align-middle py-3.5 px-3 text-xs text-slate-600 whitespace-normal">
+                      {item.specialty}
+                    </TableCell>
+                    <TableCell className="w-24 text-xs font-mono text-center align-middle py-3.5 px-2 text-slate-500">
+                      v{item.version}
+                    </TableCell>
+                    <TableCell className="w-36 text-center align-middle py-3.5 px-3">
+                      <Badge
+                        variant="outline"
+                        className={
+                          item.is_active
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold rounded-none py-0.5 px-2.5'
+                            : 'bg-rose-50 text-rose-700 border-rose-200 text-xs font-bold rounded-none py-0.5 px-2.5'
+                        }
+                      >
+                        {item.is_active ? 'Hoạt động' : 'Tạm dừng'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell
+                      className="w-16 text-center align-middle py-3.5 px-2"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={busy}
+                              className="h-8 w-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-none cursor-pointer"
+                              aria-label="Tùy chọn thao tác"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          }
+                        />
+                        <DropdownMenuContent align="end" className="w-44 rounded-none border border-slate-200 shadow-md">
+                          <DropdownMenuItem
+                            className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                            onClick={() => openRecord(item.id, 'view')}
+                          >
+                            <Eye className="h-3.5 w-3.5 text-slate-500" />
+                            <span>Xem chi tiết</span>
+                          </DropdownMenuItem>
+
+                          <DropdownMenuItem
+                            className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                            onClick={() => openRecord(item.id, 'edit')}
+                          >
+                            <Edit2 className="h-3.5 w-3.5 text-slate-500" />
+                            <span>Chỉnh sửa ca bệnh</span>
+                          </DropdownMenuItem>
+
+                          <DropdownMenuItem
+                            className="cursor-pointer text-xs flex items-center gap-2 py-2 text-rose-600 focus:text-rose-700"
+                            onClick={() => setDeleteTarget(item)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Xóa ca bệnh</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="px-5 py-3.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <span>Hiển thị {items.length ? (page - 1) * pageSize + 1 : 0} – {Math.min(page * pageSize, total)} trên tổng số {total} ca bệnh</span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="h-8 px-2.5 rounded-none border-slate-200 text-slate-700 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer gap-1 text-xs">
+                <ChevronLeft className="h-3.5 w-3.5" />Trước
+              </Button>
+              <span className="font-mono">{page} / {pages}</span>
+              <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage((value) => value + 1)} className="h-8 px-2.5 rounded-none border-slate-200 text-slate-700 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer gap-1 text-xs">
+                Sau<ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Card>
     <Dialog open={!!modal} onOpenChange={(open) => { if (!open) setModal(null); }}><DialogContent className="sm:max-w-4xl lg:max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto rounded-none p-6 sm:p-8 bg-white">
       <DialogHeader><DialogTitle>{modal?.mode === 'view' ? 'Chi tiết ca bệnh' : modal?.mode === 'edit' ? 'Chỉnh sửa ca bệnh' : 'Thêm ca bệnh mới'}</DialogTitle><DialogDescription>Thông tin bệnh án, bệnh sử và diễn biến lâm sàng.</DialogDescription></DialogHeader>
       {modal && <MedicalRecordForm key={`${modal.mode}-${modal.item?.id || 'new'}`} item={modal.item} readOnly={modal.mode === 'view'} onClose={() => setModal(null)} onSaved={() => { setModal(null); setRevision((value) => value + 1); }} />}

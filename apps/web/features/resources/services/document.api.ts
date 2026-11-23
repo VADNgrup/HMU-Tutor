@@ -80,3 +80,18 @@ export async function deleteKnowledgeDocument(documentId: string): Promise<void>
 export function getDocumentDownloadUrl(documentId: string): string {
   return `${API_BASE_URL}/api/v1/documents/${documentId}/download`;
 }
+
+export async function fetchDocumentBlob(documentId: string): Promise<Blob> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/documents/${documentId}/view`, {
+    credentials: "include",
+  });
+  if (!res.ok) {
+    let msg = "Không thể tải tài liệu PDF";
+    try {
+      const err = await res.json();
+      if (err.detail) msg = err.detail;
+    } catch {}
+    throw new Error(msg);
+  }
+  return res.blob();
+}

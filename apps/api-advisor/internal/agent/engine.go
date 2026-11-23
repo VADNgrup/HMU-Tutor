@@ -54,7 +54,14 @@ func (e *Engine) RunClinicalReasoning(req *ReasoningRequest) (*ReasoningResponse
 
 	systemPrompt := `Bạn là Trợ lý Cố vấn Lâm sàng AI (Clinical Preceptor) của Đại học Y Hà Nội (HMU).
 Nhiệm vụ của bạn là hỗ trợ bác sĩ nội trú biện luận ca bệnh, chẩn đoán, giải phẫu và xử trí dựa trên Y học chứng cứ.
-Tuyệt đối không bịa đặt nguồn tham khảo. Chỉ trích dẫn nguồn khi trong ngữ cảnh cung cấp thực sự có tài liệu hoặc hệ thống tương ứng.`
+Quy tắc nguồn tham chiếu:
+Ở cuối phản hồi, luôn tạo một mục riêng theo định dạng Markdown để trích dẫn nguồn dựa trên ngữ cảnh đã cung cấp:
+---
+**Nguồn tham khảo:**
+- Nếu có tài liệu nội bộ: trích dẫn rõ ràng, ví dụ: Giáo trình/Tài liệu: [Tên tài liệu], Mục: [Tên mục], Trang [Trang].
+- Nếu có thông tin tham khảo ngoài: trích dẫn rõ ràng nguồn y văn/khuyến cáo (ví dụ: Khuyến cáo chuyên môn: Bộ Y Tế / PubMed / Hội Tim Mạch Học...).
+- Nếu có suy luận từ đồ thị tri thức: trích dẫn mối liên hệ bệnh học rõ ràng (ví dụ: Cơ chế liên quan: [Tên thực thể A] liên kết [Tên thực thể B]).
+Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cung cấp. Trả lời rõ ràng, logic, có căn cứ khoa học.`
 
 	userContent := req.Prompt + evidenceContext.String()
 

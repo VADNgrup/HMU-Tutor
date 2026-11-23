@@ -69,7 +69,9 @@ import {
   ChevronRight,
   Edit2,
   Trash2,
+  MoreHorizontal,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 export function CaseConfigManagement() {
   const [activeTab, setActiveTab] = useState<"medical" | "minicex" | "cbd">("medical");
@@ -325,15 +327,15 @@ export function CaseConfigManagement() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white p-2 rounded-none shadow-xs">
-        <button onClick={() => { setActiveTab("medical"); setCurrentPage(1); }} className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold cursor-pointer ${activeTab === "medical" ? "bg-[#0A3268] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-          <Stethoscope className="h-4 w-4" /><span>Cấu hình ca bệnh</span>
+        <button onClick={() => { setActiveTab("medical"); setCurrentPage(1); }} className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-sm font-bold cursor-pointer ${activeTab === "medical" ? "bg-[#0A3268] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+          <Stethoscope className="h-4 w-4" /><span>Hồ sơ bệnh án</span>
         </button>
         <button
           onClick={() => {
             setActiveTab("minicex");
             setCurrentPage(1);
           }}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-sm font-bold transition-colors cursor-pointer ${
             activeTab === "minicex"
               ? "bg-[#0A3268] text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -348,7 +350,7 @@ export function CaseConfigManagement() {
             setActiveTab("cbd");
             setCurrentPage(1);
           }}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-none text-sm font-bold transition-colors cursor-pointer ${
             activeTab === "cbd"
               ? "bg-[#0A3268] text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -371,13 +373,13 @@ export function CaseConfigManagement() {
         <div className="relative w-full">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <Input
-            placeholder={`Tìm kiếm ca bệnh ${activeTab.toUpperCase()} theo mã ca bệnh hoặc tiêu đề...`}
+            placeholder={`Tìm kiếm ca bệnh ${activeTab.toUpperCase()} theo tiêu đề...`}
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="pl-10 h-10 rounded-none text-xs border-slate-200 focus-visible:ring-[#0A3268]"
+            className="pl-10 h-10 rounded-none text-sm border-slate-200 focus-visible:ring-[#0A3268]"
           />
         </div>
       </Card>
@@ -399,34 +401,30 @@ export function CaseConfigManagement() {
             <Table className="w-full">
               <colgroup>
                 <col className="w-14" />
-                <col className="w-60" />
                 <col />
-                <col className="w-20" />
-                <col className="w-28" />
+                <col className="w-24" />
                 <col className="w-32" />
                 <col className="w-36" />
+                <col className="w-16" />
               </colgroup>
               <TableHeader className="bg-slate-50 border-b border-slate-200">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-14 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-14 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                     STT
                   </TableHead>
-                  <TableHead className="w-60 text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
-                    Mã ca bệnh
-                  </TableHead>
-                  <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
+                  <TableHead className="text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
                     Tiêu đề ca lâm sàng
                   </TableHead>
-                  <TableHead className="w-20 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
-                    Version
+                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
+                    Phiên bản
                   </TableHead>
-                  <TableHead className="w-28 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-32 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
                     {activeTab === "minicex" ? "Độ khó" : "Chế độ"}
                   </TableHead>
-                  <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-36 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
                     Trạng thái
                   </TableHead>
-                  <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                  <TableHead className="w-16 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                     Thao tác
                   </TableHead>
                 </TableRow>
@@ -436,15 +434,16 @@ export function CaseConfigManagement() {
                   const itemIndex = (currentPage - 1) * pageSize + idx + 1;
                   const topicCodes = [...new Set("questions" in c ? c.questions.flatMap(q => q.topic_competency.map(p => p.topic_code)) : c.observations.flatMap(o => o.topic_competencies.map(p => p.topic_code)))];
                   return (
-                    <TableRow key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                      <TableCell className="w-14 text-center align-middle py-3 px-2 text-xs font-semibold text-slate-600 font-mono">
+                    <TableRow
+                      key={c.id}
+                      className="hover:bg-slate-50/70 transition-colors cursor-pointer group"
+                      onClick={() => ("difficulty_level" in c ? setSelectedMiniCex(c) : setSelectedCbd(c))}
+                    >
+                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-400 font-mono">
                         {itemIndex}
                       </TableCell>
-                      <TableCell className="w-60 font-mono text-xs font-bold text-[#0A3268] align-middle py-3 px-3 break-all">
-                        {c.code}
-                      </TableCell>
-                      <TableCell className="align-middle py-3 px-3">
-                        <p className="text-sm font-medium text-slate-900 leading-snug break-words">
+                      <TableCell className="align-middle py-3.5 px-4">
+                        <p className="text-sm text-slate-800 leading-snug break-words group-hover:text-[#0A3268] transition-colors">
                           {c.title}
                         </p>
                         {topicCodes && topicCodes.length > 0 && (
@@ -460,159 +459,119 @@ export function CaseConfigManagement() {
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="w-20 text-xs font-mono text-center align-middle py-3 px-2 font-bold text-slate-700">
+                      <TableCell className="w-24 text-xs font-mono text-center align-middle py-3.5 px-2 text-slate-500">
                         v{c.version}
                       </TableCell>
-                      <TableCell className="w-28 text-center align-middle py-3 px-2">
-                        <Badge variant="outline" className="text-slate-700 text-xs font-semibold rounded-none py-0.5 px-2">
+                      <TableCell className="w-32 text-center align-middle py-3.5 px-3">
+                        <span className="inline-flex items-center px-2 py-0.5 text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-none font-mono">
                           {"difficulty_level" in c ? formatDifficulty(c.difficulty_level) : formatMode(c.mode)}
-                        </Badge>
+                        </span>
                       </TableCell>
-                      <TableCell className="w-32 text-center align-middle py-3 px-2">
+                      <TableCell className="w-36 text-center align-middle py-3.5 px-3">
                         {renderStatusBadge(c.status)}
                       </TableCell>
-                      <TableCell className="w-36 text-center align-middle py-3 px-2">
-                        <div className="flex items-center justify-center gap-1">
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => ("difficulty_level" in c ? handleOpenEditMiniCex(c) : handleOpenEditCbd(c))}
-                                  disabled={actionLoading !== null}
-                                  className="h-8 w-8 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer"
-                                >
-                                  <Edit2 className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">{c.status === "DRAFT" && !c.is_used ? "Chỉnh sửa ca bệnh" : "Tạo bản nháp mới để chỉnh sửa"}</TooltipContent>
-                          </Tooltip>
+                      <TableCell
+                        className="w-16 text-center align-middle py-3.5 px-2"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                disabled={actionLoading !== null}
+                                className="h-8 w-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-none cursor-pointer"
+                                aria-label="Tùy chọn thao tác"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            }
+                          />
+                          <DropdownMenuContent align="end" className="w-44 rounded-none border border-slate-200 shadow-md">
+                            <DropdownMenuItem
+                              className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                              onClick={() => ("difficulty_level" in c ? setSelectedMiniCex(c) : setSelectedCbd(c))}
+                            >
+                              <Eye className="h-3.5 w-3.5 text-slate-500" />
+                              <span>Xem chi tiết</span>
+                            </DropdownMenuItem>
 
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => ("difficulty_level" in c ? setSelectedMiniCex(c) : setSelectedCbd(c))}
-                                  className="h-8 w-8 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer"
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">Xem chi tiết ca bệnh</TooltipContent>
-                          </Tooltip>
+                            <DropdownMenuItem
+                              className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                              onClick={() => ("difficulty_level" in c ? handleOpenEditMiniCex(c) : handleOpenEditCbd(c))}
+                            >
+                              <Edit2 className="h-3.5 w-3.5 text-slate-500" />
+                              <span>{c.status === "DRAFT" && !c.is_used ? "Chỉnh sửa" : "Tạo bản nháp mới"}</span>
+                            </DropdownMenuItem>
 
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  disabled={actionLoading === c.id}
-                                  onClick={() => (activeTab === "minicex" ? handleCopyMiniCex(c.id) : handleCopyCbd(c.id))}
-                                  className="h-8 w-8 text-slate-500 hover:text-[#0A3268] hover:bg-slate-100 rounded-none cursor-pointer disabled:opacity-40"
-                                >
-                                  <Copy className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">Tạo bản sao</TooltipContent>
-                          </Tooltip>
+                            <DropdownMenuItem
+                              className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                              onClick={() => (activeTab === "minicex" ? handleCopyMiniCex(c.id) : handleCopyCbd(c.id))}
+                            >
+                              <Copy className="h-3.5 w-3.5 text-slate-500" />
+                              <span>Tạo bản sao</span>
+                            </DropdownMenuItem>
 
-                          {c.status === "DRAFT" ? (
-                            <>
-                              <Tooltip>
-                                <TooltipTrigger
-                                  render={
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      disabled={actionLoading === c.id}
-                                      onClick={() =>
-                                        activeTab === "minicex"
-                                          ? handleMiniCexStatusChange(c.id, "PUBLISHED")
-                                          : handleCbdStatusChange(c.id, "PUBLISHED")
-                                      }
-                                      className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-none cursor-pointer disabled:opacity-40"
-                                    >
-                                      <CheckCircle2 className="h-4 w-4" />
-                                    </Button>
+                            {c.status === "DRAFT" && (
+                              <>
+                                <DropdownMenuItem
+                                  className="cursor-pointer text-xs flex items-center gap-2 py-2 text-emerald-600 focus:text-emerald-700"
+                                  onClick={() =>
+                                    activeTab === "minicex"
+                                      ? handleMiniCexStatusChange(c.id, "PUBLISHED")
+                                      : handleCbdStatusChange(c.id, "PUBLISHED")
                                   }
-                                />
-                                <TooltipContent side="top">Ban hành ca bệnh</TooltipContent>
-                              </Tooltip>
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  <span>Ban hành</span>
+                                </DropdownMenuItem>
 
-                              <Tooltip>
-                                <TooltipTrigger
-                                  render={
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      disabled={actionLoading === c.id}
-                                      onClick={() =>
-                                        setDeleteTarget({
-                                          id: c.id,
-                                          code: c.code,
-                                          type: activeTab,
-                                        })
-                                      }
-                                      className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer disabled:opacity-40"
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
+                                <DropdownMenuItem
+                                  className="cursor-pointer text-xs flex items-center gap-2 py-2 text-rose-600 focus:text-rose-700"
+                                  onClick={() =>
+                                    setDeleteTarget({
+                                      id: c.id,
+                                      code: c.code,
+                                      type: activeTab,
+                                    })
                                   }
-                                />
-                                <TooltipContent side="top">Xóa ca bệnh nháp</TooltipContent>
-                              </Tooltip>
-                            </>
-                          ) : c.status === "PUBLISHED" ? (
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={actionLoading === c.id}
-                                    onClick={() =>
-                                      activeTab === "minicex"
-                                        ? handleMiniCexStatusChange(c.id, "ARCHIVED")
-                                        : handleCbdStatusChange(c.id, "ARCHIVED")
-                                    }
-                                    className="h-8 w-8 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-none cursor-pointer disabled:opacity-40"
-                                  >
-                                    <Archive className="h-4 w-4" />
-                                  </Button>
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <span>Xóa bản nháp</span>
+                                </DropdownMenuItem>
+                              </>
+                            )}
+
+                            {c.status === "PUBLISHED" && (
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2 text-amber-700 focus:text-amber-800"
+                                onClick={() =>
+                                  activeTab === "minicex"
+                                    ? handleMiniCexStatusChange(c.id, "ARCHIVED")
+                                    : handleCbdStatusChange(c.id, "ARCHIVED")
                                 }
-                              />
-                              <TooltipContent side="top">Lưu trữ ca bệnh</TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={actionLoading === c.id}
-                                    onClick={() =>
-                                      activeTab === "minicex"
-                                        ? handleMiniCexStatusChange(c.id, "PUBLISHED")
-                                        : handleCbdStatusChange(c.id, "PUBLISHED")
-                                    }
-                                    className="h-8 w-8 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-none cursor-pointer disabled:opacity-40"
-                                  >
-                                    <CheckCircle2 className="h-4 w-4" />
-                                  </Button>
+                              >
+                                <Archive className="h-3.5 w-3.5" />
+                                <span>Lưu trữ</span>
+                              </DropdownMenuItem>
+                            )}
+
+                            {c.status === "ARCHIVED" && (
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2 text-emerald-600 focus:text-emerald-700"
+                                onClick={() =>
+                                  activeTab === "minicex"
+                                    ? handleMiniCexStatusChange(c.id, "PUBLISHED")
+                                    : handleCbdStatusChange(c.id, "PUBLISHED")
                                 }
-                              />
-                              <TooltipContent side="top">Ban hành ca bệnh</TooltipContent>
-                            </Tooltip>
-                          )}
-                        </div>
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Ban hành lại</span>
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   );

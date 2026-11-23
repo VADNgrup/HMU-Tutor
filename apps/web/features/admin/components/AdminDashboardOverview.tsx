@@ -123,7 +123,28 @@ export function AdminDashboardOverview() {
     );
   }
 
-  const recentActivities = [
+  const dynamicActivities = [
+    ...recentTests.map((t) => ({
+      title: "Đề thi lý thuyết khả dụng",
+      desc: `${t.title} • ${t.topic_name || t.topic_code || "Chuyên đề khảo thí"}`,
+      time: "Mới cập nhật",
+      color: "bg-blue-600",
+    })),
+    ...miniCexList.map((m) => ({
+      title: "Ca lâm sàng Mini-CEX",
+      desc: `${m.title} • v${m.version || 1}`,
+      time: "Mới cập nhật",
+      color: "bg-teal-600",
+    })),
+    ...cbdList.map((c) => ({
+      title: "Ca thảo luận CBD",
+      desc: `${c.title} • v${c.version || 1}`,
+      time: "Mới cập nhật",
+      color: "bg-indigo-600",
+    })),
+  ].slice(0, 5);
+
+  const displayActivities = dynamicActivities.length > 0 ? dynamicActivities : [
     {
       title: "Đề thi mới được kích hoạt",
       desc: "RESP-THEORY-01 • Chuyên đề Hô hấp",
@@ -225,9 +246,8 @@ export function AdminDashboardOverview() {
             <span className="text-3xl font-black text-slate-900 tracking-tight">
               {stats.questionsCount}
             </span>
-            <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5">
-              <TrendingUp className="w-3 h-3 mr-0.5" />
-              +12.5%
+            <span className="inline-flex items-center text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5">
+              Chuẩn IRT
             </span>
           </div>
 
@@ -267,8 +287,7 @@ export function AdminDashboardOverview() {
               {stats.testsCount}
             </span>
             <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5">
-              <TrendingUp className="w-3 h-3 mr-0.5" />
-              100% Ban hành
+              Đang mở
             </span>
           </div>
 
@@ -308,7 +327,7 @@ export function AdminDashboardOverview() {
               {stats.miniCexCount + stats.cbdCount}
             </span>
             <span className="inline-flex items-center text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.5">
-              Đánh giá theo năng lực
+              Mini-CEX & CBD
             </span>
           </div>
 
@@ -503,32 +522,32 @@ export function AdminDashboardOverview() {
                 </div>
               </div>
 
-              <div className="w-full space-y-2.5 pt-3 border-t border-slate-100 text-xs">
+              <div className="w-full space-y-3 pt-3.5 border-t border-slate-100 text-sm">
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-slate-700 font-medium">
-                    <span className="w-2.5 h-2.5 bg-[#0A3268]" />
-                    Nội Hô hấp (RESP)
+                  <span className="flex items-center gap-2.5 text-slate-700 font-medium">
+                    <span className="w-3 h-3 bg-[#0A3268]" />
+                    Nội Hô hấp
                   </span>
                   <span className="font-bold text-slate-900">55%</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-slate-700 font-medium">
-                    <span className="w-2.5 h-2.5 bg-[#0D9488]" />
-                    Tim mạch (CARD)
+                  <span className="flex items-center gap-2.5 text-slate-700 font-medium">
+                    <span className="w-3 h-3 bg-[#0D9488]" />
+                    Tim mạch
                   </span>
                   <span className="font-bold text-slate-900">25%</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-slate-700 font-medium">
-                    <span className="w-2.5 h-2.5 bg-[#6366F1]" />
+                  <span className="flex items-center gap-2.5 text-slate-700 font-medium">
+                    <span className="w-3 h-3 bg-[#6366F1]" />
                     Cấp cứu & Hồi sức (ICU)
                   </span>
                   <span className="font-bold text-slate-900">12%</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-slate-700 font-medium">
-                    <span className="w-2.5 h-2.5 bg-[#F59E0B]" />
-                    Ngoại khoa (SURG)
+                  <span className="flex items-center gap-2.5 text-slate-700 font-medium">
+                    <span className="w-3 h-3 bg-[#F59E0B]" />
+                    Ngoại khoa
                   </span>
                   <span className="font-bold text-slate-900">8%</span>
                 </div>
@@ -541,12 +560,12 @@ export function AdminDashboardOverview() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8">
           <Card className="rounded-none border-slate-200 bg-white shadow-none">
-            <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <div className="flex items-center gap-1 border border-slate-200 bg-white p-0.5">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-1.5 border border-slate-200 bg-white p-1">
                 <button
                   type="button"
                   onClick={() => setActiveTab("theory")}
-                  className={`px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                  className={`px-4 py-2 text-sm font-bold cursor-pointer transition-colors ${
                     activeTab === "theory"
                       ? "bg-[#0A3268] text-white"
                       : "text-slate-600 hover:text-slate-900"
@@ -557,7 +576,7 @@ export function AdminDashboardOverview() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("clinical")}
-                  className={`px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                  className={`px-4 py-2 text-sm font-bold cursor-pointer transition-colors ${
                     activeTab === "clinical"
                       ? "bg-[#0A3268] text-white"
                       : "text-slate-600 hover:text-slate-900"
@@ -569,10 +588,10 @@ export function AdminDashboardOverview() {
 
               <Link
                 href={activeTab === "theory" ? "/quan-tri/de-thi" : "/quan-tri/ca-benh"}
-                className="text-xs font-bold text-[#0A3268] hover:underline inline-flex items-center gap-1"
+                className="text-sm font-bold text-[#0A3268] hover:underline inline-flex items-center gap-1.5"
               >
                 <span>Xem tất cả</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </Link>
             </div>
 
@@ -580,24 +599,21 @@ export function AdminDashboardOverview() {
               {activeTab === "theory" ? (
                 <div className="overflow-x-auto">
                   <Table className="w-full">
-                    <TableHeader className="bg-slate-50/70 border-b border-slate-200">
+                    <TableHeader className="bg-slate-50 border-b border-slate-200">
                       <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-40 text-xs font-bold text-slate-700 uppercase py-3 px-4">
-                          Mã đề
+                        <TableHead className="text-sm font-bold text-slate-800 uppercase py-3.5 px-5">
+                          Tiêu đề đề thi lý thuyết
                         </TableHead>
-                        <TableHead className="text-xs font-bold text-slate-700 uppercase py-3 px-4">
-                          Tiêu đề đề thi
-                        </TableHead>
-                        <TableHead className="w-24 text-center text-xs font-bold text-slate-700 uppercase py-3 px-2">
+                        <TableHead className="w-24 text-center text-sm font-bold text-slate-800 uppercase py-3.5 px-3">
                           Số câu
                         </TableHead>
-                        <TableHead className="w-28 text-center text-xs font-bold text-slate-700 uppercase py-3 px-2">
+                        <TableHead className="w-32 text-center text-sm font-bold text-slate-800 uppercase py-3.5 px-3">
                           Thời gian
                         </TableHead>
-                        <TableHead className="w-28 text-center text-xs font-bold text-slate-700 uppercase py-3 px-2">
+                        <TableHead className="w-32 text-center text-sm font-bold text-slate-800 uppercase py-3.5 px-3">
                           Trạng thái
                         </TableHead>
-                        <TableHead className="w-24 text-center text-xs font-bold text-slate-700 uppercase py-3 px-2">
+                        <TableHead className="w-28 text-center text-sm font-bold text-slate-800 uppercase py-3.5 px-3">
                           Thao tác
                         </TableHead>
                       </TableRow>
@@ -605,44 +621,39 @@ export function AdminDashboardOverview() {
                     <TableBody className="divide-y divide-slate-100">
                       {recentTests.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={6} className="text-center py-8 text-xs text-slate-400">
+                          <TableCell colSpan={5} className="text-center py-10 text-sm text-slate-400">
                             Chưa có đề thi nào trong hệ thống
                           </TableCell>
                         </TableRow>
                       ) : (
                         recentTests.map((t) => (
-                          <TableRow key={t.id} className="hover:bg-slate-50/70 text-xs">
-                            <TableCell className="py-3 px-4 font-semibold text-slate-900">
-                              <span className="bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-[#0A3268]">
-                                {t.code}
-                              </span>
-                            </TableCell>
-                            <TableCell className="py-3 px-4">
-                              <span className="font-bold text-slate-900 block truncate max-w-sm">
+                          <TableRow key={t.id} className="hover:bg-slate-50/70 text-sm">
+                            <TableCell className="py-4 px-5">
+                              <span className="font-bold text-slate-900 block text-[15px]">
                                 {t.title}
                               </span>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-xs text-slate-500 mt-0.5 block">
                                 {t.topic_name || t.topic_code}
                               </span>
                             </TableCell>
-                            <TableCell className="py-3 px-2 text-center font-bold text-slate-700">
+                            <TableCell className="py-4 px-3 text-center font-bold text-slate-800 text-[15px]">
                               {t.questions.length}
                             </TableCell>
-                            <TableCell className="py-3 px-2 text-center text-slate-600 font-medium">
+                            <TableCell className="py-4 px-3 text-center text-slate-700 font-medium text-sm">
                               {Math.round((t.time_limit_seconds || 1800) / 60)} phút
                             </TableCell>
-                            <TableCell className="py-3 px-2 text-center">
-                              <span className="text-[10.5px] font-bold uppercase px-2.5 py-0.5 border bg-emerald-50 text-emerald-700 border-emerald-200">
+                            <TableCell className="py-4 px-3 text-center">
+                              <span className="text-xs font-bold uppercase px-3 py-1 border bg-emerald-50 text-emerald-700 border-emerald-200">
                                 Ban hành
                               </span>
                             </TableCell>
-                            <TableCell className="py-3 px-2 text-center">
+                            <TableCell className="py-4 px-3 text-center">
                               <Link
                                 href={`/quan-tri/de-thi/${t.id}`}
-                                className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                                className="inline-flex items-center gap-1 text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline"
                               >
                                 <span>Chỉnh sửa</span>
-                                <ArrowUpRight className="w-3 h-3" />
+                                <ArrowUpRight className="w-4 h-4" />
                               </Link>
                             </TableCell>
                           </TableRow>
@@ -654,21 +665,18 @@ export function AdminDashboardOverview() {
               ) : (
                 <div className="overflow-x-auto">
                   <Table className="w-full">
-                    <TableHeader className="bg-slate-50/70 border-b border-slate-200">
+                    <TableHeader className="bg-slate-50 border-b border-slate-200">
                       <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-44 text-xs font-bold text-slate-700 uppercase py-3 px-4">
-                          Mã ca bệnh
-                        </TableHead>
-                        <TableHead className="w-28 text-center text-xs font-bold text-slate-700 uppercase py-3 px-2">
+                        <TableHead className="w-32 text-center text-sm font-bold text-slate-800 uppercase py-3.5 px-3">
                           Loại ca
                         </TableHead>
-                        <TableHead className="text-xs font-bold text-slate-700 uppercase py-3 px-4">
-                          Hồ sơ bệnh án
+                        <TableHead className="text-sm font-bold text-slate-800 uppercase py-3.5 px-5">
+                          Hồ sơ ca bệnh
                         </TableHead>
-                        <TableHead className="w-24 text-center text-xs font-bold text-slate-700 uppercase py-3 px-2">
-                          Tiêu chí
+                        <TableHead className="w-28 text-center text-sm font-bold text-slate-800 uppercase py-3.5 px-3">
+                          Số tiêu chí
                         </TableHead>
-                        <TableHead className="w-28 text-center text-xs font-bold text-slate-700 uppercase py-3 px-2">
+                        <TableHead className="w-32 text-center text-sm font-bold text-slate-800 uppercase py-3.5 px-3">
                           Trạng thái
                         </TableHead>
                       </TableRow>
@@ -676,7 +684,7 @@ export function AdminDashboardOverview() {
                     <TableBody className="divide-y divide-slate-100">
                       {[...miniCexList, ...cbdList].length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center py-8 text-xs text-slate-400">
+                          <TableCell colSpan={4} className="text-center py-10 text-sm text-slate-400">
                             Chưa có ca bệnh nào trong hệ thống
                           </TableCell>
                         </TableRow>
@@ -684,15 +692,10 @@ export function AdminDashboardOverview() {
                         [...miniCexList, ...cbdList].map((c: any) => {
                           const isMini = "difficulty_level" in c;
                           return (
-                            <TableRow key={c.id} className="hover:bg-slate-50/70 text-xs">
-                              <TableCell className="py-3 px-4 font-semibold text-slate-900">
-                                <span className="bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-[#0A3268]">
-                                  {c.code}
-                                </span>
-                              </TableCell>
-                              <TableCell className="py-3 px-2 text-center">
+                            <TableRow key={c.id} className="hover:bg-slate-50/70 text-sm">
+                              <TableCell className="py-4 px-3 text-center">
                                 <span
-                                  className={`text-[10.5px] font-bold uppercase px-2 py-0.5 border ${
+                                  className={`text-xs font-bold uppercase px-2.5 py-1 border ${
                                     isMini
                                       ? "bg-blue-50 text-blue-700 border-blue-200"
                                       : "bg-purple-50 text-purple-700 border-purple-200"
@@ -701,14 +704,14 @@ export function AdminDashboardOverview() {
                                   {isMini ? "Mini-CEX" : "CBD"}
                                 </span>
                               </TableCell>
-                              <TableCell className="py-3 px-4 text-slate-900 truncate max-w-xs font-medium">
-                                {c.medical_record_code || c.code} (v{c.version})
+                              <TableCell className="py-4 px-5 text-slate-900 font-semibold text-[15px]">
+                                {c.title || c.medical_record_code || c.code}
                               </TableCell>
-                              <TableCell className="py-3 px-2 text-center font-bold text-slate-700">
-                                {isMini ? c.criterias?.length || 0 : c.questions?.length || 0}
+                              <TableCell className="py-4 px-3 text-center font-bold text-slate-800 text-[15px]">
+                                {c.criterias?.length || 0}
                               </TableCell>
-                              <TableCell className="py-3 px-2 text-center">
-                                <span className="text-[10.5px] font-bold uppercase px-2.5 py-0.5 border bg-emerald-50 text-emerald-700 border-emerald-200">
+                              <TableCell className="py-4 px-3 text-center">
+                                <span className="text-xs font-bold uppercase px-3 py-1 border bg-emerald-50 text-emerald-700 border-emerald-200">
                                   {c.status === "PUBLISHED" ? "Ban hành" : "Bản nháp"}
                                 </span>
                               </TableCell>
@@ -728,28 +731,28 @@ export function AdminDashboardOverview() {
           <Card className="rounded-none border-slate-200 bg-white shadow-none h-full">
             <CardHeader className="p-4 sm:p-5 border-b border-slate-100 pb-3">
               <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#0A3268]" />
-                <span>Nhật ký Vận hành Gần đây</span>
+                <Clock className="w-5 h-5 text-[#0A3268]" />
+                <span className="text-base font-bold">Nhật ký Vận hành Gần đây</span>
               </CardTitle>
               <CardDescription className="text-xs text-slate-500 mt-0.5">
                 Các sự kiện khảo thí mới nhất
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-5">
-              <div className="relative pl-4 space-y-6 before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200">
-                {recentActivities.map((act, idx) => (
-                  <div key={idx} className="relative flex items-start gap-3 text-xs">
-                    <span className={`absolute -left-4 top-1 w-2.5 h-2.5 rounded-full border-2 border-white ring-2 ring-slate-100 ${act.color}`} />
-                    <div className="space-y-1 flex-1 min-w-0 pl-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-slate-900 truncate text-[12.5px]">
+            <CardContent className="p-5 sm:p-6">
+              <div className="relative pl-5 space-y-7 before:absolute before:left-2 before:top-2.5 before:bottom-2.5 before:w-[2px] before:bg-slate-200">
+                {displayActivities.map((act, idx) => (
+                  <div key={idx} className="relative flex items-start gap-3">
+                    <span className={`absolute -left-5 top-1.5 w-3 h-3 rounded-full border-2 border-white ring-2 ring-slate-100 ${act.color}`} />
+                    <div className="space-y-1.5 flex-1 min-w-0 pl-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900 text-base leading-snug">
                           {act.title}
                         </span>
-                        <span className="text-[11px] text-slate-500 shrink-0 font-medium">
+                        <span className="text-sm text-slate-500 shrink-0 font-medium whitespace-nowrap">
                           {act.time}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 leading-snug">
+                      <p className="text-sm sm:text-base text-slate-700 leading-relaxed font-normal">
                         {act.desc}
                       </p>
                     </div>

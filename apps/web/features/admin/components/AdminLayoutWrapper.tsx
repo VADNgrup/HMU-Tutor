@@ -22,6 +22,8 @@ import {
   Menu,
   BookOpen,
   Network,
+  ClipboardCheck,
+  FileCheck2,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import {
@@ -39,18 +41,6 @@ const roleNameMap: Record<string, string> = {
   RESIDENT: "Bác sĩ Nội trú",
   STUDENT: "Sinh viên",
 };
-
-const adminNavItems = [
-  { label: "Tổng quan", href: "/quan-tri", icon: LayoutDashboard },
-  { label: "Ngân hàng Câu hỏi", href: "/quan-tri/cau-hoi", icon: FileQuestion },
-  { label: "Đề thi Lý thuyết", href: "/quan-tri/de-thi", icon: Layers },
-  { label: "Ca bệnh Lâm sàng", href: "/quan-tri/ca-benh", icon: Activity },
-  { label: "Khung Năng lực", href: "/quan-tri/cay-nang-luc", icon: GitFork },
-  { label: "Kho Học liệu", href: "/quan-tri/tai-lieu", icon: BookOpen },
-  { label: "Đồ thị Tri thức", href: "/quan-tri/knowledge-graph", icon: Network },
-  { label: "Lớp học", href: "/quan-tri/lop-hoc", icon: GraduationCap },
-  { label: "Người dùng", href: "/quan-tri/nguoi-dung", icon: Users },
-];
 
 export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -152,6 +142,18 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
           </div>
 
           <nav className="space-y-0.5">
+            <Link
+              href="/quan-tri/rubric"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
+                pathname === "/quan-tri/rubric"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
+                  : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
+              }`}
+            >
+              <ClipboardCheck className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/rubric" ? "text-blue-700" : "text-slate-500"}`} />
+              <span>Rubric lâm sàng</span>
+            </Link>
 
             <Link
               href="/quan-tri/cau-hoi"
@@ -175,7 +177,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
                   : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
-              <Layers className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/de-thi" ? "text-blue-700" : "text-slate-500"}`} />
+              <FileCheck2 className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/de-thi" ? "text-blue-700" : "text-slate-500"}`} />
               <span>Đề thi Lý thuyết</span>
             </Link>
 
@@ -236,7 +238,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               }`}
             >
               <Network className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/knowledge-graph" ? "text-blue-700" : "text-slate-500"}`} />
-              <span>Đồ thị Tri thức</span>
+              <span>Bản đồ Tri thức Y khoa</span>
             </Link>
           </nav>
         </div>
@@ -260,18 +262,20 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               <span>Lớp học</span>
             </Link>
 
-            <Link
-              href="/quan-tri/nguoi-dung"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
-                pathname === "/quan-tri/nguoi-dung"
-                  ? "bg-blue-50 text-blue-700 font-semibold"
-                  : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
-              }`}
-            >
-              <Users className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/nguoi-dung" ? "text-blue-700" : "text-slate-500"}`} />
-              <span>Người dùng</span>
-            </Link>
+            {user?.role === "SYSTEM_ADMIN" && (
+              <Link
+                href="/quan-tri/nguoi-dung"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
+                  pathname === "/quan-tri/nguoi-dung"
+                    ? "bg-blue-50 text-blue-700 font-semibold"
+                    : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
+                }`}
+              >
+                <Users className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/nguoi-dung" ? "text-blue-700" : "text-slate-500"}`} />
+                <span>Người dùng</span>
+              </Link>
+            )}
           </nav>
         </div>
       </div>

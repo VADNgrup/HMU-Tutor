@@ -26,7 +26,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/common/Spinner";
-import { Plus, GraduationCap, Users, Eye, Compass, BookOpen, Lock, Unlock } from "lucide-react";
+import { Plus, GraduationCap, Users, Eye, Compass, BookOpen, Lock, Unlock, MoreHorizontal } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -195,10 +201,10 @@ export function ClassManagement() {
                 <colgroup>
                   <col className="w-14" />
                   <col />
-                  <col className="w-44" />
                   <col className="w-36" />
                   <col className="w-32" />
-                  <col className="w-36" />
+                  <col className="w-32" />
+                  <col className="w-20" />
                 </colgroup>
                 <TableHeader className="bg-slate-50 border-b border-slate-200">
                   <TableRow className="hover:bg-transparent">
@@ -208,34 +214,38 @@ export function ClassManagement() {
                     <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
                       Tên lớp học đào tạo
                     </TableHead>
-                    <TableHead className="w-44 text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
+                    <TableHead className="w-36 text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-3">
                       Niên khóa
                     </TableHead>
-                    <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
                       Học viên
                     </TableHead>
                     <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
                       Trạng thái
                     </TableHead>
-                    <TableHead className="w-36 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="w-20 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
                       Thao tác
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="divide-y divide-slate-100">
                   {classes.map((cls, idx) => (
-                    <TableRow key={cls.id} className="hover:bg-slate-50/70 transition-colors">
-                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-xs font-semibold text-slate-600 font-mono">
+                    <TableRow
+                      key={cls.id}
+                      onClick={() => handleOpenClassSessions(cls)}
+                      className="hover:bg-slate-50/70 transition-colors cursor-pointer group"
+                    >
+                      <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-500 font-mono">
                         {idx + 1}
                       </TableCell>
-                      <TableCell className="align-middle py-3.5 px-4 font-bold text-slate-900 text-sm">
+                      <TableCell className="align-middle py-3.5 px-4 text-sm text-slate-800 group-hover:text-sky-700 transition-colors">
                         {cls.name}
                       </TableCell>
-                      <TableCell className="w-44 align-middle py-3.5 px-3 text-sm text-slate-600 font-medium font-mono">
+                      <TableCell className="w-36 align-middle py-3.5 px-3 text-sm text-slate-600 font-mono">
                         {cls.academic_year || "2025 - 2026"}
                       </TableCell>
-                      <TableCell className="w-36 text-center align-middle py-3.5 px-2">
-                        <span className="font-bold text-sm text-slate-800 font-mono">
+                      <TableCell className="w-32 text-center align-middle py-3.5 px-2">
+                        <span className="text-sm font-semibold text-slate-700 font-mono">
                           {cls.members?.length || cls.members_count || 0}
                         </span>
                         <span className="text-xs text-slate-500 ml-1">học viên</span>
@@ -246,71 +256,57 @@ export function ClassManagement() {
                             Đang mở
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-slate-500 text-xs font-medium rounded-none py-0.5 px-2.5">
+                          <Badge variant="outline" className="text-slate-500 border-slate-300 text-xs font-bold rounded-none py-0.5 px-2.5">
                             Đã đóng
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell className="w-36 text-center align-middle py-3.5 px-2">
-                        <div className="flex items-center justify-center gap-1">
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleOpenClassPaths(cls)}
-                                  className="h-8 w-8 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-none cursor-pointer"
-                                >
-                                  <Compass className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">Lộ trình học tập</TooltipContent>
-                          </Tooltip>
-
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleOpenClassSessions(cls)}
-                                  className="h-8 w-8 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer"
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">Xem bài thi BSNT</TooltipContent>
-                          </Tooltip>
-
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleToggle(cls.id)}
-                                  className={`h-8 w-8 rounded-none cursor-pointer ${
-                                    cls.is_active
-                                      ? "text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                                      : "text-slate-400 hover:text-emerald-700 hover:bg-emerald-50"
-                                  }`}
-                                >
-                                  {cls.is_active ? (
-                                    <Lock className="h-4 w-4" />
-                                  ) : (
-                                    <Unlock className="h-4 w-4" />
-                                  )}
-                                </Button>
-                              }
-                            />
-                            <TooltipContent side="top">
-                              {cls.is_active ? "Đóng lớp học" : "Mở lại lớp học"}
-                            </TooltipContent>
-                          </Tooltip>
-                        </div>
+                      <TableCell className="w-20 text-center align-middle py-3.5 px-2" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-none cursor-pointer"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            }
+                          />
+                          <DropdownMenuContent align="end" className="w-44 rounded-none border-slate-200 shadow-md">
+                            <DropdownMenuItem
+                              onClick={() => handleOpenClassSessions(cls)}
+                              className="cursor-pointer text-slate-700 hover:text-slate-900 rounded-none"
+                            >
+                              <Eye className="h-4 w-4 mr-2 text-slate-500" />
+                              Xem bài thi BSNT
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleOpenClassPaths(cls)}
+                              className="cursor-pointer text-slate-700 hover:text-slate-900 rounded-none"
+                            >
+                              <Compass className="h-4 w-4 mr-2 text-amber-600" />
+                              Lộ trình học tập
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleToggle(cls.id)}
+                              className={cls.is_active ? "cursor-pointer rounded-none text-rose-600 hover:text-rose-700" : "cursor-pointer rounded-none text-emerald-600 hover:text-emerald-700"}
+                            >
+                              {cls.is_active ? (
+                                <>
+                                  <Lock className="h-4 w-4 mr-2" />
+                                  Đóng lớp học
+                                </>
+                              ) : (
+                                <>
+                                  <Unlock className="h-4 w-4 mr-2" />
+                                  Mở lại lớp học
+                                </>
+                              )}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   ))}
