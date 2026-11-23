@@ -7,9 +7,10 @@ from schemas.theory_test.theory_test import SessionItemResponse
 
 class AdaptiveStartRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    topic_codes: list[str] = Field(min_length=1, max_length=100)
+    topic_codes: list[str] = Field(min_length=1)
     max_questions: int = Field(ge=1, le=100)
     initial_difficulty: Difficulty = Difficulty.MEDIUM
+    replace_active: bool = False
 
     @field_validator("topic_codes")
     @classmethod

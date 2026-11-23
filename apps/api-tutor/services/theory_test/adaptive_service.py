@@ -17,6 +17,32 @@ from services.learning.evidence_sync_service import try_update
 from services.theory_test.bank_service import require_object_id, get_document
 from services.theory_test.errors import TheoryError
 
+
+async def list_topics():
+    questions = await TheoryQuestion.find({
+        "status": "PUBLISHED", "content.type": "MCQ",
+    }).to_list()
+    counts = {}
+    for question in questions:
+        content = question.content.mcq_content
+        if content is None or content.correct_key not in {o.key for o in content.options}:
+            continue
+        for code in {key.topic_code for key in question.topic_competencies}:
+            counts[code] = counts.get(code, 0) + 1
+    topics = await TrainingKnowledgeTopic.find({
+        "status": "PUBLISHED", "code": {"$in": list(counts)},
+    }).to_list()
+    return sorted([
+        {"code": topic.code, "name": topic.name, "question_count": counts[topic.code]}
+        for topic in topics
+    ], key=lambda topic: topic["name"])
+
+
+async def get_active_session(user_id):
+    return await AdaptiveSession.find_one({
+        "user_id": require_object_id(user_id), "status": SessionStatus.IN_PROGRESS.value,
+    })
+
 def select_next(config, items):
     '''
     Rule version 1: Loại câu đã hỏi -> chọn topic ít được hỏi nhất -> chọn độ khó dựa trên đúng sai câu trước 
@@ -57,7 +83,7 @@ async def start(request, user_id):
     owner = require_object_id(user_id)
     query = {"user_id": owner, "status": SessionStatus.IN_PROGRESS.value}
     existing = await AdaptiveSession.find_one(query)
-    if existing is not None:
+    if existing is not None and not request.replace_active:
         if (existing.adaptive.topic_codes == request.topic_codes
                 and existing.adaptive.max_questions == request.max_questions
                 and existing.adaptive.initial_difficulty == request.initial_difficulty):
@@ -84,13 +110,21 @@ async def start(request, user_id):
         raise TheoryError("Not enough eligible MCQ questions for N")
     if any(not any(any(key.topic_code == code for key in item.topic_competencies) for item in pool) for code in request.topic_codes):
         raise TheoryError("Each selected topic must have an eligible MCQ question")
-    config = AdaptiveConfig(**request.model_dump(), pool=pool)
+    config = AdaptiveConfig(**request.model_dump(exclude={"replace_active"}), pool=pool)
     session = AdaptiveSession(
         user_id=owner, adaptive=config,
         items=[select_next(config, [])], mcq_max_score=request.max_questions,
     )
     if len(BSON.encode(Encoder().encode(session.model_dump()))) > 15_000_000:
         raise TheoryError("Question pool is too large; select fewer topics")
+    if existing is not None:
+        cancelled = await AdaptiveSession.get_motor_collection().update_one(
+            {"_id": existing.id, "user_id": owner, "status": "IN_PROGRESS", "version": existing.version},
+            {"$set": {"status": SessionStatus.CANCELLED.value, "updated_at": datetime.now(timezone.utc)},
+             "$inc": {"version": 1}},
+        )
+        if cancelled.modified_count != 1:
+            raise TheoryError("Session changed; reload before starting a new session", 409)
     try:
         await session.insert()
     except DuplicateKeyError as error:

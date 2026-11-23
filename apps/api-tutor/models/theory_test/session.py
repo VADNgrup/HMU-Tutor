@@ -8,6 +8,7 @@ from models.theory_test.test import TestItem
 class SessionStatus(str, Enum):
     IN_PROGRESS = "IN_PROGRESS"
     SUBMITTED = "SUBMITTED"
+    CANCELLED = "CANCELLED"
 
 class GradingStatus(str, Enum):
     NOT_GRADED = "NOT_GRADED"
