@@ -165,7 +165,8 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
         s.phase === "ACTION_PLAN" ||
         s.phase === "COMPLETED"
       ) {
-        if (activeTab === "history") {
+        if (["history", "exam", "investigation"].includes(activeTab) ||
+            (activeTab === "presentation" && s.phase !== "CASE_PRESENTATION")) {
           setActiveTab(s.phase === "CASE_PRESENTATION" ? "presentation" : "evaluation");
         }
       }
@@ -285,12 +286,15 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
 
     setTimeLeftSeconds(calcRemaining());
 
+    let refreshing = false;
+    let lastRefresh = 0;
     const timer = setInterval(() => {
       const rem = calcRemaining();
       setTimeLeftSeconds(rem);
-      if (rem <= 0) {
-        clearInterval(timer);
-        loadData();
+      if (rem <= 0 && !refreshing && Date.now() - lastRefresh >= 2000) {
+        refreshing = true;
+        lastRefresh = Date.now();
+        void loadData().finally(() => { refreshing = false; });
       }
     }, 1000);
 
@@ -581,10 +585,10 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
           </div>
 
           <div className="flex items-center gap-3">
-            {timeLeftSeconds !== null && timeLeftSeconds > 0 && (
+            {timeLeftSeconds !== null && (
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white border border-white/20 text-xs font-mono font-medium">
                 <Clock className="h-3.5 w-3.5 text-blue-200" />
-                <span>{formatTimer(timeLeftSeconds)}</span>
+                <span>{timeLeftSeconds === 0 ? "Hết giờ — đang xử lý…" : formatTimer(timeLeftSeconds)}</span>
               </div>
             )}
 

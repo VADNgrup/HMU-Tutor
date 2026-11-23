@@ -29,8 +29,9 @@ export function CBDConfigForm({ item, readOnly = false, onSaved, onClose }: {
   item?: CaseCBDConfigItem; readOnly?: boolean; onSaved: () => void; onClose: () => void;
 }) {
   const [form, setForm] = useState(() => ({ code: item?.code || `CBD-${Date.now().toString(36).toUpperCase()}`,
-    version: item?.version || 1, title: item?.title || "", mode: "basic" as const,
-    medical_record_id: item?.medical_record_id || "", medical_record_version: item?.medical_record_version || "",
+    version: item?.version || 1, title: item?.title || "", mode: item?.mode || "basic",
+    max_generate_question: item?.max_generate_question ?? 3,
+    medical_record_id: item?.medical_record_id || "", medical_record_version: item?.medical_record_version ?? 1,
     timing: item?.timing || { case_discussion_seconds: 900, self_assessment_seconds: 180 },
     skills: item?.skills || {}, questions: item?.questions || [],
   }));
@@ -80,6 +81,10 @@ export function CBDConfigForm({ item, readOnly = false, onSaved, onClose }: {
   return <form onSubmit={save} className="space-y-4">
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     <fieldset disabled={readOnly || busy || loading} className="space-y-4">
+      <Field label="Chế độ"><select className="h-10 w-full border border-slate-200" value={form.mode} onChange={event => setForm({ ...form, mode: event.target.value as CaseCBDConfigItem["mode"] })}>
+        <option value="basic">Basic</option><option value="advance">Advance</option>
+      </select></Field>
+      {form.mode === "advance" && <Field label="Số câu hỏi sinh tối đa cho mỗi câu gốc"><Input type="number" min={1} step={1} required value={form.max_generate_question} onChange={event => setForm({ ...form, max_generate_question: Number(event.target.value) })} /></Field>}
       <Field label="Mã cấu hình"><Input value={form.code} disabled={!!item} required onChange={e => setForm({ ...form, code: e.target.value })} /></Field>
       <Field label="Tiêu đề"><Input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></Field>
       <Field label="Bệnh án"><select className="h-10 w-full border border-slate-200" required value={form.medical_record_id} onChange={e => { const record = records.find(r => r.id === e.target.value); if (record) setForm({ ...form, medical_record_id: record.id, medical_record_version: record.version }); }}>

@@ -168,12 +168,15 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
     setTimeLeftSeconds(calcRemaining());
 
+    let refreshing = false;
+    let lastRefresh = 0;
     const timer = setInterval(() => {
       const rem = calcRemaining();
       setTimeLeftSeconds(rem);
-      if (rem <= 0) {
-        clearInterval(timer);
-        loadData();
+      if (rem <= 0 && !refreshing && Date.now() - lastRefresh >= 2000) {
+        refreshing = true;
+        lastRefresh = Date.now();
+        void loadData().finally(() => { refreshing = false; });
       }
     }, 1000);
 
@@ -394,10 +397,10 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
           </div>
 
           <div className="flex items-center gap-3">
-            {timeLeftSeconds !== null && timeLeftSeconds > 0 && (
+            {timeLeftSeconds !== null && (
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white border border-white/20 text-xs font-mono font-medium">
                 <Clock className="h-3.5 w-3.5 text-blue-200" />
-                <span>{formatTimer(timeLeftSeconds)}</span>
+                <span>{timeLeftSeconds === 0 ? "Hết giờ — đang xử lý…" : formatTimer(timeLeftSeconds)}</span>
               </div>
             )}
 
@@ -483,7 +486,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                 <h4 className="font-bold text-slate-900 text-sm sm:text-base">Tiến trình CBD</h4>
                 {question ? (
                   <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs px-2.5 py-0.5 font-bold">
-                    Câu hỏi {question.index + 1} / {question.total}
+                    Câu hỏi {question.index + 1}{question.total !== null && ` / ${question.total}`}
                   </Badge>
                 ) : (
                   <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs px-2.5 py-0.5 font-bold">
@@ -560,7 +563,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                     <div className="p-4 rounded-xl bg-blue-50/80 border border-blue-200/90 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold uppercase tracking-wider text-blue-900">
-                          Câu hỏi thảo luận #{question.index + 1}
+                          {question.total === null ? "Câu hỏi hiện tại" : "Câu hỏi thảo luận"} #{question.index + 1}
                         </span>
                         <span className="text-xs font-semibold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-md">
                           Độ khó: {question.difficulty_level}

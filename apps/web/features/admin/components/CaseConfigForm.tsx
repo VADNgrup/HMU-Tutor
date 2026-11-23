@@ -37,7 +37,7 @@ function MiniCEXConfigForm({ item, readOnly = false, onSaved, onClose }: {
   const miniItem = item;
   const [form, setForm] = useState<CaseConfigPayload>(() => ({
     code: item?.code || `${mini ? "MINICEX" : "CBD"}-${Date.now().toString(36).toUpperCase().slice(-5)}-V1`, version: item?.version || 1, title: item?.title || "",
-    medical_record_id: item?.medical_record_id || "", medical_record_version: item?.medical_record_version || "",
+    medical_record_id: item?.medical_record_id || "", medical_record_version: item?.medical_record_version ?? 1,
     skills: item?.skills || {}, observations: item?.observations || [],
     difficulty_level: miniItem?.difficulty_level || "Medium",
     timing: miniItem?.timing || { clinical_encounter_seconds: 900, case_presentation_seconds: 420, self_assessment_seconds: 180 },

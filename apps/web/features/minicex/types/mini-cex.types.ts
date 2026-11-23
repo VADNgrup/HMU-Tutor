@@ -163,7 +163,7 @@ export interface CBDQuestionData {
   prompt: string;
   difficulty_level: string;
   index: number;
-  total: number;
+  total: number | null;
 }
 
 export interface CBDCaseStateResponse {

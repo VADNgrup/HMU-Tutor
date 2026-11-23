@@ -140,7 +140,7 @@ export interface CaseMiniCEXConfigItem {
   skills: Record<string, QuestionIRT | null>;
   observations: CaseObservation[];
   id: string; code: string; title: string; version: number; status: ClinicalCaseConfigStatus;
-  difficulty_level: string; medical_record_id: string; medical_record_version: string; is_used: boolean;
+  difficulty_level: string; medical_record_id: string; medical_record_version: number; is_used: boolean;
   created_at: string; updated_at?: string | null;
 }
 
@@ -153,13 +153,13 @@ export interface CBDQuestion {
 }
 export interface CaseCBDConfigItem {
   id: string; code: string; title: string; version: number; status: ClinicalCaseConfigStatus;
-  mode: "basic"; medical_record_id: string; medical_record_version: string; is_used: boolean;
+  mode: "basic" | "advance"; max_generate_question: number; medical_record_id: string; medical_record_version: number; is_used: boolean;
   skills: Record<string, QuestionIRT | null>; questions: CBDQuestion[];
   timing: { case_discussion_seconds: number; self_assessment_seconds: number };
   created_at: string; updated_at?: string | null;
 }
 
-export type CBDConfigPayload = Pick<CaseCBDConfigItem, "code" | "version" | "title" | "mode" | "medical_record_id" | "medical_record_version" | "skills" | "questions" | "timing">;
+export type CBDConfigPayload = Pick<CaseCBDConfigItem, "code" | "version" | "title" | "mode" | "max_generate_question" | "medical_record_id" | "medical_record_version" | "skills" | "questions" | "timing">;
 
 export interface CaseConfigListResponse<T> {
   items: T[];
@@ -202,7 +202,7 @@ export interface MedicalRecordContent {
 export interface MedicalRecordSummary {
   id: string;
   code: string;
-  version: string;
+  version: number;
   title: string;
   specialty: string;
   is_active: boolean;
@@ -211,7 +211,7 @@ export interface MedicalRecordSummary {
 }
 
 export interface MedicalRecordItem extends MedicalRecordContent, MedicalRecordSummary {}
-export type MedicalRecordPayload = MedicalRecordContent & { code: string; version: string };
+export type MedicalRecordPayload = MedicalRecordContent & { code: string; version: number };
 
 export interface CaseAction {
   action_code: string;

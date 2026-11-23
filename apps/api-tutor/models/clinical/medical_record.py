@@ -83,7 +83,7 @@ class ClinicalMedicalRecord(Document):
     is_used: bool = False
     title: str
     specialty: str                                      # Chuyên khoa chính.
-    version: str 
+    version: int = Field(ge=1)
     is_active: bool = True
     patient_info: PatientInfo
     hpi: HPI

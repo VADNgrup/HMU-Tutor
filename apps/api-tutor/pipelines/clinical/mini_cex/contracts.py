@@ -87,7 +87,7 @@ class AssessorCaseView(BaseModel):
     code: str
     title: str
     specialty: str
-    version: str
+    version: int
     patient: PatientCaseView
     vital_signs: VitalSignsView | None = None
     physical_examinations: list[PhysicalExaminationView] = Field(default_factory=list)

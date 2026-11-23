@@ -190,6 +190,7 @@ async def complete_transition(
     target_status: SessionStatus,
     mark_started: bool = False,
     current_question_index: int | None = None,
+    current_question_code: str | None = None,
     clear_draft_key: str | None = None,
 ) -> ClinicalAssessmentSession:
     object_id = require_object_id(session_id)
@@ -204,6 +205,8 @@ async def complete_transition(
 
     if current_question_index is not None:
         set_values["current_question_index"] = current_question_index
+    if current_question_code is not None:
+        set_values["current_question_code"] = current_question_code
     if clear_draft_key is not None:
         set_values[f"drafts.{clear_draft_key}"] = {}
     set_values["status"] = target_status.value

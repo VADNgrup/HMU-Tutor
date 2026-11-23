@@ -19,4 +19,4 @@ class ContentStatusRequest(BaseModel):
 
 class CopyVersionRequest(BaseModel):
     code: str | None = None
-    version: int | str | None = None
+    version: int | None = None

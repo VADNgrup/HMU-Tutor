@@ -41,7 +41,7 @@ class CBDQuestionResponse(BaseModel):
     prompt: str
     difficulty_level: str
     index: int
-    total: int
+    total: int | None
 
 
 class CBDCaseResponse(BaseModel):

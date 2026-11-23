@@ -468,7 +468,7 @@ export async function updateContentStatus(
 export async function copyTrainingTreeVersion(
   kind: "framework" | "topic",
   documentId: string,
-  payload: { code?: string; version?: number | string } = {}
+  payload: { code?: string; version?: number } = {}
 ) {
   return await fetchApi(
     `/api/v1/admin/training-tree/${kind}/${documentId}/copy-version`,

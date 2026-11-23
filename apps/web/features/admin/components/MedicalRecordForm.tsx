@@ -55,7 +55,7 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
     patient_info: { ...item.patient_info, time_admission: item.patient_info.time_admission ? localTime(item.patient_info.time_admission) : null },
     clinical_course: item.clinical_course.map((row) => ({ ...row, timestamp: localTime(row.timestamp) })),
   } : {
-    code: `CASE-${Date.now().toString(36).toUpperCase().slice(-5)}-V1`, version: "1.0", title: "", specialty: "", is_active: true,
+    code: `CASE-${Date.now().toString(36).toUpperCase().slice(-5)}-V1`, version: 1, title: "", specialty: "", is_active: true,
     patient_info: { display_name: "", age: 0, sex: "", occupation: "", general_description: "", time_admission: null },
     hpi: { chief_complaint: "", present_illness: "", concerns: [], expectations: [] },
     clinical_examination: { subjective_symptoms: [], constitutional_symptoms: [], objective_finding: { vital_signs: { measurements: [] }, physical_examination: [], investigations: [] } },
@@ -79,7 +79,8 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving || uploading) return;
-    if (![form.code, form.version, form.title, form.specialty, form.patient_info.display_name, form.patient_info.sex, form.hpi.chief_complaint, form.hpi.present_illness].every((value) => value.trim())) {
+    if (!Number.isInteger(form.version) || form.version < 1) { setError("Phiên bản phải là số nguyên dương."); return; }
+    if (![form.code, form.title, form.specialty, form.patient_info.display_name, form.patient_info.sex, form.hpi.chief_complaint, form.hpi.present_illness].every((value) => value.trim())) {
       setError("Vui lòng nhập đầy đủ mã, phiên bản, tiêu đề, chuyên ngành, thông tin bệnh nhân và bệnh sử."); return;
     }
     if (form.is_active && !form.case_summary?.summary_text.trim()) { setError("Bệnh án đang hoạt động cần có tóm tắt ca bệnh."); return; }
@@ -100,7 +101,7 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
         case_summary: form.case_summary ? { ...form.case_summary, syndromes: form.case_summary.syndromes.map((row) => ({ ...row, symptoms: lines(row.symptoms) })) } : null,
       };
       if (item) await updateMedicalRecord(item.id, content);
-      else await createMedicalRecord({ ...content, code: form.code.trim(), version: form.version.trim() });
+      else await createMedicalRecord({ ...content, code: form.code.trim(), version: form.version });
       notifyAdminSuccess(item ? "Cập nhật bệnh án thành công" : "Tạo bệnh án mới thành công");
       onSaved();
     } catch (err) {
@@ -152,6 +153,7 @@ export function MedicalRecordForm({ item, readOnly = false, onSaved, onClose }: 
         </div>
       )}
 
+      {!item && <Field label="Phiên bản" type="number" min={1} required value={form.version} onChange={value => setForm({ ...form, version: Number(value) })} />}
       {!item && (
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200">
           <span className="text-xs font-semibold text-slate-600">Trạng thái phát hành ca bệnh:</span>

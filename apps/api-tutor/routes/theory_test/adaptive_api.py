@@ -9,10 +9,21 @@ from services.theory_test import adaptive_service as service
 from services.theory_test.errors import TheoryError
 from .common import theory_http_error
 
-router = APIRouter(prefix="/api/v1/adaptive-mcq/sessions", tags=["Adaptive MCQ"])
+router = APIRouter(prefix="/api/v1/adaptive-mcq", tags=["Adaptive MCQ"])
 
 
-@router.post("", response_model=AdaptiveSessionResponse)
+@router.get("/topics")
+async def topics(user: User = Depends(get_current_user)):
+    return await service.list_topics()
+
+
+@router.get("/sessions/active", response_model=AdaptiveSessionResponse | None)
+async def active(user: User = Depends(get_current_user)):
+    session = await service.get_active_session(str(user.id))
+    return service.public_session(session) if session else None
+
+
+@router.post("/sessions", response_model=AdaptiveSessionResponse)
 async def start(request: AdaptiveStartRequest, user: User = Depends(get_current_user)):
     try:
         return service.public_session(await service.start(request, str(user.id)))
@@ -20,7 +31,7 @@ async def start(request: AdaptiveStartRequest, user: User = Depends(get_current_
         raise theory_http_error(error) from error
 
 
-@router.get("/{session_id}", response_model=AdaptiveSessionResponse)
+@router.get("/sessions/{session_id}", response_model=AdaptiveSessionResponse)
 async def get_session(session_id: str, user: User = Depends(get_current_user)):
     try:
         return service.public_session(await service.get_session(session_id, str(user.id)))
@@ -28,7 +39,7 @@ async def get_session(session_id: str, user: User = Depends(get_current_user)):
         raise theory_http_error(error) from error
 
 
-@router.post("/{session_id}/answers", response_model=AdaptiveSessionResponse)
+@router.post("/sessions/{session_id}/answers", response_model=AdaptiveSessionResponse)
 async def answer(session_id: str, request: AdaptiveAnswerRequest,
                  user: User = Depends(get_current_user)):
     try:

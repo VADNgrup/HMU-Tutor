@@ -42,7 +42,7 @@ const sectionClass = "border border-slate-200 p-5 space-y-4";
 
 function blank(kind: TrainingKind): TrainingContent {
   const common = { code: generateAutoCode({ framework: "CF-", curriculum: "CUR-", topic: "TOPIC-" }[kind]), name: "" };
-  if (kind === "framework") return { ...common, version: 1, major_specialty: "", irt: null, domain_competencies: [] };
+  if (kind === "framework") return { ...common, code: "", version: 1, major_specialty: "", irt: null, domain_competencies: [] };
   if (kind === "curriculum") return { ...common, version: 1, specialty_code: "", is_active: true, courses: [] };
   return { ...common, specialty_code: "", description: "", keywords: [], graph_version: 1, competencies: [], prerequisites: [], similars: [] };
 }
@@ -165,22 +165,23 @@ export function TrainingConfigForm({
           />
         </Field>
 
+        {"major_specialty" in form && <Field label="Mã khung năng lực (tự động)">
+          <Input readOnly value={form.major_specialty === "Nội khoa" ? `CF-I-v${form.version}` : form.major_specialty === "Ngoại khoa" ? `CF-S-v${form.version}` : ""} placeholder="Chọn nhóm chuyên ngành để tạo mã" />
+        </Field>}
+
         <div className="grid gap-4 sm:grid-cols-2">
           {"major_specialty" in form ? (
             <Field label="Nhóm chuyên ngành *">
-              <Input
-                className={inputClass}
-                list="training-major-specialties"
-                placeholder="VD: Ngoại khoa, Nội khoa..."
+              <select
+                className={selectClass}
                 required
                 value={form.major_specialty}
                 onChange={(e) => setForm({ ...form, major_specialty: e.target.value })}
-              />
-              <datalist id="training-major-specialties">
-                {[...new Set(specialties.map((s) => s.major_specialty).filter(Boolean))].map((value) => (
-                  <option key={value} value={value} />
-                ))}
-              </datalist>
+              >
+                <option value="">-- Chọn nhóm chuyên ngành --</option>
+                <option value="Nội khoa">Nội khoa</option>
+                <option value="Ngoại khoa">Ngoại khoa</option>
+              </select>
             </Field>
           ) : (
             <Field label="Chuyên ngành đào tạo *">
@@ -237,7 +238,7 @@ export function TrainingConfigForm({
                       ...form,
                       domain_competencies: [
                         ...form.domain_competencies,
-                        { code: generateAutoCode("DOMAIN-"), name: `Miền năng lực ${newIndex + 1}`, irt: null, competencies: [] },
+                        { code: "", name: `Miền năng lực ${newIndex + 1}`, irt: null, competencies: [] },
                       ],
                     });
                     setSelectedDomainIndex(newIndex);
@@ -307,7 +308,7 @@ export function TrainingConfigForm({
                           <button
                             type="button"
                             onClick={() => {
-                              const newComp: TrainingCompetency = { type: "SKILL", code: generateAutoCode("COMP-"), name: `Năng lực mới ${domain.competencies.length + 1}`, irt: null, milestones: [] };
+                              const newComp: TrainingCompetency = { type: "SKILL", code: "", name: `Năng lực mới ${domain.competencies.length + 1}`, irt: null, milestones: [] };
                               changeDomain(di, { ...domain, competencies: [...domain.competencies, newComp] });
                               setSelectedCompIndex(domain.competencies.length);
                             }}
@@ -356,6 +357,12 @@ export function TrainingConfigForm({
                       )}
                     </div>
 
+                    <Field label="Mã năng lực *">
+                      <Input className={inputClass} required value={currentCompetency.code} onChange={event => changeDomain(selectedDomainIndex, {
+                        ...currentDomain, competencies: currentDomain.competencies.map((competency, index) =>
+                          index === selectedCompIndex ? { ...competency, code: event.target.value } : competency),
+                      })} />
+                    </Field>
                     <Field label="Tên năng lực cốt lõi *">
                       <Input
                         className={inputClass}
@@ -524,6 +531,9 @@ export function TrainingConfigForm({
                       )}
                     </div>
 
+                    <Field label="Mã miền năng lực *">
+                      <Input className={inputClass} required value={currentDomain.code} onChange={event => changeDomain(selectedDomainIndex, { ...currentDomain, code: event.target.value })} />
+                    </Field>
                     <Field label="Tên miền năng lực *">
                       <Input
                         className={inputClass}
@@ -545,7 +555,7 @@ export function TrainingConfigForm({
                           size="sm"
                           className="rounded-none bg-[#0A3268] text-white font-bold h-8 text-xs gap-1 cursor-pointer"
                           onClick={() => {
-                            const newComp: TrainingCompetency = { type: "SKILL", code: generateAutoCode("COMP-"), name: `Năng lực mới ${currentDomain.competencies.length + 1}`, irt: null, milestones: [] };
+                            const newComp: TrainingCompetency = { type: "SKILL", code: "", name: `Năng lực mới ${currentDomain.competencies.length + 1}`, irt: null, milestones: [] };
                             changeDomain(selectedDomainIndex, { ...currentDomain, competencies: [...currentDomain.competencies, newComp] });
                             setSelectedCompIndex(currentDomain.competencies.length);
                           }}
