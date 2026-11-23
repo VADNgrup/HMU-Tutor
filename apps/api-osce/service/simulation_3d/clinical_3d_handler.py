@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from beanie import PydanticObjectId
 from helpers import Clinical3DStationHelper, MediaAssetHelper, ResultHelper
 from models.clinical_3d_station import Clinical3DStation
-from models.enums import RecordStatus, ResultStatus, StationType
+from models.enums import RecordStatus, ResultStatus, StationRuntimeMode, StationType
 from models.result import BaseResult, Clinical3DResult, Clinical3DResultItem, Clinical3DTelemetryDetail
 from models.station_attempt import StationAttempt
 from schemas.agent_grading import TheoryItemGrade
@@ -20,6 +20,7 @@ from service.exam.station_type_handler import StationTypeHandler
 from service.media.media_service import MediaAssetService
 from service.simulation_3d.engine.procedure_evaluator import ProcedureEvaluator
 from service.simulation_3d.engine.spatial_evaluator import SpatialEvaluator
+from service.simulation_3d.engine.template_evaluator import TemplateEvaluator
 
 
 class Clinical3DGradingPayload:
@@ -109,7 +110,74 @@ class Clinical3DStationHandler(StationTypeHandler):
             except Exception:
                 bundle_url = ""
 
-        return self.station_service.to_exam_view(station, model_url, audio_urls, bundle_url)
+        template_payload: Optional[Dict[str, Any]] = None
+        if station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE and station.template_config:
+            cfg = station.template_config
+            visual_url = ""
+            if cfg.visual_asset_id:
+                v_asset = await self.media_helper.get_by_id(cfg.visual_asset_id)
+                if v_asset:
+                    try:
+                        headers = {"response-cache-control": "public, max-age=31536000, immutable"}
+                        if v_asset.content_encoding == "br":
+                            headers["response-content-encoding"] = "br"
+                        visual_url = self.media_service.minio_client.presigned_get_url(
+                            v_asset.object_key,
+                            expires=timedelta(minutes=60),
+                            response_headers=headers,
+                        )
+                    except Exception:
+                        visual_url = ""
+
+            audio_url = ""
+            if cfg.audio_asset_id:
+                a_asset = await self.media_helper.get_by_id(cfg.audio_asset_id)
+                if a_asset:
+                    try:
+                        audio_url = self.media_service.minio_client.presigned_get_url(
+                            a_asset.object_key,
+                            expires=timedelta(minutes=60),
+                            response_headers={"response-cache-control": "public, max-age=31536000, immutable"},
+                        )
+                    except Exception:
+                        audio_url = ""
+
+            if cfg.media_mode == "MODEL_3D" and visual_url and not model_url:
+                model_url = visual_url
+
+            points_view = []
+            for p in cfg.points:
+                if cfg.hide_markers:
+                    points_view.append({"id": p.id, "label": p.label})
+                else:
+                    points_view.append({
+                        "id": p.id,
+                        "label": p.label,
+                        "x": p.x,
+                        "y": p.y,
+                        "position3D": p.position3D,
+                    })
+
+            template_payload = {
+                "media_mode": cfg.media_mode,
+                "visual_url": visual_url,
+                "image_width": cfg.image_width,
+                "image_height": cfg.image_height,
+                "audio_url": audio_url,
+                "interaction_type": cfg.interaction_type.value,
+                "hide_markers": cfg.hide_markers,
+                "prompt": cfg.prompt,
+                "points": points_view,
+                "sequence_items": cfg.sequence_items,
+                "sequence_anchors": [a.model_dump() for a in cfg.sequence_anchors],
+                "regions": [{"id": r.id, "vertices": r.vertices} for r in cfg.regions],
+                "duration_seconds": cfg.duration_seconds,
+                "practice_max_score": cfg.practice_max_score,
+            }
+
+        return self.station_service.to_exam_view(
+            station, model_url, audio_urls, bundle_url, template_payload
+        )
 
     async def grade_submission(
         self, attempt: StationAttempt, station: Clinical3DStation, payload: Dict[str, Any]
@@ -123,11 +191,17 @@ class Clinical3DStationHandler(StationTypeHandler):
             else {}
         )
 
-        raw_telemetry_score, _, raw_details = SpatialEvaluator.evaluate_telemetry(
-            station, telemetry_payload
-        )
-        order_penalty, _ = ProcedureEvaluator.evaluate_order(station, telemetry_payload)
-        final_telemetry_score = round(raw_telemetry_score * order_penalty, 2)
+        if station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE:
+            final_telemetry_score, _, raw_details = TemplateEvaluator.evaluate(
+                station, telemetry_payload
+            )
+            order_penalty = 1.0
+        else:
+            raw_telemetry_score, _, raw_details = SpatialEvaluator.evaluate_telemetry(
+                station, telemetry_payload
+            )
+            order_penalty, _ = ProcedureEvaluator.evaluate_order(station, telemetry_payload)
+            final_telemetry_score = round(raw_telemetry_score * order_penalty, 2)
 
         telemetry_details = [
             Clinical3DTelemetryDetail(

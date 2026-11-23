@@ -16,7 +16,7 @@ from helpers import StationAttemptHelper, UserHelper
 from models.enums import UserRole
 from models.token import RefreshToken
 from models.user import User
-from schemas.session import StartSessionRequest, SubmitStationRequest
+from schemas.session import StartSessionRequest, StartTimerRequest, SubmitStationRequest
 from service.exam.evaluation_service import EvaluationService
 from service.exam.message_service import MessageService
 from service.exam.session_service import SessionService
@@ -65,6 +65,16 @@ async def get_session(session_id: PydanticObjectId, user: User = Depends(get_cur
 @router.get("/{session_id}/current-station")
 async def current_station(session_id: PydanticObjectId, user: User = Depends(get_current_user)):
     return await service.current_station(session_id, _owner_filter(user))
+
+
+@router.post("/{session_id}/current-station/start-timer")
+async def start_station_timer(
+    session_id: PydanticObjectId,
+    payload: Optional[StartTimerRequest] = None,
+    user: User = Depends(get_current_user),
+):
+    attempt_id = payload.attempt_id if payload else None
+    return await service.start_station_timer(session_id, attempt_id, _owner_filter(user))
 
 
 @router.post("/{session_id}/current-station/submit")

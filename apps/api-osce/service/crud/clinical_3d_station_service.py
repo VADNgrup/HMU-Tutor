@@ -1,9 +1,12 @@
-from typing import Dict, Optional
+from datetime import datetime
+from typing import Any, Dict, Optional
 from beanie import PydanticObjectId
 from fastapi import HTTPException
+from core.minio_client import MinioClient
 from helpers import Clinical3DStationHelper, MediaAssetHelper, StationBankHelper
 from models.clinical_3d_station import Clinical3DStation
-from models.enums import StationType
+from models.enums import AssetScope, RecordStatus, StationRuntimeMode, StationType
+from models.media_asset import MediaAsset
 from models.result import Clinical3DResult
 from models.station_attempt import StationAttempt
 from schemas.clinical_3d_station import (
@@ -25,7 +28,10 @@ class Clinical3DStationService:
         self.media_helper = MediaAssetHelper()
 
     def max_score(self, station: Clinical3DStation) -> float:
-        telemetry_max = sum(s.weight for s in station.sockets)
+        if station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE and station.template_config:
+            telemetry_max = float(station.template_config.practice_max_score)
+        else:
+            telemetry_max = sum(s.weight for s in station.sockets)
         reasoning_max = sum(q.max_score for q in station.reasoning_questions)
         return float(telemetry_max + reasoning_max)
 
@@ -35,6 +41,7 @@ class Clinical3DStationService:
         model_url: str,
         audio_urls: Dict[str, str],
         bundle_url: Optional[str] = None,
+        template_payload: Optional[Dict[str, Any]] = None,
     ) -> Clinical3DStationExamView:
         camera_presets = [
             CameraPresetView(name=p.name, position=p.position, target=p.target)
@@ -92,13 +99,70 @@ class Clinical3DStationService:
             specialty=station.specialty,
             time_limit=station.time_limit,
             instruction=station.instruction,
+            runtime_mode=station.runtime_mode.value,
             environment=environment,
             tools=tools,
             sockets=sockets,
             reasoning_questions=questions,
             bundle_url=bundle_url,
             station_code=getattr(station, "station_code", None),
+            template_config=template_payload,
         )
+
+    async def delete_station(self, station_id: PydanticObjectId, minio_client: MinioClient) -> Dict[str, Any]:
+        station = await self.helper.get_by_id(station_id)
+        if not station:
+            raise HTTPException(status_code=404, detail="Không tìm thấy trạm thi cần xóa")
+
+        has_attempts = await StationAttempt.find({"station_id": station_id}).count() > 0
+        if has_attempts:
+            station.status = RecordStatus.DELETED
+            station.updated_at = datetime.utcnow()
+            await station.save()
+            return {
+                "success": True,
+                "message": "Đã xóa trạm thi thành công.",
+                "station_id": str(station_id),
+                "station_code": station.station_code or "",
+                "soft_deleted": True,
+            }
+
+        deleted_storage_count = 0
+        prefixes = set()
+        if station.station_code:
+            prefixes.add(f"stations/{station.station_code}/")
+        if station.bundle_prefix and station.bundle_prefix.startswith("stations/"):
+            prefixes.add(station.bundle_prefix.rstrip("/") + "/")
+
+        for prefix in prefixes:
+            try:
+                deleted_storage_count += minio_client.delete_prefix(prefix)
+            except Exception:
+                pass
+
+        owned_conditions: list[Dict[str, Any]] = []
+        if station.owned_asset_ids:
+            owned_conditions.append({"_id": {"$in": station.owned_asset_ids}})
+        if station.station_code:
+            owned_conditions.append({"owner_station_code": station.station_code})
+            owned_conditions.append({"object_key": {"$regex": f"^stations/{station.station_code}/"}})
+
+        if owned_conditions:
+            await MediaAsset.find({
+                "scope": AssetScope.STATION_OWNED,
+                "$or": owned_conditions,
+            }).delete()
+
+        await station.delete()
+
+        return {
+            "success": True,
+            "message": "Đã xóa trạm thi thành công.",
+            "station_id": str(station_id),
+            "station_code": station.station_code or "",
+            "soft_deleted": False,
+            "deleted_storage_count": deleted_storage_count,
+        }
 
     async def to_result_view(
         self,
@@ -110,6 +174,15 @@ class Clinical3DStationService:
         items = []
 
         socket_labels = {s.socket_id: s.label for s in (station.sockets if station else [])}
+        if station and station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE and station.template_config:
+            cfg = station.template_config
+            for pt in cfg.points:
+                socket_labels[pt.id] = pt.label
+            for item in cfg.sequence_items:
+                if item.get("id"):
+                    socket_labels[item["id"]] = item.get("text", item["id"])
+            for reg in cfg.regions:
+                socket_labels[reg.id] = reg.label
         question_map = {str(q.id): q for q in (station.reasoning_questions if station else [])}
 
         if result:

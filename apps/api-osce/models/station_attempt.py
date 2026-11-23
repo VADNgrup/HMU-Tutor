@@ -17,6 +17,8 @@ class StationAttempt(Document):
     time_limit: int
 
     status: AttemptStatus = AttemptStatus.NOT_STARTED
+    timer_started: bool = True
+    activated_at: Optional[datetime] = None
     started_at: Optional[datetime] = None
     finished_at: Optional[datetime] = None
 

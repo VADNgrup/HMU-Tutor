@@ -1,9 +1,9 @@
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 import pymongo
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field
-from models.enums import RecordStatus
+from models.enums import RecordStatus, StationRuntimeMode, TemplateInteractionType
 
 
 class SocketFeedbackConfig(BaseModel):
@@ -57,9 +57,55 @@ class TelemetryRuleConfig(BaseModel):
     weights: Dict[str, float] = Field(default_factory=dict)
 
 
+class TemplatePointItem(BaseModel):
+    id: str
+    label: str
+    x: float = 0.0
+    y: float = 0.0
+    position3D: Optional[List[float]] = None
+    tolerance_radius_m: float = 0.03
+    tolerance_radius_px: float = 24.0
+
+
+class TemplateAnchorItem(BaseModel):
+    step_id: str
+    x: float = 0.0
+    y: float = 0.0
+    position3D: Optional[List[float]] = None
+
+
+class TemplateRegionItem(BaseModel):
+    id: str
+    label: str
+    vertices: List[List[float]] = Field(default_factory=list)
+
+
+class TemplateConfig(BaseModel):
+    media_mode: Literal["MODEL_3D", "IMAGE_2D", "AUDIO_ONLY"]
+    visual_asset_id: Optional[PydanticObjectId] = None
+    image_width: Optional[int] = None
+    image_height: Optional[int] = None
+    audio_asset_id: Optional[PydanticObjectId] = None
+    interaction_type: TemplateInteractionType
+    hide_markers: bool = False
+    prompt: str
+    points: List[TemplatePointItem] = Field(default_factory=list)
+    sequence_items: List[Dict[str, str]] = Field(default_factory=list)
+    sequence_anchors: List[TemplateAnchorItem] = Field(default_factory=list)
+    regions: List[TemplateRegionItem] = Field(default_factory=list)
+    correct_order_ids: List[str] = Field(default_factory=list)
+    correct_region_ids: List[str] = Field(default_factory=list)
+    expected_count: Optional[int] = None
+    count_tolerance: int = 0
+    duration_seconds: Optional[int] = None
+    answer_explanation: Optional[str] = None
+    practice_max_score: float = 6.0
+
+
 class Clinical3DStation(Document):
     station_bank_id: PydanticObjectId
     status: RecordStatus = RecordStatus.INACTIVE
+    runtime_mode: StationRuntimeMode = StationRuntimeMode.CUSTOM_BUNDLE
     station_code: Optional[str] = None
     title: str
     specialty: str = "Nội khoa"
@@ -74,8 +120,13 @@ class Clinical3DStation(Document):
     tools: List[StationToolItem] = Field(default_factory=list)
     sockets: List[StationSocketItem] = Field(default_factory=list)
     telemetry_rules: TelemetryRuleConfig = Field(default_factory=TelemetryRuleConfig)
+    template_config: Optional[TemplateConfig] = None
+    referenced_library_asset_ids: List[PydanticObjectId] = Field(default_factory=list)
+    owned_asset_ids: List[PydanticObjectId] = Field(default_factory=list)
     reasoning_questions: List[ReasoningQuestionItem] = Field(default_factory=list)
 
+    reviewer_name: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
     created_by: Optional[PydanticObjectId] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

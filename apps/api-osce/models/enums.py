@@ -70,3 +70,20 @@ class MediaType(str, Enum):
     MODEL_3D = "MODEL_3D"
     HTML_BUNDLE = "HTML_BUNDLE"
 
+
+class StationRuntimeMode(str, Enum):
+    CUSTOM_BUNDLE = "CUSTOM_BUNDLE"
+    DECLARATIVE_TEMPLATE = "DECLARATIVE_TEMPLATE"
+
+
+class TemplateInteractionType(str, Enum):
+    HOTSPOT_SEQUENCE = "hotspot-sequence"
+    SEQUENCE = "sequence"
+    AUDIO_COUNT = "audio-count"
+    IMAGE_REGION = "image-region"
+
+
+class AssetScope(str, Enum):
+    STATION_OWNED = "STATION_OWNED"
+    SHARED_LIBRARY = "SHARED_LIBRARY"
+
