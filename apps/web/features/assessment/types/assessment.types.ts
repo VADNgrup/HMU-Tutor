@@ -58,3 +58,37 @@ export interface SessionDetailResponse {
   items: SessionQuestionItem[];
   version: number;
 }
+
+export interface AdaptiveSessionResponse {
+  id: string;
+  status: "IN_PROGRESS" | "SUBMITTED" | "EXPIRED" | "CANCELLED";
+  items: SessionQuestionItem[];
+  mcq_score: number | null;
+  mcq_max_score: number;
+  started_at: string;
+  submitted_at?: string | null;
+  graded_at?: string | null;
+  version: number;
+  topic_codes: string[];
+  max_questions: number;
+  initial_difficulty: "EASY" | "MEDIUM" | "HARD";
+  answered_count: number;
+}
+
+export interface AdaptiveStartPayload {
+  topic_codes: string[];
+  max_questions: number;
+  initial_difficulty?: "EASY" | "MEDIUM" | "HARD";
+}
+
+export interface AdaptiveAnswerPayload {
+  expected_version: number;
+  item_id: string;
+  mcq_selected: string;
+}
+
+export interface KnowledgeTopicOption {
+  code: string;
+  name: string;
+  specialty_code?: string;
+}

@@ -14,6 +14,8 @@ import {
   createNewAdvisorSession,
   listAdvisorSessionMessages,
   listUserAdvisorSessions,
+  renameAdvisorSession,
+  deleteAdvisorSession,
 } from "../services/advisor.api";
 import {
   LearningProfileResponse,
@@ -42,8 +44,21 @@ import {
   AlertTriangle,
   History,
   MessageSquare,
+  Edit2,
+  Trash2,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface DisplayMessage {
   id?: string;
@@ -391,6 +406,56 @@ export function AdvisorView() {
     }
   };
 
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
+
+  const handleStartRename = (e: React.MouseEvent, s: ChatSessionResponse) => {
+    e.stopPropagation();
+    setEditingSessionId(s.id);
+    setEditingTitle(s.title || "Tư vấn lâm sàng");
+  };
+
+  const handleSaveRename = async (e: React.MouseEvent, sId: string) => {
+    e.stopPropagation();
+    if (!editingTitle.trim()) return;
+    try {
+      await renameAdvisorSession(sId, editingTitle.trim());
+      setSessionList((prev) =>
+        prev.map((item) =>
+          item.id === sId ? { ...item, title: editingTitle.trim() } : item
+        )
+      );
+      toast.success("Đã đổi tên phiên tư vấn");
+    } catch {
+      toast.error("Không thể đổi tên phiên tư vấn");
+    } finally {
+      setEditingSessionId(null);
+    }
+  };
+
+  const handleConfirmDeleteSession = async () => {
+    if (!deletingSessionId) return;
+    const sId = deletingSessionId;
+    try {
+      await deleteAdvisorSession(sId);
+      setSessionList((prev) => prev.filter((item) => item.id !== sId));
+      if (sessionId === sId) {
+        handleResetConversation();
+      }
+      toast.success("Đã xóa phiên tư vấn");
+    } catch {
+      toast.error("Không thể xóa phiên tư vấn");
+    } finally {
+      setDeletingSessionId(null);
+    }
+  };
+
+  const handleOpenDeleteDialog = (e: React.MouseEvent, sId: string) => {
+    e.stopPropagation();
+    setDeletingSessionId(sId);
+  };
+
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if ((!inputMessage.trim() && !selectedImage) || isExecuting) return;
@@ -678,30 +743,90 @@ export function AdvisorView() {
                       className="fixed inset-0 z-40"
                       onClick={() => setShowSessionDropdown(false)}
                     />
-                    <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 shadow-xl z-50 max-h-72 overflow-y-auto">
-                      <div className="p-2 border-b border-slate-100 bg-slate-50 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                        Phiên tư vấn gần đây
+                    <div className="absolute right-0 top-full mt-2 w-84 sm:w-96 bg-white border border-slate-200 shadow-2xl z-50 max-h-96 overflow-y-auto rounded-lg">
+                      <div className="p-3 border-b border-slate-100 bg-slate-50/80 text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-xs z-10">
+                        <span>Phiên tư vấn gần đây</span>
+                        <span className="text-[11px] text-slate-400 font-normal lowercase">{sessionList.length} phiên</span>
                       </div>
                       {sessionList.length === 0 ? (
-                        <div className="p-3 text-xs text-slate-400 text-center">Chưa có phiên lưu trữ</div>
+                        <div className="p-6 text-sm text-slate-400 text-center">Chưa có phiên lưu trữ</div>
                       ) : (
                         sessionList.map((s) => (
-                          <button
+                          <div
                             key={s.id}
-                            type="button"
                             onClick={() => handleSelectSession(s.id)}
-                            className={`w-full text-left p-2.5 text-xs border-b border-slate-50 hover:bg-slate-50 transition-colors cursor-pointer flex items-start gap-2 ${
-                              s.id === sessionId ? "bg-blue-50 text-blue-900 font-semibold" : "text-slate-700"
+                            className={`group w-full text-left px-3.5 py-3 text-sm border-b border-slate-50 hover:bg-slate-50 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                              s.id === sessionId ? "bg-blue-50/80 text-blue-900 font-semibold" : "text-slate-700"
                             }`}
                           >
-                            <MessageSquare className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-400" />
-                            <div className="flex-1 min-w-0">
-                              <p className="truncate text-xs">{s.title || "Tư vấn lâm sàng"}</p>
-                              <span className="text-[10px] text-slate-400 block mt-0.5">
-                                {new Date(s.updated_at || s.created_at).toLocaleDateString("vi-VN")}
-                              </span>
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <MessageSquare className="h-4 w-4 shrink-0 text-slate-400" />
+                              <div className="min-w-0 flex-1">
+                                {editingSessionId === s.id ? (
+                                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                    <input
+                                      type="text"
+                                      value={editingTitle}
+                                      onChange={(e) => setEditingTitle(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") handleSaveRename(e as any, s.id);
+                                        if (e.key === "Escape") setEditingSessionId(null);
+                                      }}
+                                      autoFocus
+                                      className="w-full text-sm px-2 py-1 border border-blue-400 rounded bg-white text-slate-900 focus:outline-hidden"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleSaveRename(e, s.id)}
+                                      className="p-1.5 hover:text-emerald-600 cursor-pointer rounded hover:bg-slate-100"
+                                      title="Lưu tên"
+                                    >
+                                      <Check className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingSessionId(null);
+                                      }}
+                                      className="p-1.5 hover:text-rose-600 cursor-pointer rounded hover:bg-slate-100"
+                                      title="Hủy"
+                                    >
+                                      <X className="h-4 w-4" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <p className="truncate text-sm font-medium">{s.title || "Tư vấn lâm sàng"}</p>
+                                    <span className="text-[11px] text-slate-400 block mt-0.5">
+                                      {new Date(s.updated_at || s.created_at).toLocaleDateString("vi-VN")}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
                             </div>
-                          </button>
+
+                            {editingSessionId !== s.id && (
+                              <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleStartRename(e, s)}
+                                  className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors cursor-pointer rounded hover:bg-slate-200"
+                                  title="Đổi tên phiên"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleOpenDeleteDialog(e, s.id)}
+                                  className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer rounded hover:bg-slate-200"
+                                  title="Xóa phiên"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         ))
                       )}
                     </div>
@@ -1009,6 +1134,33 @@ export function AdvisorView() {
           </div>
         </div>
       </div>
+
+      <AlertDialog
+        open={Boolean(deletingSessionId)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingSessionId(null);
+        }}
+      >
+        <AlertDialogContent className="max-w-md bg-white border border-slate-200">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold text-slate-900">
+              Xóa phiên tư vấn
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-500">
+              Hành động này sẽ xóa vĩnh viễn phiên tư vấn này và toàn bộ lịch sử tin nhắn liên quan. Bạn có chắc chắn muốn tiếp tục?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel className="text-xs">Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteSession}
+              className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+            >
+              Xác nhận xóa
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
