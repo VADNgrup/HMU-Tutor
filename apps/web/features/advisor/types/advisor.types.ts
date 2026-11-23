@@ -27,7 +27,7 @@ export interface LearningPathStepResponse {
   step_order: number;
   reason?: string | null;
   content?: {
-    weak_competency?: { framework_id: string; framework_version: number; competency_code: string; competency_name?: string | null; level: number | null };
+    weak_competency?: { competency_code: string; competency_name?: string | null; level: number | null };
     weak_topic?: { topic_code: string; topic_name?: string | null; level: number | null };
     topic_codes?: string[];
     prerequisites?: string[];

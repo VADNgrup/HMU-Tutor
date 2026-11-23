@@ -188,7 +188,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
       await updateIRTConfig(selectedNode.kind, selectedNode.document_id, {
         node_code: selectedNode.code,
         irt: irtData,
-        competency_ref: selectedNode.competency_ref || null,
+        competency_code: selectedNode.competency_code || null,
       });
 
       notifyAdminSuccess("Cập nhật tham số đo lường IRT thành công!");

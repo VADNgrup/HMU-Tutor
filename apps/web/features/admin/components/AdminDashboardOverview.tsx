@@ -308,7 +308,7 @@ export function AdminDashboardOverview() {
               {stats.miniCexCount + stats.cbdCount}
             </span>
             <span className="inline-flex items-center text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.5">
-              Rubric 9 bậc
+              Đánh giá theo năng lực
             </span>
           </div>
 
@@ -682,7 +682,7 @@ export function AdminDashboardOverview() {
                         </TableRow>
                       ) : (
                         [...miniCexList, ...cbdList].map((c: any) => {
-                          const isMini = "max_minutes" in c || !("advance_policy" in c);
+                          const isMini = "difficulty_level" in c;
                           return (
                             <TableRow key={c.id} className="hover:bg-slate-50/70 text-xs">
                               <TableCell className="py-3 px-4 font-semibold text-slate-900">
@@ -705,7 +705,7 @@ export function AdminDashboardOverview() {
                                 {c.medical_record_code || c.code} (v{c.version})
                               </TableCell>
                               <TableCell className="py-3 px-2 text-center font-bold text-slate-700">
-                                {c.criterias?.length || 0}
+                                {isMini ? c.criterias?.length || 0 : c.questions?.length || 0}
                               </TableCell>
                               <TableCell className="py-3 px-2 text-center">
                                 <span className="text-[10.5px] font-bold uppercase px-2.5 py-0.5 border bg-emerald-50 text-emerald-700 border-emerald-200">

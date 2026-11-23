@@ -56,7 +56,7 @@ async def _replace(model, document_id: str, expected_version: int, values: dict)
 
 async def create_question(request: QuestionCreateRequest):
     values = request.model_dump()
-    irt = await apply_framework_model_version(request.irt, request.competency_refs)
+    irt = await apply_framework_model_version(request.irt, [key.competency_code for key in request.topic_competencies])
     values["irt"] = irt.model_dump() if irt else None
     return await _insert(TheoryQuestion(**values))
 
@@ -79,7 +79,7 @@ async def bulk_create_questions(questions_data: list[dict]) -> dict:
     return results
 
 async def replace_question(question_id: str, request: QuestionReplaceRequest):
-    request.irt = await apply_framework_model_version(request.irt, request.competency_refs)
+    request.irt = await apply_framework_model_version(request.irt, [key.competency_code for key in request.topic_competencies])
     return await _replace(
         TheoryQuestion, question_id, request.expected_version,
         request.model_dump(exclude={"expected_version"}),
@@ -98,8 +98,7 @@ async def _test_values(request: TestCreateRequest) -> dict:
             question_id=item.question_id,
             question_version=by_id[item.question_id].version,
             irt=by_id[item.question_id].irt,
-            topic_codes=list(by_id[item.question_id].topic_codes),
-            competency_refs=[ref.model_copy(deep=True) for ref in by_id[item.question_id].competency_refs],
+            topic_competencies=[key.model_copy(deep=True) for key in by_id[item.question_id].topic_competencies],
             question_snapshot=by_id[item.question_id].content.model_copy(deep=True),
             max_score=item.max_score,
         ).model_dump()

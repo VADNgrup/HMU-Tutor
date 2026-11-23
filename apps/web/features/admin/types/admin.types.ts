@@ -34,11 +34,7 @@ export interface QuestionContent {
   }> | null;
 }
 
-export interface QuestionCompetencyRef {
-  framework_id: string;
-  framework_version: number;
-  competency_code: string;
-}
+export type CompetencyCode = string;
 
 export interface QuestionIRT {
   model: "2pl" | "gpcm";
@@ -53,8 +49,7 @@ export interface AdminQuestionItem {
   id: string;
   code: string;
   difficulty: QuestionDifficulty;
-  topic_codes?: string[];
-  competency_refs?: QuestionCompetencyRef[];
+  topic_competencies: TopicCompetencyKey[];
   irt?: QuestionIRT | null;
   content: QuestionContent;
   status: ContentStatus;
@@ -75,8 +70,7 @@ export interface AdminTestQuestionItem {
   max_score: number;
   question_version?: number;
   question_snapshot?: QuestionContent;
-  topic_codes?: string[];
-  competency_refs?: QuestionCompetencyRef[];
+  topic_competencies: TopicCompetencyKey[];
 }
 
 export interface AdminTestItem {
@@ -135,58 +129,37 @@ export interface AdminClassListResponse {
 
 export type ClinicalCaseConfigStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 
+export interface CaseObservation {
+  code: string; description: string; weight: number; required_in_presentation: boolean;
+  topic_competencies: TopicCompetencyKey[]; irt: QuestionIRT | null;
+}
 export interface CaseMiniCEXConfigItem {
   timing: { clinical_encounter_seconds: number; case_presentation_seconds: number; self_assessment_seconds: number };
   actions: CaseAction[];
   grading_reference: { key_findings: string[]; differential_diagnoses: string[]; red_flags: string[]; management_principles: string[] };
-  criterias: CaseCriterion[];
-  id: string;
-  code: string;
-  title: string;
-  version: number;
-  status: ClinicalCaseConfigStatus;
-  difficulty_level: string;
-  topic_codes: string[];
-  medical_record_id: string;
-  medical_record_version: string;
-  rubric_id: string;
-  rubric_version: string;
-  is_used: boolean;
-  observations: Array<{
-    code: string;
-    description: string;
-    topic_codes: string[];
-  }>;
-  created_at: string;
-  updated_at?: string | null;
+  skills: Record<string, QuestionIRT | null>;
+  observations: CaseObservation[];
+  id: string; code: string; title: string; version: number; status: ClinicalCaseConfigStatus;
+  difficulty_level: string; medical_record_id: string; medical_record_version: string; is_used: boolean;
+  created_at: string; updated_at?: string | null;
 }
 
-export interface CaseCBDConfigItem {
-  timing: { case_discussion_seconds: number; self_assessment_seconds: number };
-  advance_policy: { min_questions_per_criterion: number; max_questions_per_criterion: number; max_total_questions: number };
-  criterias: CaseCriterion[];
-  id: string;
-  code: string;
-  title: string;
-  version: number;
-  status: ClinicalCaseConfigStatus;
-  mode: "basic" | "advance";
-  topic_codes: string[];
-  medical_record_id: string;
-  medical_record_version: string;
-  rubric_id: string;
-  rubric_version: string;
-  is_used: boolean;
-  questions: Array<{
-    code: string;
-    prompt: string;
-    difficulty_level: string;
-    criterion_code: string;
-    reference_answer?: string;
-  }>;
-  created_at: string;
-  updated_at?: string | null;
+export interface TopicCompetencyKey { topic_code: string; competency_code: string }
+export interface CBDQuestion {
+  code: string; prompt: string; difficulty_level: string; reference_answer: string;
+  answer_points: Array<{ description: string; accepted_answer: string[]; weight: number }>;
+  topic_competency: TopicCompetencyKey[];
+  irt: QuestionIRT | null;
 }
+export interface CaseCBDConfigItem {
+  id: string; code: string; title: string; version: number; status: ClinicalCaseConfigStatus;
+  mode: "basic"; medical_record_id: string; medical_record_version: string; is_used: boolean;
+  skills: Record<string, QuestionIRT | null>; questions: CBDQuestion[];
+  timing: { case_discussion_seconds: number; self_assessment_seconds: number };
+  created_at: string; updated_at?: string | null;
+}
+
+export type CBDConfigPayload = Pick<CaseCBDConfigItem, "code" | "version" | "title" | "mode" | "medical_record_id" | "medical_record_version" | "skills" | "questions" | "timing">;
 
 export interface CaseConfigListResponse<T> {
   items: T[];
@@ -240,7 +213,6 @@ export interface MedicalRecordSummary {
 export interface MedicalRecordItem extends MedicalRecordContent, MedicalRecordSummary {}
 export type MedicalRecordPayload = MedicalRecordContent & { code: string; version: string };
 
-export interface CasePerformanceLevel { level: number; label: string; descriptor: string }
 export interface CaseAction {
   action_code: string;
   type: "PHYSICAL_EXAM" | "VITAL_SIGN" | "INVESTIGATION";
@@ -250,36 +222,9 @@ export interface CaseAction {
   applicability: string | null;
   qualifiers: Record<string, string[]>;
 }
-export interface CaseCriterion {
-  criterion_code: string;
-  name: string;
-  description: string;
-  is_global?: boolean;
-  levels: CasePerformanceLevel[];
-  topic_codes: string[];
-  competency_refs: QuestionCompetencyRef[];
-  irt: QuestionIRT | null;
-  observations?: Array<{ code: string; description: string; weight: number; required_in_presentation: boolean; levels: CasePerformanceLevel[] }> | null;
-  questions?: Array<{ code: string; prompt: string; difficulty_level: string; reference_answer: string; answer_points: Array<{ description: string; accepted_answer: string[]; weight: number }> }> | null;
-}
-export interface CaseRubricItem { id: string; code: string; version: string; name: string; assessment_type: "MINI_CEX" | "CBD" | "DOPS"; status: ContentStatus; criterias: CaseCriterion[] }
-export type CaseCriterionPayload = Pick<CaseCriterion, "criterion_code" | "description" | "topic_codes" | "competency_refs" | "irt" | "observations" | "questions">;
-export interface CaseConfigPayload {
-  code: string;
-  version: number;
-  title: string;
-  medical_record_id: string;
-  medical_record_version: string;
-  rubric_id: string;
-  rubric_version: string;
-  criterias: CaseCriterionPayload[];
-  difficulty_level?: string;
-  timing: Partial<CaseMiniCEXConfigItem["timing"] & CaseCBDConfigItem["timing"]>;
-  actions?: CaseAction[];
-  grading_reference?: CaseMiniCEXConfigItem["grading_reference"];
-  mode?: "basic" | "advance";
-  advance_policy?: CaseCBDConfigItem["advance_policy"];
-}
+export type CaseConfigPayload = Pick<CaseMiniCEXConfigItem,
+  "code" | "version" | "title" | "medical_record_id" | "medical_record_version" |
+  "skills" | "observations" | "difficulty_level" | "timing" | "actions" | "grading_reference">;
 
 export interface ClassPathAggregateResponse {
   class_id: string;
@@ -352,11 +297,7 @@ export interface TrainingTreeNode {
   status?: ContentStatus;
   irt?: IRTNodeConfig | IRTPolicyConfig | null;
   children?: TrainingTreeNode[];
-  competency_ref?: {
-    framework_id: string;
-    framework_version: number;
-    competency_code: string;
-  };
+  competency_code?: string;
 }
 
 export interface CompetencyFrameworkSummary {
@@ -371,9 +312,5 @@ export interface CompetencyFrameworkSummary {
 export interface UpdateIRTConfigRequest {
   node_code?: string | null;
   irt: IRTNodeConfig | IRTPolicyConfig | null;
-  competency_ref?: {
-    framework_id: string;
-    framework_version: number;
-    competency_code: string;
-  } | null;
+  competency_code?: string | null;
 }

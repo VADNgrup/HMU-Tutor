@@ -218,7 +218,6 @@ export function AdvisorView() {
       const currentProfile = loadedProfile as LearningProfileResponse | null;
       const ids = [...new Set([
         ...(currentProfile?.framework_progress || []).map((framework) => framework.framework_id),
-        ...loadedPaths.flatMap((step) => step.content?.weak_competency ? [step.content.weak_competency.framework_id] : []),
       ])];
       const results = await Promise.allSettled(ids.map(fetchAdvisorFramework));
       if (cancelled) return;
@@ -228,9 +227,8 @@ export function AdvisorView() {
       setPaths(loadedPaths.map((step) => {
         const ref = step.content?.weak_competency;
         if (!ref) return step;
-        const framework = frameworks.find((item) => item.id === ref.framework_id && item.version === ref.framework_version);
-        const competency = framework?.domain_competencies.flatMap((domain) => domain.competencies).find((item) => item.code === ref.competency_code);
-        return { ...step, content: { ...step.content, weak_competency: { ...ref, competency_name: competency?.name } } };
+        const competency = frameworks.flatMap(f => f.domain_competencies.flatMap(d => d.competencies)).find(c => c.code === ref.competency_code);
+        return { ...step, content: { ...step.content, weak_competency: { ...ref, competency_name: competency?.name || ref.competency_name } } };
       }));
     };
     loadLearningData();

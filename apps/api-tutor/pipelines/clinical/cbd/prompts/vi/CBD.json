@@ -1,0 +1,51 @@
+{
+  "title": "Case- Based Discussion (CBD)",
+  "sections": [
+    {
+      "code": "medical_record",
+      "label": "1. Ghi chép hồ sơ bệnh án (medical record keeping)"
+    },
+    {
+      "code": "clinical_reasoning",
+      "label": "2. Nhận định lâm sàng và lập luận chẩn đoán"
+    },
+    {
+      "code": "management",
+      "label": "3. Kế hoạch điều trị và theo dõi"
+    },
+    {
+      "code": "professionalism",
+      "label": "4. Tính chuyên nghiệp"
+    }
+  ],
+  "ratings": [
+    {
+      "level": 1,
+      "label": "Không đạt"
+    },
+    {
+      "level": 2,
+      "label": "Ranh giới"
+    },
+    {
+      "level": 3,
+      "label": "Đạt"
+    },
+    {
+      "level": 4,
+      "label": "Xuất sắc"
+    }
+  ],
+  "feedback_fields": [
+    "overall_comment",
+    "strengths",
+    "areas_for_improvement"
+  ],
+  "learner_fields": [
+    "performed_well",
+    "needs_improvement",
+    "action_plan",
+    "learner_feedback"
+  ],
+  "note": "Output form only; competency milestones determine assessment."
+}

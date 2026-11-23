@@ -3,7 +3,6 @@ from uuid import uuid4
 from beanie import PydanticObjectId
 from pymongo import ReturnDocument
 from core.objectid import parse_object_id
-from models.clinical.assessment_rubric import ClinicalAssessmentRubric
 from models.clinical.assessment_session import AssessmentContext, ClinicalAssessmentSession
 from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
 from models.clinical.medical_record import ClinicalMedicalRecord
@@ -11,7 +10,6 @@ from services.clinical.assessment_timing_service import state_deadline, timer_ke
 from schemas.clinical.assessment_session import CASessionCreateRequest
 from services.clinical.errors import (
     AssessmentNotFoundError,
-    AssessmentRubricNotFoundError,
     AssessmentValidationError,
     AssessmentVersionConflictError,
     MedicalRecordNotFoundError,
@@ -43,32 +41,22 @@ async def create_session(
         config = await get_by_id(request.case_minicex_config_id)
         if config.status != "PUBLISHED" or config.approved_at is None:
             raise AssessmentValidationError("Mini-CEX requires a published case config")
-        if ((request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id)
-                or (request.rubric_id and require_object_id(request.rubric_id) != config.rubric_id)):
-            raise AssessmentValidationError("Requested case/rubric does not match config")
+        if request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id:
+            raise AssessmentValidationError("Requested case does not match config")
     if request.assessment_type == AssessmentType.CBD:
         from services.clinical.case_cbd_config_service import get_by_id
         config = await get_by_id(request.case_cbd_config_id)
         if config.status != "PUBLISHED" or config.approved_at is None:
             raise AssessmentValidationError("CBD requires a published config")
         
-        if ((request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id)
-                or (request.rubric_id and require_object_id(request.rubric_id) != config.rubric_id)):
-            raise AssessmentValidationError("Requested case/rubric does not match config")
+        if request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id:
+            raise AssessmentValidationError("Requested case does not match config")
     medical_record_id = config.medical_record_id if config else require_object_id(request.medical_record_id)
-    rubric_id = config.rubric_id if config else require_object_id(request.rubric_id)
     created_by_id = require_object_id(created_by)
 
     medical_record = await ClinicalMedicalRecord.get(medical_record_id)
     if medical_record is None or not medical_record.is_active:
         raise MedicalRecordNotFoundError("Active medical record not found")
-
-    rubric = await ClinicalAssessmentRubric.get(rubric_id)
-    if rubric is None or rubric.status != "PUBLISHED":
-        raise AssessmentRubricNotFoundError("Published assessment rubric not found")
-
-    if rubric.assessment_type != request.assessment_type:
-        raise AssessmentValidationError("Rubric assessment type does not match session type")
 
     if config:
         newer = await type(config).find_one({
@@ -105,20 +93,20 @@ async def create_session(
                                  if config and request.assessment_type == AssessmentType.MINI_CEX else None),
         case_cbd_config_ref=(CaseCBDConfigRef(config_id=config.id, version=config.version)
                              if config and request.assessment_type == AssessmentType.CBD else None),
-        rubric_id=rubric.id,
-        rubric_version=rubric.version,
-        topic_codes=sorted({code for criterion in config.criterias for code in criterion.topic_codes}) if config else [],
+        topic_codes=(sorted({p.topic_code for q in config.questions for p in q.topic_competency})
+                     if config and request.assessment_type == AssessmentType.CBD
+                     else sorted({key.topic_code for o in config.observations for key in o.topic_competencies}) if config else []),
         assessment_context=context,
         status=SessionStatus.DRAFT,
         phase=AssessmentPhase.PREPARATION,
         step="READY",
         created_by=created_by_id,
     )
-    for document in (medical_record, rubric, *([config] if config else [])):
+    for document in [d for d in (medical_record, config) if d is not None]:
         claimed = await document.get_motor_collection().update_one(
             {
                 "_id": document.id,
-                **({"status": "PUBLISHED"} if document is config or document is rubric else {"is_active": True}),
+                **({"status": "PUBLISHED"} if document is config else {"is_active": True}),
                 "$or": [
                     {"bank_revision": document.bank_revision},
                     *([{"bank_revision": {"$exists": False}}] if document.bank_revision == 0 else []),
@@ -127,7 +115,7 @@ async def create_session(
             {"$set": {"is_used": True}, "$inc": {"bank_revision": 1}},
         )
         if claimed.matched_count == 0:
-            raise AssessmentVersionConflictError("Case or rubric changed while creating session")
+            raise AssessmentVersionConflictError("Case or config changed while creating session")
     await session.insert()
     return session
 

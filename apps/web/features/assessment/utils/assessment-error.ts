@@ -38,13 +38,12 @@ export function formatAssessmentError(message: string, isStaff: boolean = false)
 
   if (
     message.includes("Active medical record not found") ||
-    message.includes("Active assessment rubric not found") ||
     message.includes("Config requires the specified active")
   ) {
     if (isStaff) {
       return {
         title: "Dữ liệu liên kết bị lỗi",
-        description: "Bệnh án hoặc Rubric tham chiếu không tồn tại, đã bị khóa hoặc sai lệch phiên bản.",
+        description: "Bệnh án tham chiếu không tồn tại, đã bị khóa hoặc sai lệch phiên bản.",
       };
     }
     return {

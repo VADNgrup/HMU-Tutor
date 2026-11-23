@@ -20,10 +20,21 @@ async def attach_parameters(evidence):
             question = await load(TheoryQuestion, parts[1])
             if question and question.version == item.result.get("question_version"):
                 item.irt = question.irt
-        elif parts[0] in ("mini_cex", "cbd") and len(parts) == 3:
-            model = ClinicalCaseMiniCEXConfig if parts[0] == "mini_cex" else ClinicalCaseCBDConfig
-            config = await load(model, parts[1])
+        elif parts[0] == "cbd":
+            config = await load(ClinicalCaseCBDConfig, parts[1])
             if config and config.version == item.result.get("case_version"):
-                criterion = next((c for c in config.criterias if c.criterion_code == parts[2]), None)
-                if criterion:
-                    item.irt = criterion.irt
+                question_code = item.result.get("question_code")
+                question = next((q for q in config.questions if q.code == question_code), None)
+                if question_code:
+                    item.irt = question.irt if question else None
+                else:
+                    item.irt = config.skills.get(item.competency_codes[0]) if item.competency_codes else None
+        elif parts[0] == "mini_cex":
+            config = await load(ClinicalCaseMiniCEXConfig, parts[1])
+            if config and config.version == item.result.get("case_version"):
+                observation_code = item.result.get("observation_code")
+                if observation_code:
+                    observation = next((o for o in config.observations if o.code == observation_code), None)
+                    item.irt = observation.irt if observation else None
+                else:
+                    item.irt = config.skills.get(item.competency_codes[0]) if item.competency_codes else None

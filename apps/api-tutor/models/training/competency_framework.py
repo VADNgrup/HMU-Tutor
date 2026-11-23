@@ -16,25 +16,18 @@ CompetencyType = Literal["SKILL", "KNOWLEDGE"]
 class Competency(BaseModel):
     irt: IRTNode | None = None
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
-    code: str = Field(min_length=1)
+    code: str = ""
     name: str = Field(min_length=1)
-    # Keep frameworks created before competency types readable.
     type: CompetencyType = "SKILL"
     milestones: list[Milestone] = Field(default_factory=list)
 
 class DomainCompetency(BaseModel):
     irt: IRTNode | None = None
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
-    code: str = Field(min_length=1)
+    code: str = ""
     name: str = Field(min_length=1)
     competencies: list[Competency] = Field(default_factory=list)
 
-class CompetencyRef(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    framework_id: PydanticObjectId
-    framework_version: int = Field(ge=1)
-    competency_code: str = Field(min_length=1)
-    
 class TrainingCompetencyFramework(Document):
     status: ContentStatus = "DRAFT"
     irt: IRTPolicy | None = None

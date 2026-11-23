@@ -1,0 +1,66 @@
+{
+  "title": "Mini-Clinical Evaluation Exercise (Mini-CEX)",
+  "sections": [
+    {
+      "code": "history",
+      "label": "1. Kỹ năng khai thác tiền sử, bệnh sử"
+    },
+    {
+      "code": "examination",
+      "label": "2. Kỹ năng khám lâm sàng"
+    },
+    {
+      "code": "diagnostic_reasoning",
+      "label": "3. Kỹ năng lập luận chẩn đoán"
+    },
+    {
+      "code": "management",
+      "label": "4. Kế hoạch điều trị và theo dõi"
+    },
+    {
+      "code": "clinical_decision",
+      "label": "5. Kỹ năng đánh giá và ra quyết định lâm sàng"
+    },
+    {
+      "code": "communication_professionalism",
+      "label": "6. Kỹ năng giao tiếp và tính chuyên nghiệp"
+    },
+    {
+      "code": "organization_time",
+      "label": "7. Kỹ năng tổ chức và quản lý thời gian"
+    },
+    {
+      "code": "global",
+      "label": "8. Đánh giá năng lực lâm sàng tổng thể"
+    }
+  ],
+  "ratings": [
+    {
+      "level": 1,
+      "label": "Không đạt"
+    },
+    {
+      "level": 2,
+      "label": "Ranh giới"
+    },
+    {
+      "level": 3,
+      "label": "Đạt"
+    },
+    {
+      "level": 4,
+      "label": "Xuất sắc"
+    }
+  ],
+  "feedback_fields": [
+    "overall_comment",
+    "strengths",
+    "areas_for_improvement"
+  ],
+  "learner_reflection_fields": [
+    "learned",
+    "performed_well",
+    "needs_improvement",
+    "action_plan"
+  ]
+}

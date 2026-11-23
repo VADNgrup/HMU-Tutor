@@ -30,7 +30,7 @@ async def list_questions(
 ):
     query = {} if status is None else {"status": status}
     if topic_code is not None:
-        query["topic_codes"] = topic_code
+        query["topic_competencies.topic_code"] = topic_code
     return await service.list_documents(TheoryQuestion, query, offset, limit)
 
 @router.post("/questions/bulk-upload")

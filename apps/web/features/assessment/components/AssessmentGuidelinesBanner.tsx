@@ -6,7 +6,7 @@ export function AssessmentGuidelinesBanner() {
           Quy chuẩn Khảo thí Y khoa HMU 2026
         </h4>
         <p className="text-slate-500 mt-0.5 leading-relaxed">
-          Tất cả các bài đánh giá lý thuyết và lâm sàng được đối chiếu trực tiếp theo Rubric chuẩn Bộ Y tế và chuẩn đào tạo Bác sĩ Y khoa Quốc tế WFME.
+          Các bài đánh giá lâm sàng được đánh giá theo năng lực và biểu đạt kết quả trên form CBD hoặc Mini-CEX.
         </p>
       </div>
       <span className="shrink-0 font-medium text-slate-700 px-3 py-1 rounded bg-slate-100 border border-slate-200">

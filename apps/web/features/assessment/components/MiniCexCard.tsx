@@ -16,22 +16,22 @@ export function MiniCexCard({ record }: MiniCexCardProps) {
   const router = useRouter();
   const { user } = useAuth();
   const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
 
   const handleStart = async () => {
     if (!user) return;
     setStarting(true);
+    setStartError("");
     try {
-      const DEFAULT_RUBRIC_ID = "6abb84e005cefe2d29bc04ff";
       const session = await createClinicalAssessmentSession({
         assessment_type: "MINI_CEX",
         assessment_mode: "AI_SIMULATION",
         learner_id: user.id,
         medical_record_id: record.id,
-        rubric_id: DEFAULT_RUBRIC_ID,
       });
       router.push(`/danh-gia/minicex/${session.id}`);
-    } catch {
-      router.push(`/danh-gia/minicex/6abbdabae76a8da7c60a826c`);
+    } catch (error) {
+      setStartError(error instanceof Error ? error.message : String(error));
     } finally {
       setStarting(false);
     }
@@ -41,6 +41,7 @@ export function MiniCexCard({ record }: MiniCexCardProps) {
 
   return (
     <div className="flex flex-col sm:flex-row items-stretch rounded-2xl border border-slate-200/90 bg-white hover:border-blue-300 hover:shadow-xs transition-all overflow-hidden group">
+      {startError && <p role="alert" className="p-3 text-sm text-red-600">{startError}</p>}
       {/* Cột mã bên trái */}
       <div className="flex sm:flex-col items-center justify-center p-5 bg-slate-50 border-b sm:border-b-0 sm:border-r border-slate-100 sm:w-44 shrink-0 gap-1.5 text-center">
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -63,7 +64,7 @@ export function MiniCexCard({ record }: MiniCexCardProps) {
             </span>
             <span className="text-slate-300">•</span>
             <span className="text-xs text-slate-500 font-medium">
-              Rubric 8 tiêu chí
+              Đánh giá theo năng lực
             </span>
           </div>
 

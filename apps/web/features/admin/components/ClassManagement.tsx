@@ -398,7 +398,7 @@ export function ClassManagement() {
               Danh sách bài khảo thí lâm sàng — {selectedClass?.name}
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              Giảng viên có thể chọn phiên để xem nhật ký tương tác và phúc khảo chấm lại rubric level cho học viên.
+              Giảng viên có thể chọn phiên để xem nhật ký tương tác và kết quả đánh giá năng lực của học viên.
             </DialogDescription>
           </DialogHeader>
 

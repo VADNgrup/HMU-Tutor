@@ -50,10 +50,6 @@ const ERROR_TRANSLATIONS: Record<string, { title: string; description: string }>
     title: "Danh sách câu hỏi không hợp lệ",
     description: "Tất cả các câu hỏi được chọn phải tồn tại và đang ở trạng thái hoạt động.",
   },
-  "Cannot delete or modify used rubric": {
-    title: "Không thể chỉnh sửa Rubric",
-    description: "Rubric này đang được sử dụng trong ca bệnh lâm sàng và không thể thay đổi.",
-  },
   "Invalid ObjectId": {
     title: "Mã định danh không hợp lệ",
     description: "Mã ID tài nguyên không đúng định dạng.",

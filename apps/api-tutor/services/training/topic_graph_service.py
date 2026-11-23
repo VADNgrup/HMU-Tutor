@@ -75,8 +75,8 @@ class TopicGraphService:
             "specialty_code": topic.specialty_code,
             "status": topic.status,
             "graph_version": topic.graph_version,
-            "competency_refs": sorted([r.model_dump(mode="json") for r in topic.competency_refs],
-                                      key=lambda r: (r["framework_id"], r["framework_version"], r["competency_code"])),
+            "competencies": sorted([r.model_dump(mode="json") for r in topic.competencies],
+                                   key=lambda r: (r["key"]["topic_code"], r["key"]["competency_code"])),
             "prerequisites": [r.model_dump() for r in topic.prerequisites],
             "similars": [r.model_dump() for r in topic.similars]
             } for topic in sorted(topics, key=lambda item: item.code)]

@@ -1,10 +1,9 @@
+from models.training.knowledge_topic import TopicCompetencyKey
 from datetime import datetime, timezone
 from typing import Literal
 from beanie import Document, PydanticObjectId
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 from pymongo import IndexModel
-from models.training.competency_framework import CompetencyRef
-from models.clinical.assessment_rubric import AssessmentCriterion, PerformanceLevel
 from models.learning_irt import IRTItem
 
 class MiniCEXTimingPolicy(BaseModel):
@@ -33,14 +32,8 @@ class CaseObservation(BaseModel):
     description: str = Field(min_length=1)
     weight: float = Field(default=1, gt=0, allow_inf_nan=False)
     required_in_presentation: bool = False
-    levels: list[PerformanceLevel] = Field(min_length=1)
-
-    @model_validator(mode="after")
-    def validate_levels(self):
-        levels = [item.level for item in self.levels]
-        if len(levels) != len(set(levels)):
-            raise ValueError("Observation levels must be unique")
-        return self
+    topic_competencies: list[TopicCompetencyKey] = Field(default_factory=list)
+    irt: IRTItem | None = None
 
 class CaseGradingReference(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -49,26 +42,18 @@ class CaseGradingReference(BaseModel):
     red_flags: list[str] = Field(default_factory=list)
     management_principles: list[str] = Field(default_factory=list)
 
-class CaseMiniCEXCriterion(AssessmentCriterion):
-    observations: list[CaseObservation] | None = None
-    topic_codes: list[str] = Field(default_factory=list)
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
-    irt: IRTItem | None = None
-
-
 class ClinicalCaseMiniCEXConfig(Document):
     code: str
     version: int = Field(default=1, ge=1)
     title: str
     medical_record_id: PydanticObjectId
     medical_record_version: str
-    rubric_id: PydanticObjectId
-    rubric_version: str
-    difficulty_level: str = "Medium"
+    difficulty_level: str 
     timing: MiniCEXTimingPolicy = Field(default_factory=MiniCEXTimingPolicy)
     actions: list[CaseAction] = Field(default_factory=list)
     grading_reference: CaseGradingReference = Field(default_factory=CaseGradingReference)
-    criterias: list[CaseMiniCEXCriterion] = Field(default_factory=list)
+    skills: dict[str, IRTItem | None] = Field(default_factory=dict)
+    observations: list[CaseObservation] = Field(default_factory=list)
     status: Literal["DRAFT", "PUBLISHED", "ARCHIVED"] = "DRAFT"
     bank_revision: int = 0
     is_used: bool = False

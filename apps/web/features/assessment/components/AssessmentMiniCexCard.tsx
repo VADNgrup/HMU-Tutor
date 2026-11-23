@@ -16,22 +16,22 @@ export function AssessmentMiniCexCard({ record, index }: AssessmentMiniCexCardPr
   const router = useRouter();
   const { user } = useAuth();
   const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
 
   const handleStart = async () => {
     if (!user) return;
     setStarting(true);
+    setStartError("");
     try {
-      const DEFAULT_RUBRIC_ID = "6abb84e005cefe2d29bc04ff";
       const session = await createClinicalAssessmentSession({
         assessment_type: "MINI_CEX",
         assessment_mode: "AI_SIMULATION",
         learner_id: user.id,
         medical_record_id: record.id,
-        rubric_id: DEFAULT_RUBRIC_ID,
       });
       router.push(`/danh-gia/minicex/${session.id}`);
-    } catch {
-      router.push(`/danh-gia/minicex/6abbdabae76a8da7c60a826c`);
+    } catch (error) {
+      setStartError(error instanceof Error ? error.message : String(error));
     } finally {
       setStarting(false);
     }
@@ -41,6 +41,7 @@ export function AssessmentMiniCexCard({ record, index }: AssessmentMiniCexCardPr
 
   return (
     <div className="rounded-xl border border-slate-200/90 bg-white shadow-xs hover:shadow-md hover:border-blue-300 transition-all flex flex-col justify-between overflow-hidden group">
+      {startError && <p role="alert" className="p-3 text-sm text-red-600">{startError}</p>}
       <div>
         <div className="relative h-28 bg-gradient-to-r from-[#0A3268] via-[#0E3D75] to-[#154E8F] p-3 flex flex-col justify-between overflow-hidden">
           <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:12px_12px]" />

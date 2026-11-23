@@ -671,8 +671,8 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                   </span>
                 </div>
                 <div className="space-y-1.5 text-slate-600">
-                  <p>Tiêu chí đã lượng giá: <span className="font-semibold text-slate-800">{result.criterion_levels?.length || 0} mục</span></p>
-                  <p>Điểm quan sát case: <span className="font-semibold text-slate-800">{result.observation_scores?.length || 0} mục</span></p>
+                  <p>Năng lực đã đánh giá: <span className="font-semibold text-slate-800">{result.competency_scores?.length || 0} mục</span></p>
+                  <p>Mục trên form: <span className="font-semibold text-slate-800">{result.minicex_form?.sections.length || 0} mục</span></p>
                 </div>
               </div>
             )}
@@ -937,7 +937,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                     <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-xs text-amber-900 leading-relaxed">
                       <span className="font-bold">Hướng dẫn Đánh giá (Case Presentation):</span>
                       <br />
-                      Sau khi hoàn thành phần khám và có kết quả cận lâm sàng, hãy tóm tắt bệnh án, đưa ra chẩn đoán xác định, chẩn đoán phân biệt, biện luận và kế hoạch điều trị. Hệ thống AI sẽ chấm điểm chi tiết theo rubric tiêu chí.
+                      Sau khi hoàn thành phần khám và có kết quả cận lâm sàng, hãy tóm tắt bệnh án, đưa ra chẩn đoán xác định, chẩn đoán phân biệt, biện luận và kế hoạch điều trị. Hệ thống AI sẽ đánh giá theo năng lực và trả kết quả trên form Mini-CEX.
                     </div>
 
                     {interactions
@@ -967,7 +967,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                     {isExecuting && (
                       <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 space-y-1.5 text-xs">
                         <div className="flex items-center justify-between text-xs text-slate-500">
-                          <span className="font-semibold text-slate-700">Đánh giá theo Rubric</span>
+                          <span className="font-semibold text-slate-700">Đánh giá theo năng lực</span>
                           <span className="text-slate-400">Đang phân tích...</span>
                         </div>
                         {streamingContent ? (
@@ -986,26 +986,25 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
 
                 {activeTab === "evaluation" && (
                   <div className="space-y-6 text-xs sm:text-sm">
-                    {((result?.criterion_levels && result.criterion_levels.length > 0) ||
-                      (result?.observation_scores && result.observation_scores.length > 0)) && (
+                    {!!result?.minicex_form?.sections.length && (
                       <div className="space-y-3">
                         <h4 className="font-bold text-slate-900 text-sm">
-                          Đánh giá năng lực theo Rubric (Level 1 - 4)
+                          Kết quả Mini-CEX
                         </h4>
                         <div className="space-y-2">
-                          {(result.criterion_levels || result.observation_scores || []).map((c: any) => {
-                            const commentText = c.comment || c.feedback;
+                          {result.minicex_form.sections.map((c) => {
+                            const commentText = c.comment;
                             const isUnobserved = c.status === "UNOBSERVED" || c.status === "NOT_OBSERVED";
                             const levelVal = c.level;
 
                             return (
                               <div
-                                key={c.criterion_code || c.observation_code}
+                                key={c.code}
                                 className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                               >
                                 <div className="space-y-0.5">
                                   <span className="font-semibold text-slate-800">
-                                    {c.criterion_name}
+                                    {c.label}
                                   </span>
                                   {commentText && (
                                     <p className="text-slate-500 text-xs">{commentText}</p>
@@ -1024,7 +1023,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                                       : "bg-rose-50 text-rose-700 border-rose-300"
                                   }`}
                                 >
-                                  {isUnobserved ? "Chưa quan sát" : levelVal ? `Level ${levelVal}` : "Đạt chuẩn"}
+                                  {isUnobserved ? "Chưa quan sát" : levelVal ? result.minicex_form?.ratings.find(r => r.level === levelVal)?.label || `Level ${levelVal}` : "Đạt chuẩn"}
                                 </span>
                               </div>
                             );
@@ -1156,7 +1155,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                             <span>Phiên khám đã hoàn tất toàn bộ tiến trình</span>
                           </div>
-                          <p>Toàn bộ hồ sơ tương tác, đánh giá rubric và kế hoạch hành động đã được ghi nhận.</p>
+                          <p>Toàn bộ hồ sơ tương tác, đánh giá năng lực và kế hoạch hành động đã được ghi nhận.</p>
                         </div>
 
                         {result?.learnerfeedback ? (

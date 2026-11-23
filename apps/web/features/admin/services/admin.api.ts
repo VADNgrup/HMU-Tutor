@@ -8,7 +8,7 @@ export async function uploadMedicalImage(file: File) {
 import {
   AdminQuestionListResponse,
   AdminQuestionItem,
-  QuestionCompetencyRef,
+  TopicCompetencyKey,
   QuestionIRT,
   QuestionDifficulty,
   AdminTestListResponse,
@@ -36,8 +36,7 @@ export async function fetchAdminQuestions(limit: number = 50, offset: number = 0
 
 export async function createAdminQuestion(payload: {
   difficulty?: QuestionDifficulty;
-  topic_codes?: string[];
-  competency_refs?: QuestionCompetencyRef[];
+  topic_competencies: TopicCompetencyKey[];
   irt?: QuestionIRT | null;
   code: string;
   content: {
@@ -95,8 +94,7 @@ export async function createAdminQuestion(payload: {
     body: JSON.stringify({
       code: payload.code,
       difficulty: payload.difficulty ?? "MEDIUM",
-      topic_codes: payload.topic_codes,
-      competency_refs: payload.competency_refs,
+      topic_competencies: payload.topic_competencies,
       irt: payload.irt,
       content: contentPayload,
     }),
@@ -107,8 +105,7 @@ export async function updateAdminQuestion(
   questionId: string,
   payload: {
     difficulty: QuestionDifficulty;
-    topic_codes?: string[];
-    competency_refs?: QuestionCompetencyRef[];
+    topic_competencies: TopicCompetencyKey[];
     irt?: QuestionIRT | null;
     code: string;
     expected_version: number;
@@ -169,8 +166,7 @@ export async function updateAdminQuestion(
       code: payload.code,
       expected_version: payload.expected_version,
       difficulty: payload.difficulty,
-      topic_codes: payload.topic_codes,
-      competency_refs: payload.competency_refs,
+      topic_competencies: payload.topic_competencies,
       irt: payload.irt,
       content: contentPayload,
     }),
@@ -315,19 +311,11 @@ export async function deleteMedicalRecord(id: string) {
   return await fetchApi<void>(`/api/v1/clinical/medical-records/${id}`, { method: "DELETE" });
 }
 
-export async function fetchCaseRubrics(limit = 100, offset = 0) {
-  return await fetchApi<import("../types/admin.types").CaseConfigListResponse<import("../types/admin.types").CaseRubricItem>>(`/api/v1/clinical/assessment-rubrics?limit=${limit}&offset=${offset}`);
-}
-
-export async function fetchCaseRubric(id: string) {
-  return await fetchApi<import("../types/admin.types").CaseRubricItem>(`/api/v1/clinical/assessment-rubrics/${id}`);
-}
-
 export async function createCaseMiniCexConfig(payload: import("../types/admin.types").CaseConfigPayload) {
   return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>("/api/v1/clinical/case-minicex-configs/", { method: "POST", body: JSON.stringify(payload) });
 }
 
-export async function createCaseCbdConfig(payload: import("../types/admin.types").CaseConfigPayload) {
+export async function createCaseCbdConfig(payload: import("../types/admin.types").CBDConfigPayload) {
   return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>("/api/v1/clinical/case-cbd-configs/", { method: "POST", body: JSON.stringify(payload) });
 }
 
@@ -371,7 +359,7 @@ export async function fetchCaseCbdConfigs(limit = 50, offset = 0, q = "") {
   );
 }
 
-export async function updateCaseCbdConfig(id: string, payload: Omit<import("../types/admin.types").CaseConfigPayload, "code" | "version">) {
+export async function updateCaseCbdConfig(id: string, payload: Omit<import("../types/admin.types").CBDConfigPayload, "code" | "version">) {
   return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>(
     `/api/v1/clinical/case-cbd-configs/${id}`,
     {

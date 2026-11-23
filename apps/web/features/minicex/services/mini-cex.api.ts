@@ -34,10 +34,14 @@ export async function createClinicalAssessmentSession(payload: {
   assessment_mode?: "AI_SIMULATION" | "HUMAN" | "HYBRID";
   learner_id: string;
   medical_record_id?: string;
-  rubric_id?: string;
   case_minicex_config_id?: string;
   case_cbd_config_id?: string;
 }): Promise<CASessionDetailResponse> {
+  if (!payload.case_minicex_config_id && (payload.assessment_type || "MINI_CEX") === "MINI_CEX" && payload.medical_record_id) {
+    const configs = await fetchApi<CaseConfigListResponse>(`/api/v1/clinical/case-minicex-configs?limit=1&status=PUBLISHED&latest_only=true&medical_record_id=${encodeURIComponent(payload.medical_record_id)}`);
+    if (!configs.items.length) throw new Error("No published Mini-CEX config for this medical record");
+    payload = { ...payload, case_minicex_config_id: configs.items[0].id };
+  }
   return await fetchApi<CASessionDetailResponse>("/api/v1/clinical-assessment-sessions", {
     method: "POST",
     body: JSON.stringify({
@@ -45,7 +49,6 @@ export async function createClinicalAssessmentSession(payload: {
       assessment_mode: payload.assessment_mode || "AI_SIMULATION",
       learner_id: payload.learner_id,
       medical_record_id: payload.medical_record_id,
-      rubric_id: payload.rubric_id,
       case_minicex_config_id: payload.case_minicex_config_id,
       case_cbd_config_id: payload.case_cbd_config_id,
     }),
@@ -406,25 +409,6 @@ export async function saveCBDDraft(
   );
 }
 
-export async function reevaluateAssessment(
-  sessionId: string,
-  data: {
-    expected_version: number;
-    criteria: Array<{
-      criterion_code: string;
-      level: number;
-      detail?: string | null;
-    }>;
-  }
-): Promise<CAResultResponse> {
-  return await fetchApi<CAResultResponse>(
-    `/api/v1/clinical-assessment-sessions/${sessionId}/reevaluation`,
-    {
-      method: "POST",
-      body: JSON.stringify(data),
-    }
-  );
-}
 
 export async function getExecutionDetail(executionId: string): Promise<ExecutionResponse> {
   return await fetchApi<ExecutionResponse>(`/api/v1/executions/${executionId}`);

@@ -26,7 +26,6 @@ class CASessionCreateRequest(BaseModel):
     learner_id: str
     class_id: str | None = None
     medical_record_id: str | None = None
-    rubric_id: str | None = None
     case_minicex_config_id: str | None = None
     case_cbd_config_id: str | None = None
     assessment_context: CAContextPayload | None = None
@@ -35,7 +34,6 @@ class CASessionCreateRequest(BaseModel):
         "learner_id",
         "class_id",
         "medical_record_id",
-        "rubric_id",
         "case_minicex_config_id",
         "case_cbd_config_id",
     )
@@ -53,8 +51,8 @@ class CASessionCreateRequest(BaseModel):
         elif self.assessment_type == AssessmentType.CBD:
             if self.case_cbd_config_id is None:
                 raise ValueError("CBD requires case_cbd_config_id")
-        elif self.medical_record_id is None or self.rubric_id is None:
-            raise ValueError("Medical record and rubric IDs are required")
+        else:
+            raise ValueError("Only CBD and Mini-CEX sessions are supported")
         if self.case_cbd_config_id and self.assessment_type != AssessmentType.CBD:
             raise ValueError("CBD config requires a CBD session")
         if self.case_minicex_config_id and self.assessment_type != AssessmentType.MINI_CEX:
@@ -107,8 +105,6 @@ class CASessionDetailResponse(CASessionSummaryResponse):
     medical_record_id: str
     medical_record_version: str
     topic_codes: list[str] = Field(default_factory=list)
-    rubric_id: str
-    rubric_version: str
     assessment_context: CAContextPayload | None = None
     cancelled_at: datetime | None = None
     cancellation_reason: str | None = None
@@ -118,7 +114,6 @@ class CASessionDetailResponse(CASessionSummaryResponse):
 
     @field_validator(
         "medical_record_id",
-        "rubric_id",
         "created_by",
         mode="before",
     )

@@ -22,7 +22,7 @@ function blank(kind: TrainingKind): TrainingContent {
   const common = { code: generateAutoCode({ framework: "CF-", curriculum: "CUR-", topic: "TOPIC-" }[kind]), name: "" };
   if (kind === "framework") return { ...common, version: 1, major_specialty: "", irt: null, domain_competencies: [] };
   if (kind === "curriculum") return { ...common, version: 1, specialty_code: "", is_active: true, courses: [] };
-  return { ...common, specialty_code: "", description: "", keywords: [], graph_version: 1, competency_refs: [], prerequisites: [], similars: [] };
+  return { ...common, specialty_code: "", description: "", keywords: [], graph_version: 1, competencies: [], prerequisites: [], similars: [] };
 }
 
 export function TrainingConfigForm({ kind, item, readOnly, topicRevision, onManageTopics, onSaved, onClose }: {
@@ -46,7 +46,7 @@ export function TrainingConfigForm({ kind, item, readOnly, topicRevision, onMana
           fetchAdminSpecialties(), kind === "curriculum" ? allTrainingItems("topic") : Promise.resolve([]),
           kind === "topic" ? allTrainingItems("framework", { status: "PUBLISHED" }) : Promise.resolve([]),
         ]);
-        if (!cancelled) { setSpecialties(options); setTopics(topicItems.filter((row): row is TopicItem => "competency_refs" in row)); setFrameworks(frameworkItems.filter((row): row is FrameworkItem => "domain_competencies" in row)); }
+        if (!cancelled) { setSpecialties(options); setTopics(topicItems.filter((row): row is TopicItem => "competencies" in row)); setFrameworks(frameworkItems.filter((row): row is FrameworkItem => "domain_competencies" in row)); }
       } catch (err) { if (!cancelled) setOptionError(err instanceof Error ? err.message : "Không tải được dữ liệu lựa chọn."); }
       finally { if (!cancelled) setLoading(false); }
     }
@@ -55,7 +55,7 @@ export function TrainingConfigForm({ kind, item, readOnly, topicRevision, onMana
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      const content = "keywords" in form ? { ...form, keywords: form.keywords.map(value => value.trim()).filter(Boolean) } : form;
+      const content = "keywords" in form ? { ...form, competencies: form.competencies.map(relation => ({ ...relation, key: { ...relation.key, topic_code: form.code } })), keywords: form.keywords.map(value => value.trim()).filter(Boolean) } : form;
       await saveTrainingItem(kind, content, item?.id); notifyAdminSuccess("Đã lưu cấu hình đào tạo"); onSaved();
     }
     catch (err) { notifyAdminError(err, "Không lưu được cấu hình"); setError(err instanceof Error ? err.message : "Không lưu được cấu hình."); }
@@ -84,9 +84,9 @@ export function TrainingConfigForm({ kind, item, readOnly, topicRevision, onMana
             {competency.milestones.map((milestone, mi) => <div key={mi} className="grid items-end gap-3 sm:grid-cols-[120px_1fr_auto]"><Field label="Mức *"><Input className={inputClass} required value={milestone.level} onChange={e => changeDomain(di, { ...domain, competencies: domain.competencies.map((c, i) => i === ci ? { ...c, milestones: c.milestones.map((m, j) => j === mi ? { ...m, level: e.target.value } : m) } : c) })} /></Field><Field label="Mô tả mốc năng lực *"><Textarea className={inputClass} required value={milestone.description} onChange={e => changeDomain(di, { ...domain, competencies: domain.competencies.map((c, i) => i === ci ? { ...c, milestones: c.milestones.map((m, j) => j === mi ? { ...m, description: e.target.value } : m) } : c) })} /></Field>{!readOnly && <Button type="button" variant="ghost" onClick={() => changeDomain(di, { ...domain, competencies: domain.competencies.map((c, i) => i === ci ? { ...c, milestones: c.milestones.filter((_, j) => j !== mi) } : c) })}>Xóa mốc</Button>}</div>)}
             {!readOnly && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => changeDomain(di, { ...domain, competencies: domain.competencies.map((c, i) => i === ci ? { ...c, milestones: [...c.milestones, { level: "", description: "" }] } : c) })}>Thêm mốc năng lực</Button><Button type="button" variant="ghost" className="text-rose-600" onClick={() => changeDomain(di, { ...domain, competencies: domain.competencies.filter((_, i) => i !== ci) })}>Xóa năng lực</Button></div>}
           </CaseDetailSection>)}
-          {!readOnly && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => changeDomain(di, { ...domain, competencies: [...domain.competencies, { code: generateAutoCode("COMP-"), name: "", type: "SKILL", irt: null, milestones: [] }] })}>Thêm năng lực</Button><Button type="button" variant="ghost" className="text-rose-600" onClick={() => setForm({ ...form, domain_competencies: form.domain_competencies.filter((_, i) => i !== di) })}>Xóa miền</Button></div>}
+          {!readOnly && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => changeDomain(di, { ...domain, competencies: [...domain.competencies, { code: "", name: "", type: "SKILL", irt: null, milestones: [] }] })}>Thêm năng lực</Button><Button type="button" variant="ghost" className="text-rose-600" onClick={() => setForm({ ...form, domain_competencies: form.domain_competencies.filter((_, i) => i !== di) })}>Xóa miền</Button></div>}
         </CaseDetailSection>)}
-        {!readOnly && <Button type="button" variant="outline" onClick={() => setForm({ ...form, domain_competencies: [...form.domain_competencies, { code: generateAutoCode("DOMAIN-"), name: "", irt: null, competencies: [] }] })}>Thêm miền năng lực</Button>}
+        {!readOnly && <Button type="button" variant="outline" onClick={() => setForm({ ...form, domain_competencies: [...form.domain_competencies, { code: "", name: "", irt: null, competencies: [] }] })}>Thêm miền năng lực</Button>}
       </CaseDetailSection>}
       {"courses" in form && <>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={e => setForm({ ...form, is_active: e.target.checked })} />Chương trình đang hoạt động</label>
@@ -99,14 +99,14 @@ export function TrainingConfigForm({ kind, item, readOnly, topicRevision, onMana
           {!readOnly && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setForm({ ...form, courses: [...form.courses, { code: generateAutoCode("COURSE-"), name: "", round: 1, topic_codes: [] }] })}>Thêm học phần</Button><Button type="button" variant="outline" onClick={onManageTopics}>Quản lý chủ đề</Button></div>}
         </CaseDetailSection>
       </>}
-      {"competency_refs" in form && <>
+      {"competencies" in form && <>
         <Field label="Mô tả chủ đề"><Textarea className={inputClass} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></Field>
         <Field label="Từ khóa (mỗi dòng một từ khóa)"><Textarea className={inputClass} value={form.keywords.join("\n")} onChange={e => setForm({ ...form, keywords: e.target.value.split("\n") })} /></Field>
-        <CaseDetailSection title={`Năng lực liên quan (${form.competency_refs.length})`} className="space-y-3">
+        <CaseDetailSection title={`Năng lực liên quan (${form.competencies.length})`} className="space-y-3">
           {frameworks.map(framework => <CaseDetailSection key={framework.id} title={`${framework.name} · v${framework.version}`} className={sectionClass}>
-            {framework.domain_competencies.map(domain => <div key={domain.code} className="space-y-2"><p className="text-sm font-bold">{domain.code} — {domain.name}</p>{domain.competencies.map(competency => {
-              const matches = (ref: typeof form.competency_refs[number]) => ref.framework_id === framework.id && ref.framework_version === framework.version && ref.competency_code === competency.code;
-              return <label key={competency.code} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={form.competency_refs.some(matches)} onChange={e => setForm({ ...form, competency_refs: e.target.checked ? [...form.competency_refs, { framework_id: framework.id, framework_version: framework.version, competency_code: competency.code, irt: null }] : form.competency_refs.filter(ref => !matches(ref)) })} /><span>{competency.code} — {competency.name}</span></label>;
+            {framework.domain_competencies.map(domain => <div key={domain.code} className="space-y-2"><p className="text-sm font-bold">{domain.code} — {domain.name}</p>{domain.competencies.filter(c => c.type === "KNOWLEDGE").map(competency => {
+              const matches = (ref: typeof form.competencies[number]) => ref.key.competency_code === competency.code;
+              return <label key={competency.code} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={form.competencies.some(matches)} onChange={e => setForm({ ...form, competencies: e.target.checked ? [...form.competencies, { key: { topic_code: form.code, competency_code: competency.code }, irt: null }] : form.competencies.filter(ref => !matches(ref)) })} /><span>{competency.code} — {competency.name}</span></label>;
             })}</div>)}
           </CaseDetailSection>)}
           {!frameworks.length && <p className="text-sm text-slate-500">Chưa có khung năng lực để liên kết.</p>}

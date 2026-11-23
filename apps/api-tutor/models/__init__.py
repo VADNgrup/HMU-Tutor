@@ -7,8 +7,7 @@ from models.tutor.learning_profile import LearningPathStep, LearningProfile
 from models.tutor.chat_conversation import TutorChatbotConversation, ConversationStatus
 from models.tutor.chat_message import TutorChatbotMessage, MessageRole, MessageType, MessageStatus
 from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
-from models.clinical.assessment_result import ClinicalAssessmentResult, AssessmentFeedback, CriterionLevel
-from models.clinical.assessment_rubric import ClinicalAssessmentRubric, AssessmentCriterion
+from models.clinical.assessment_result import ClinicalAssessmentResult, AssessmentFeedback
 from models.clinical.assessment_session import ClinicalAssessmentSession, AssessmentDrafts
 from models.clinical.medical_record import ClinicalMedicalRecord
 from models.clinical.case_cbd_config import ClinicalCaseCBDConfig, CBDTimingPolicy
@@ -40,7 +39,6 @@ __all__ = [
     ClinicalCaseMiniCEXConfig,
     ClinicalCaseCBDConfig,
     ClinicalAssessmentSession,
-    ClinicalAssessmentRubric,
     ClinicalAssessmentResult,
     TheoryQuestion,
     TheoryTest,

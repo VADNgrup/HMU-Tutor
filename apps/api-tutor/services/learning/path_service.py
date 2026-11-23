@@ -45,9 +45,6 @@ async def generate_learning_path(profile, graph):
 
     paths = []
     for framework, competency, weak_topic in candidates[:LEARNING_PATH_N]:
-        ref = {"framework_id": framework.framework_id,
-               "framework_version": framework.framework_version,
-               "competency_code": competency.competency_code}
         codes = {weak_topic.topic_code, *graph.similars[weak_topic.topic_code]}
         pending = [weak_topic.topic_code]
         prerequisites = set()
@@ -61,17 +58,16 @@ async def generate_learning_path(profile, graph):
         topic_codes = [code for code in graph.topological_order
                        if code in codes and levels.get(code) is not None
                        and levels[code] < LEARNING_PATH_LEVEL_THRESHOLD]
-        match = {"topic_codes": {"$in": topic_codes},
-                 "competency_refs": {"$elemMatch": ref}}
+        pair_match = {"$elemMatch": {"topic_code": {"$in": topic_codes}, "competency_code": competency.competency_code}}
         tests = await TheoryTest.find({
-            "is_active": True, "questions": {"$elemMatch": match},
+            "is_active": True, "questions.topic_competencies": pair_match,
         }).sort("code").to_list()
-        criterion_match = {**match, "is_global": False}
         minicex = await ClinicalCaseMiniCEXConfig.find({
-            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
+            "status": "PUBLISHED", "observations.topic_competencies": pair_match,
         }).sort([("code", 1), ("version", 1)]).to_list()
         cbd = await ClinicalCaseCBDConfig.find({
-            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
+            "status": "PUBLISHED", "questions.topic_competency": {"$elemMatch": {
+                "topic_code": {"$in": topic_codes}, "competency_code": competency.competency_code}},
         }).sort([("code", 1), ("version", 1)]).to_list()
 
         topic_obj = graph.topics.get(weak_topic.topic_code)
@@ -125,8 +121,7 @@ async def generate_learning_path(profile, graph):
             "topic": topic_name,
             "description": why_reason,
             "weak_competency": {
-                **ref,
-                "framework_id": str(framework.framework_id),
+                "competency_code": competency.competency_code,
                 "competency_name": competency_name,
                 "level": competency.level
             },

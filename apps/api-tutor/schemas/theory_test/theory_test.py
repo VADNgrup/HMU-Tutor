@@ -1,3 +1,4 @@
+from models.training.knowledge_topic import TopicCompetencyKey
 from models.learning_irt import ContentStatus
 from models.learning_irt import IRTItem
 from datetime import datetime, timezone
@@ -7,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from models.theory_test.question import Difficulty, MCQOption, QuestionContent, QuestionType
 from models.theory_test.session import GradingStatus, SessionStatus, TestSnapshot, UserAnswer
 from models.theory_test.test import TestItem
-from models.training.competency_framework import CompetencyRef
 
 class QuestionCreateRequest(BaseModel):
     difficulty: Difficulty = Difficulty.MEDIUM
@@ -15,8 +15,7 @@ class QuestionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     code: str = Field(min_length=1, max_length=100)
-    topic_codes: list[str] = Field(default_factory=list)
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    topic_competencies: list[TopicCompetencyKey] = Field(default_factory=list)
     content: QuestionContent
 
 class QuestionReplaceRequest(QuestionCreateRequest):
@@ -111,8 +110,7 @@ class SessionItemResponse(BaseModel):
     item_id: str
     question_id: PydanticObjectId
     question_seq: int
-    topic_codes: list[str] = Field(default_factory=list)
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    topic_competencies: list[TopicCompetencyKey] = Field(default_factory=list)
     type: QuestionType
     stem: str
     image_url: str | None = None

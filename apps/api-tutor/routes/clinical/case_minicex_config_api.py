@@ -52,9 +52,9 @@ async def replace(config_id: str, request: CaseMiniCEXConfigReplaceRequest, user
         raise clinical_http_error(error) from error
 
 
-@router.patch("/{config_id}/criterias/{criterion_code}/irt")
-async def configure_criterion_irt(config_id: str, criterion_code: str, request: IRTItemConfigRequest, user: User = Depends(admin)):
-    return await irt_config_service.configure("minicex_criterion", config_id, request, node_code=criterion_code)
+@router.patch("/{config_id}/observations/{observation_code}/irt")
+async def configure_observation_irt(config_id: str, observation_code: str, request: IRTItemConfigRequest, user: User = Depends(admin)):
+    return await irt_config_service.configure("minicex_observation", config_id, request, node_code=observation_code)
 
 
 @router.patch("/{config_id}/status", response_model=CaseMiniCEXConfigResponse)

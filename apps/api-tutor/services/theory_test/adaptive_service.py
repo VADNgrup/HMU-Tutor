@@ -26,7 +26,7 @@ def select_next(config, items):
     histories = {code: [item for item in items if item.selection_topic_code == code]
                  for code in config.topic_codes}
     available = [code for code in config.topic_codes
-                 if any(code in item.topic_codes for item in remaining)]
+                 if any(any(key.topic_code == code for key in item.topic_competencies) for item in remaining)]
     if not available:
         raise TheoryError("No unused questions remain", 409)
     topic = min(available, key=lambda code: len(histories[code]))
@@ -37,7 +37,7 @@ def select_next(config, items):
         last = history[-1]
         target = max(0, min(len(levels) - 1, levels.index(last.difficulty) + (1 if last.score else -1)))
     question = min(
-        (item for item in remaining if topic in item.topic_codes),
+        (item for item in remaining if any(key.topic_code == topic for key in item.topic_competencies)),
         key=lambda item: (abs(levels.index(item.difficulty) - target), str(item.question_id)),
     )
     return SessionItem(
@@ -70,19 +70,19 @@ async def start(request, user_id):
     if {topic.code for topic in topics} != set(request.topic_codes):
         raise TheoryError("All selected topics must be active and published")
     questions = await TheoryQuestion.find({
-        "topic_codes": {"$in": request.topic_codes},
+        "topic_competencies.topic_code": {"$in": request.topic_codes},
         "status": "PUBLISHED", "content.type": "MCQ",
     }).to_list()
 
     pool = [TestItem(
         question_id=q.id, question_version=q.version, difficulty=q.difficulty,
-        irt=q.irt, topic_codes=q.topic_codes, competency_refs=q.competency_refs,
+        irt=q.irt, topic_competencies=q.topic_competencies,
         question_snapshot=q.content, max_score=1,
     ) for q in questions if q.content.mcq_content is not None
         and q.content.mcq_content.correct_key in {o.key for o in q.content.mcq_content.options}]
     if len(pool) < request.max_questions:
         raise TheoryError("Not enough eligible MCQ questions for N")
-    if any(not any(code in item.topic_codes for item in pool) for code in request.topic_codes):
+    if any(not any(any(key.topic_code == code for key in item.topic_competencies) for item in pool) for code in request.topic_codes):
         raise TheoryError("Each selected topic must have an eligible MCQ question")
     config = AdaptiveConfig(**request.model_dump(), pool=pool)
     session = AdaptiveSession(

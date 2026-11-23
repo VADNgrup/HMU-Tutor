@@ -16,20 +16,20 @@ export function OsceListView() {
   const { user } = useAuth();
   const { records, loading, error } = useOsceRecords();
   const [startingId, setStartingId] = useState<string | null>(null);
+  const [startError, setStartError] = useState("");
 
   const handleStartSession = async (record: MedicalRecordItem) => {
     if (!user) return;
+    setStartError("");
     try {
       setStartingId(record.id);
-      const DEFAULT_RUBRIC_ID = "6abb84e005cefe2d29bc04ff";
       const session = await createMiniCexSession({
         learner_id: user.id,
         medical_record_id: record.id,
-        rubric_id: DEFAULT_RUBRIC_ID,
       });
       router.push(`/chay-tram/${session.id}`);
-    } catch {
-      router.push(`/chay-tram/6abbdabae76a8da7c60a826c`);
+    } catch (error) {
+      setStartError(error instanceof Error ? error.message : String(error));
     } finally {
       setStartingId(null);
     }
@@ -37,6 +37,7 @@ export function OsceListView() {
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {startError && <p role="alert" className="p-3 text-sm text-red-600">{startError}</p>}
       <div className="rounded-2xl bg-[#0A3268] text-white p-6 sm:p-8 space-y-2">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-200">
           <Stethoscope className="h-4 w-4" />

@@ -558,7 +558,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                       <CheckCircle2 className="h-6 w-6 text-emerald-600 mx-auto" />
                       <h4 className="text-sm font-bold text-slate-900">Đã trả lời hết tất cả câu hỏi thảo luận</h4>
                       <p className="text-xs text-slate-600">
-                        Nhấn nút bên dưới để chuyển sang phần Lượng giá Rubric và nhận phản hồi của giảng viên.
+                        Nhấn nút bên dưới để xem kết quả đánh giá năng lực và nhận phản hồi của giảng viên.
                       </p>
                       <div className="pt-1">
                         <Button
@@ -791,7 +791,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
               );
             })()}
 
-            {/* TAB 3: EVALUATION & RUBRIC LEVEL */}
+            {/* TAB 3: EVALUATION */}
             {activeTab === "evaluation" && (
               <div className="space-y-6">
                 {!result?.feedback && !isSelfPhase && !isFeedbackPhase && !isActionPlanPhase && !isCompleted && (
@@ -802,7 +802,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                       </div>
                       <div>
                         <h4 className="text-base font-bold text-slate-900">
-                          Thang Lượng giá & Tiêu chuẩn Rubric Năng lực (CBD Level 1 – 4)
+                          Form kết quả CBD
                         </h4>
                         <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                           Phương pháp Case-Based Discussion (CBD) đánh giá khả năng biện luận lâm sàng, lập luận chẩn đoán, lựa chọn thăm dò và thái độ chuyên nghiệp theo 4 mức độ năng lực chuẩn Bộ Y tế &amp; HMU.
@@ -867,7 +867,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                         </div>
                         <div className="p-2.5 rounded-lg bg-white border border-slate-200">
                           <span className="font-bold text-slate-700 block mb-0.5">Bước 3: Nhận phản hồi</span>
-                          <span className="text-slate-600 text-[11px]">Giảng viên / AI chấm Rubric Level 1 - 4</span>
+                          <span className="text-slate-600 text-[11px]">Form biểu đạt kết quả đánh giá năng lực</span>
                         </div>
                         <div className="p-2.5 rounded-lg bg-white border border-slate-200">
                           <span className="font-bold text-slate-700 block mb-0.5">Bước 4: Action Plan</span>
@@ -878,7 +878,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
                     <div className="flex items-center justify-between pt-2">
                       <p className="text-xs text-slate-500 italic">
-                        Bảng điểm rubric chi tiết và nhận xét của giảng viên sẽ hiển thị tại đây sau khi hoàn tất các câu hỏi thảo luận.
+                        Form CBD và nhận xét của giảng viên sẽ hiển thị tại đây sau khi hoàn tất các câu hỏi thảo luận.
                       </p>
                       <Button
                         onClick={() => setActiveTab("discussion")}
@@ -975,30 +975,30 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                   </div>
                 )}
 
-                {/* 3. Rubric Criterion Levels (Level 1-4) */}
-                {result && result.criterion_levels && result.criterion_levels.length > 0 && (
+                {/* 3. CBD output form */}
+                {result?.cbd_form && result.cbd_form.sections.length > 0 && (
                   <div className="p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <h4 className="text-sm font-bold text-slate-900">
-                        Bảng tiêu chí Rubric theo Level (Năng lực lâm sàng)
+                        Form kết quả CBD
                       </h4>
                       <span className="text-xs text-slate-400">
-                        {result.criterion_levels.length} tiêu chí
+                        {result.cbd_form.sections.length} mục
                       </span>
                     </div>
 
                     <div className="space-y-3">
-                      {result.criterion_levels.map((c) => (
+                      {result.cbd_form.sections.map((c) => (
                         <div
-                          key={c.criterion_code}
+                          key={c.code}
                           className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-800">{c.criterion_name}</span>
+                            <span className="text-xs font-bold text-slate-800">{c.label}</span>
                             <div className="flex items-center gap-2">
                               {c.level ? (
                                 <Badge className="bg-blue-600 text-white font-bold text-xs px-2.5 py-0.5">
-                                  Level {c.level} / 4
+                                  {result.cbd_form?.ratings.find(r => r.level === c.level)?.label || `Level ${c.level}`}
                                 </Badge>
                               ) : (
                                 <Badge variant="outline" className="text-slate-400 text-xs">

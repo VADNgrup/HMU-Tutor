@@ -15,11 +15,7 @@ class CompetencyFrameworkContent(BaseModel):
 
     @model_validator(mode="after")
     def validate_codes(self):
-        code_groups = [
-            ([domain.code for domain in self.domain_competencies], "Domain codes"),
-            ([competency.code for domain in self.domain_competencies
-              for competency in domain.competencies], "Competency codes"),
-        ]
+        code_groups = []
         code_groups.extend(
             ([item.level for item in competency.milestones], "Milestone levels")
             for domain in self.domain_competencies for competency in domain.competencies

@@ -129,7 +129,7 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
       }
     });
     allQuestions.forEach((q) => {
-      (q.topic_codes || []).forEach((tc) => {
+      [...new Set(q.topic_competencies.map(key => key.topic_code))].forEach((tc) => {
         if (!topicMap.has(tc)) {
           topicMap.set(tc, KNOWN_TOPICS[tc] || tc);
         }
@@ -160,8 +160,8 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
       const matchTopic =
         !topicCode ||
         topicCode === "ALL_TOPICS" ||
-        (q.topic_codes || []).length === 0 ||
-        (q.topic_codes || []).includes(topicCode);
+        [...new Set(q.topic_competencies.map(key => key.topic_code))].length === 0 ||
+        [...new Set(q.topic_competencies.map(key => key.topic_code))].includes(topicCode);
       return matchSearch && matchType && matchTopic;
     });
   }, [allQuestions, questionSearch, filterType, topicCode]);
@@ -632,7 +632,7 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
                         >
                           {isMcq ? "Trắc nghiệm" : "Tự luận"}
                         </span>
-                        {(q.topic_codes || []).map((tc) => (
+                        {[...new Set(q.topic_competencies.map(key => key.topic_code))].map((tc) => (
                           <span
                             key={tc}
                             className="text-[11px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 border border-slate-200"

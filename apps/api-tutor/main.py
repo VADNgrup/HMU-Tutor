@@ -17,7 +17,6 @@ from routes.clinical.mini_cex_api import router as mini_cex_router
 from routes.clinical.cbd_api import router as cbd_router
 from routes.clinical.execution_api import router as execution_router
 from routes.clinical.medical_record_api import router as medical_record_router
-from routes.clinical.assessment_rubric_api import router as assessment_rubric_router
 from routes.clinical.case_cbd_config_api import router as case_cbd_config_router
 from routes.clinical.case_minicex_config_api import router as case_minicex_config_router
 from runtime.dependencies import shutdown_execution_runtime
@@ -89,7 +88,6 @@ app.include_router(mini_cex_router)
 app.include_router(cbd_router)
 app.include_router(execution_router)
 app.include_router(medical_record_router)
-app.include_router(assessment_rubric_router)
 app.include_router(case_minicex_config_router)
 app.include_router(case_cbd_config_router)
 app.include_router(theory_bank_router)

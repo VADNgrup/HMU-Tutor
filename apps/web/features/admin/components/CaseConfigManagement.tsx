@@ -434,6 +434,7 @@ export function CaseConfigManagement() {
               <TableBody className="divide-y divide-slate-100">
                 {paginatedList.map((c, idx) => {
                   const itemIndex = (currentPage - 1) * pageSize + idx + 1;
+                  const topicCodes = [...new Set("questions" in c ? c.questions.flatMap(q => q.topic_competency.map(p => p.topic_code)) : c.observations.flatMap(o => o.topic_competencies.map(p => p.topic_code)))];
                   return (
                     <TableRow key={c.id} className="hover:bg-slate-50/70 transition-colors">
                       <TableCell className="w-14 text-center align-middle py-3 px-2 text-xs font-semibold text-slate-600 font-mono">
@@ -446,9 +447,9 @@ export function CaseConfigManagement() {
                         <p className="text-sm font-medium text-slate-900 leading-snug break-words">
                           {c.title}
                         </p>
-                        {c.topic_codes && c.topic_codes.length > 0 && (
+                        {topicCodes && topicCodes.length > 0 && (
                           <div className="flex flex-wrap gap-1 pt-1">
-                            {c.topic_codes.map((tc: string) => (
+                            {topicCodes.map((tc: string) => (
                               <span
                                 key={tc}
                                 className="text-[11px] font-mono text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-none"
@@ -674,7 +675,7 @@ export function CaseConfigManagement() {
         <DialogContent className="sm:max-w-4xl lg:max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto rounded-none p-6 sm:p-8 bg-white">
           <DialogHeader>
             <DialogTitle>{selectedMiniCex || selectedCbd ? "Chi tiết cấu hình" : creatingType ? "Thêm cấu hình" : "Chỉnh sửa cấu hình"} {selectedMiniCex || editingMiniCex || creatingType === "minicex" ? "Mini-CEX" : "CBD"}</DialogTitle>
-            <DialogDescription>Bệnh án, rubric và nội dung đánh giá.</DialogDescription>
+            <DialogDescription>Bệnh án, năng lực và nội dung đánh giá.</DialogDescription>
           </DialogHeader>
           {(selectedMiniCex || selectedCbd || editingMiniCex || editingCbd || creatingType) && <CaseConfigForm
             key={`${creatingType || "existing"}-${(selectedMiniCex || selectedCbd || editingMiniCex || editingCbd)?.id || "new"}-${!!selectedMiniCex || !!selectedCbd}`}

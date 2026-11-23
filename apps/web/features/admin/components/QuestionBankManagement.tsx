@@ -2,12 +2,12 @@
 
 import { ClinicalImages } from "@/features/minicex/components/ClinicalImages";
 import { uploadMedicalImage } from "../services/admin.api";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { TopicCompetencySelector } from "./TopicCompetencySelector";
-import { topicCompetencyOptions, inferTopicCompetencyPairs, topicCompetencyPayload, type TopicCompetencyPair } from "../utils/topic-competency";
+import { topicCompetencyOptions, topicCompetencyPayload, type TopicCompetencyPair } from "../utils/topic-competency";
 import { generateAutoCode as createAutoCode } from "@/lib/utils";
 import { fetchAdminQuestions, createAdminQuestion, updateAdminQuestion, deleteAdminQuestion, updateAdminQuestionStatus, copyAdminQuestionVersion, fetchCompetencyFrameworks, fetchTrainingTree, fetchAdminSpecialties, fetchAdminKnowledgeTopics } from "../services/admin.api";
-import { AdminQuestionItem, QuestionCompetencyRef, QuestionIRT, CompetencyFrameworkSummary, TrainingTreeNode } from "../types/admin.types";
+import { AdminQuestionItem, CompetencyCode, QuestionIRT, CompetencyFrameworkSummary, TrainingTreeNode } from "../types/admin.types";
 import { formatAdminError, notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -80,9 +80,7 @@ export function QuestionBankManagement() {
   const [frameworkTrees, setFrameworkTrees] = useState<TrainingTreeNode[]>([]);
   const [formError, setFormError] = useState("");
   const [metadataError, setMetadataError] = useState("");
-  const [formPairs, setFormPairs] = useState<TopicCompetencyPair[] | null>(null);
-  const [formTopicCodes, setFormTopicCodes] = useState("");
-  const [formCompetencyRefs, setFormCompetencyRefs] = useState<QuestionCompetencyRef[]>([]);
+  const [formPairs, setFormPairs] = useState<TopicCompetencyPair[]>([]);
   const [formIRT, setFormIRT] = useState<QuestionIRT>({ model: "2pl", a: 1, b: 0, eta: 0, tau: [], score_values: [] });
   const [formTau, setFormTau] = useState("");
   const [formScoreValues, setFormScoreValues] = useState("");
@@ -90,16 +88,14 @@ export function QuestionBankManagement() {
   const competencyOptions = frameworkTrees.flatMap((tree) =>
     (tree.children || []).flatMap((domain) =>
       (domain.children || []).map((competency) => ({
-        ref: { framework_id: tree.document_id, framework_version: tree.version || 1, competency_code: competency.code },
+        ref: competency.code,
         name: `${tree.name} (v${tree.version}) / ${competency.name}`,
       }))
     )
   );
-  const sameRef = (a: QuestionCompetencyRef, b: QuestionCompetencyRef) =>
-    a.framework_id === b.framework_id && a.framework_version === b.framework_version && a.competency_code === b.competency_code;
-  const competencyName = (ref: QuestionCompetencyRef) =>
-    competencyOptions.find((option) => sameRef(option.ref, ref))?.name ||
-    `${frameworks.find((framework) => framework.id === ref.framework_id && framework.version === ref.framework_version)?.name || ref.framework_id} (v${ref.framework_version}) / ${ref.competency_code}`;
+  const sameRef = (a: CompetencyCode, b: CompetencyCode) =>
+    a === b;
+  const competencyName = (code: CompetencyCode) => competencyOptions.find(option => sameRef(option.ref, code))?.name || code;
 
   const [formCode, setFormCode] = useState("");
   const [formType, setFormType] = useState<"MCQ" | "SA">("MCQ");
@@ -119,20 +115,10 @@ export function QuestionBankManagement() {
     { description: "", accepted_answer: "", weight: 1.0 },
   ]);
 
-  const selectedTopicCodes = useMemo(() => {
-    return formTopicCodes
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }, [formTopicCodes]);
-
   const pairOptions = topicCompetencyOptions(frameworkTrees, topics);
-  const selectedPairs = formPairs ?? inferTopicCompetencyPairs(selectedTopicCodes, formCompetencyRefs, pairOptions);
+  const selectedPairs = formPairs;
   const changePairs = (pairs: TopicCompetencyPair[]) => {
     setFormPairs(pairs);
-    const payload = topicCompetencyPayload(pairs);
-    setFormTopicCodes(payload.topic_codes.join(", "));
-    setFormCompetencyRefs(payload.competency_refs);
   };
 
   const loadData = async () => {
@@ -201,9 +187,7 @@ export function QuestionBankManagement() {
 
   const resetForm = () => {
     setFormError("");
-    setFormPairs(null);
-    setFormTopicCodes("");
-    setFormCompetencyRefs([]);
+    setFormPairs([]);
     setFormIRT({ model: "2pl", a: 1, b: 0, eta: 0, tau: [], score_values: [] });
     setFormTau("");
     setFormScoreValues("");
@@ -224,9 +208,8 @@ export function QuestionBankManagement() {
   const handleOpenEdit = (q: AdminQuestionItem) => {
     if (q.status !== "DRAFT") { void handleCopyQuestion(q); return; }
     setFormError("");
-    setFormPairs(null);
-    setFormTopicCodes((q.topic_codes || []).join(", "));
-    setFormCompetencyRefs(q.competency_refs || []);
+    setFormPairs([]);
+    setFormPairs(q.topic_competencies);
     setFormIRT(q.irt || { model: q.content.type === "MCQ" ? "2pl" : "gpcm", a: 1, b: 0, eta: 0, tau: [], score_values: [] });
     setFormTau((q.irt?.tau || []).join(", "));
     setFormScoreValues((q.irt?.score_values || []).join(", "));
@@ -278,8 +261,7 @@ export function QuestionBankManagement() {
       toast.error("Thiếu thông tin câu hỏi", { description: msg });
       return;
     }
-    const topicCodes = [...new Set(formTopicCodes.split(",").map((code) => code.trim()).filter(Boolean))];
-    if (!topicCodes.length || !formCompetencyRefs.length) {
+    if (!selectedPairs.length) {
       const msg = "Vui lòng chọn ít nhất một thẻ Chủ đề – Năng lực.";
       setFormError(msg);
       toast.error("Chưa chọn thẻ Chủ đề – Năng lực", { description: msg, duration: 6000 });
@@ -337,8 +319,7 @@ export function QuestionBankManagement() {
       if (editingQuestion) {
         const updated = await updateAdminQuestion(editingQuestion.id, {
           difficulty: editingQuestion.difficulty,
-          topic_codes: topicCodes,
-          competency_refs: formCompetencyRefs,
+          ...topicCompetencyPayload(selectedPairs),
           irt,
           code: formCode.trim(),
           expected_version: editingQuestion.version,
@@ -357,8 +338,7 @@ export function QuestionBankManagement() {
         );
       } else {
         const created = await createAdminQuestion({
-          topic_codes: topicCodes,
-          competency_refs: formCompetencyRefs,
+          ...topicCompetencyPayload(selectedPairs),
           irt,
           code: formCode.trim(),
           content: {
@@ -437,7 +417,7 @@ export function QuestionBankManagement() {
       q.content.stem.toLowerCase().includes(searchQuery.toLowerCase());
     const matchType = typeFilter === "ALL" || q.content.type === typeFilter;
     const matchStatus = statusFilter === "ALL" || q.status === statusFilter;
-    const matchSpecialty = specialtyFilter === "ALL" || (q.topic_codes || []).some((code) => {
+    const matchSpecialty = specialtyFilter === "ALL" || q.topic_competencies.map(p => p.topic_code).some((code) => {
       const topic = topics.find((item) => item.code === code);
       return topic?.specialty_code === specialtyFilter;
     });
@@ -595,7 +575,7 @@ export function QuestionBankManagement() {
                   {paginatedQuestions.map((q, idx) => {
                     const isMcq = q.content.type === "MCQ";
                     const itemIndex = (currentPage - 1) * pageSize + idx + 1;
-                    const specName = [...new Set((q.topic_codes || []).flatMap((code) => {
+                    const specName = [...new Set(q.topic_competencies.map(p => p.topic_code).flatMap((code) => {
                       const topic = topics.find((item) => item.code === code);
                       const specialty = specialties.find((item) => item.code === topic?.specialty_code);
                       return specialty ? [specialty.name] : [];
@@ -1198,7 +1178,7 @@ export function QuestionBankManagement() {
               {/* CỘT PHẢI (50%): CHỦ ĐỀ - NĂNG LỰC */}
               <div className="space-y-4">
                 {(metadataError || specialtyError) && <p className="text-xs text-red-600">{metadataError || specialtyError}</p>}
-                <TopicCompetencySelector options={pairOptions} selected={selectedPairs} topicCodes={selectedTopicCodes} competencyRefs={formCompetencyRefs} specialties={specialties} disabled={creating || !!metadataError || !!specialtyError} onChange={changePairs} />
+                <TopicCompetencySelector options={pairOptions} selected={selectedPairs} specialties={specialties} disabled={creating || !!metadataError || !!specialtyError} onChange={changePairs} />
 
               </div>
             </div>
@@ -1263,8 +1243,8 @@ export function QuestionBankManagement() {
                   <div className="border border-slate-200 bg-slate-50 p-4 space-y-2 min-w-0">
                     <h4 className="text-xs font-bold text-slate-700">Chuyên đề bài học</h4>
                     <div className="flex flex-wrap gap-2">
-                      {viewingQuestion.topic_codes?.length ? (
-                        viewingQuestion.topic_codes.map((code) => {
+                      {viewingQuestion.topic_competencies.length ? (
+                        [...new Set(viewingQuestion.topic_competencies.map(p => p.topic_code))].map((code) => {
                           const t = topics.find((item) => item.code === code);
                           return (
                             <span
@@ -1284,7 +1264,7 @@ export function QuestionBankManagement() {
                   <div className="border border-slate-200 bg-slate-50 p-4 space-y-2 min-w-0">
                     <h4 className="text-xs font-bold text-slate-700">Khung năng lực áp dụng</h4>
                     {metadataError && <p role="alert" className="text-xs text-red-600">{metadataError}</p>}
-                    {viewingQuestion.competency_refs?.length ? viewingQuestion.competency_refs.map((ref) => <p key={`${ref.framework_id}-${ref.framework_version}-${ref.competency_code}`} className="text-sm text-slate-700 break-words">{competencyName(ref)}</p>) : <p className="text-sm text-slate-500">Chưa gắn khung năng lực</p>}
+                    {viewingQuestion.topic_competencies.length ? [...new Set(viewingQuestion.topic_competencies.map(p => p.competency_code))].map((ref) => <p key={ref} className="text-sm text-slate-700 break-words">{competencyName(ref)}</p>) : <p className="text-sm text-slate-500">Chưa gắn khung năng lực</p>}
                   </div>
                   <div className="border border-slate-200 bg-slate-50 p-4 space-y-2 min-w-0">
                     <h4 className="text-xs font-bold text-slate-700">Tham số IRT</h4>
