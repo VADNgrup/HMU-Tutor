@@ -743,8 +743,8 @@ export function AdvisorView() {
                       className="fixed inset-0 z-40"
                       onClick={() => setShowSessionDropdown(false)}
                     />
-                    <div className="absolute right-0 top-full mt-2 w-84 sm:w-96 bg-white border border-slate-200 shadow-2xl z-50 max-h-96 overflow-y-auto rounded-lg">
-                      <div className="p-3 border-b border-slate-100 bg-slate-50/80 text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-xs z-10">
+                    <div className="absolute right-0 top-full mt-2 w-96 sm:w-[420px] bg-white border border-slate-200 shadow-2xl z-50 max-h-[460px] overflow-y-auto rounded-xl">
+                      <div className="p-3.5 border-b border-slate-100 bg-slate-50/80 text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-xs z-10">
                         <span>Phiên tư vấn gần đây</span>
                         <span className="text-[11px] text-slate-400 font-normal lowercase">{sessionList.length} phiên</span>
                       </div>
@@ -755,12 +755,12 @@ export function AdvisorView() {
                           <div
                             key={s.id}
                             onClick={() => handleSelectSession(s.id)}
-                            className={`group w-full text-left px-3.5 py-3 text-sm border-b border-slate-50 hover:bg-slate-50 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                              s.id === sessionId ? "bg-blue-50/80 text-blue-900 font-semibold" : "text-slate-700"
+                            className={`group w-full text-left px-4 py-3.5 text-sm border-b border-slate-100/70 hover:bg-slate-50/90 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                              s.id === sessionId ? "bg-blue-50/90 text-blue-900 font-semibold" : "text-slate-700"
                             }`}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                              <MessageSquare className="h-4 w-4 shrink-0 text-slate-400" />
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <MessageSquare className="h-4.5 w-4.5 shrink-0 text-slate-400" />
                               <div className="min-w-0 flex-1">
                                 {editingSessionId === s.id ? (
                                   <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -773,7 +773,7 @@ export function AdvisorView() {
                                         if (e.key === "Escape") setEditingSessionId(null);
                                       }}
                                       autoFocus
-                                      className="w-full text-sm px-2 py-1 border border-blue-400 rounded bg-white text-slate-900 focus:outline-hidden"
+                                      className="w-full text-sm px-2.5 py-1.5 border border-blue-400 rounded-lg bg-white text-slate-900 focus:outline-hidden"
                                     />
                                     <button
                                       type="button"
@@ -797,8 +797,8 @@ export function AdvisorView() {
                                   </div>
                                 ) : (
                                   <>
-                                    <p className="truncate text-sm font-medium">{s.title || "Tư vấn lâm sàng"}</p>
-                                    <span className="text-[11px] text-slate-400 block mt-0.5">
+                                    <p className="truncate text-[14px] font-medium leading-snug">{s.title || "Tư vấn lâm sàng"}</p>
+                                    <span className="text-[12px] text-slate-400 block mt-1">
                                       {new Date(s.updated_at || s.created_at).toLocaleDateString("vi-VN")}
                                     </span>
                                   </>
@@ -807,22 +807,22 @@ export function AdvisorView() {
                             </div>
 
                             {editingSessionId !== s.id && (
-                              <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+                              <div className="flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
                                 <button
                                   type="button"
                                   onClick={(e) => handleStartRename(e, s)}
-                                  className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors cursor-pointer rounded hover:bg-slate-200"
+                                  className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors cursor-pointer rounded-md hover:bg-slate-200"
                                   title="Đổi tên phiên"
                                 >
-                                  <Edit2 className="h-3.5 w-3.5" />
+                                  <Edit2 className="h-4 w-4" />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={(e) => handleOpenDeleteDialog(e, s.id)}
-                                  className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer rounded hover:bg-slate-200"
+                                  className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer rounded-md hover:bg-slate-200"
                                   title="Xóa phiên"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Trash2 className="h-4 w-4" />
                                 </button>
                               </div>
                             )}

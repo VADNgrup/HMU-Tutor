@@ -11,6 +11,7 @@ const API_BASE_URL =
 export async function getKnowledgeDocuments(params?: {
   space_id?: string;
   category?: DocumentCategory | "ALL";
+  topic_code?: string;
 }): Promise<KnowledgeDocument[]> {
   const queryParams = new URLSearchParams();
   if (params?.space_id && params.space_id !== "ALL") {
@@ -18,6 +19,9 @@ export async function getKnowledgeDocuments(params?: {
   }
   if (params?.category && params.category !== "ALL") {
     queryParams.set("category", params.category);
+  }
+  if (params?.topic_code && params.topic_code !== "ALL") {
+    queryParams.set("topic_code", params.topic_code);
   }
 
   const qs = queryParams.toString();
@@ -32,6 +36,7 @@ export async function uploadKnowledgeDocument(
   title: string;
   space_id: string;
   space_name: string;
+  topic_codes?: string[];
   status: KnowledgeDocument["status"];
   raw_file_path: string;
   markdown_file_path?: string | null;
@@ -48,6 +53,9 @@ export async function uploadKnowledgeDocument(
   }
   if (params.year) {
     formData.append("year", String(params.year));
+  }
+  if (params.topic_codes && params.topic_codes.length > 0) {
+    formData.append("topic_codes", JSON.stringify(params.topic_codes));
   }
 
   return fetchApi("/api/v1/documents/upload", {

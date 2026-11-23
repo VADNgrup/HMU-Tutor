@@ -21,6 +21,7 @@ export interface KnowledgeDocument {
   category: DocumentCategory;
   publisher?: string | null;
   year?: number | null;
+  topic_codes?: string[];
   raw_file_name: string;
   raw_file_path: string;
   raw_file_size: number;
@@ -42,6 +43,7 @@ export interface UploadDocumentParams {
   category: DocumentCategory;
   publisher?: string;
   year?: number;
+  topic_codes?: string[];
 }
 
 export interface DocumentCategoryOption {

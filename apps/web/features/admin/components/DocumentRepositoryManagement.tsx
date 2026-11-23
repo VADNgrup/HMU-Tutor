@@ -48,6 +48,7 @@ import {
   RefreshCw,
   Layers,
   Upload,
+  X,
   Database,
   Calendar,
   CheckCircle2,
@@ -73,6 +74,8 @@ import {
   deleteKnowledgeDocument,
   getDocumentDownloadUrl,
 } from "@/features/resources/services/document.api";
+import { fetchPublishedTopics } from "@/features/assessment/services/assessment.api";
+import { KnowledgeTopicOption } from "@/features/assessment/types/assessment.types";
 
 export function DocumentRepositoryManagement() {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
@@ -90,6 +93,10 @@ export function DocumentRepositoryManagement() {
   const [uploadCategory, setUploadCategory] = useState<DocumentCategory>("GIAO_TRINH");
   const [uploadPublisher, setUploadPublisher] = useState("");
   const [uploadYear, setUploadYear] = useState(new Date().getFullYear().toString());
+  const [uploadTopicCodes, setUploadTopicCodes] = useState<string[]>([]);
+  const [availableTopics, setAvailableTopics] = useState<KnowledgeTopicOption[]>([]);
+  const [isLoadingTopics, setIsLoadingTopics] = useState(false);
+  const [topicSearchInput, setTopicSearchInput] = useState("");
 
   const [previewDoc, setPreviewDoc] = useState<KnowledgeDocument | null>(null);
 
@@ -111,6 +118,21 @@ export function DocumentRepositoryManagement() {
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
+
+  useEffect(() => {
+    async function loadTopics() {
+      try {
+        setIsLoadingTopics(true);
+        const data = await fetchPublishedTopics();
+        setAvailableTopics(data);
+      } catch (err) {
+        console.error("Lỗi tải danh mục topics:", err);
+      } finally {
+        setIsLoadingTopics(false);
+      }
+    }
+    loadTopics();
+  }, []);
 
   useEffect(() => {
     const hasPendingDocs = documents.some(
@@ -200,6 +222,7 @@ export function DocumentRepositoryManagement() {
         category: uploadCategory,
         publisher: uploadPublisher.trim() || undefined,
         year: uploadYear ? parseInt(uploadYear, 10) : undefined,
+        topic_codes: uploadTopicCodes,
       });
 
       setShowAddModal(false);
@@ -220,6 +243,8 @@ export function DocumentRepositoryManagement() {
     setUploadCategory("GIAO_TRINH");
     setUploadPublisher("");
     setUploadYear(new Date().getFullYear().toString());
+    setUploadTopicCodes([]);
+    setTopicSearchInput("");
   };
 
   const handleOpenPreview = (doc: KnowledgeDocument) => {
@@ -527,6 +552,23 @@ export function DocumentRepositoryManagement() {
                                 {doc.raw_file_name}
                               </span>
                             </div>
+                            {doc.topic_codes && doc.topic_codes.length > 0 && (
+                              <div className="flex items-center gap-1 flex-wrap pt-0.5">
+                                {doc.topic_codes.slice(0, 3).map((code) => (
+                                  <span
+                                    key={code}
+                                    className="px-1.5 py-0.2 bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-mono rounded-xs font-semibold"
+                                  >
+                                    {code}
+                                  </span>
+                                ))}
+                                {doc.topic_codes.length > 3 && (
+                                  <span className="text-[10px] text-slate-400">
+                                    +{doc.topic_codes.length - 3} chủ đề
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="w-40 text-center align-middle py-3 px-2">
@@ -671,6 +713,28 @@ export function DocumentRepositoryManagement() {
                   <span className="font-semibold text-slate-800 font-mono block uppercase">PDF Document</span>
                 </div>
               </div>
+
+              {previewDoc.topic_codes && previewDoc.topic_codes.length > 0 && (
+                <div className="space-y-2 p-3 bg-blue-50/50 border border-blue-100 text-xs">
+                  <span className="text-slate-500 block text-[11px] font-bold uppercase tracking-wider">
+                    Chủ đề Kiến thức liên kết ({previewDoc.topic_codes.length})
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {previewDoc.topic_codes.map((code) => {
+                      const topicItem = availableTopics.find((t) => t.code === code);
+                      return (
+                        <span
+                          key={code}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-blue-200 text-blue-900 text-xs rounded-xs font-medium"
+                        >
+                          <span className="font-mono font-bold text-[11px] text-blue-700">{code}:</span>
+                          <span>{topicItem?.name || code}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
@@ -928,6 +992,102 @@ export function DocumentRepositoryManagement() {
                   onChange={(e) => setUploadYear(e.target.value)}
                   className="rounded-none h-9 border-slate-200 text-xs font-mono"
                 />
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1 border-t border-slate-100">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-slate-700">
+                  Gắn nhãn Chủ đề Kiến thức đào tạo (Topic Code)
+                </Label>
+                <span className="text-[11px] text-slate-400">
+                  {uploadTopicCodes.length > 0 ? `Đã chọn ${uploadTopicCodes.length} chủ đề` : "Tùy chọn"}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 leading-tight">
+                Liên kết tài liệu với các chủ đề y khoa để hệ thống tự động trích xuất nội dung khi tạo bài giảng slide &amp; mô phỏng lâm sàng.
+              </p>
+
+              <div className="space-y-2">
+                <Input
+                  placeholder="Tìm chủ đề theo tên hoặc mã (vd: Hen, RESP-T0030, Gãy xương)..."
+                  value={topicSearchInput}
+                  onChange={(e) => setTopicSearchInput(e.target.value)}
+                  className="rounded-none h-8 border-slate-200 text-xs bg-slate-50/50"
+                />
+
+                {uploadTopicCodes.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 p-2 bg-blue-50/50 border border-blue-100 rounded-none max-h-24 overflow-y-auto">
+                    {uploadTopicCodes.map((code) => {
+                      const topicItem = availableTopics.find((t) => t.code === code);
+                      return (
+                        <span
+                          key={code}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-blue-200 text-blue-900 rounded-xs text-[11px] font-medium shadow-2xs"
+                        >
+                          <span className="font-mono font-bold text-[10px] text-blue-700">{code}</span>
+                          <span className="truncate max-w-[160px]">{topicItem?.name || code}</span>
+                          <button
+                            type="button"
+                            onClick={() => setUploadTopicCodes((prev) => prev.filter((c) => c !== code))}
+                            className="text-slate-400 hover:text-rose-600 cursor-pointer ml-0.5"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="max-h-36 overflow-y-auto border border-slate-200 bg-white p-1 divide-y divide-slate-100">
+                  {isLoadingTopics ? (
+                    <div className="p-3 text-center text-xs text-slate-400 flex items-center justify-center gap-1.5">
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin text-slate-400" />
+                      <span>Đang nạp danh mục chủ đề...</span>
+                    </div>
+                  ) : availableTopics.length === 0 ? (
+                    <div className="p-3 text-center text-xs text-slate-400">Không có dữ liệu chủ đề</div>
+                  ) : (
+                    availableTopics
+                      .filter((t) => {
+                        if (!topicSearchInput.trim()) return true;
+                        const s = topicSearchInput.toLowerCase().trim();
+                        return t.name.toLowerCase().includes(s) || t.code.toLowerCase().includes(s);
+                      })
+                      .slice(0, 30)
+                      .map((topic) => {
+                        const isSelected = uploadTopicCodes.includes(topic.code);
+                        return (
+                          <div
+                            key={topic.code}
+                            onClick={() => {
+                              if (isSelected) {
+                                setUploadTopicCodes((prev) => prev.filter((c) => c !== topic.code));
+                              } else {
+                                setUploadTopicCodes((prev) => [...prev, topic.code]);
+                              }
+                            }}
+                            className={`p-1.5 px-2 text-xs flex items-center justify-between cursor-pointer transition-colors ${
+                              isSelected ? "bg-blue-50 text-blue-900 font-semibold" : "hover:bg-slate-50 text-slate-700"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-mono text-[11px] text-slate-500 bg-slate-100 px-1 py-0.2 rounded-xs shrink-0">
+                                {topic.code}
+                              </span>
+                              <span className="truncate">{topic.name}</span>
+                            </div>
+                            {isSelected ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                            ) : (
+                              <Plus className="h-3.5 w-3.5 text-slate-300 hover:text-slate-600 shrink-0" />
+                            )}
+                          </div>
+                        );
+                      })
+                  )}
+                </div>
               </div>
             </div>
 

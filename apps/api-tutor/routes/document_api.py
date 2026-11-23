@@ -103,6 +103,7 @@ async def upload_and_convert_document(
     category: DocumentCategory = Form(DocumentCategory.GIAO_TRINH),
     publisher: Optional[str] = Form(None),
     year: Optional[int] = Form(None),
+    topic_codes: Optional[str] = Form(None),
     current_user: User = Depends(require_role(UserRole.TEACHER)),
 ):
     data = await file.read(MAX_DOC_SIZE + 1)
@@ -111,6 +112,18 @@ async def upload_and_convert_document(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail="Tệp tài liệu không được rỗng và kích thước tối đa 50MB",
         )
+
+    parsed_topic_codes: list[str] = []
+    if topic_codes:
+        import json
+        try:
+            val = json.loads(topic_codes)
+            if isinstance(val, list):
+                parsed_topic_codes = [str(item).strip() for item in val if str(item).strip()]
+            elif isinstance(val, str):
+                parsed_topic_codes = [c.strip() for c in val.split(",") if c.strip()]
+        except Exception:
+            parsed_topic_codes = [c.strip() for c in topic_codes.split(",") if c.strip()]
 
     clean_filename = file.filename or "original.pdf"
     doc_uuid = uuid4().hex
@@ -147,6 +160,7 @@ async def upload_and_convert_document(
         category=category,
         publisher=publisher,
         year=year,
+        topic_codes=parsed_topic_codes,
         raw_file_name=clean_filename,
         raw_file_path=raw_path,
         raw_file_size=len(data),
@@ -179,6 +193,7 @@ async def upload_and_convert_document(
         "title": doc_record.title,
         "space_id": doc_record.space_id,
         "space_name": doc_record.space_name,
+        "topic_codes": doc_record.topic_codes,
         "status": doc_record.status.model_dump(),
         "raw_file_path": doc_record.raw_file_path,
         "markdown_file_path": doc_record.markdown_file_path,
@@ -192,13 +207,16 @@ async def upload_and_convert_document(
 async def list_documents(
     space_id: Optional[str] = Query(None),
     category: Optional[DocumentCategory] = Query(None),
+    topic_code: Optional[str] = Query(None),
     current_user: User = Depends(get_current_user),
 ):
     query = {}
-    if space_id:
+    if space_id and space_id != "ALL":
         query["space_id"] = space_id
-    if category:
+    if category and category != "ALL":
         query["category"] = category
+    if topic_code and topic_code != "ALL":
+        query["topic_codes"] = topic_code
     return await KnowledgeDocument.find(query).sort("-created_at").to_list()
 
 
