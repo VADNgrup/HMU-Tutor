@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { CaseDetailSection } from "./CaseDetailSection";
 import { CaseTopicSelector } from "./CaseTopicSelector";
+import { TopicConfigFields } from "./TopicConfigFields";
 import { Spinner } from "@/components/common/Spinner";
 import { fetchAdminSpecialties } from "../services/admin.api";
 import {
@@ -21,9 +22,10 @@ import {
   type TopicItem,
   type TrainingDomain,
   type TrainingCompetency,
+  type CompetencyType,
 } from "../services/training.api";
 import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
-import { Plus, Trash2, FolderTree, Award, Search, X } from "lucide-react";
+import { Plus, Trash2, FolderTree, Award } from "lucide-react";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -73,7 +75,6 @@ export function TrainingConfigForm({
   const [selectedDomainIndex, setSelectedDomainIndex] = useState<number>(0);
   const [selectedCompIndex, setSelectedCompIndex] = useState<number | null>(null);
 
-  const [compSearchQuery, setCompSearchQuery] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -83,12 +84,12 @@ export function TrainingConfigForm({
       try {
         const [options, topicItems, frameworkItems] = await Promise.all([
           fetchAdminSpecialties(),
-          kind === "curriculum" ? allTrainingItems("topic") : Promise.resolve([]),
+          kind !== "framework" ? allTrainingItems("topic") : Promise.resolve([]),
           kind === "topic" ? allTrainingItems("framework") : Promise.resolve([]),
         ]);
         if (!cancelled) {
           setSpecialties(options);
-          setTopics(topicItems.filter((row): row is TopicItem => "competency_refs" in row));
+          setTopics(topicItems.filter((row): row is TopicItem => "competencies" in row));
           setFrameworks(frameworkItems.filter((row): row is FrameworkItem => "domain_competencies" in row));
         }
       } catch (err) {
@@ -135,31 +136,6 @@ export function TrainingConfigForm({
   const currentDomain = domainList[selectedDomainIndex];
   const currentCompetency: TrainingCompetency | undefined =
     currentDomain && selectedCompIndex !== null ? currentDomain.competencies[selectedCompIndex] : undefined;
-
-  const allAvailableCompetencies = frameworks.flatMap((fw) =>
-    fw.domain_competencies.flatMap((dom) =>
-      dom.competencies.map((comp) => ({
-        frameworkId: fw.id,
-        frameworkName: fw.name,
-        frameworkVersion: fw.version,
-        domainCode: dom.code,
-        domainName: dom.name,
-        competencyCode: comp.code,
-        competencyName: comp.name,
-      }))
-    )
-  );
-
-  const filteredAvailableCompetencies = allAvailableCompetencies.filter((c) => {
-    if (!compSearchQuery.trim()) return true;
-    const q = compSearchQuery.toLowerCase();
-    return (
-      c.competencyCode.toLowerCase().includes(q) ||
-      c.competencyName.toLowerCase().includes(q) ||
-      c.domainName.toLowerCase().includes(q) ||
-      c.frameworkName.toLowerCase().includes(q)
-    );
-  });
 
   const titlePlaceholder =
     kind === "framework"
@@ -331,7 +307,7 @@ export function TrainingConfigForm({
                           <button
                             type="button"
                             onClick={() => {
-                              const newComp = { code: generateAutoCode("COMP-"), name: `Năng lực mới ${domain.competencies.length + 1}`, irt: null, milestones: [] };
+                              const newComp: TrainingCompetency = { type: "SKILL", code: generateAutoCode("COMP-"), name: `Năng lực mới ${domain.competencies.length + 1}`, irt: null, milestones: [] };
                               changeDomain(di, { ...domain, competencies: [...domain.competencies, newComp] });
                               setSelectedCompIndex(domain.competencies.length);
                             }}
@@ -395,6 +371,22 @@ export function TrainingConfigForm({
                           })
                         }
                       />
+                    </Field>
+
+                    <Field label="Loại năng lực *">
+                      <select
+                        className={selectClass}
+                        value={currentCompetency.type}
+                        onChange={(event) => changeDomain(selectedDomainIndex, {
+                          ...currentDomain,
+                          competencies: currentDomain.competencies.map((competency, index) =>
+                            index === selectedCompIndex ? { ...competency, type: event.target.value as CompetencyType } : competency
+                          ),
+                        })}
+                      >
+                        <option value="SKILL">SKILL — Kỹ năng</option>
+                        <option value="KNOWLEDGE">KNOWLEDGE — Kiến thức</option>
+                      </select>
                     </Field>
 
                     <div className="space-y-4 pt-2">
@@ -553,7 +545,7 @@ export function TrainingConfigForm({
                           size="sm"
                           className="rounded-none bg-[#0A3268] text-white font-bold h-8 text-xs gap-1 cursor-pointer"
                           onClick={() => {
-                            const newComp = { code: generateAutoCode("COMP-"), name: `Năng lực mới ${currentDomain.competencies.length + 1}`, irt: null, milestones: [] };
+                            const newComp: TrainingCompetency = { type: "SKILL", code: generateAutoCode("COMP-"), name: `Năng lực mới ${currentDomain.competencies.length + 1}`, irt: null, milestones: [] };
                             changeDomain(selectedDomainIndex, { ...currentDomain, competencies: [...currentDomain.competencies, newComp] });
                             setSelectedCompIndex(currentDomain.competencies.length);
                           }}
@@ -682,158 +674,8 @@ export function TrainingConfigForm({
           </div>
         )}
 
-        {"competency_refs" in form && (
-          <div className="space-y-4">
-            <Field label="Mô tả tóm tắt nội dung bài học">
-              <Textarea
-                className={`${inputClass} min-h-[80px]`}
-                placeholder="Mục tiêu bài học, tài liệu dẫn chiếu hoặc tóm tắt chuyên môn..."
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-              />
-            </Field>
-
-            <Field label="Từ khóa tìm kiếm (mỗi dòng một từ khóa)">
-              <Textarea
-                className={`${inputClass} min-h-[70px] font-mono text-xs`}
-                placeholder="VD: gãy xương&#10;chấn thương chỉnh hình&#10;nẹp cố định ngoài"
-                value={form.keywords.join("\n")}
-                onChange={(e) => setForm({ ...form, keywords: e.target.value.split("\n") })}
-              />
-            </Field>
-
-            <div className="border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                    Năng lực chuẩn đầu ra liên kết ({form.competency_refs.length} đã chọn)
-                  </span>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Bài học này trang bị hoặc đánh giá các năng lực nào trong Khung chuẩn đầu ra?
-                  </p>
-                </div>
-              </div>
-
-              {form.competency_refs.length > 0 && (
-                <div className="p-3 border-b border-slate-200 bg-blue-50/30 flex flex-wrap gap-2">
-                  {form.competency_refs.map((ref) => {
-                    const match = allAvailableCompetencies.find(
-                      (c) =>
-                        c.frameworkId === ref.framework_id &&
-                        c.frameworkVersion === ref.framework_version &&
-                        c.competencyCode === ref.competency_code
-                    );
-                    return (
-                      <Badge
-                        key={`${ref.framework_id}-${ref.competency_code}`}
-                        variant="outline"
-                        className="rounded-none bg-white border-blue-300 text-blue-900 py-1 px-2.5 text-xs font-medium flex items-center gap-1.5 shadow-2xs"
-                      >
-                        <Award className="h-3.5 w-3.5 text-blue-700" />
-                        <span>{match?.competencyName || ref.competency_code}</span>
-                        {!readOnly && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm({
-                                ...form,
-                                competency_refs: form.competency_refs.filter(
-                                  (r) =>
-                                    !(
-                                      r.framework_id === ref.framework_id &&
-                                      r.framework_version === ref.framework_version &&
-                                      r.competency_code === ref.competency_code
-                                    )
-                                ),
-                              })
-                            }
-                            className="text-slate-400 hover:text-rose-600 ml-1 cursor-pointer"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        )}
-                      </Badge>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="p-3">
-                <div className="relative mb-3">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                  <Input
-                    placeholder="Tìm kiếm năng lực chuẩn đầu ra..."
-                    value={compSearchQuery}
-                    onChange={(e) => setCompSearchQuery(e.target.value)}
-                    className="pl-9 h-9 text-xs rounded-none border-slate-200"
-                  />
-                </div>
-
-                <div className="max-h-[220px] overflow-y-auto divide-y divide-slate-100 border border-slate-200">
-                  {filteredAvailableCompetencies.map((comp) => {
-                    const isChecked = form.competency_refs.some(
-                      (ref) =>
-                        ref.framework_id === comp.frameworkId &&
-                        ref.framework_version === comp.frameworkVersion &&
-                        ref.competency_code === comp.competencyCode
-                    );
-                    return (
-                      <label
-                        key={`${comp.frameworkId}-${comp.competencyCode}`}
-                        className={`flex items-start gap-2.5 p-2 text-xs cursor-pointer transition-colors ${
-                          isChecked ? "bg-blue-50/60 font-semibold text-blue-900" : "hover:bg-slate-50 text-slate-700"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setForm({
-                                ...form,
-                                competency_refs: [
-                                  ...form.competency_refs,
-                                  {
-                                    framework_id: comp.frameworkId,
-                                    framework_version: comp.frameworkVersion,
-                                    competency_code: comp.competencyCode,
-                                    irt: null,
-                                  },
-                                ],
-                              });
-                            } else {
-                              setForm({
-                                ...form,
-                                competency_refs: form.competency_refs.filter(
-                                  (ref) =>
-                                    !(
-                                      ref.framework_id === comp.frameworkId &&
-                                      ref.framework_version === comp.frameworkVersion &&
-                                      ref.competency_code === comp.competencyCode
-                                    )
-                                ),
-                              });
-                            }
-                          }}
-                          className="mt-0.5 h-3.5 w-3.5 rounded-none border-slate-300 text-[#0A3268]"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-slate-800 font-medium">{comp.competencyName}</p>
-                          <span className="text-[10px] text-slate-400">
-                            {comp.frameworkName} (v{comp.frameworkVersion}) &bull; {comp.domainName}
-                          </span>
-                        </div>
-                      </label>
-                    );
-                  })}
-
-                  {!filteredAvailableCompetencies.length && (
-                    <p className="p-4 text-xs text-slate-400 text-center">Không tìm thấy năng lực nào phù hợp.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
+        {"competencies" in form && (
+          <TopicConfigFields form={form} frameworks={frameworks} topics={topics} onChange={setForm} />
         )}
       </fieldset>
 
