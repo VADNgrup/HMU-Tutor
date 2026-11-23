@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { LogOut, ArrowLeft, Sparkles, CheckCircle2 } from "lucide-react";
 import { ClinicalImages } from "@/features/minicex/components/ClinicalImages";
 import { AdaptiveSession, answerAdaptive, fetchAdaptiveSession } from "../services/adaptive.api";
 
@@ -25,18 +26,56 @@ export function AdaptiveExamContent({ sessionId }: { sessionId: string }) {
   const current = session?.items.find(item => !item.answered_at);
   const complete = session?.status === "SUBMITTED";
   return <main className="min-h-screen bg-slate-50">
-    <header className="bg-[#0A3268] text-white px-6 py-5 flex items-center justify-between gap-4">
-      <h1 className="text-lg font-bold">Trắc nghiệm thích ứng</h1>
-      <Link href="/danh-gia" className="text-sm underline">{complete ? "Về trang đánh giá" : "Thoát và làm tiếp sau"}</Link>
+    <header className="bg-[#0A3268] text-white px-6 py-4 flex items-center justify-between gap-4 border-b border-blue-900/50 shadow-xs">
+      <div className="flex items-center gap-3">
+        <div className="w-8 h-8 bg-white/10 border border-white/20 flex items-center justify-center text-cyan-300">
+          <Sparkles className="w-4 h-4" />
+        </div>
+        <div>
+          <h1 className="text-base sm:text-lg font-bold leading-tight">Trắc nghiệm thích ứng</h1>
+          <p className="text-[11px] text-blue-200">Adaptive Multiple Choice Questions</p>
+        </div>
+      </div>
+
+      <Link
+        href="/danh-gia"
+        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-200 bg-white/10 hover:bg-white/20 hover:text-white border border-white/20 transition-all cursor-pointer shadow-2xs"
+      >
+        {complete ? (
+          <>
+            <ArrowLeft className="w-3.5 h-3.5 text-blue-200" />
+            <span>Về trang đánh giá</span>
+          </>
+        ) : (
+          <>
+            <LogOut className="w-3.5 h-3.5 text-rose-300" />
+            <span>Thoát và làm tiếp sau</span>
+          </>
+        )}
+      </Link>
     </header>
     <div className="max-w-4xl mx-auto p-6 space-y-5">
       {loading && <p>Đang tải bài thi…</p>}
       {session?.status === "CANCELLED" && <p className="bg-white border p-6">Phiên này đã được hủy khi bạn bắt đầu bài mới. <Link href="/danh-gia" className="underline">Về trang đánh giá</Link></p>}
       {error && <div role="alert" className="bg-red-50 p-4 text-red-700">{error} {!session && <button className="underline ml-3" onClick={() => { setLoading(true); setRetry(r => r + 1); }}>Thử lại</button>}</div>}
-      {session && <div className="bg-white border p-4">
-        <p className="text-sm">Đã trả lời {session.answered_count}/{session.max_questions} câu</p>
-        <progress className="w-full mt-2 accent-blue-900" value={session.answered_count} max={session.max_questions} />
-      </div>}
+      {session && (
+        <div className="bg-white border border-slate-200 p-4 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium">
+            <span className="text-slate-600">Tiến độ bài làm</span>
+            <span className="font-bold text-[#0A3268]">
+              Đã trả lời {session.answered_count} / {session.max_questions} câu
+            </span>
+          </div>
+          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+            <div
+              className="bg-emerald-500 h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${Math.min(100, (session.answered_count / session.max_questions) * 100)}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
       {complete && session && <section className="bg-white border p-8 text-center space-y-4">
         <h2 className="text-xl font-bold">Đã hoàn thành bài thi</h2>
         <p className="text-3xl font-bold text-[#0A3268]">{session.mcq_score ?? 0}/{session.mcq_max_score}</p>
