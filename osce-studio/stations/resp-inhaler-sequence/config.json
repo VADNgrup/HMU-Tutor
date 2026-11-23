@@ -1,0 +1,63 @@
+{
+  "id": "resp-inhaler-sequence",
+  "code": "HH-02",
+  "discipline": "ho-hap",
+  "color": "blue",
+  "title": "Dùng bình hít với buồng đệm",
+  "description": "Sắp xếp các bước và xem thứ tự đổi trên sơ đồ dụng cụ.",
+  "scenario": "Hướng dẫn người bệnh mô phỏng dùng bình hít định liều có buồng đệm theo tài liệu của học phần.",
+  "objective": "Nhớ chuỗi thao tác cơ bản khi dùng bình hít và buồng đệm.",
+  "requirements": [
+    "Kiểm tra và lắp dụng cụ.",
+    "Phối hợp thở ra, ngậm kín và bấm bình.",
+    "Hít vào, nín thở nếu có thể và kiểm tra lại cách dùng."
+  ],
+  "visual": {
+    "scene": "inhaler",
+    "title": "Bình hít và buồng đệm",
+    "instruction": "Đổi thứ tự các bước bằng mũi tên; sơ đồ đánh số cập nhật theo lựa chọn.",
+    "points": [],
+    "sequenceAnchors": [
+      {
+        "stepId": "check",
+        "x": 310,
+        "y": 76
+      },
+      {
+        "stepId": "connect",
+        "x": 360,
+        "y": 111
+      },
+      {
+        "stepId": "exhale",
+        "x": 405,
+        "y": 191
+      },
+      {
+        "stepId": "press-inhale",
+        "x": 486,
+        "y": 192
+      },
+      {
+        "stepId": "hold",
+        "x": 530,
+        "y": 266
+      }
+    ]
+  },
+  "answer": {
+    "title": "Trình tự gợi ý",
+    "body": "Kiểm tra/lắc → gắn buồng đệm → thở ra và ngậm kín → bấm, hít chậm → nín thở nếu có thể.",
+    "explanation": "Cách dùng có thể khác theo loại dụng cụ. Giảng viên cần duyệt các bước theo thiết bị dùng trong học phần."
+  },
+  "assets": [],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

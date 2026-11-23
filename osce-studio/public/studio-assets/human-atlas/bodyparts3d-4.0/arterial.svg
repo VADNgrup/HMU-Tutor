@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360">
+  <rect width="480" height="360" rx="24" fill="#f3f6f1"/>
+  <g fill="none" stroke="#c05245" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M240 55v48m0 0c-38-12-73 5-78 45l-11 72m89-117c38-12 73 5 78 45l11 72M162 148l-48 78m204-78 48 78M160 228l-22 91m182-91 22 91M210 105v112m60-112v112M210 217l-32 102m92-102 32 102M190 195h100"/>
+    <circle cx="240" cy="78" r="25" fill="#c05245" fill-opacity=".12"/>
+  </g>
+  <rect x="190" y="292" width="100" height="38" rx="19" fill="#c05245"/>
+  <text x="240" y="317" fill="#fff" font-family="Arial,sans-serif" font-size="18" font-weight="700" text-anchor="middle">3D</text>
+  <text x="240" y="350" fill="#52675a" font-family="Arial,sans-serif" font-size="16" text-anchor="middle">Mạch động mạch</text>
+</svg>

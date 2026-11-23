@@ -1,0 +1,73 @@
+{
+  "id": "resp-lung-auscultation",
+  "code": "HH-01",
+  "discipline": "ho-hap",
+  "color": "blue",
+  "title": "Nghe phổi theo cặp đối xứng",
+  "description": "Chạm lần lượt các vị trí nghe phổi theo sơ đồ từ trên xuống dưới.",
+  "scenario": "Luyện khảo sát các vùng phổi sau theo cặp đối xứng. Bắt đầu từ vùng trên, so sánh hai bên rồi chuyển dần xuống đáy phổi.",
+  "objective": "Nhớ trình tự nghe phổi và so sánh hai bên ở các mức tương ứng.",
+  "requirements": [
+    "Bắt đầu ở vùng trên.",
+    "So sánh hai bên tại cùng mức.",
+    "Di chuyển lần lượt xuống vùng giữa và đáy phổi."
+  ],
+  "visual": {
+    "scene": "lung-map",
+    "title": "Sơ đồ vị trí nghe phổi",
+    "instruction": "Chạm các điểm theo cặp đối xứng từ trên xuống dưới.",
+    "points": [
+      {
+        "id": "ru",
+        "label": "Phải · vùng trên",
+        "x": 492,
+        "y": 116
+      },
+      {
+        "id": "lu",
+        "label": "Trái · vùng trên",
+        "x": 420,
+        "y": 116
+      },
+      {
+        "id": "rm",
+        "label": "Phải · vùng giữa",
+        "x": 495,
+        "y": 174
+      },
+      {
+        "id": "lm",
+        "label": "Trái · vùng giữa",
+        "x": 417,
+        "y": 174
+      },
+      {
+        "id": "rl",
+        "label": "Phải · vùng đáy",
+        "x": 492,
+        "y": 232
+      },
+      {
+        "id": "ll",
+        "label": "Trái · vùng đáy",
+        "x": 420,
+        "y": 232
+      }
+    ]
+  },
+  "answer": {
+    "title": "Trình tự gợi ý",
+    "body": "Vùng trên phải–trái → vùng giữa phải–trái → vùng đáy phải–trái.",
+    "explanation": "Sơ đồ luyện thứ tự và đối chiếu hai bên. Nó không thay thế thực hành nghe trên người bệnh hoặc mô hình âm thanh."
+  },
+  "assets": [],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

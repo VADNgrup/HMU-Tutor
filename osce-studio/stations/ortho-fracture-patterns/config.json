@@ -1,0 +1,64 @@
+{
+  "id": "ortho-fracture-patterns",
+  "code": "CT-05",
+  "discipline": "chan-thuong",
+  "color": "amber",
+  "title": "Nhận diện hình thái đường gãy",
+  "description": "Phân biệt một số dạng đường gãy minh họa trong tài liệu SMART Bone fractures.",
+  "scenario": "Trong bài tập nhận diện, đối chiếu hình thái bốn sơ đồ với thuật ngữ trong tài liệu tham khảo.",
+  "objective": "Nhận biết đường gãy ngang, chéo, xoắn và nhiều mảnh trên sơ đồ.",
+  "requirements": [
+    "Phân biệt hướng đường gãy trên hình minh họa.",
+    "Chạm đủ bốn mẫu theo trình tự yêu cầu.",
+    "Không dùng sơ đồ này để đọc phim chẩn đoán."
+  ],
+  "visual": {
+    "scene": "fracture-patterns",
+    "title": "Các hình thái đường gãy",
+    "instruction": "Chạm các sơ đồ theo thứ tự: ngang, chéo, nhiều mảnh, xoắn.",
+    "points": [
+      {
+        "id": "transverse",
+        "label": "Mẫu A",
+        "x": 130,
+        "y": 180
+      },
+      {
+        "id": "oblique",
+        "label": "Mẫu B",
+        "x": 325,
+        "y": 180
+      },
+      {
+        "id": "spiral",
+        "label": "Mẫu C",
+        "x": 520,
+        "y": 180
+      },
+      {
+        "id": "comminuted",
+        "label": "Mẫu D",
+        "x": 715,
+        "y": 180
+      }
+    ]
+  },
+  "answer": {
+    "title": "Đối chiếu hình thái",
+    "body": "A: ngang; B: chéo; D: nhiều mảnh; C: xoắn.",
+    "explanation": "Sơ đồ được dựng lại cho mục đích học tập từ các thuật ngữ trong SMART Bone fractures (slides 3–5). Hình thái và nội dung cần được giảng viên xác nhận; đây không phải hình X-quang và không dùng để chẩn đoán."
+  },
+  "assets": [
+    "bone-fractures-pptx"
+  ],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted",
+      "Servier Medical Art source material"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

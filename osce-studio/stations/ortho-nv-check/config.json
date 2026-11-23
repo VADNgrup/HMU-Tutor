@@ -1,0 +1,55 @@
+{
+  "id": "ortho-nv-check",
+  "code": "CT-01",
+  "discipline": "chan-thuong",
+  "color": "amber",
+  "title": "Khám thần kinh–mạch máu đoạn xa",
+  "description": "Chạm lần lượt các điểm kiểm tra tuần hoàn, cảm giác và vận động.",
+  "scenario": "Trước và sau khi cố định chi mô phỏng, hãy thực hiện chuỗi đánh giá đoạn xa theo checklist của học phần.",
+  "objective": "Nhớ đánh giá tuần hoàn, cảm giác, vận động và ghi nhận thời điểm.",
+  "requirements": [
+    "Đánh giá tuần hoàn ngoại vi.",
+    "Đánh giá cảm giác và vận động.",
+    "Ghi nhận trước/sau can thiệp."
+  ],
+  "visual": {
+    "scene": "limb-map",
+    "title": "Sơ đồ khám đoạn xa",
+    "instruction": "Chạm lần lượt ba vùng kiểm tra theo trình tự.",
+    "points": [
+      {
+        "id": "circulation",
+        "label": "Tuần hoàn và mạch ngoại vi",
+        "x": 476,
+        "y": 254
+      },
+      {
+        "id": "sensation",
+        "label": "Cảm giác vùng chi phối",
+        "x": 520,
+        "y": 310
+      },
+      {
+        "id": "movement",
+        "label": "Vận động ngón tay",
+        "x": 457,
+        "y": 320
+      }
+    ]
+  },
+  "answer": {
+    "title": "Trình tự gợi ý",
+    "body": "Ghi nhận tuần hoàn/mạch → cảm giác → vận động; đánh giá lại và so sánh với lần trước.",
+    "explanation": "Trình tự chi tiết và thao tác khám cần theo hướng dẫn của giảng viên. Mô phỏng chạm không xác nhận kỹ năng khám thực tế."
+  },
+  "assets": [],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

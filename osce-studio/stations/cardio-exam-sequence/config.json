@@ -1,0 +1,63 @@
+{
+  "id": "cardio-exam-sequence",
+  "code": "TM-02",
+  "discipline": "tim-mach",
+  "color": "coral",
+  "title": "Trình tự khám tim",
+  "description": "Sắp xếp các bước khám tim và theo dõi sơ đồ thay đổi theo lựa chọn.",
+  "scenario": "Bạn chuẩn bị khám tim trên bạn học hoặc người bệnh mô phỏng. Sắp xếp luồng khám theo quy trình của học phần.",
+  "objective": "Ghi nhớ một trình tự khám tim có cấu trúc.",
+  "requirements": [
+    "Bắt đầu bằng chuẩn bị và quan sát.",
+    "Thực hiện các bước khám theo trình tự.",
+    "Kết thúc bằng ghi nhận và trình bày phát hiện."
+  ],
+  "visual": {
+    "scene": "heart-map",
+    "title": "Sơ đồ khám tim",
+    "instruction": "Sắp xếp danh sách bước; số trên sơ đồ cập nhật theo thứ tự bạn chọn.",
+    "points": [],
+    "sequenceAnchors": [
+      {
+        "stepId": "prepare",
+        "x": 462,
+        "y": 77
+      },
+      {
+        "stepId": "inspect",
+        "x": 462,
+        "y": 116
+      },
+      {
+        "stepId": "palpate",
+        "x": 430,
+        "y": 170
+      },
+      {
+        "stepId": "auscultate",
+        "x": 492,
+        "y": 170
+      },
+      {
+        "stepId": "report",
+        "x": 462,
+        "y": 252
+      }
+    ]
+  },
+  "answer": {
+    "title": "Trình tự gợi ý",
+    "body": "Chuẩn bị và xin phép → quan sát → sờ → nghe → kết thúc và trình bày phát hiện.",
+    "explanation": "Trình tự chi tiết cần được giảng viên điều chỉnh theo mục tiêu và tài liệu thực hành của trường."
+  },
+  "assets": [],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

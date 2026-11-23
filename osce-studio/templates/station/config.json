@@ -1,0 +1,32 @@
+{
+  "id": "example-station",
+  "code": "EX-00",
+  "discipline": "ho-hap",
+  "color": "blue",
+  "title": "Tên trạm mới",
+  "description": "Mô tả ngắn cho trạm mới.",
+  "scenario": "Tình huống thực hành mô phỏng cho người học.",
+  "objective": "Mục tiêu luyện tập của trạm mới.",
+  "requirements": [
+    "Hoàn thành thao tác đầu tiên.",
+    "Hoàn thành thao tác tiếp theo."
+  ],
+  "visual": {
+    "scene": "limb-map",
+    "title": "Sơ đồ luyện tập",
+    "instruction": "Sắp xếp các bước theo quy trình của học phần.",
+    "points": []
+  },
+  "answer": {
+    "title": "Trình tự gợi ý",
+    "body": "Mô tả đáp án đúng của trạm.",
+    "explanation": "Giải thích đáp án dựa trên tài liệu đã được giảng viên duyệt."
+  },
+  "assets": [],
+  "workflow": {
+    "status": "draft",
+    "authors": ["station-author"],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

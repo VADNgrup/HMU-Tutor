@@ -1,0 +1,121 @@
+{
+  "type": "image-region",
+  "prompt": "Chạm xương đùi và xương chày ở một bên chi dưới. Bỏ qua xương cánh tay và cẳng tay.",
+  "imageAssetId": "ortho-skeleton-illustration",
+  "imageWidth": 980,
+  "imageHeight": 2500,
+  "regions": [
+    {
+      "id": "humerus",
+      "label": "Xương cánh tay",
+      "vertices": [
+        [
+          684,
+          502
+        ],
+        [
+          757,
+          516
+        ],
+        [
+          778,
+          947
+        ],
+        [
+          748,
+          1003
+        ],
+        [
+          700,
+          968
+        ],
+        [
+          679,
+          730
+        ]
+      ]
+    },
+    {
+      "id": "forearm",
+      "label": "Xương cẳng tay",
+      "vertices": [
+        [
+          744,
+          966
+        ],
+        [
+          808,
+          964
+        ],
+        [
+          817,
+          1320
+        ],
+        [
+          777,
+          1354
+        ],
+        [
+          744,
+          1282
+        ]
+      ]
+    },
+    {
+      "id": "femur",
+      "label": "Xương đùi",
+      "vertices": [
+        [
+          568,
+          1120
+        ],
+        [
+          688,
+          1115
+        ],
+        [
+          691,
+          1696
+        ],
+        [
+          645,
+          1740
+        ],
+        [
+          592,
+          1687
+        ]
+      ]
+    },
+    {
+      "id": "tibia",
+      "label": "Xương chày",
+      "vertices": [
+        [
+          582,
+          1738
+        ],
+        [
+          641,
+          1744
+        ],
+        [
+          652,
+          2266
+        ],
+        [
+          617,
+          2332
+        ],
+        [
+          579,
+          2280
+        ]
+      ]
+    }
+  ],
+  "correctRegionIds": [
+    "femur",
+    "tibia"
+  ]
+}

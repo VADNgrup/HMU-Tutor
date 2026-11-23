@@ -1,0 +1,34 @@
+[
+  {
+    "id": "medical-acts-pptx",
+    "stationId": "cardio-bp-measurement",
+    "type": "document",
+    "title": "Tài liệu tham khảo · SMART Medical acts",
+    "originalFilename": "SMART-Medical-acts.pptx",
+    "storagePath": "/api/station-assets/cardio-bp-measurement/SMART-Medical-acts.pptx",
+    "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "sizeBytes": 1179213,
+    "sourceUrl": "https://smart.servier.com/",
+    "author": "Tài nguyên dự án · SMART / Servier Medical Art",
+    "license": "CC BY 4.0 cho minh họa; nội dung trình chiếu cần rà soát",
+    "attribution": "Servier Medical Art (https://smart.servier.com), CC BY 4.0. Nguồn dự án: SMART-Medical-acts.pptx, slide 3.",
+    "reviewStatus": "draft",
+    "uploadedAt": "2026-11-23T00:00:00.000Z"
+  },
+  {
+    "id": "arteries-physiology-pptx",
+    "stationId": "cardio-bp-measurement",
+    "type": "document",
+    "title": "Tài liệu tham khảo · SMART Arteries physiology",
+    "originalFilename": "SMART-Arteries-physiology.pptx",
+    "storagePath": "/api/station-assets/cardio-bp-measurement/SMART-Arteries-physiology.pptx",
+    "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "sizeBytes": 5223452,
+    "sourceUrl": "https://smart.servier.com/",
+    "author": "Tài nguyên dự án · SMART / Servier Medical Art",
+    "license": "CC BY 4.0 cho minh họa; nội dung trình chiếu cần rà soát",
+    "attribution": "Servier Medical Art (https://smart.servier.com), CC BY 4.0. Nguồn dự án: SMART-Arteries-physiology.pptx, slide 31.",
+    "reviewStatus": "draft",
+    "uploadedAt": "2026-11-23T00:00:00.000Z"
+  }
+]

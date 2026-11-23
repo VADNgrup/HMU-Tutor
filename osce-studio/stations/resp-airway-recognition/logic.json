@@ -1,0 +1,168 @@
+{
+  "type": "image-region",
+  "prompt": "Chạm vào khí quản và cả hai phổi. Không chọn vùng mũi hoặc thanh quản.",
+  "imageAssetId": "resp-airway-illustration",
+  "imageWidth": 2034,
+  "imageHeight": 2500,
+  "regions": [
+    {
+      "id": "nasal",
+      "label": "Hốc mũi",
+      "vertices": [
+        [
+          620,
+          420
+        ],
+        [
+          818,
+          410
+        ],
+        [
+          910,
+          520
+        ],
+        [
+          842,
+          610
+        ],
+        [
+          680,
+          592
+        ]
+      ]
+    },
+    {
+      "id": "larynx",
+      "label": "Thanh quản",
+      "vertices": [
+        [
+          894,
+          655
+        ],
+        [
+          1008,
+          655
+        ],
+        [
+          1076,
+          830
+        ],
+        [
+          1050,
+          963
+        ],
+        [
+          946,
+          938
+        ],
+        [
+          904,
+          810
+        ]
+      ]
+    },
+    {
+      "id": "trachea",
+      "label": "Khí quản",
+      "vertices": [
+        [
+          984,
+          936
+        ],
+        [
+          1068,
+          936
+        ],
+        [
+          1098,
+          1508
+        ],
+        [
+          1014,
+          1520
+        ]
+      ]
+    },
+    {
+      "id": "left-lung",
+      "label": "Phổi phải trên hình (phải giải phẫu)",
+      "vertices": [
+        [
+          532,
+          1450
+        ],
+        [
+          713,
+          1404
+        ],
+        [
+          907,
+          1450
+        ],
+        [
+          1000,
+          1610
+        ],
+        [
+          936,
+          1990
+        ],
+        [
+          823,
+          2110
+        ],
+        [
+          620,
+          2117
+        ],
+        [
+          544,
+          1870
+        ]
+      ]
+    },
+    {
+      "id": "right-lung",
+      "label": "Phổi trái trên hình (trái giải phẫu)",
+      "vertices": [
+        [
+          1097,
+          1450
+        ],
+        [
+          1280,
+          1402
+        ],
+        [
+          1490,
+          1440
+        ],
+        [
+          1532,
+          1790
+        ],
+        [
+          1457,
+          2075
+        ],
+        [
+          1275,
+          2140
+        ],
+        [
+          1114,
+          2060
+        ],
+        [
+          1042,
+          1700
+        ]
+      ]
+    }
+  ],
+  "correctRegionIds": [
+    "trachea",
+    "left-lung",
+    "right-lung"
+  ]
+}

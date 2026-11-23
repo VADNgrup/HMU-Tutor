@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="330 0 300 340" role="img" aria-label="Sơ đồ đặt điện cực ECG">
+<circle cx="463" cy="44" r="24" fill="#f1e4da" stroke="#d7c7b9" stroke-width="3"/><path d="M430 76 Q463 62 496 76 L520 104 L511 214 L501 295 Q463 311 425 295 L415 214 L406 104 Z" fill="#f4e9df" stroke="#d7c7b9" stroke-width="3"/><path d="M410 92 L377 145 L392 209 M516 92 L549 145 L534 209" fill="none" stroke="#d7c7b9" stroke-width="17" stroke-linecap="round"/><path d="M463 86 V267 M436 133 H490 M436 161 H490 M436 190 H490" stroke="#dfcbbd" stroke-width="2" stroke-dasharray="4 6"/><path d="M457 155 H469 M457 179 H469" stroke="#d68c78" stroke-width="3"/><text x="463" y="328" class="svg-label">Các mốc đặt điện cực · sơ đồ minh họa</text>
+</svg>

@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# local env
+.env*.local
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Bộ slide nguồn (181MB) không đưa vào git.
+# Tải hình cần dùng từ smart.servier.com vào public/scenes thay vì commit PPTX.
+assets/*.pptx
+
+# Nội dung do app sinh ra khi chạy local
+data/*.tmp
+stations/*.tmp
+stations/*/*.tmp
+
+# Generated microprogram archives and index (keep these in a persistent storage volume).
+storage/microprograms/

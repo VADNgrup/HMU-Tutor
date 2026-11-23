@@ -1,0 +1,9 @@
+{
+  "format": "tram-hoc.station",
+  "version": "1.0.0",
+  "id": "resp-airway-recognition",
+  "code": "HH-04",
+  "config": "config.json",
+  "logic": "logic.json",
+  "assets": "assets.json"
+}

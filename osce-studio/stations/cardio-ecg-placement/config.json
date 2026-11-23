@@ -1,0 +1,109 @@
+{
+  "id": "cardio-ecg-placement",
+  "code": "TM-01",
+  "discipline": "tim-mach",
+  "color": "coral",
+  "title": "Đặt điện cực ECG 12 chuyển đạo",
+  "description": "Luyện nhớ vị trí điện cực chi và trước tim trên sơ đồ cơ thể.",
+  "scenario": "Chuẩn bị ghi ECG 12 chuyển đạo cho người bệnh mô phỏng. Hãy đặt đủ các điện cực theo trình tự học phần.",
+  "objective": "Nhớ vị trí và thứ tự đặt điện cực ECG trên cơ thể.",
+  "requirements": [
+    "Đặt đủ điện cực chi.",
+    "Đặt V1–V6 đúng các mốc giải phẫu.",
+    "Hoàn thành theo thứ tự trạm yêu cầu."
+  ],
+  "visual": {
+    "scene": null,
+    "imageAssetId": "cardio-ecg-placement-image-1795365946286",
+    "imageWidth": 736,
+    "imageHeight": 1235,
+    "title": "Sơ đồ đặt điện cực",
+    "instruction": "Chạm các vị trí điện cực theo thứ tự. Kéo điểm để điều chỉnh vị trí trên sơ đồ.",
+    "points": [
+      {
+        "id": "ra",
+        "label": "RA · tay phải",
+        "x": 248,
+        "y": 772
+      },
+      {
+        "id": "la",
+        "label": "LA · tay trái",
+        "x": 488,
+        "y": 772
+      },
+      {
+        "id": "rl",
+        "label": "RL · chân phải",
+        "x": 306,
+        "y": 1144
+      },
+      {
+        "id": "ll",
+        "label": "LL · chân trái",
+        "x": 430,
+        "y": 1144
+      },
+      {
+        "id": "v1",
+        "label": "V1 · khoang liên sườn 4, cạnh ức phải",
+        "x": 337,
+        "y": 440
+      },
+      {
+        "id": "v2",
+        "label": "V2 · khoang liên sườn 4, cạnh ức trái",
+        "x": 393,
+        "y": 440
+      },
+      {
+        "id": "v3",
+        "label": "V3 · giữa V2 và V4",
+        "x": 412,
+        "y": 474
+      },
+      {
+        "id": "v4",
+        "label": "V4 · khoang liên sườn 5, đường giữa đòn trái",
+        "x": 432,
+        "y": 506
+      },
+      {
+        "id": "v5",
+        "label": "V5 · đường nách trước, ngang V4",
+        "x": 467,
+        "y": 506
+      },
+      {
+        "id": "v6",
+        "label": "V6 · đường nách giữa, ngang V4",
+        "x": 499,
+        "y": 506
+      }
+    ]
+  },
+  "answer": {
+    "title": "Thứ tự và vị trí gợi ý",
+    "body": "RA, LA, RL, LL; sau đó V1, V2, V4, V3, V5 và V6. V3 nằm giữa V2 và V4; V5 và V6 cùng mức ngang với V4.",
+    "explanation": "Sơ đồ giúp luyện nhớ mốc đặt điện cực. Trình tự thao tác tại cơ sở có thể khác theo phiếu hướng dẫn của học phần."
+  },
+  "assets": [
+    "cardio-ecg-placement-image-1795365946286",
+    "cardio-electrode-map",
+    "cardio-heart-map",
+    "cardio-bp-measure",
+    "emergency-kit-servier",
+    "emergency-helicopter-servier",
+    "human-atlas-heart-bodyparts3d",
+    "human-atlas-heart-bodyparts3d-3d"
+  ],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

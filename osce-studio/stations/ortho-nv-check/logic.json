@@ -1,0 +1,9 @@
+{
+  "type": "hotspot-sequence",
+  "prompt": "Chạm ba vị trí theo chuỗi luyện tập.",
+  "correctOrderIds": [
+    "circulation",
+    "sensation",
+    "movement"
+  ]
+}

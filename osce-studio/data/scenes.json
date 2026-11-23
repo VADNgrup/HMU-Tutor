@@ -1,0 +1,164 @@
+[
+  {
+    "id": "heart-map",
+    "label": "Sơ đồ trước ngực",
+    "viewBox": [
+      330,
+      0,
+      300,
+      340
+    ],
+    "file": "/scenes/heart-map.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {
+    "id": "electrode-map",
+    "label": "Sơ đồ đặt điện cực ECG",
+    "viewBox": [
+      330,
+      0,
+      300,
+      340
+    ],
+    "file": "/scenes/electrode-map.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {
+    "id": "lung-map",
+    "label": "Sơ đồ nghe phổi",
+    "viewBox": [
+      330,
+      0,
+      300,
+      340
+    ],
+    "file": "/scenes/lung-map.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {
+    "id": "inhaler",
+    "label": "Bình hít định liều và buồng đệm",
+    "viewBox": [
+      230,
+      0,
+      360,
+      340
+    ],
+    "file": "/scenes/inhaler.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {
+    "id": "oxygen-kit",
+    "label": "Sơ đồ bộ dụng cụ oxy mô phỏng",
+    "viewBox": [
+      260,
+      0,
+      400,
+      340
+    ],
+    "file": "/scenes/oxygen-kit.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {
+    "id": "chest-xray",
+    "label": "Sơ đồ X-quang ngực minh họa",
+    "viewBox": [
+      300,
+      0,
+      320,
+      340
+    ],
+    "file": "/scenes/chest-xray.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {
+    "id": "limb-map",
+    "label": "Sơ đồ khám bàn tay và cẳng tay",
+    "viewBox": [
+      330,
+      0,
+      280,
+      360
+    ],
+    "file": "/scenes/limb-map.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {
+    "id": "knee-map",
+    "label": "Sơ đồ vùng khám khớp gối",
+    "viewBox": [
+      300,
+      0,
+      320,
+      340
+    ],
+    "file": "/scenes/knee-map.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {
+    "id": "wrist-xray",
+    "label": "Sơ đồ X-quang cổ tay minh họa",
+    "viewBox": [
+      300,
+      0,
+      320,
+      340
+    ],
+    "file": "/scenes/wrist-xray.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {
+    "id": "splint",
+    "label": "Sơ đồ cố định chi minh họa",
+    "viewBox": [
+      300,
+      0,
+      300,
+      340
+    ],
+    "file": "/scenes/splint.svg",
+    "credit": {
+      "author": "Đội phát triển prototype",
+      "license": "Nội bộ",
+      "note": "Sơ đồ minh họa học tập, không phải phim chẩn đoán."
+    }
+  },
+  {"id":"bp-measure","label":"Minh họa đo huyết áp","viewBox":[0,0,600,360],"file":"/scenes/bp-measure.svg","credit":{"author":"Trạm học · minh họa SVG nội bộ","license":"CC0-1.0","note":"Sơ đồ tự dựng từ khái niệm trong tài liệu học; không thay thế checklist chuyên môn."}},
+  {"id":"fracture-patterns","label":"Minh họa các hình thái đường gãy","viewBox":[0,0,800,360],"file":"/scenes/fracture-patterns.svg","credit":{"author":"Trạm học · minh họa SVG nội bộ","license":"CC0-1.0","note":"Sơ đồ tự dựng từ thuật ngữ trong SMART Bone fractures, không phải phim chẩn đoán."}}
+]

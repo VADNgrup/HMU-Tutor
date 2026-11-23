@@ -1,0 +1,9 @@
+{
+  "format": "tram-hoc.station",
+  "version": "1.0.0",
+  "id": "resp-lung-auscultation",
+  "code": "HH-01",
+  "config": "config.json",
+  "logic": "logic.json",
+  "assets": "assets.json"
+}

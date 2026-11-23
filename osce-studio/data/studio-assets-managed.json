@@ -1,0 +1,20 @@
+{
+  "overrides": {},
+  "custom": [],
+  "removed": [
+    "staff-doctor-servier",
+    "staff-doctor-woman-servier",
+    "human-atlas-heart-bodyparts3d",
+    "emergency-kit-servier",
+    "emergency-ambulance-servier",
+    "emergency-helicopter-servier",
+    "emergency-stretcher-servier",
+    "respiratory-gas-measure-servier",
+    "ortho-skeleton-commons",
+    "human-atlas-skeleton-front-bodyparts3d",
+    "human-atlas-knee-bones-left-bodyparts3d",
+    "ecg-electrode-placement-opencc",
+    "cardio-bp-measure",
+    "staff-surgeon-servier"
+  ]
+}

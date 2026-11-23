@@ -1,0 +1,5 @@
+{
+  "type": "hotspot-sequence",
+  "prompt": "Đặt đủ 10 điện cực theo thứ tự hướng dẫn trong trạm.",
+  "correctOrderIds": ["ra", "la", "rl", "ll", "v1", "v2", "v4", "v3", "v5", "v6"]
+}

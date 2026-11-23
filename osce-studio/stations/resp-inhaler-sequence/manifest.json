@@ -1,0 +1,9 @@
+{
+  "format": "tram-hoc.station",
+  "version": "1.0.0",
+  "id": "resp-inhaler-sequence",
+  "code": "HH-02",
+  "config": "config.json",
+  "logic": "logic.json",
+  "assets": "assets.json"
+}

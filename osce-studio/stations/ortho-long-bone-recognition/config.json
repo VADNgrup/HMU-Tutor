@@ -1,0 +1,40 @@
+{
+  "id": "ortho-long-bone-recognition",
+  "code": "CT-04",
+  "discipline": "chan-thuong",
+  "color": "amber",
+  "title": "Nhận diện xương đùi và xương chày",
+  "description": "Chọn hai xương dài của chi dưới trên hình bộ xương nhìn trước.",
+  "scenario": "Bạn được yêu cầu chỉ ra xương đùi và xương chày trên mô hình giải phẫu trước khi trao đổi vị trí tổn thương mô phỏng.",
+  "objective": "Định vị xương đùi và xương chày trên hình bộ xương.",
+  "requirements": [
+    "Chọn xương đùi ở đùi.",
+    "Chọn xương chày ở cẳng chân.",
+    "Không nhầm với xương cánh tay hoặc xương cẳng tay."
+  ],
+  "visual": {
+    "scene": null,
+    "title": "Bộ xương nhìn trước",
+    "instruction": "Chạm vào xương đùi và xương chày. Hình được trích từ slide 4 của SMART Bones.",
+    "points": []
+  },
+  "answer": {
+    "title": "Xương dài chi dưới",
+    "body": "Xương đùi nằm ở đùi, nối vùng háng với gối; xương chày là xương lớn phía trong cẳng chân, nối gối với cổ chân.",
+    "explanation": "Hình là sơ đồ giải phẫu dùng để định vị xương, không phải phim chẩn đoán. Đối chiếu bên giải phẫu và vùng tổn thương với hướng dẫn của học phần."
+  },
+  "assets": [
+    "ortho-skeleton-illustration",
+    "bones-pptx"
+  ],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted",
+      "Servier Medical Art source material"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

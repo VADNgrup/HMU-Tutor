@@ -1,0 +1,33 @@
+{
+  "type": "sequence",
+  "prompt": "Xếp trình tự kiểm tra bộ dụng cụ theo checklist của học phần.",
+  "items": [
+    {
+      "id": "identify",
+      "text": "Xác nhận loại dụng cụ và vật tư theo yêu cầu trạm."
+    },
+    {
+      "id": "inspect",
+      "text": "Quan sát tình trạng bình, dây và các đầu nối."
+    },
+    {
+      "id": "connect",
+      "text": "Kết nối các thành phần theo hướng dẫn được cung cấp."
+    },
+    {
+      "id": "verify",
+      "text": "Kiểm tra hoạt động của thiết bị mô phỏng và các mối nối."
+    },
+    {
+      "id": "safety",
+      "text": "Rà soát an toàn, báo trạng thái và ghi nhận vấn đề cần hỗ trợ."
+    }
+  ],
+  "correctOrderIds": [
+    "identify",
+    "inspect",
+    "connect",
+    "verify",
+    "safety"
+  ]
+}

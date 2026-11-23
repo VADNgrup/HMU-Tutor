@@ -1,0 +1,33 @@
+{
+  "type": "sequence",
+  "prompt": "Sắp xếp các bước đo huyết áp theo trình tự đã học.",
+  "items": [
+    {
+      "id": "record",
+      "text": "Đọc và ghi kết quả cùng tư thế, bên đo và thời điểm theo quy định học phần."
+    },
+    {
+      "id": "cuff",
+      "text": "Chọn băng quấn phù hợp, quấn trên cánh tay trần theo mốc hướng dẫn."
+    },
+    {
+      "id": "prepare",
+      "text": "Giải thích thao tác, xác nhận người bệnh và để người bệnh nghỉ phù hợp."
+    },
+    {
+      "id": "measure",
+      "text": "Đặt tay nghe tại động mạch cánh tay, thao tác bơm/xả và đọc chỉ số theo hướng dẫn dụng cụ."
+    },
+    {
+      "id": "position",
+      "text": "Cho người bệnh ngồi hoặc nằm thoải mái, tay được đỡ ngang mức tim."
+    }
+  ],
+  "correctOrderIds": [
+    "prepare",
+    "position",
+    "cuff",
+    "measure",
+    "record"
+  ]
+}

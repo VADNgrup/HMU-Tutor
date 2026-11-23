@@ -1,0 +1,20 @@
+{
+  "format": "tram-hoc.station-bank",
+  "version": "1.0.0",
+  "updatedAt": "2026-11-22T16:46:11.519Z",
+  "stations": [
+    "cardio-ecg-placement",
+    "cardio-exam-sequence",
+    "cardio-heart-rate-audio",
+    "resp-lung-auscultation",
+    "resp-inhaler-sequence",
+    "resp-oxygen-setup",
+    "ortho-nv-check",
+    "ortho-knee-exam",
+    "ortho-splint-sequence",
+    "cardio-bp-measurement",
+    "resp-airway-recognition",
+    "ortho-long-bone-recognition",
+    "ortho-fracture-patterns"
+  ]
+}

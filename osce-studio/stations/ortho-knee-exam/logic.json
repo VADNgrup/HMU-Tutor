@@ -1,0 +1,38 @@
+{
+  "type": "sequence",
+  "prompt": "Xếp các bước theo checklist khám khớp gối được học.",
+  "items": [
+    {
+      "id": "prepare",
+      "text": "Giải thích, xin phép và bộc lộ vùng khám phù hợp."
+    },
+    {
+      "id": "inspect",
+      "text": "Quan sát dáng đi, trục chi và hình dạng khớp."
+    },
+    {
+      "id": "palpate",
+      "text": "Sờ các mốc giải phẫu và vùng đau theo hướng dẫn."
+    },
+    {
+      "id": "move",
+      "text": "Đánh giá tầm vận động chủ động và thụ động phù hợp."
+    },
+    {
+      "id": "special",
+      "text": "Thực hiện nghiệm pháp được yêu cầu trong phạm vi học phần."
+    },
+    {
+      "id": "finish",
+      "text": "Cảm ơn, che phủ người bệnh và trình bày phát hiện."
+    }
+  ],
+  "correctOrderIds": [
+    "prepare",
+    "inspect",
+    "palpate",
+    "move",
+    "special",
+    "finish"
+  ]
+}

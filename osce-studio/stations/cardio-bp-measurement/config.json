@@ -1,0 +1,67 @@
+{
+  "id": "cardio-bp-measurement",
+  "code": "TM-04",
+  "discipline": "tim-mach",
+  "color": "coral",
+  "title": "Đo huyết áp động mạch",
+  "description": "Ôn trình tự đo huyết áp ngoại vi bằng băng quấn và nghe mạch.",
+  "scenario": "Bạn được giao đo huyết áp ngoại vi cho người bệnh mô phỏng. Hãy sắp xếp các bước theo tài liệu thực hành của học phần.",
+  "objective": "Nhớ chuẩn bị người bệnh, đặt băng quấn và hoàn tất phép đo có ghi nhận.",
+  "requirements": [
+    "Giải thích, xác nhận người bệnh và tư thế phù hợp.",
+    "Chọn băng quấn và đặt đúng vị trí trên cánh tay.",
+    "Đo theo hướng dẫn dụng cụ, đọc và ghi kết quả."
+  ],
+  "visual": {
+    "scene": "bp-measure",
+    "title": "Minh họa đo huyết áp",
+    "instruction": "Sắp xếp trình tự; sơ đồ gợi nhắc vị trí băng quấn, đồng hồ và động mạch cánh tay.",
+    "points": [],
+    "sequenceAnchors": [
+      {
+        "stepId": "prepare",
+        "x": 115,
+        "y": 80
+      },
+      {
+        "stepId": "position",
+        "x": 175,
+        "y": 205
+      },
+      {
+        "stepId": "cuff",
+        "x": 300,
+        "y": 215
+      },
+      {
+        "stepId": "measure",
+        "x": 405,
+        "y": 110
+      },
+      {
+        "stepId": "record",
+        "x": 480,
+        "y": 285
+      }
+    ]
+  },
+  "answer": {
+    "title": "Trình tự gợi ý",
+    "body": "Giải thích và chuẩn bị → đặt tư thế, tay ngang mức tim → chọn và quấn băng → đo theo hướng dẫn dụng cụ → đọc, ghi kết quả.",
+    "explanation": "Đây là trạm nháp dựa trên SMART Medical acts (slide đo huyết áp) và SMART Arteries physiology. Cách đo cụ thể phải theo máy, checklist và hướng dẫn của giảng viên."
+  },
+  "assets": [
+    "medical-acts-pptx",
+    "arteries-physiology-pptx"
+  ],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted",
+      "Servier Medical Art source material"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

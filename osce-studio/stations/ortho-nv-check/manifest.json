@@ -1,0 +1,9 @@
+{
+  "format": "tram-hoc.station",
+  "version": "1.0.0",
+  "id": "ortho-nv-check",
+  "code": "CT-01",
+  "config": "config.json",
+  "logic": "logic.json",
+  "assets": "assets.json"
+}

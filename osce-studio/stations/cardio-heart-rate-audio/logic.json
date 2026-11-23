@@ -1,0 +1,8 @@
+{
+  "type": "audio-count",
+  "prompt": "Nghe hết audio và đếm từng chu kỳ tim.",
+  "audioAssetId": "demo-heartbeat",
+  "durationSeconds": 15,
+  "expectedCount": 18,
+  "tolerance": 2
+}

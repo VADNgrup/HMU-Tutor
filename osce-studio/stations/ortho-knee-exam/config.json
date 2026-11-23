@@ -1,0 +1,68 @@
+{
+  "id": "ortho-knee-exam",
+  "code": "CT-02",
+  "discipline": "chan-thuong",
+  "color": "amber",
+  "title": "Trình tự khám khớp gối",
+  "description": "Sắp xếp các thao tác khám khớp gối trên sơ đồ vùng giải phẫu.",
+  "scenario": "Bạn thực hiện khám khớp gối trên bạn học hoặc mô hình theo yêu cầu của giảng viên.",
+  "objective": "Ghi nhớ trình tự chuẩn bị, quan sát, khám và kết thúc.",
+  "requirements": [
+    "Chuẩn bị và giải thích thao tác.",
+    "Khám có trình tự, so sánh hai bên khi phù hợp.",
+    "Ghi nhận và trình bày phát hiện."
+  ],
+  "visual": {
+    "scene": "knee-map",
+    "title": "Sơ đồ vùng khám khớp gối",
+    "instruction": "Sắp xếp các bước; các số trên sơ đồ phản ánh thứ tự hiện tại.",
+    "points": [],
+    "sequenceAnchors": [
+      {
+        "stepId": "prepare",
+        "x": 462,
+        "y": 43
+      },
+      {
+        "stepId": "inspect",
+        "x": 462,
+        "y": 102
+      },
+      {
+        "stepId": "palpate",
+        "x": 432,
+        "y": 162
+      },
+      {
+        "stepId": "move",
+        "x": 490,
+        "y": 162
+      },
+      {
+        "stepId": "special",
+        "x": 462,
+        "y": 213
+      },
+      {
+        "stepId": "finish",
+        "x": 462,
+        "y": 293
+      }
+    ]
+  },
+  "answer": {
+    "title": "Trình tự gợi ý",
+    "body": "Chuẩn bị → quan sát → sờ → vận động → nghiệm pháp theo yêu cầu → kết thúc và trình bày.",
+    "explanation": "Các nghiệm pháp cụ thể cần được giảng viên chọn và duyệt; prototype chỉ luyện nhớ thứ tự tổng quát."
+  },
+  "assets": [],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "id": "resp-oxygen-setup",
+  "code": "HH-03",
+  "discipline": "ho-hap",
+  "color": "blue",
+  "title": "Kiểm tra bộ dụng cụ oxy mô phỏng",
+  "description": "Sắp xếp luồng chuẩn bị và kiểm tra thiết bị theo hướng dẫn học phần.",
+  "scenario": "Tại trạm kỹ năng, bạn được giao chuẩn bị bộ dụng cụ oxy mô phỏng và báo lại khi sẵn sàng.",
+  "objective": "Nhớ kiểm tra thiết bị, kết nối và an toàn trước khi bàn giao.",
+  "requirements": [
+    "Xác nhận dụng cụ theo yêu cầu trạm.",
+    "Kiểm tra kết nối và hoạt động.",
+    "Rà soát an toàn và báo cáo trạng thái."
+  ],
+  "visual": {
+    "scene": "oxygen-kit",
+    "title": "Bộ dụng cụ mô phỏng",
+    "instruction": "Sắp xếp các bước; sơ đồ đánh số theo thứ tự bạn đang luyện.",
+    "points": [],
+    "sequenceAnchors": [
+      {
+        "stepId": "identify",
+        "x": 367,
+        "y": 72
+      },
+      {
+        "stepId": "inspect",
+        "x": 403,
+        "y": 108
+      },
+      {
+        "stepId": "connect",
+        "x": 486,
+        "y": 198
+      },
+      {
+        "stepId": "verify",
+        "x": 403,
+        "y": 162
+      },
+      {
+        "stepId": "safety",
+        "x": 403,
+        "y": 264
+      }
+    ]
+  },
+  "answer": {
+    "title": "Trình tự gợi ý",
+    "body": "Xác nhận yêu cầu → kiểm tra thiết bị → kết nối → kiểm tra hoạt động → rà soát an toàn và báo cáo.",
+    "explanation": "Đây là trạm luyện checklist thiết bị, không phải hướng dẫn điều trị. Giảng viên cần thay nội dung bằng quy trình của cơ sở."
+  },
+  "assets": [],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

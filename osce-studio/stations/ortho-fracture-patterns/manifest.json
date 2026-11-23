@@ -1,0 +1,9 @@
+{
+  "format": "tram-hoc.station",
+  "version": "1.0.0",
+  "id": "ortho-fracture-patterns",
+  "code": "CT-05",
+  "config": "config.json",
+  "logic": "logic.json",
+  "assets": "assets.json"
+}

@@ -1,0 +1,9 @@
+{
+  "format": "tram-hoc.station",
+  "version": "1.0.0",
+  "id": "cardio-exam-sequence",
+  "code": "TM-02",
+  "config": "config.json",
+  "logic": "logic.json",
+  "assets": "assets.json"
+}

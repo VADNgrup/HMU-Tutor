@@ -1,0 +1,9 @@
+{
+  "format": "tram-hoc.station",
+  "version": "1.0.0",
+  "id": "resp-oxygen-setup",
+  "code": "HH-03",
+  "config": "config.json",
+  "logic": "logic.json",
+  "assets": "assets.json"
+}

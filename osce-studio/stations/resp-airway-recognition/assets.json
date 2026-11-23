@@ -1,0 +1,34 @@
+[
+  {
+    "id": "resp-airway-illustration",
+    "stationId": "resp-airway-recognition",
+    "type": "image",
+    "title": "Đường dẫn khí và phổi · slide 3",
+    "originalFilename": "SMART-Respiratory-system-slide-3-image6.png",
+    "storagePath": "/api/station-assets/resp-airway-recognition/respiratory-airway-servier.png",
+    "mimeType": "image/png",
+    "sizeBytes": 385027,
+    "sourceUrl": "https://smart.servier.com/",
+    "author": "Servier Medical Art · trích từ SMART-Respiratory-system.pptx, slide 3",
+    "license": "CC BY 4.0",
+    "attribution": "Image(s) provided by Servier Medical Art (https://smart.servier.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Extracted without alteration from the named SMART slide deck; slide content and clinical use require instructor review.",
+    "reviewStatus": "draft",
+    "uploadedAt": "2026-11-23T00:00:00.000Z"
+  },
+  {
+    "id": "respiratory-pptx",
+    "stationId": "resp-airway-recognition",
+    "type": "document",
+    "title": "Tài liệu tham khảo · SMART Respiratory system",
+    "originalFilename": "SMART-Respiratory-system.pptx",
+    "storagePath": "/api/station-assets/resp-airway-recognition/SMART-Respiratory-system.pptx",
+    "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "sizeBytes": 3744863,
+    "sourceUrl": "https://smart.servier.com/",
+    "author": "Tài nguyên dự án · SMART / Servier Medical Art",
+    "license": "CC BY 4.0 cho minh họa; nội dung trình chiếu cần rà soát",
+    "attribution": "Servier Medical Art (https://smart.servier.com), CC BY 4.0. Nguồn dự án: SMART-Respiratory-system.pptx.",
+    "reviewStatus": "draft",
+    "uploadedAt": "2026-11-23T00:00:00.000Z"
+  }
+]

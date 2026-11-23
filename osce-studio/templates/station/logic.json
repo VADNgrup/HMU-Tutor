@@ -1,0 +1,9 @@
+{
+  "type": "sequence",
+  "prompt": "Sắp xếp các bước theo đúng trình tự.",
+  "items": [
+    { "id": "step-one", "text": "Thực hiện thao tác đầu tiên." },
+    { "id": "step-two", "text": "Thực hiện thao tác tiếp theo." }
+  ],
+  "correctOrderIds": ["step-one", "step-two"]
+}

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "ortho-skeleton-illustration",
+    "stationId": "ortho-long-bone-recognition",
+    "type": "image",
+    "title": "Bộ xương nhìn trước · slide 4",
+    "originalFilename": "SMART-Bones-slide-4-image6.png",
+    "storagePath": "/api/station-assets/ortho-long-bone-recognition/skeleton-servier.png",
+    "mimeType": "image/png",
+    "sizeBytes": 276144,
+    "sourceUrl": "https://smart.servier.com/",
+    "author": "Servier Medical Art · trích từ SMART-Bones.pptx, slide 4",
+    "license": "CC BY 4.0",
+    "attribution": "Image(s) provided by Servier Medical Art (https://smart.servier.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Extracted without alteration from the named SMART slide deck; slide content and clinical use require instructor review.",
+    "reviewStatus": "draft",
+    "uploadedAt": "2026-11-23T00:00:00.000Z"
+  },
+  {
+    "id": "bones-pptx",
+    "stationId": "ortho-long-bone-recognition",
+    "type": "document",
+    "title": "Tài liệu tham khảo · SMART Bones",
+    "originalFilename": "SMART-Bones.pptx",
+    "storagePath": "/api/station-assets/ortho-long-bone-recognition/SMART-Bones.pptx",
+    "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "sizeBytes": 11542612,
+    "sourceUrl": "https://smart.servier.com/",
+    "author": "Tài nguyên dự án · SMART / Servier Medical Art",
+    "license": "CC BY 4.0 cho minh họa; nội dung trình chiếu cần rà soát",
+    "attribution": "Servier Medical Art (https://smart.servier.com), CC BY 4.0. Nguồn dự án: SMART-Bones.pptx.",
+    "reviewStatus": "draft",
+    "uploadedAt": "2026-11-23T00:00:00.000Z"
+  }
+]

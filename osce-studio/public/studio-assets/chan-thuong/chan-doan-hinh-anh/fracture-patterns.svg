@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360">
+  <rect width="800" height="360" rx="18" fill="#f7f9f4"/>
+  <g font-family="sans-serif" text-anchor="middle" fill="#65786e" font-size="15" font-weight="700">
+    <text x="130" y="55">MẪU A</text><text x="325" y="55">MẪU B</text><text x="520" y="55">MẪU C</text><text x="715" y="55">MẪU D</text>
+  </g>
+  <g stroke="#9b755c" stroke-width="3" fill="#f1d4ad">
+    <rect x="76" y="142" width="108" height="76" rx="34"/><rect x="271" y="142" width="108" height="76" rx="34"/>
+    <rect x="466" y="142" width="108" height="76" rx="34"/><rect x="661" y="142" width="108" height="76" rx="34"/>
+  </g>
+  <g fill="none" stroke="#c45f53" stroke-width="8" stroke-linecap="round">
+    <path d="M129 141 L129 219"/>
+    <path d="M300 219 L351 141"/>
+    <path d="M491 218 C520 194 518 163 547 142"/>
+  </g>
+  <g fill="#f1d4ad" stroke="#9b755c" stroke-width="3">
+    <path d="M714 140 L738 150 L725 171 L750 181 L730 196 L743 215 L714 220 L702 203 L680 216 L683 191 L662 178 L686 163 L677 145 L700 151Z"/>
+  </g>
+  <path d="M690 173 L702 181 M729 157 L716 172 M701 201 L715 188 M727 209 L719 193" stroke="#c45f53" stroke-width="5" stroke-linecap="round"/>
+  <text x="400" y="296" text-anchor="middle" fill="#8a978f" font-family="sans-serif" font-size="13">Sơ đồ minh họa hình thái đường gãy · không phải phim X-quang</text>
+</svg>

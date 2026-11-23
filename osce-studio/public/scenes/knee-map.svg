@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="300 0 320 340" role="img" aria-label="Sơ đồ vùng khám khớp gối">
+<path d="M432 25 Q462 16 492 25 L486 126 L480 153 Q507 174 504 207 L493 248 L486 316 Q462 328 438 316 L431 248 L420 207 Q417 174 444 153 L438 126 Z" fill="#f2e6dc" stroke="#d6c4b4" stroke-width="3"/><path d="M462 40 L462 142 M462 174 V303" stroke="#c99880" stroke-width="9" stroke-linecap="round"/><ellipse cx="462" cy="164" rx="30" ry="22" fill="#dceae2" stroke="#8faf9d" stroke-width="3"/><path d="M428 163 H496 M440 199 H484" stroke="#b8cfc1" stroke-width="2" stroke-dasharray="4 5"/><text x="462" y="328" class="svg-label">Vùng khám khớp gối</text>
+</svg>

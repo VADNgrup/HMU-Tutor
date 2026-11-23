@@ -1,0 +1,33 @@
+{
+  "type": "sequence",
+  "prompt": "Dùng mũi tên để xếp các bước theo trình tự luyện tập.",
+  "items": [
+    {
+      "id": "prepare",
+      "text": "Giải thích, xin phép, vệ sinh tay và đặt người bệnh phù hợp."
+    },
+    {
+      "id": "inspect",
+      "text": "Quan sát vùng trước tim và dấu hiệu liên quan."
+    },
+    {
+      "id": "palpate",
+      "text": "Sờ mỏm tim và vùng trước tim theo mục tiêu khám."
+    },
+    {
+      "id": "auscultate",
+      "text": "Nghe các ổ van theo sơ đồ và trình tự đã học."
+    },
+    {
+      "id": "report",
+      "text": "Cảm ơn người bệnh, vệ sinh tay và trình bày phát hiện."
+    }
+  ],
+  "correctOrderIds": [
+    "prepare",
+    "inspect",
+    "palpate",
+    "auscultate",
+    "report"
+  ]
+}

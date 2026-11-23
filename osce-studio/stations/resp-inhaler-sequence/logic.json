@@ -1,0 +1,33 @@
+{
+  "type": "sequence",
+  "prompt": "Xếp thứ tự từ chuẩn bị dụng cụ đến hoàn tất nhịp hít.",
+  "items": [
+    {
+      "id": "check",
+      "text": "Tháo nắp, kiểm tra bình và lắc theo hướng dẫn của dụng cụ."
+    },
+    {
+      "id": "connect",
+      "text": "Gắn bình hít vào buồng đệm."
+    },
+    {
+      "id": "exhale",
+      "text": "Thở ra nhẹ nhàng rồi ngậm kín đầu buồng đệm."
+    },
+    {
+      "id": "press-inhale",
+      "text": "Bấm một nhát và hít vào chậm, sâu."
+    },
+    {
+      "id": "hold",
+      "text": "Nín thở nếu có thể, sau đó thở ra."
+    }
+  ],
+  "correctOrderIds": [
+    "check",
+    "connect",
+    "exhale",
+    "press-inhale",
+    "hold"
+  ]
+}

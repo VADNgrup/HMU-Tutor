@@ -1,0 +1,10 @@
+{
+  "type": "hotspot-sequence",
+  "prompt": "Chạm mẫu gãy ngang trước, tiếp theo gãy chéo, rồi gãy nhiều mảnh và cuối cùng gãy xoắn.",
+  "correctOrderIds": [
+    "transverse",
+    "oblique",
+    "comminuted",
+    "spiral"
+  ]
+}

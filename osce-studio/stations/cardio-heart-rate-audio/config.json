@@ -1,0 +1,45 @@
+{
+  "id": "cardio-heart-rate-audio",
+  "code": "TM-03",
+  "discipline": "tim-mach",
+  "color": "coral",
+  "title": "Nghe và đếm nhịp tim",
+  "description": "Nghe audio nhịp mô phỏng, chạm theo từng nhịp rồi đối chiếu kết quả.",
+  "scenario": "Một đoạn âm thanh minh họa được phát trong 15 giây. Đếm từng chu kỳ tim trong lúc nghe.",
+  "objective": "Luyện duy trì chú ý khi nghe và quy đổi số nhịp trong khoảng thời gian xác định.",
+  "requirements": [
+    "Bắt đầu phát audio.",
+    "Chạm nút theo từng nhịp trong suốt đoạn nghe.",
+    "Nghe hết đoạn trước khi mở đáp án."
+  ],
+  "visual": {
+    "scene": "heart-map",
+    "title": "Nghe nhịp tim",
+    "instruction": "Phát audio. Mỗi chu kỳ nghe được, chạm nút “Đếm một nhịp”.",
+    "points": []
+  },
+  "answer": {
+    "title": "Đáp án gợi ý",
+    "body": "Đoạn mẫu có 18 chu kỳ trong 15 giây, tương đương khoảng 72 nhịp/phút.",
+    "explanation": "Audio là âm mô phỏng tổng hợp để thử luồng tương tác, không phải bản ghi lâm sàng và không dùng để luyện phân biệt bệnh lý."
+  },
+  "assets": [
+    "demo-heartbeat",
+    "human-atlas-bodyparts3d-integumentary-full",
+    "human-atlas-hra-female-reference-v1-5",
+    "human-atlas-bodyparts3d-urinary-full",
+    "human-atlas-bodyparts3d-arterial-full",
+    "human-atlas-heart-bodyparts3d-3d",
+    "human-atlas-bodyparts3d-digestive-full",
+    "human-atlas-bodyparts3d-venous-full"
+  ],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

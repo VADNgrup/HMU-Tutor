@@ -1,0 +1,33 @@
+{
+  "type": "sequence",
+  "prompt": "Xếp trình tự cố định theo checklist của học phần.",
+  "items": [
+    {
+      "id": "baseline",
+      "text": "Đánh giá và ghi nhận tình trạng đoạn xa trước can thiệp."
+    },
+    {
+      "id": "prepare",
+      "text": "Giải thích, chuẩn bị vật tư và đệm vùng cần thiết."
+    },
+    {
+      "id": "stabilize",
+      "text": "Cố định chi theo quy trình được giảng viên hướng dẫn."
+    },
+    {
+      "id": "recheck",
+      "text": "Đánh giá lại tuần hoàn, cảm giác và vận động đoạn xa."
+    },
+    {
+      "id": "report",
+      "text": "Ghi nhận kết quả và báo cáo thay đổi cần chú ý."
+    }
+  ],
+  "correctOrderIds": [
+    "baseline",
+    "prepare",
+    "stabilize",
+    "recheck",
+    "report"
+  ]
+}

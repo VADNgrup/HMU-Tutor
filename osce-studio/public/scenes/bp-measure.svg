@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+  <defs><linearGradient id="arm" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#f6d5bd"/><stop offset="1" stop-color="#e9bda3"/></linearGradient></defs>
+  <rect width="600" height="360" rx="18" fill="#f7f9f4"/>
+  <path d="M105 204 C190 171 300 170 423 187 L480 202 L468 264 C340 249 229 252 119 278Z" fill="url(#arm)" stroke="#c9947a" stroke-width="3"/>
+  <path d="M257 176 Q300 159 347 176 L338 252 Q299 240 267 253Z" fill="#76aa9b" stroke="#39816e" stroke-width="4"/>
+  <path d="M270 187 L334 187 L329 240 L275 240Z" fill="#b9ddd1"/>
+  <path d="M340 187 C364 169 380 150 394 125" fill="none" stroke="#5b7e72" stroke-width="5"/>
+  <circle cx="405" cy="108" r="51" fill="#fff" stroke="#6b8d80" stroke-width="6"/>
+  <path d="M405 108 L425 82" stroke="#d66b5d" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="405" cy="108" r="5" fill="#d66b5d"/>
+  <path d="M370 122 A37 37 0 0 1 440 122" fill="none" stroke="#8aa99a" stroke-width="3"/>
+  <path d="M242 207 C219 213 213 236 226 250" fill="none" stroke="#d66b5d" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="225" cy="251" r="5" fill="#d66b5d"/>
+  <text x="302" y="220" text-anchor="middle" fill="#3f7264" font-family="sans-serif" font-size="15" font-weight="700">BĂNG QUẤN</text>
+  <text x="405" y="174" text-anchor="middle" fill="#698075" font-family="sans-serif" font-size="13">ĐỒNG HỒ</text>
+  <text x="173" y="316" text-anchor="middle" fill="#8b8275" font-family="sans-serif" font-size="13">cánh tay đặt ngang mức tim</text>
+  <path d="M166 291 L182 265" stroke="#9c8d79" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="225" y="286" text-anchor="middle" fill="#ad685d" font-family="sans-serif" font-size="12">động mạch cánh tay</text>
+</svg>

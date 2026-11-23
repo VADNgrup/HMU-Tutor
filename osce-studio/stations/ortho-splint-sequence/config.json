@@ -1,0 +1,63 @@
+{
+  "id": "ortho-splint-sequence",
+  "code": "CT-03",
+  "discipline": "chan-thuong",
+  "color": "amber",
+  "title": "Cố định chi mô phỏng",
+  "description": "Sắp xếp bước đánh giá, chuẩn bị, cố định và kiểm tra lại.",
+  "scenario": "Trong buổi thực hành với mô hình, bạn được giao chuẩn bị cố định đơn giản chi chấn thương theo hướng dẫn của giảng viên.",
+  "objective": "Nhớ đánh giá trước và sau, chuẩn bị dụng cụ và báo cáo thay đổi.",
+  "requirements": [
+    "Đánh giá và ghi nhận ban đầu.",
+    "Chuẩn bị dụng cụ và bảo vệ vùng tổn thương.",
+    "Cố định rồi đánh giá lại đoạn xa."
+  ],
+  "visual": {
+    "scene": "splint",
+    "title": "Sơ đồ cố định chi",
+    "instruction": "Đổi thứ tự bằng mũi tên; sơ đồ đánh số theo chuỗi thao tác.",
+    "points": [],
+    "sequenceAnchors": [
+      {
+        "stepId": "baseline",
+        "x": 450,
+        "y": 57
+      },
+      {
+        "stepId": "prepare",
+        "x": 401,
+        "y": 110
+      },
+      {
+        "stepId": "stabilize",
+        "x": 496,
+        "y": 150
+      },
+      {
+        "stepId": "recheck",
+        "x": 498,
+        "y": 204
+      },
+      {
+        "stepId": "report",
+        "x": 501,
+        "y": 256
+      }
+    ]
+  },
+  "answer": {
+    "title": "Trình tự gợi ý",
+    "body": "Đánh giá ban đầu → chuẩn bị → cố định → đánh giá lại → ghi nhận và báo cáo.",
+    "explanation": "Sơ đồ thứ tự không kiểm tra thao tác tay; kỹ năng cố định cần thực hành trực tiếp và được quan sát."
+  },
+  "assets": [],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

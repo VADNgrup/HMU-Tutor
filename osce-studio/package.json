@@ -1,0 +1,36 @@
+{
+  "name": "tram-hoc",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Prototype ôn luyện OSCE chạy trạm — Next.js station player",
+  "scripts": {
+    "dev": "next dev",
+    "dev:all": "bash scripts/dev.sh",
+    "build": "npm run content:check && next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "content:check": "node --import tsx scripts/check-content.ts",
+    "studio-assets:build": "python3 scripts/build-studio-assets.py",
+    "studio-assets:human-atlas": "python3 scripts/build-human-atlas-assets.py",
+    "station:create": "node --import tsx scripts/create-station.ts",
+    "audio:demo": "python3 scripts/generate_demo_audio.py"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "^0.187.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.187.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}

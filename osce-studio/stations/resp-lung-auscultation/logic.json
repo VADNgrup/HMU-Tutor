@@ -1,0 +1,12 @@
+{
+  "type": "hotspot-sequence",
+  "prompt": "Chạm đủ sáu vị trí theo trình tự luyện tập.",
+  "correctOrderIds": [
+    "ru",
+    "lu",
+    "rm",
+    "lm",
+    "rl",
+    "ll"
+  ]
+}

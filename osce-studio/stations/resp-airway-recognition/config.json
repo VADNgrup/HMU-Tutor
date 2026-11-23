@@ -1,0 +1,40 @@
+{
+  "id": "resp-airway-recognition",
+  "code": "HH-04",
+  "discipline": "ho-hap",
+  "color": "blue",
+  "title": "Nhận diện đường dẫn khí và phổi",
+  "description": "Chọn khí quản và hai phổi trên minh họa lấy từ tài liệu giải phẫu.",
+  "scenario": "Trong trạm nhận diện giải phẫu, hãy xác định các cấu trúc được yêu cầu trên hình đường dẫn khí.",
+  "objective": "Nhận diện khí quản và hai phổi trên hình chiếu trước.",
+  "requirements": [
+    "Chọn đúng khí quản.",
+    "Chọn đủ hai phổi.",
+    "Phân biệt với vùng mũi và thanh quản."
+  ],
+  "visual": {
+    "scene": null,
+    "title": "Đường dẫn khí và phổi",
+    "instruction": "Chạm các vùng mục tiêu. Hình được trích từ slide 3 của SMART Respiratory system.",
+    "points": []
+  },
+  "answer": {
+    "title": "Khí quản và hai phổi",
+    "body": "Khí quản là ống dẫn khí ở giữa, phân đôi xuống hai phế quản; hai phổi nằm hai bên lồng ngực.",
+    "explanation": "Tên “phổi phải/trái” trong nhãn theo phía giải phẫu của cơ thể, có thể ngược phía người xem trên hình chiếu trước. Minh họa anatomy khỏe mạnh, không dùng để kết luận bệnh lý."
+  },
+  "assets": [
+    "resp-airway-illustration",
+    "respiratory-pptx"
+  ],
+  "workflow": {
+    "status": "draft",
+    "authors": [
+      "development-team",
+      "AI-assisted",
+      "Servier Medical Art source material"
+    ],
+    "reviewer": null,
+    "reviewedAt": null
+  }
+}

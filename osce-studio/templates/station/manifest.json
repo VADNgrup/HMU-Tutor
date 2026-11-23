@@ -1,0 +1,9 @@
+{
+  "format": "tram-hoc.station",
+  "version": "1.0.0",
+  "id": "example-station",
+  "code": "EX-00",
+  "config": "config.json",
+  "logic": "logic.json",
+  "assets": "assets.json"
+}

@@ -1,0 +1,9 @@
+{
+  "format": "tram-hoc.station",
+  "version": "1.0.0",
+  "id": "cardio-heart-rate-audio",
+  "code": "TM-03",
+  "config": "config.json",
+  "logic": "logic.json",
+  "assets": "assets.json"
+}

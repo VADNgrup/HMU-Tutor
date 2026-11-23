@@ -1,0 +1,18 @@
+[
+  {
+    "id": "bone-fractures-pptx",
+    "stationId": "ortho-fracture-patterns",
+    "type": "document",
+    "title": "Tài liệu tham khảo · SMART Bone fractures",
+    "originalFilename": "SMART-Bone-fractures.pptx",
+    "storagePath": "/api/station-assets/ortho-fracture-patterns/SMART-Bone-fractures.pptx",
+    "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "sizeBytes": 2789482,
+    "sourceUrl": "https://smart.servier.com/",
+    "author": "Tài nguyên dự án · SMART / Servier Medical Art",
+    "license": "CC BY 4.0 cho minh họa; nội dung trình chiếu cần rà soát",
+    "attribution": "Servier Medical Art (https://smart.servier.com), CC BY 4.0. Nguồn dự án: SMART-Bone-fractures.pptx.",
+    "reviewStatus": "draft",
+    "uploadedAt": "2026-11-23T00:00:00.000Z"
+  }
+]
