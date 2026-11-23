@@ -15,7 +15,7 @@ from models.user import User, UserRole
 from models.knowledge_document import KnowledgeDocument, DocumentCategory, DocumentIngestionStatus
 from routes.image_api import get_minio
 from services.document_parser import (
-    convert_document_to_markdown,
+    convert_document_to_markdown_and_images,
     chunk_markdown,
     chunks_to_jsonl_bytes,
 )
@@ -52,16 +52,25 @@ async def process_document_background(
         )
 
     try:
-        md_text = await run_in_threadpool(
-            convert_document_to_markdown,
+        md_text, extracted_images = await run_in_threadpool(
+            convert_document_to_markdown_and_images,
             file_data,
             filename,
             mime_type,
+            doc_id,
         )
         md_bytes = md_text.encode("utf-8")
         await run_in_threadpool(store_file, md_path, md_bytes, "text/markdown; charset=utf-8")
 
-        chunks = chunk_markdown(md_text, doc_id)
+        for img in extracted_images:
+            await run_in_threadpool(
+                store_file,
+                img["minio_path"],
+                img["image_bytes"],
+                img.get("mime_type", "image/png"),
+            )
+
+        chunks = chunk_markdown(md_text, doc_id, extracted_images)
         jsonl_bytes = chunks_to_jsonl_bytes(chunks)
         await run_in_threadpool(store_file, chunks_path, jsonl_bytes, "application/x-ndjson; charset=utf-8")
 
@@ -253,6 +262,8 @@ async def search_document_chunks(
                             "space_name": doc.space_name,
                             "header": header,
                             "section_title": header,
+                            "page_number": chunk.get("page_number", 1),
+                            "images": chunk.get("images", []),
                             "content": content,
                             "score": score,
                         })
@@ -323,6 +334,34 @@ async def get_document_markdown(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Không đọc được nội dung Markdown từ MinIO: {str(e)}",
+        )
+
+
+@router.get("/{document_id}/images/{image_name}")
+async def get_document_image(
+    document_id: str,
+    image_name: str,
+):
+    minio_path = f"documents/{document_id}/images/{image_name}"
+    client = get_minio()
+
+    def read_image():
+        res = client.get_object(settings.MINIO_BUCKET, minio_path)
+        try:
+            return res.read()
+        finally:
+            res.close()
+            res.release_conn()
+
+    try:
+        data = await run_in_threadpool(read_image)
+        ext = image_name.split(".")[-1].lower() if "." in image_name else "png"
+        content_type = f"image/{ext}" if ext in {"png", "jpeg", "jpg", "webp", "gif"} else "image/png"
+        return Response(content=data, media_type=content_type)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Không tìm thấy hình ảnh tài liệu: {str(e)}",
         )
 
 

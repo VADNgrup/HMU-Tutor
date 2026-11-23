@@ -7,19 +7,27 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"hmu/api-advisor/internal/storage"
 )
 
+type DocumentImage struct {
+	URL      string `json:"url"`
+	Filename string `json:"filename"`
+	Caption  string `json:"caption"`
+}
+
 type SearchResult struct {
-	ChunkID       string  `json:"chunk_id"`
-	DocumentID    string  `json:"document_id"`
-	DocumentTitle string  `json:"document_title"`
-	Content       string  `json:"content"`
-	SectionTitle  string  `json:"section_title"`
-	PageNumber    int     `json:"page_number"`
-	Score         float64 `json:"score"`
+	ChunkID       string          `json:"chunk_id"`
+	DocumentID    string          `json:"document_id"`
+	DocumentTitle string          `json:"document_title"`
+	Content       string          `json:"content"`
+	SectionTitle  string          `json:"section_title"`
+	PageNumber    int             `json:"page_number"`
+	Images        []DocumentImage `json:"images"`
+	Score         float64         `json:"score"`
 }
 
 type Retriever struct {
@@ -64,13 +72,15 @@ func (r *Retriever) Search(query string, limit int) ([]SearchResult, error) {
 	}
 
 	var apiResults []struct {
-		ChunkID       string  `json:"chunk_id"`
-		DocumentID    string  `json:"document_id"`
-		DocumentTitle string  `json:"document_title"`
-		Header        string  `json:"header"`
-		SectionTitle  string  `json:"section_title"`
-		Content       string  `json:"content"`
-		Score         float64 `json:"score"`
+		ChunkID       string          `json:"chunk_id"`
+		DocumentID    string          `json:"document_id"`
+		DocumentTitle string          `json:"document_title"`
+		Header        string          `json:"header"`
+		SectionTitle  string          `json:"section_title"`
+		PageNumber    int             `json:"page_number"`
+		Images        []DocumentImage `json:"images"`
+		Content       string          `json:"content"`
+		Score         float64         `json:"score"`
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&apiResults); err != nil {
@@ -83,12 +93,32 @@ func (r *Retriever) Search(query string, limit int) ([]SearchResult, error) {
 		if section == "" {
 			section = res.Header
 		}
+		page := res.PageNumber
+		if page <= 0 {
+			page = 1
+		}
+
+		images := make([]DocumentImage, 0, len(res.Images))
+		for _, img := range res.Images {
+			u := img.URL
+			if strings.HasPrefix(u, "/") {
+				u = r.tutorURL + u
+			}
+			images = append(images, DocumentImage{
+				URL:      u,
+				Filename: img.Filename,
+				Caption:  img.Caption,
+			})
+		}
+
 		results = append(results, SearchResult{
 			ChunkID:       res.ChunkID,
 			DocumentID:    res.DocumentID,
 			DocumentTitle: res.DocumentTitle,
 			Content:       res.Content,
 			SectionTitle:  section,
+			PageNumber:    page,
+			Images:        images,
 			Score:         res.Score,
 		})
 	}
