@@ -8,8 +8,18 @@ export interface LearningProfileResponse {
   id: string;
   user_id: string;
   user_info: UserInfo;
+  specialty_code?: string | null;
+  framework_progress: import("@/features/dashboard/types/dashboard.types").FrameworkProgress[];
   created_at: string;
   updated_at?: string | null;
+}
+
+export interface LearningPathReadingMaterial {
+  id: string;
+  title: string;
+  category: string;
+  publisher?: string;
+  raw_file_name?: string;
 }
 
 export interface LearningPathStepResponse {
@@ -17,6 +27,15 @@ export interface LearningPathStepResponse {
   step_order: number;
   reason?: string | null;
   content?: {
+    weak_competency?: { competency_code: string; competency_name?: string | null; level: number | null };
+    weak_topic?: { topic_code: string; topic_name?: string | null; level: number | null };
+    topic_codes?: string[];
+    prerequisites?: string[];
+    why_reason?: string;
+    next_step?: string;
+    reading_materials?: LearningPathReadingMaterial[];
+    theory_tests?: LearningPathActivity[];
+    assessments?: LearningPathActivity[];
     title?: string;
     topic?: string;
     description?: string;
@@ -24,6 +43,14 @@ export interface LearningPathStepResponse {
     recommended_reading?: string[];
   } | null;
   created_at: string;
+}
+
+export interface LearningPathActivity {
+  id: string;
+  code: string;
+  title: string;
+  version: number | string;
+  type: "theory_test" | "mini_cex" | "cbd";
 }
 
 export interface GraphRelationItem {
@@ -64,6 +91,8 @@ export interface MultiAgentConsultRequest {
   user_id?: string;
   question: string;
   context?: Record<string, any>;
+  mode?: "fast" | "reasoning";
+  stream?: boolean;
 }
 
 export interface MultiAgentConsultResponse {

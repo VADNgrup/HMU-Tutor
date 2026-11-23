@@ -35,10 +35,10 @@ class TopicGraphService:
                     if other is None or other.code == topic.code:
                         errors.append(f"{topic.code}: invalid reference {relation.topic_code}")
                         continue
-                    if relation.status != "ACTIVE" or not topic.is_active:
+                    if relation.status != "ACTIVE" or topic.status != "PUBLISHED":
                         continue
-                    if not other.is_active:
-                        errors.append(f"{topic.code}: active reference to inactive topic {other.code}")
+                    if other.status != "PUBLISHED":
+                        continue
                     target[topic.code].add(other.code)
         for code, neighbors in similars.items():
             for other in neighbors:
@@ -73,10 +73,10 @@ class TopicGraphService:
         content = [{
             "code": topic.code, 
             "specialty_code": topic.specialty_code,
-            "is_active": topic.is_active, 
+            "status": topic.status,
             "graph_version": topic.graph_version,
-            "competency_refs": sorted([r.model_dump(mode="json") for r in topic.competency_refs],
-                                      key=lambda r: (r["framework_id"], r["framework_version"], r["competency_code"])),
+            "competencies": sorted([r.model_dump(mode="json") for r in topic.competencies],
+                                   key=lambda r: (r["key"]["topic_code"], r["key"]["competency_code"])),
             "prerequisites": [r.model_dump() for r in topic.prerequisites],
             "similars": [r.model_dump() for r in topic.similars]
             } for topic in sorted(topics, key=lambda item: item.code)]
@@ -99,9 +99,11 @@ class TopicGraphService:
             topic.similars = [r for r in topic.similars
                                     if r.topic_code not in {candidate.code, previous_code}]
             reciprocal = next((r for r in candidate.similars if r.topic_code == topic.code), None)
-            if reciprocal is not None and candidate.is_active:
+            if reciprocal is not None:
                 topic.similars.append(reciprocal.model_copy(update={"topic_code": candidate.code}))
             if before != [r.model_dump() for r in topic.similars]:
+                if topic.status != "DRAFT":
+                    raise HTTPException(409, "Related published or archived topics cannot be edited; copy a new version")
                 peers.append(topic)
         self.build([topic for topic in topics if topic.id != candidate.id] + [candidate])
         return peers
@@ -109,4 +111,9 @@ class TopicGraphService:
     async def save_peers(self, peers):
         from datetime import datetime, timezone
         for topic in peers:
-            await topic.set({"similars": [r.model_dump() for r in topic.similars], "updated_at": datetime.now(timezone.utc)})
+            result = await topic.get_motor_collection().update_one(
+                {"_id": topic.id, "status": "DRAFT", "updated_at": topic.updated_at},
+                {"$set": {"similars": [r.model_dump() for r in topic.similars], "updated_at": datetime.now(timezone.utc)}},
+            )
+            if not result.matched_count:
+                raise HTTPException(409, "Related topic changed or was published")

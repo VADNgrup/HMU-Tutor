@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   GitFork,
   ChevronRight,
@@ -12,13 +12,18 @@ import {
   CheckCircle2,
   AlertCircle,
   RotateCw,
+  Folder,
+  Target,
+  FileText,
 } from "lucide-react";
+import { formatAdminError, notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import {
-  fetchCompetencyFrameworks,
+  fetchAdminSpecialties,
   fetchTrainingTree,
   updateIRTConfig,
   updateContentStatus,
   copyTrainingTreeVersion,
+  deleteTrainingContent,
 } from "../services/admin.api";
 import {
   TrainingTreeNode,
@@ -37,8 +42,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/common/Spinner";
+import { allTrainingItems, type FrameworkItem } from "../services/training.api";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import {
   Tooltip,
   TooltipTrigger,
@@ -46,7 +52,7 @@ import {
   TooltipProvider,
 } from "@/components/ui/tooltip";
 
-export function TrainingTreeManagement() {
+export function TrainingTreeManagement({ specialty, specialtyName }: { specialty?: string; specialtyName?: string }) {
   const [frameworks, setFrameworks] = useState<CompetencyFrameworkSummary[]>([]);
   const [selectedFrameworkId, setSelectedFrameworkId] = useState<string>("");
   const [treeData, setTreeData] = useState<TrainingTreeNode | null>(null);
@@ -59,11 +65,11 @@ export function TrainingTreeManagement() {
   const [saving, setSaving] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<TrainingTreeNode | null>(null);
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const [showConfigModal, setShowConfigModal] = useState(false);
 
   const [policyForm, setPolicyForm] = useState<IRTPolicyConfig>({
-    model_version: "v1.0",
     k: 30,
     min_evidence: 5,
     q: 0.8,
@@ -77,51 +83,13 @@ export function TrainingTreeManagement() {
     cutpoints: [-1.5, -0.75, 0.0, 0.75, 1.5],
   });
 
-  useEffect(() => {
-    loadFrameworks();
-  }, []);
-
-  const loadFrameworks = async () => {
-    try {
-      setLoadingList(true);
-      const res = await fetchCompetencyFrameworks(50, 0);
-      setFrameworks(res.items || []);
-      if (res.items && res.items.length > 0) {
-        setSelectedFrameworkId(res.items[0].id);
-        loadTree(res.items[0].id);
-      }
-    } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi tải danh sách khung năng lực", type: "error" });
-    } finally {
-      setLoadingList(false);
-    }
-  };
-
-  const loadTree = async (frameworkId: string) => {
-    if (!frameworkId) return;
-    try {
-      setLoadingTree(true);
-      setMessage(null);
-      const data = await fetchTrainingTree(frameworkId);
-      setTreeData(data);
-      if (data) {
-        handleSelectNode(data, `framework-${data.document_id}-${data.code}`);
-      }
-    } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi tải cây đào tạo IRT", type: "error" });
-    } finally {
-      setLoadingTree(false);
-    }
-  };
-
-  const handleSelectNode = (node: TrainingTreeNode, key: string) => {
+  const handleSelectNode = useCallback((node: TrainingTreeNode, key: string) => {
     setSelectedNode(node);
     setSelectedNodeKey(key);
 
     if (node.kind === "framework" && node.irt) {
       const pol = node.irt as IRTPolicyConfig;
       setPolicyForm({
-        model_version: pol.model_version || "v1.0",
         k: pol.k ?? 30,
         min_evidence: pol.min_evidence ?? 5,
         q: pol.q ?? 0.8,
@@ -146,7 +114,55 @@ export function TrainingTreeManagement() {
         cutpoints: [-1.5, -0.75, 0.0, 0.75, 1.5],
       });
     }
-  };
+  }, []);
+
+  const loadTree = useCallback(async (frameworkId: string) => {
+    if (!frameworkId) return;
+    try {
+      setLoadingTree(true);
+      setMessage(null);
+      const [tree, topics] = await Promise.all([
+        fetchTrainingTree(frameworkId), specialty ? allTrainingItems("topic", { specialty_code: specialty }) : Promise.resolve([]),
+      ]);
+      const codes = new Set(topics.map(topic => topic.code));
+      const filter = (node: TrainingTreeNode): TrainingTreeNode => ({ ...node,
+        children: node.children?.filter(child => child.kind !== "topic" || codes.has(child.code)).map(filter),
+      });
+      const data = specialty ? filter(tree) : tree;
+      setTreeData(data);
+      if (data) {
+        handleSelectNode(data, `framework-${data.document_id}-${data.code}`);
+      }
+    } catch (err: unknown) {
+      setMessage({ text: err instanceof Error ? err.message : "Lỗi tải cây đào tạo IRT", type: "error" });
+    } finally {
+      setLoadingTree(false);
+    }
+  }, [specialty, handleSelectNode]);
+
+  const loadFrameworks = useCallback(async () => {
+    try {
+      setLoadingList(true);
+      const [items, specialties] = await Promise.all([allTrainingItems("framework"), fetchAdminSpecialties()]);
+      const major = specialties.find(item => item.code === specialty)?.major_specialty;
+      const matching = items.filter((item): item is FrameworkItem => "domain_competencies" in item)
+        .filter(item => !specialty || (!!major && item.major_specialty === major));
+      setFrameworks(matching);
+      const selected = matching.find(item => item.status === "PUBLISHED") || matching[0];
+      setSelectedFrameworkId(selected?.id || "");
+      setTreeData(null);
+      if (selected) await loadTree(selected.id);
+    } catch (err: unknown) {
+      setMessage({ text: err instanceof Error ? err.message : "Lỗi tải danh sách khung năng lực", type: "error" });
+    } finally {
+      setLoadingList(false);
+    }
+  }, [specialty, loadTree]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => { void loadFrameworks(); }, 0);
+    return () => clearTimeout(timer);
+  }, [loadFrameworks]);
 
   const handleOpenConfig = (node: TrainingTreeNode, key: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -172,14 +188,17 @@ export function TrainingTreeManagement() {
       await updateIRTConfig(selectedNode.kind, selectedNode.document_id, {
         node_code: selectedNode.code,
         irt: irtData,
-        competency_ref: selectedNode.competency_ref || null,
+        competency_code: selectedNode.competency_code || null,
       });
 
+      notifyAdminSuccess("Cập nhật tham số đo lường IRT thành công!");
       setMessage({ text: "Cập nhật tham số đo lường IRT thành công!", type: "success" });
       setShowConfigModal(false);
       await loadTree(selectedFrameworkId);
-    } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi lưu cấu hình IRT", type: "error" });
+    } catch (err: unknown) {
+      const formatted = formatAdminError(err, "Lỗi lưu cấu hình IRT");
+      notifyAdminError(err, "Lỗi lưu cấu hình IRT");
+      setMessage({ text: `${formatted.title}: ${formatted.description}`, type: "error" });
     } finally {
       setSaving(false);
     }
@@ -191,10 +210,13 @@ export function TrainingTreeManagement() {
       setStatusUpdating(true);
       setMessage(null);
       await updateContentStatus(selectedNode.kind, selectedNode.document_id, status);
+      notifyAdminSuccess(`Đã chuyển trạng thái sang ${status}!`);
       setMessage({ text: `Đã chuyển trạng thái sang ${status}!`, type: "success" });
       await loadTree(selectedFrameworkId);
-    } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi cập nhật trạng thái", type: "error" });
+    } catch (err: unknown) {
+      const formatted = formatAdminError(err, "Lỗi cập nhật trạng thái");
+      notifyAdminError(err, "Lỗi cập nhật trạng thái");
+      setMessage({ text: `${formatted.title}: ${formatted.description}`, type: "error" });
     } finally {
       setStatusUpdating(false);
     }
@@ -205,14 +227,30 @@ export function TrainingTreeManagement() {
     try {
       setCopying(true);
       setMessage(null);
-      await copyTrainingTreeVersion(selectedNode.kind, selectedNode.document_id);
+      await copyTrainingTreeVersion(selectedNode.kind, selectedNode.document_id, selectedNode.kind === "topic" ? { code: `${selectedNode.code}-COPY-${Date.now().toString(36).toUpperCase()}` } : {});
+      notifyAdminSuccess("Đã nhân bản phiên bản mới dạng DRAFT!");
       setMessage({ text: "Đã nhân bản phiên bản mới dạng DRAFT!", type: "success" });
       await loadFrameworks();
-    } catch (err: any) {
-      setMessage({ text: err.message || "Lỗi nhân bản phiên bản", type: "error" });
+    } catch (err: unknown) {
+      const formatted = formatAdminError(err, "Lỗi nhân bản phiên bản");
+      notifyAdminError(err, "Lỗi nhân bản phiên bản");
+      setMessage({ text: `${formatted.title}: ${formatted.description}`, type: "error" });
     } finally {
       setCopying(false);
     }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget || (deleteTarget.kind !== "framework" && deleteTarget.kind !== "topic")) return;
+    setStatusUpdating(true);
+    try {
+      await deleteTrainingContent(deleteTarget.kind, deleteTarget.document_id);
+      setDeleteTarget(null); setShowConfigModal(false); setSelectedNode(null); setTreeData(null);
+      notifyAdminSuccess("Đã xóa bản nháp");
+      if (deleteTarget.kind === "framework") await loadFrameworks();
+      else await loadTree(selectedFrameworkId);
+    } catch (err) { notifyAdminError(err, "Không thể xóa bản nháp"); }
+    finally { setStatusUpdating(false); }
   };
 
   const renderNode = (node: TrainingTreeNode, depth = 0, parentKey = "") => {
@@ -221,31 +259,45 @@ export function TrainingTreeManagement() {
     const isCollapsed = !!collapsedNodes[key];
     const hasChildren = node.children && node.children.length > 0;
 
-    const kindBadgeColors: Record<string, string> = {
-      framework: "bg-blue-50 text-blue-800 border-blue-200",
-      domain: "bg-purple-50 text-purple-800 border-purple-200",
-      competency: "bg-teal-50 text-teal-800 border-teal-200",
-      topic: "bg-amber-50 text-amber-800 border-amber-200",
-    };
-
-    const kindLabels: Record<string, string> = {
-      framework: "Khung năng lực",
-      domain: "Lĩnh vực",
-      competency: "Năng lực",
-      topic: "Chuyên đề",
+    const getNodeIcon = () => {
+      switch (node.kind) {
+        case "framework":
+          return <Layers className="w-4 h-4 text-[#0A3268] shrink-0" />;
+        case "domain":
+          return <Folder className="w-4 h-4 text-slate-700 shrink-0" />;
+        case "competency":
+          return <Target className="w-4 h-4 text-slate-600 shrink-0" />;
+        case "topic":
+          return <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+        default:
+          return <span className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />;
+      }
     };
 
     return (
-      <div key={key} className="select-none text-sm">
+      <div key={key} className="select-none text-sm relative">
+        {depth > 0 && (
+          <div
+            className="absolute top-0 bottom-0 border-l border-slate-200 pointer-events-none"
+            style={{ left: `${(depth - 1) * 26 + 26}px` }}
+          />
+        )}
         <div
           onClick={() => handleSelectNode(node, key)}
-          style={{ paddingLeft: `${depth * 28 + 16}px` }}
-          className={`flex items-center justify-between py-3.5 pr-5 cursor-pointer border-b border-slate-100 transition-colors ${
+          style={{ paddingLeft: `${depth * 26 + 16}px` }}
+          className={`flex items-center justify-between py-3 pr-5 cursor-pointer border-b border-slate-100 transition-colors relative ${
             isSelected
               ? "bg-blue-50/70 text-blue-950 border-l-4 border-l-[#0A3268]"
-              : "hover:bg-slate-50/70 text-slate-800"
+              : "hover:bg-slate-50/80 text-slate-800"
           }`}
         >
+          {depth > 0 && (
+            <div
+              className="absolute top-1/2 w-3.5 border-t border-slate-200 pointer-events-none"
+              style={{ left: `${(depth - 1) * 26 + 26}px` }}
+            />
+          )}
+
           <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-4">
             {hasChildren ? (
               <button
@@ -262,19 +314,31 @@ export function TrainingTreeManagement() {
               <span className="w-6 shrink-0" />
             )}
 
+            {getNodeIcon()}
+
             <span
-              className={`text-[11px] uppercase font-bold tracking-wider px-2 py-0.5 border rounded-none shrink-0 ${
-                kindBadgeColors[node.kind]
+              className={`font-mono text-xs sm:text-sm px-2 py-0.5 rounded-none border shrink-0 ${
+                node.kind === "framework"
+                  ? "bg-blue-50 text-[#0A3268] border-blue-200 font-bold"
+                  : node.kind === "topic"
+                  ? "bg-slate-50 text-slate-600 border-slate-200 font-medium"
+                  : "bg-slate-100 text-slate-700 border-slate-200 font-semibold"
               }`}
             >
-              {kindLabels[node.kind] || node.kind}
-            </span>
-
-            <span className="font-mono text-slate-700 font-bold text-xs bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-none shrink-0">
               {node.code}
             </span>
 
-            <span className="text-sm font-medium text-slate-900 leading-snug break-words whitespace-normal">
+            <span
+              className={`leading-snug break-words whitespace-normal ${
+                node.kind === "framework"
+                  ? "text-base sm:text-lg font-bold text-slate-900"
+                  : node.kind === "domain"
+                  ? "text-base font-bold text-slate-900"
+                  : node.kind === "competency"
+                  ? "text-base font-semibold text-slate-900"
+                  : "text-[15px] font-medium text-slate-800"
+              }`}
+            >
               {node.name}
             </span>
           </div>
@@ -332,20 +396,20 @@ export function TrainingTreeManagement() {
         <div>
           <div className="flex items-center gap-2.5">
             <GitFork className="w-6 h-6 text-[#0A3268]" />
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              Quản trị Cây Đào tạo & Cấu hình IRT
+            <h1 className={`${specialty ? "text-xl" : "text-2xl"} font-extrabold text-slate-900 tracking-tight`}>
+              {specialtyName || "Cấu trúc Khung Năng lực & Mô hình Đo lường IRT"}
             </h1>
           </div>
           <p className="text-sm text-slate-500 mt-1">
-            Mô hình hóa năng lực đa tầng và tinh chỉnh tham số đo lường chuẩn hóa IRT (Item Response Theory)
+            Mô hình hóa khung năng lực y khoa đa tầng và chuẩn hóa tham số đo lường IRT (Item Response Theory)
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Button
             variant="outline"
-            onClick={() => loadTree(selectedFrameworkId)}
-            disabled={loadingTree}
+            onClick={() => loadFrameworks()}
+            disabled={loadingTree || loadingList}
             className="rounded-none h-11 px-4 text-sm font-semibold gap-2 border-slate-300 hover:bg-slate-50 cursor-pointer"
           >
             <RotateCw className={`w-4 h-4 ${loadingTree ? "animate-spin" : ""}`} />
@@ -353,6 +417,8 @@ export function TrainingTreeManagement() {
           </Button>
         </div>
       </div>
+
+      {frameworks.length > 0 && <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-700">Khung năng lực<select aria-label={`Khung năng lực ${specialtyName || ""}`} className="h-10 max-w-full rounded-none border border-slate-200 bg-white px-3 text-sm" value={selectedFrameworkId} disabled={loadingList || loadingTree} onChange={event => { setSelectedFrameworkId(event.target.value); void loadTree(event.target.value); }}>{frameworks.map(item => <option key={item.id} value={item.id}>{item.name} · v{item.version} · {item.status}</option>)}</select></label>}
 
       {message && (
         <div
@@ -381,12 +447,12 @@ export function TrainingTreeManagement() {
               </span>
             </div>
             <span className="text-xs text-slate-500 font-medium">
-              Bấm "Chỉnh sửa IRT" trên từng cấp bậc (Khung, Lĩnh vực, Năng lực, Chuyên đề) để cấu hình tham số
+              Bấm &quot;Chỉnh sửa IRT&quot; trên từng cấp bậc (Khung, Lĩnh vực, Năng lực, Chuyên đề) để cấu hình tham số
             </span>
           </div>
 
-          <div className="max-h-[820px] overflow-y-auto divide-y divide-slate-100">
-            {loadingTree ? (
+          <div className="max-h-[820px] overflow-auto divide-y divide-slate-100">
+            {loadingTree || loadingList ? (
               <div className="py-24 flex flex-col items-center justify-center">
                 <Spinner size={36} />
                 <p className="text-sm text-slate-500 mt-3 font-medium">Đang tải cấu trúc cây phân cấp...</p>
@@ -450,18 +516,10 @@ export function TrainingTreeManagement() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-800">Model Version</label>
-                      <input
-                        type="text"
-                        value={policyForm.model_version}
-                        onChange={(e) => setPolicyForm({ ...policyForm, model_version: e.target.value })}
-                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
                       <label className="text-xs font-bold text-slate-800">K Evidence gần nhất (k)</label>
                       <input
                         type="number"
+                        placeholder="VD: 20"
                         value={policyForm.k}
                         onChange={(e) => setPolicyForm({ ...policyForm, k: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
@@ -471,6 +529,7 @@ export function TrainingTreeManagement() {
                       <label className="text-xs font-bold text-slate-800">Min Evidence (min_evidence)</label>
                       <input
                         type="number"
+                        placeholder="VD: 5"
                         value={policyForm.min_evidence}
                         onChange={(e) => setPolicyForm({ ...policyForm, min_evidence: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
@@ -481,6 +540,7 @@ export function TrainingTreeManagement() {
                       <input
                         type="number"
                         step="0.05"
+                        placeholder="VD: 0.8"
                         value={policyForm.q}
                         onChange={(e) => setPolicyForm({ ...policyForm, q: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
@@ -491,6 +551,7 @@ export function TrainingTreeManagement() {
                       <input
                         type="number"
                         step="0.1"
+                        placeholder="VD: 0.5"
                         value={policyForm.max_sd}
                         onChange={(e) => setPolicyForm({ ...policyForm, max_sd: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
@@ -513,6 +574,7 @@ export function TrainingTreeManagement() {
                       <input
                         type="number"
                         step="0.1"
+                        placeholder="VD: 1.0"
                         value={nodeForm.loading}
                         onChange={(e) => setNodeForm({ ...nodeForm, loading: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
@@ -523,6 +585,7 @@ export function TrainingTreeManagement() {
                       <input
                         type="number"
                         step="0.1"
+                        placeholder="VD: 0"
                         value={nodeForm.mean}
                         onChange={(e) => setNodeForm({ ...nodeForm, mean: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
@@ -533,6 +596,7 @@ export function TrainingTreeManagement() {
                       <input
                         type="number"
                         step="0.1"
+                        placeholder="VD: 1.0"
                         value={nodeForm.sd}
                         onChange={(e) => setNodeForm({ ...nodeForm, sd: Number(e.target.value) })}
                         className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
@@ -551,7 +615,8 @@ export function TrainingTreeManagement() {
                           <input
                             type="number"
                             step="0.25"
-                            value={cut}
+                            placeholder={`VD: ${[-2, -1, 0, 1, 2][idx]}`}
+                        value={cut}
                             onChange={(e) => {
                               const nextCut = [...(nodeForm.cutpoints || [0, 0, 0, 0, 0])];
                               nextCut[idx] = Number(e.target.value);
@@ -588,7 +653,9 @@ export function TrainingTreeManagement() {
                         >
                           {statusUpdating ? "Đang xử lý..." : "Lưu trữ"}
                         </Button>
-                      ) : null}
+                      ) : <Button type="button" disabled={statusUpdating} onClick={() => handleUpdateStatus("PUBLISHED")} className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-none">Ban hành lại</Button>}
+
+                      {selectedNode.status === "DRAFT" && <Button type="button" variant="outline" disabled={statusUpdating} onClick={() => setDeleteTarget(selectedNode)} className="h-10 rounded-none text-rose-600">Xóa bản nháp</Button>}
 
                       <Button
                         type="button"
@@ -629,6 +696,7 @@ export function TrainingTreeManagement() {
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!deleteTarget} onOpenChange={open => { if (!open && !statusUpdating) setDeleteTarget(null); }}><AlertDialogContent className="rounded-none"><AlertDialogHeader><AlertDialogTitle>Xóa bản nháp?</AlertDialogTitle><AlertDialogDescription>Xóa {deleteTarget?.name} ({deleteTarget?.code}). Chỉ bản nháp chưa bị ràng buộc tham chiếu được phép xóa.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={statusUpdating}>Hủy bỏ</AlertDialogCancel><AlertDialogAction disabled={statusUpdating} onClick={e => { e.preventDefault(); void handleDelete(); }}>Xóa bản nháp</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>
   );
 }

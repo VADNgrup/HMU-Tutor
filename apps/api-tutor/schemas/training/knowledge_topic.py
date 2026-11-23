@@ -2,24 +2,23 @@ from models.learning_irt import ContentStatus
 from datetime import datetime
 from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from models.training.knowledge_topic import TopicPrerequisite, TopicSimilar, TopicCompetencyRef
+from models.training.knowledge_topic import TopicPrerequisite, TopicSimilar, TopicCompetency
 
 class KnowledgeTopicContent(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     code: str = Field(min_length=1)
     name: str = Field(min_length=1)
-    is_active: bool = True
     specialty_code: str
     description: str = ""
     keywords: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)
-    competency_refs: list[TopicCompetencyRef] = Field(default_factory=list)
+    competencies: list[TopicCompetency] = Field(default_factory=list)
     prerequisites: list[TopicPrerequisite] = Field(default_factory=list)
     similars: list[TopicSimilar] = Field(default_factory=list)
     graph_version: int = Field(default=1, ge=1)
 
     @model_validator(mode="after")
     def validate_relations(self):
-        refs = [(item.framework_id, item.framework_version, item.competency_code) for item in self.competency_refs]
+        refs = [(item.key.topic_code, item.key.competency_code) for item in self.competencies]
         if len(refs) != len(set(refs)):
             raise ValueError("Duplicate competency reference")
         for relations in (self.prerequisites, self.similars):

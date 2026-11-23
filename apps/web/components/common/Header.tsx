@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, LogOut, Menu, ShieldCheck, User as UserIcon } from "lucide-react";
+import { LogOut, Menu, ShieldCheck, User as UserIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -24,10 +24,10 @@ import {
 
 const navItems = [
   { label: "Trang chủ", href: "/trang-chu" },
-  { label: "Cố vấn ảo", href: "/co-van" },
-  { label: "Đánh giá và ôn luyện", href: "/danh-gia" },
-  { label: "Kho tài liệu", href: "/tai-lieu" },
-  { label: "Ôn tập OSCE", href: "/chay-tram" },
+  { label: "Cố vấn Học tập", href: "/co-van" },
+  { label: "Đánh giá Năng lực", href: "/danh-gia" },
+  { label: "Thi Chạy trạm OSCE", href: "/chay-tram" },
+  { label: "Kho Học liệu", href: "/tai-lieu" },
 ];
 
 const roleLabelMap: Record<string, string> = {
@@ -40,18 +40,23 @@ const roleLabelMap: Record<string, string> = {
 export function Header() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const displayName = user?.full_name || "BS. Văn A";
-  const displayRole = user?.role ? roleLabelMap[user.role] || user.role : "Bác sĩ Nội trú";
+  const displayName = user?.full_name || (loading ? "Đang tải..." : "Học viên");
+  const displayRole = user?.role ? roleLabelMap[user.role] || user.role : (loading ? "" : "Người học");
   const initials = displayName
     .split(" ")
     .filter(Boolean)
     .slice(-2)
     .map((n) => n[0])
     .join("")
-    .toUpperCase();
+    .toUpperCase() || "U";
+
+  const isNavItemActive = (href: string) => {
+    if (href === "/trang-chu") return pathname === "/trang-chu";
+    return pathname === href || pathname.startsWith(href + "/");
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-slate-100 bg-white/95 backdrop-blur-md">
@@ -83,7 +88,7 @@ export function Header() {
               </SheetHeader>
               <nav className="flex flex-col gap-1.5">
                 {navItems.map((item) => {
-                  const isActive = pathname === item.href;
+                  const isActive = isNavItemActive(item.href);
                   return (
                     <Link
                       key={item.href}
@@ -125,7 +130,7 @@ export function Header() {
 
         <nav className="hidden lg:flex items-center gap-6 xl:gap-8">
           {navItems.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = isNavItemActive(item.href);
             return (
               <Link
                 key={item.href}
@@ -143,19 +148,6 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-3 sm:gap-4">
-          <button
-            type="button"
-            className="relative rounded-full p-2 text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors cursor-pointer"
-            aria-label="Thông báo"
-          >
-            <Bell className="h-5 w-5" />
-            <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-semibold text-white">
-              3
-            </span>
-          </button>
-
-          <div className="h-6 w-px bg-slate-200" />
-
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center gap-3 rounded-lg p-1 transition-colors hover:bg-slate-50 cursor-pointer outline-none">
               <div className="hidden sm:flex flex-col text-right">

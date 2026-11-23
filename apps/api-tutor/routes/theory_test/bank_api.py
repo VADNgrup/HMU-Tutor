@@ -1,3 +1,4 @@
+from models.learning_irt import ContentStatus
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from core.dependencies import require_role
 from models import TheoryQuestion, TheoryTest, UserRole
@@ -23,13 +24,13 @@ async def create_question(request: QuestionCreateRequest):
 
 @router.get("/questions", response_model=QuestionListResponse)
 async def list_questions(
-    is_active: bool | None = None,
+    status: ContentStatus | None = None,
     topic_code: str | None = None,
     offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
 ):
-    query = {} if is_active is None else {"is_active": is_active}
+    query = {} if status is None else {"status": status}
     if topic_code is not None:
-        query["topic_codes"] = topic_code
+        query["topic_competencies.topic_code"] = topic_code
     return await service.list_documents(TheoryQuestion, query, offset, limit)
 
 @router.post("/questions/bulk-upload")

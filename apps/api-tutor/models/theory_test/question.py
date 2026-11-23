@@ -1,3 +1,4 @@
+from models.training.knowledge_topic import TopicCompetencyKey
 from models.learning_irt import ContentStatus
 from models.learning_irt import IRTItem
 from datetime import datetime, timezone
@@ -5,7 +6,11 @@ from enum import Enum
 from typing import Annotated
 from beanie import Document, Indexed
 from pydantic import BaseModel, Field
-from models.training.competency_framework import CompetencyRef
+
+class Difficulty(str, Enum):
+    EASY = "EASY"
+    MEDIUM = "MEDIUM"
+    HARD = "HARD"
 
 class QuestionType(str, Enum):
     MCQ = "MCQ"     # Multi Choice Question
@@ -39,12 +44,11 @@ class QuestionContent(BaseModel):
 
 class TheoryQuestion(Document):
     status: ContentStatus = "DRAFT"
+    difficulty: Difficulty = Difficulty.MEDIUM
     irt: IRTItem | None = None
     code: Annotated[str, Indexed(unique=True)]
-    topic_codes: list[str] = Field(default_factory=list)
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    topic_competencies: list[TopicCompetencyKey] = Field(default_factory=list)
     content: QuestionContent
-    is_active: bool = True
     version: int = 1
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

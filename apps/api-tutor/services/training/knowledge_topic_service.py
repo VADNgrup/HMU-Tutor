@@ -1,3 +1,4 @@
+from models.learning_irt import ContentStatus
 from datetime import datetime, timezone
 import re
 from beanie.exceptions import RevisionIdWasChanged
@@ -12,20 +13,19 @@ from models.training.competency_framework import TrainingCompetencyFramework
 from pymongo import ReturnDocument
 
 
-async def validate_competency_refs(refs):
-    for ref in refs:
-        framework = await TrainingCompetencyFramework.get(ref.framework_id)
-        if (framework is None or framework.version != ref.framework_version
-                or not any(item.code == ref.competency_code
-                           for domain in framework.domain_competencies for item in domain.competencies)):
-            raise HTTPException(status_code=422, detail="Invalid topic competency reference")
+async def validate_topic_competencies(relations):
+    for relation in relations:
+        framework = await TrainingCompetencyFramework.find_one({"domain_competencies.competencies": {"$elemMatch": {
+            "code": relation.key.competency_code, "type": "KNOWLEDGE"}}})
+        if framework is None:
+            raise HTTPException(422, "Topic requires a KNOWLEDGE competency")
 
 
 async def create(request: KnowledgeTopicCreateRequest, created_by: str) -> TrainingKnowledgeTopic:
     actor_id = parse_object_id(created_by)
     if actor_id is None:
         raise HTTPException(status_code=422, detail="Invalid creator ID")
-    await validate_competency_refs(request.competency_refs)
+    await validate_topic_competencies(request.competencies)
     document = TrainingKnowledgeTopic(**request.model_dump(), created_by=actor_id)
     peers = await TopicGraphService().prepare_change(document)
     try:
@@ -37,15 +37,15 @@ async def create(request: KnowledgeTopicCreateRequest, created_by: str) -> Train
 
 
 async def list(*, q: str | None = None, specialty_code: str | None = None,
-               is_active: bool | None = None, offset: int = 0, limit: int = 20):
+               status: ContentStatus | None = None, offset: int = 0, limit: int = 20):
     query = {}
     if q:
         query["$or"] = [{field: {"$regex": re.escape(q), "$options": "i"}}
                         for field in ("code", "name")]
     if specialty_code is not None:
         query["specialty_code"] = specialty_code
-    if is_active is not None:
-        query["is_active"] = is_active
+    if status is not None:
+        query["status"] = status
     total = await TrainingKnowledgeTopic.find(query).count()
     items = await TrainingKnowledgeTopic.find(query).sort(
         [("created_at", -1), ("_id", -1)]
@@ -67,7 +67,7 @@ async def replace(document_id: str, request: KnowledgeTopicReplaceRequest) -> Tr
     document = await get_by_id(document_id)
     if document.status != "DRAFT":
         raise HTTPException(409, "Only DRAFT topics can be edited; copy a new version")
-    await validate_competency_refs(request.competency_refs)
+    await validate_topic_competencies(request.competencies)
     candidate = TrainingKnowledgeTopic.model_validate({**document.model_dump(), **request.model_dump()})
     peers = await TopicGraphService().prepare_change(candidate, document.code)
     try:

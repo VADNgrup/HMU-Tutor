@@ -6,6 +6,8 @@ from services.learning.profile_service import get_profiles_by_class_id
 from models.theory_test.test import TheoryTest
 from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig
 from models.clinical.case_cbd_config import ClinicalCaseCBDConfig
+from models.training.competency_framework import TrainingCompetencyFramework
+from models.knowledge_document import KnowledgeDocument
 
 LEARNING_PATH_N = 1
 LEARNING_PATH_LEVEL_THRESHOLD = 3
@@ -28,7 +30,7 @@ async def generate_learning_path(profile, graph):
             for competency in domain.competencies:
                 topics = [topic for topic in competency.topic_progress
                           if topic.topic_code in graph.topics
-                          and graph.topics[topic.topic_code].is_active
+                          and graph.topics[topic.topic_code].status == "PUBLISHED"
                           and assessed_level(topic) is not None
                           and assessed_level(topic) < LEARNING_PATH_LEVEL_THRESHOLD
                           and (not profile.specialty_code
@@ -43,9 +45,6 @@ async def generate_learning_path(profile, graph):
 
     paths = []
     for framework, competency, weak_topic in candidates[:LEARNING_PATH_N]:
-        ref = {"framework_id": framework.framework_id,
-               "framework_version": framework.framework_version,
-               "competency_code": competency.competency_code}
         codes = {weak_topic.topic_code, *graph.similars[weak_topic.topic_code]}
         pending = [weak_topic.topic_code]
         prerequisites = set()
@@ -59,27 +58,83 @@ async def generate_learning_path(profile, graph):
         topic_codes = [code for code in graph.topological_order
                        if code in codes and levels.get(code) is not None
                        and levels[code] < LEARNING_PATH_LEVEL_THRESHOLD]
-        match = {"topic_codes": {"$in": topic_codes},
-                 "competency_refs": {"$elemMatch": ref}}
+        pair_match = {"$elemMatch": {"topic_code": {"$in": topic_codes}, "competency_code": competency.competency_code}}
         tests = await TheoryTest.find({
-            "is_active": True, "questions": {"$elemMatch": match},
+            "is_active": True, "questions.topic_competencies": pair_match,
         }).sort("code").to_list()
-        criterion_match = {**match, "is_global": False}
         minicex = await ClinicalCaseMiniCEXConfig.find({
-            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
+            "status": "PUBLISHED", "observations.topic_competencies": pair_match,
         }).sort([("code", 1), ("version", 1)]).to_list()
         cbd = await ClinicalCaseCBDConfig.find({
-            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
+            "status": "PUBLISHED", "questions.topic_competency": {"$elemMatch": {
+                "topic_code": {"$in": topic_codes}, "competency_code": competency.competency_code}},
         }).sort([("code", 1), ("version", 1)]).to_list()
+
+        topic_obj = graph.topics.get(weak_topic.topic_code)
+        topic_name = topic_obj.name if topic_obj else weak_topic.topic_code
+        competency_name = None
+        fw_doc = await TrainingCompetencyFramework.get(framework.framework_id)
+        if fw_doc:
+            for d in fw_doc.domain_competencies:
+                for c in d.competencies:
+                    if c.code == competency.competency_code:
+                        competency_name = c.name
+                        break
+                if competency_name:
+                    break
+
+        docs = await KnowledgeDocument.find().limit(3).to_list()
+        reading_materials = []
+        for d in docs:
+            reading_materials.append({
+                "id": str(d.id),
+                "title": d.title,
+                "category": d.category.value if hasattr(d.category, "value") else str(d.category),
+                "publisher": d.publisher or "Bộ môn",
+                "raw_file_name": d.raw_file_name
+            })
+
+        prereq_names = [graph.topics[c].name for c in prerequisites if c in graph.topics]
+        current_lvl = competency.level if competency.level is not None else 0
+
+        why_reason = (
+            f"Dựa trên đánh giá năng lực hiện tại, bạn đang ở Mức {current_lvl}/5 đối với tiêu chí '{competency_name or competency.competency_code}'. "
+            f"Hệ thống phát hiện lỗ hổng kiến thức ở chủ đề '{topic_name}'"
+        )
+        if prereq_names:
+            why_reason += f", bao gồm các kiến thức nền tảng: {', '.join(prereq_names[:2])}."
+        else:
+            why_reason += ", cần được củng cố ngay."
+
+        target_lvl = min(current_lvl + 1, 5)
+        next_step_action = (
+            f"Sau khi hoàn thành bước học này và đạt điểm chuẩn trong các ca thực hành/bài kiểm tra, "
+            f"bạn sẽ nâng năng lực lên Mức {target_lvl} và mở khóa sang ca bệnh lâm sàng phức tạp hơn."
+        )
 
         def summary(document, kind):
             return {"id": str(document.id), "code": document.code, "title": document.title,
                     "version": document.version, "type": kind}
 
         paths.append({
-            "weak_competency": {**ref, "framework_id": str(framework.framework_id), "level": competency.level},
-            "weak_topic": {"topic_code": weak_topic.topic_code, "level": weak_topic.level},
+            "title": f"Củng cố năng lực: {competency_name or competency.competency_code}",
+            "topic": topic_name,
+            "description": why_reason,
+            "weak_competency": {
+                "competency_code": competency.competency_code,
+                "competency_name": competency_name,
+                "level": competency.level
+            },
+            "weak_topic": {
+                "topic_code": weak_topic.topic_code,
+                "topic_name": topic_name,
+                "level": weak_topic.level
+            },
             "topic_codes": topic_codes,
+            "prerequisites": prereq_names,
+            "why_reason": why_reason,
+            "next_step": next_step_action,
+            "reading_materials": reading_materials,
             "theory_tests": [summary(test, "theory_test") for test in tests],
             "assessments": [summary(config, kind) for kind, configs in
                             (("mini_cex", minicex), ("cbd", cbd)) for config in configs],

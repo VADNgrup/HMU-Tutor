@@ -154,8 +154,10 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
       try {
         const wsToken = await getWebSocketToken();
         if (!isMounted) return;
-        const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        const wsUrl = `${wsProtocol}//127.0.0.1:8001/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
+        //const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        //const wsUrl = `${wsProtocol}//127.0.0.1:8001/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
+        const wsBaseUrl = process.env.NEXT_PUBLIC_OSCE_WS_URL || "ws://127.0.0.1:8001";
+        const wsUrl = `${wsBaseUrl}/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
         ws = new WebSocket(wsUrl);
 
         ws.onmessage = (event) => {
@@ -670,7 +672,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
               </div>
               <div className="flex items-center gap-2.5 text-xs text-slate-700 font-semibold">
                 <Loader2 className="w-4 h-4 text-blue-600 animate-spin shrink-0" />
-                <span>AI đối chiếu tiêu chí và rubric chuyên môn</span>
+                <span>AI đối chiếu tiêu chí và chuẩn năng lực chuyên môn</span>
               </div>
               <div className="flex items-center gap-2.5 text-xs text-slate-400">
                 <div className="w-4 h-4 rounded-full border border-slate-300 shrink-0 flex items-center justify-center text-[9px] font-mono">3</div>

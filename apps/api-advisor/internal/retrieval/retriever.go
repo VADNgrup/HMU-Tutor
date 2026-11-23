@@ -2,30 +2,50 @@ package retrieval
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
 	"time"
-
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo/options"
 
 	"hmu/api-advisor/internal/storage"
 )
 
+type DocumentImage struct {
+	URL      string `json:"url"`
+	Filename string `json:"filename"`
+	Caption  string `json:"caption"`
+}
+
 type SearchResult struct {
-	ChunkID       string  `json:"chunk_id"`
-	DocumentID    string  `json:"document_id"`
-	DocumentTitle string  `json:"document_title"`
-	Content       string  `json:"content"`
-	SectionTitle  string  `json:"section_title"`
-	PageNumber    int     `json:"page_number"`
-	Score         float64 `json:"score"`
+	ChunkID       string          `json:"chunk_id"`
+	DocumentID    string          `json:"document_id"`
+	DocumentTitle string          `json:"document_title"`
+	Content       string          `json:"content"`
+	SectionTitle  string          `json:"section_title"`
+	PageNumber    int             `json:"page_number"`
+	Images        []DocumentImage `json:"images"`
+	Score         float64         `json:"score"`
 }
 
 type Retriever struct {
-	mongo *storage.MongoDB
+	mongo    *storage.MongoDB
+	tutorURL string
+	client   *http.Client
 }
 
 func NewRetriever(m *storage.MongoDB) *Retriever {
-	return &Retriever{mongo: m}
+	baseURL := os.Getenv("TUTOR_API_URL")
+	if baseURL == "" {
+		baseURL = "http://localhost:8000"
+	}
+	return &Retriever{
+		mongo:    m,
+		tutorURL: baseURL,
+		client:   &http.Client{Timeout: 5 * time.Second},
+	}
 }
 
 func (r *Retriever) Search(query string, limit int) ([]SearchResult, error) {
@@ -33,51 +53,73 @@ func (r *Retriever) Search(query string, limit int) ([]SearchResult, error) {
 		limit = 5
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	searchURL := fmt.Sprintf("%s/api/v1/documents/search?query=%s&limit=%d",
+		r.tutorURL, url.QueryEscape(query), limit)
 
-	filter := bson.M{
-		"$text": bson.M{"$search": query},
-	}
-
-	opts := options.Find().
-		SetLimit(int64(limit)).
-		SetProjection(bson.M{
-			"score": bson.M{"$meta": "textScore"},
-		}).
-		SetSort(bson.D{{Key: "score", Value: bson.M{"$meta": "textScore"}}})
-
-	cursor, err := r.mongo.Chunks.Find(ctx, filter, opts)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, searchURL, nil)
 	if err != nil {
-		optsFallback := options.Find().SetLimit(int64(limit))
-		regexFilter := bson.M{
-			"content": bson.M{"$regex": query, "$options": "i"},
-		}
-		cursor, err = r.mongo.Chunks.Find(ctx, regexFilter, optsFallback)
-		if err != nil {
-			return []SearchResult{}, nil
-		}
+		return []SearchResult{}, nil
 	}
-	defer cursor.Close(ctx)
 
-	var results []SearchResult
-	for cursor.Next(ctx) {
-		var chunk storage.KnowledgeChunk
-		if err := cursor.Decode(&chunk); err != nil {
-			continue
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return []SearchResult{}, nil
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return []SearchResult{}, nil
+	}
+
+	var apiResults []struct {
+		ChunkID       string          `json:"chunk_id"`
+		DocumentID    string          `json:"document_id"`
+		DocumentTitle string          `json:"document_title"`
+		Header        string          `json:"header"`
+		SectionTitle  string          `json:"section_title"`
+		PageNumber    int             `json:"page_number"`
+		Images        []DocumentImage `json:"images"`
+		Content       string          `json:"content"`
+		Score         float64         `json:"score"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&apiResults); err != nil {
+		return []SearchResult{}, nil
+	}
+
+	results := make([]SearchResult, 0, len(apiResults))
+	for _, res := range apiResults {
+		section := res.SectionTitle
+		if section == "" {
+			section = res.Header
+		}
+		page := res.PageNumber
+		if page <= 0 {
+			page = 1
 		}
 
-		var doc storage.KnowledgeDocument
-		_ = r.mongo.Documents.FindOne(ctx, bson.M{"_id": chunk.DocumentID}).Decode(&doc)
+		images := make([]DocumentImage, 0, len(res.Images))
+		for _, img := range res.Images {
+			u := img.URL
+			if strings.HasPrefix(u, "/") {
+				u = r.tutorURL + u
+			}
+			images = append(images, DocumentImage{
+				URL:      u,
+				Filename: img.Filename,
+				Caption:  img.Caption,
+			})
+		}
 
 		results = append(results, SearchResult{
-			ChunkID:       chunk.ID,
-			DocumentID:    chunk.DocumentID,
-			DocumentTitle: doc.Title,
-			Content:       chunk.Content,
-			SectionTitle:  chunk.SectionTitle,
-			PageNumber:    chunk.PageNumber,
-			Score:         1.0,
+			ChunkID:       res.ChunkID,
+			DocumentID:    res.DocumentID,
+			DocumentTitle: res.DocumentTitle,
+			Content:       res.Content,
+			SectionTitle:  section,
+			PageNumber:    page,
+			Images:        images,
+			Score:         res.Score,
 		})
 	}
 

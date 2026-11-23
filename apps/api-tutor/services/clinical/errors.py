@@ -7,9 +7,6 @@ class AssessmentNotFoundError(ClinicalAssessmentError):
 class MedicalRecordNotFoundError(ClinicalAssessmentError):
     pass
 
-class AssessmentRubricNotFoundError(ClinicalAssessmentError):
-    pass
-
 class AssessmentResultNotFoundError(ClinicalAssessmentError):
     pass
 

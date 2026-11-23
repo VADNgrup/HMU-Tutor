@@ -5,7 +5,69 @@ import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "cn"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
-const Select = SelectPrimitive.Root
+interface SelectContextValue {
+  registerItem: (value: any, label: React.ReactNode) => void;
+  labels: Record<string, React.ReactNode>;
+}
+
+const SelectContext = React.createContext<SelectContextValue | null>(null);
+
+function collectItems(node: React.ReactNode, map: Record<string, React.ReactNode> = {}): Record<string, React.ReactNode> {
+  React.Children.forEach(node, (child) => {
+    if (!React.isValidElement(child)) return;
+    const props = child.props as Record<string, any> | undefined;
+    if (props) {
+      if (props.value !== undefined && props.value !== null) {
+        map[String(props.value)] = props.label ?? props.children ?? String(props.value);
+      }
+      if (props.children) {
+        collectItems(props.children, map);
+      }
+    }
+  });
+  return map;
+}
+
+function Select<Value = any, Multiple extends boolean | undefined = false>({
+  items: itemsProp,
+  children,
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
+  const [dynamicItems, setDynamicItems] = React.useState<Record<string, React.ReactNode>>({});
+
+  const registerItem = React.useCallback((val: any, label: React.ReactNode) => {
+    if (val === undefined || val === null) return;
+    const key = String(val);
+    setDynamicItems((prev) => {
+      if (prev[key] === label) return prev;
+      return { ...prev, [key]: label };
+    });
+  }, []);
+
+  const staticItems = React.useMemo(() => {
+    const map: Record<string, React.ReactNode> = {};
+    collectItems(children, map);
+    return map;
+  }, [children]);
+
+  const mergedItems = React.useMemo(() => {
+    if (itemsProp) {
+      if (!Array.isArray(itemsProp)) {
+        return { ...staticItems, ...dynamicItems, ...itemsProp };
+      }
+      return itemsProp;
+    }
+    return { ...staticItems, ...dynamicItems };
+  }, [itemsProp, staticItems, dynamicItems]);
+
+  return (
+    <SelectContext.Provider value={{ registerItem, labels: mergedItems as Record<string, React.ReactNode> }}>
+      <SelectPrimitive.Root items={mergedItems} {...props}>
+        {children}
+      </SelectPrimitive.Root>
+    </SelectContext.Provider>
+  );
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
@@ -17,14 +79,55 @@ function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   )
 }
 
-function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
+function SelectValue({ className, children, ...props }: SelectPrimitive.Value.Props) {
+  const ctx = React.useContext(SelectContext);
+
+  if (typeof children === "function") {
+    return (
+      <SelectPrimitive.Value
+        data-slot="select-value"
+        className={cn("flex flex-1 text-left", className)}
+        {...props}
+      >
+        {children}
+      </SelectPrimitive.Value>
+    );
+  }
+
+  if (children !== undefined && children !== null) {
+    return (
+      <SelectPrimitive.Value
+        data-slot="select-value"
+        className={cn("flex flex-1 text-left", className)}
+        {...props}
+      >
+        {children}
+      </SelectPrimitive.Value>
+    );
+  }
+
   return (
     <SelectPrimitive.Value
       data-slot="select-value"
       className={cn("flex flex-1 text-left", className)}
       {...props}
-    />
-  )
+    >
+      {(val: any) => {
+        if (val === undefined || val === null || val === "") {
+          return props.placeholder ?? null;
+        }
+        if (Array.isArray(val)) {
+          if (val.length === 0) return props.placeholder ?? null;
+          return val.map((v) => (ctx?.labels && String(v) in ctx.labels ? ctx.labels[String(v)] : String(v))).join(", ");
+        }
+        const key = String(val);
+        if (ctx?.labels && key in ctx.labels) {
+          return ctx.labels[key];
+        }
+        return String(val);
+      }}
+    </SelectPrimitive.Value>
+  );
 }
 
 function SelectTrigger({
@@ -110,11 +213,23 @@ function SelectLabel({
 function SelectItem({
   className,
   children,
+  value,
+  label,
   ...props
 }: SelectPrimitive.Item.Props) {
+  const ctx = React.useContext(SelectContext);
+
+  React.useEffect(() => {
+    if (ctx && value !== undefined && value !== null) {
+      ctx.registerItem(value, label ?? children ?? String(value));
+    }
+  }, [ctx, value, label, children]);
+
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
+      value={value}
+      label={typeof label === "string" ? label : typeof children === "string" ? children : undefined}
       className={cn(
         "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className

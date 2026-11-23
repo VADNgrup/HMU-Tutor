@@ -24,7 +24,7 @@ async def create(request: MRCreateRequest, current_user: User = Depends(require_
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
 
-@router.get("/", response_model=MRListResponse)
+@router.get("", response_model=MRListResponse)
 async def list(
     q: str | None = None,
     specialty: str | None = None,

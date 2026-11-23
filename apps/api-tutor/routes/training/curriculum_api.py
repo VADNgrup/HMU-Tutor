@@ -16,7 +16,7 @@ async def create(request: CurriculumCreateRequest, current_user: User = Depends(
     return await service.create(request, str(current_user.id))
 
 
-@router.get("/", response_model=CurriculumListResponse)
+@router.get("", response_model=CurriculumListResponse)
 async def list(q: str | None = None, 
             specialty_code: str | None = None,
             is_active: bool | None = None,

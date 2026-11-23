@@ -21,7 +21,7 @@ export async function logout(): Promise<{ message: string }> {
 export function getGoogleOAuthUrl(): string {
   const clientId =
     process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
-    "475860324353-2mvle9e92vs06s5kks9bt215r5qnjjj3.apps.googleusercontent.com";
+    "333831660438-kqmlkbrfsoihfpk7a7hdhs2hn9b6qo2j.apps.googleusercontent.com";
   const apiBaseUrl =
     process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
   const redirectUri =

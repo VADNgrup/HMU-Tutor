@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Spinner } from "@/components/common/Spinner";
 import { Badge } from "@/components/ui/badge";
@@ -23,8 +23,10 @@ import {
   BookOpen,
   Network,
   Stethoscope,
+  ClipboardCheck,
+  FileCheck2,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Sheet,
   SheetContent,
@@ -41,23 +43,19 @@ const roleNameMap: Record<string, string> = {
   STUDENT: "Sinh viên",
 };
 
-const adminNavItems = [
-  { label: "Tổng quan", href: "/quan-tri", icon: LayoutDashboard },
-  { label: "Ngân hàng Câu hỏi", href: "/quan-tri/cau-hoi", icon: FileQuestion },
-  { label: "Đề thi Lý thuyết", href: "/quan-tri/de-thi", icon: Layers },
-  { label: "Trạm thi OSCE 3D", href: "/quan-tri/tram-osce", icon: Stethoscope },
-  { label: "Ca bệnh Lâm sàng", href: "/quan-tri/ca-benh", icon: Activity },
-  { label: "Cây Đào tạo & IRT", href: "/quan-tri/cay-nang-luc", icon: GitFork },
-  { label: "Kho Tài liệu Y khoa", href: "/quan-tri/tai-lieu", icon: BookOpen },
-  { label: "Đồ thị Tri thức (KG)", href: "/quan-tri/knowledge-graph", icon: Network },
-  { label: "Quản lý Lớp học", href: "/quan-tri/lop-hoc", icon: GraduationCap },
-  { label: "Người dùng", href: "/quan-tri/nguoi-dung", icon: Users },
-];
-
 export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, loading, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const isPermitted = user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER";
+
+  useEffect(() => {
+    if (!loading && !isPermitted) {
+      router.replace("/trang-chu");
+    }
+  }, [loading, isPermitted, router]);
 
   if (loading) {
     return (
@@ -66,8 +64,6 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
       </div>
     );
   }
-
-  const isPermitted = user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER";
 
   if (!isPermitted) {
     return (
@@ -131,7 +127,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
           onClick={() => setMobileMenuOpen(false)}
           className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
             pathname === "/quan-tri"
-              ? "bg-blue-50 text-blue-700 font-medium border-l-4 border-blue-700"
+              ? "bg-blue-50 text-blue-700 font-semibold"
               : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
           }`}
         >
@@ -143,7 +139,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
 
         <div className="space-y-1.5">
           <div className="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            NỘI DUNG HỌC TẬP
+            QUẢN TRỊ ĐÁNH GIÁ
           </div>
 
           <nav className="space-y-0.5">
@@ -152,7 +148,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               onClick={() => setMobileMenuOpen(false)}
               className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
                 pathname === "/quan-tri/cau-hoi"
-                  ? "bg-blue-50 text-blue-700 font-medium border-l-4 border-blue-700"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
                   : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
@@ -165,12 +161,25 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               onClick={() => setMobileMenuOpen(false)}
               className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
                 pathname === "/quan-tri/de-thi"
-                  ? "bg-blue-50 text-blue-700 font-medium border-l-4 border-blue-700"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
                   : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
-              <Layers className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/de-thi" ? "text-blue-700" : "text-slate-500"}`} />
+              <FileCheck2 className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/de-thi" ? "text-blue-700" : "text-slate-500"}`} />
               <span>Đề thi Lý thuyết</span>
+            </Link>
+
+            <Link
+              href="/quan-tri/tram-osce"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
+                pathname === "/quan-tri/tram-osce"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
+                  : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
+              }`}
+            >
+              <Stethoscope className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/tram-osce" ? "text-blue-700" : "text-slate-500"}`} />
+              <span>Trạm OSCE</span>
             </Link>
 
             <Link
@@ -178,7 +187,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               onClick={() => setMobileMenuOpen(false)}
               className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
                 pathname === "/quan-tri/ca-benh"
-                  ? "bg-blue-50 text-blue-700 font-medium border-l-4 border-blue-700"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
                   : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
@@ -191,12 +200,12 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               onClick={() => setMobileMenuOpen(false)}
               className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
                 pathname === "/quan-tri/cay-nang-luc"
-                  ? "bg-blue-50 text-blue-700 font-medium border-l-4 border-blue-700"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
                   : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
               <GitFork className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/cay-nang-luc" ? "text-blue-700" : "text-slate-500"}`} />
-              <span>Cây Đào tạo & IRT</span>
+              <span>Khung Năng lực</span>
             </Link>
           </nav>
         </div>
@@ -212,12 +221,12 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               onClick={() => setMobileMenuOpen(false)}
               className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
                 pathname === "/quan-tri/tai-lieu"
-                  ? "bg-blue-50 text-blue-700 font-medium border-l-4 border-blue-700"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
                   : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
               <BookOpen className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/tai-lieu" ? "text-blue-700" : "text-slate-500"}`} />
-              <span>Kho Tài liệu Y khoa</span>
+              <span>Kho Học liệu</span>
             </Link>
 
             <Link
@@ -225,19 +234,19 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               onClick={() => setMobileMenuOpen(false)}
               className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
                 pathname === "/quan-tri/knowledge-graph"
-                  ? "bg-blue-50 text-blue-700 font-medium border-l-4 border-blue-700"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
                   : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
               <Network className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/knowledge-graph" ? "text-blue-700" : "text-slate-500"}`} />
-              <span>Đồ thị Tri thức (KG)</span>
+              <span>Bản đồ Tri thức Y khoa</span>
             </Link>
           </nav>
         </div>
 
         <div className="space-y-1.5">
           <div className="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            DỊCH VỤ NGƯỜI DÙNG
+            HỆ THỐNG
           </div>
 
           <nav className="space-y-0.5">
@@ -246,32 +255,34 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
               onClick={() => setMobileMenuOpen(false)}
               className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
                 pathname === "/quan-tri/lop-hoc"
-                  ? "bg-blue-50 text-blue-700 font-medium border-l-4 border-blue-700"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
                   : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
               }`}
             >
               <GraduationCap className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/lop-hoc" ? "text-blue-700" : "text-slate-500"}`} />
-              <span>Quản lý Lớp học</span>
+              <span>Lớp học</span>
             </Link>
 
-            <Link
-              href="/quan-tri/nguoi-dung"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
-                pathname === "/quan-tri/nguoi-dung"
-                  ? "bg-blue-50 text-blue-700 font-medium border-l-4 border-blue-700"
-                  : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
-              }`}
-            >
-              <Users className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/nguoi-dung" ? "text-blue-700" : "text-slate-500"}`} />
-              <span>Người dùng</span>
-            </Link>
+            {user?.role === "SYSTEM_ADMIN" && (
+              <Link
+                href="/quan-tri/nguoi-dung"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
+                  pathname === "/quan-tri/nguoi-dung"
+                    ? "bg-blue-50 text-blue-700 font-semibold"
+                    : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
+                }`}
+              >
+                <Users className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/nguoi-dung" ? "text-blue-700" : "text-slate-500"}`} />
+                <span>Người dùng</span>
+              </Link>
+            )}
           </nav>
         </div>
       </div>
 
       <div className="pt-4 border-t border-slate-200/80 space-y-2">
-        <div className="p-3 rounded-none bg-slate-50 border border-slate-200 flex items-center gap-3 mb-2">
+        <div className="p-3 rounded-none flex items-center gap-3 mb-2">
           <Avatar className="h-10 w-10 rounded-full border border-slate-200 shrink-0">
             {user?.avatar_url && (
               <AvatarImage src={user.avatar_url} alt={user?.full_name || "User"} className="rounded-full" />

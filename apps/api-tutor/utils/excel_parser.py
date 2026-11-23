@@ -47,8 +47,7 @@ class ExcelParser:
                 }
             questions.append({
                 'code': str(row['code']).strip(),
-                'topic_codes': parse_array(row, 'topic_codes'),
-                'competency_refs': parse_array(row, 'competency_refs'),
+                'topic_competencies': parse_array(row, 'topic_competencies'),
                 'content': content,
             })
         return questions

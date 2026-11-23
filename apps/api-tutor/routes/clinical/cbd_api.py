@@ -37,8 +37,8 @@ async def save_draft(session_id: str, request: CBDDraftRequest, user: User = Dep
         await workflow._check_actor_access(session=session, actor_id=str(user.id), actor_type="LEARNER")
         config = await cbd_service.load_config(session)
         if request.key == "case_discussion":
-            if (session.current_question_index >= len(config.questions)
-                    or request.values["question_code"] != config.questions[session.current_question_index].code):
+            question = await cbd_service.current_question(session, config)
+            if request.values["question_code"] != question.code:
                 raise AssessmentValidationError("Draft does not match the current CBD question")
         return await assessment_timing_service.save_draft(
             session, request,

@@ -1,133 +1,150 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowUpRight, Compass, Clock } from "lucide-react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowUpRight, Compass, Loader2, BookOpen, HelpCircle, ArrowRight, CheckCircle2 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { Spinner } from "@/components/common/Spinner";
+import { startTheorySession } from "@/features/assessment/services/assessment.api";
+import { createClinicalAssessmentSession } from "@/features/minicex/services/mini-cex.api";
+import { formatAssessmentError } from "@/features/assessment/utils/assessment-error";
+import { toast } from "sonner";
+import { LearningPathActivity, LearningPathStepResponse } from "../types/advisor.types";
 
-export interface LearningPathItem {
-  id: string;
-  stepOrder: number;
-  title: string;
-  specialty: string;
-  competencyTarget: string;
-  estimatedHours: string;
-  status: "IN_PROGRESS" | "RECOMMENDED";
-  description: string;
-  actionUrl: string;
-}
+export function AdvisorLearningPathCard({ steps, loading, error, borderless = false }: {
+  steps: LearningPathStepResponse[]; loading: boolean; error: string; borderless?: boolean;
+}) {
+  const { user } = useAuth();
+  const router = useRouter();
+  const [showAll, setShowAll] = useState(false);
+  const [startingId, setStartingId] = useState<string | null>(null);
+  const [startError, setStartError] = useState("");
+  const sorted = [...steps].sort((a, b) => a.step_order - b.step_order);
 
-const MOCK_LEARNING_PATH: LearningPathItem[] = [
-  {
-    id: "step-1",
-    stepOrder: 1,
-    title: "Phân tích khí máu động mạch (ABG) & Rối loạn toan kiềm hỗn hợp",
-    specialty: "Nội Hô hấp",
-    competencyTarget: "Tư duy chẩn đoán (Cần can thiệp)",
-    estimatedHours: "45 phút",
-    status: "IN_PROGRESS",
-    description: "Khắc phục lỗ hổng tính Anion Gap và nhận diện toan chuyển hóa qua ca bệnh mô phỏng.",
-    actionUrl: "/danh-gia",
-  },
-  {
-    id: "step-2",
-    stepOrder: 2,
-    title: "Phác đồ hồi sức sốc phản vệ và liều dùng Adrenaline theo lứa tuổi",
-    specialty: "Cấp cứu - Hồi sức",
-    competencyTarget: "Kỹ năng lâm sàng & Ra quyết định",
-    estimatedHours: "30 phút",
-    status: "RECOMMENDED",
-    description: "Thực hành phản xạ cấp cứu trạm OSCE 5 phút theo phác đồ Thông tư 51/2017/TT-BYT.",
-    actionUrl: "/chay-tram",
-  },
-];
+  const startActivity = async (activity: LearningPathActivity) => {
+    if (!user || startingId) return;
+    setStartingId(`${activity.type}-${activity.id}`); setStartError("");
+    try {
+      if (activity.type === "theory_test") {
+        const session = await startTheorySession(activity.id);
+        router.push(`/danh-gia/${session.id}`);
+      } else {
+        const session = await createClinicalAssessmentSession({
+          assessment_type: activity.type === "mini_cex" ? "MINI_CEX" : "CBD",
+          assessment_mode: "AI_SIMULATION", learner_id: user.id,
+          ...(activity.type === "mini_cex" ? { case_minicex_config_id: activity.id } : { case_cbd_config_id: activity.id }),
+        });
+        router.push(`/danh-gia/minicex/${session.id}`);
+      }
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : "Không bắt đầu được hoạt động học tập.";
+      const isStaff = user?.role === "TEACHER" || user?.role === "SYSTEM_ADMIN";
+      const info = formatAssessmentError(raw, isStaff);
+      setStartError(info.description);
+      toast.error(info.title, { description: info.description, duration: 7000 });
+    }
+    finally { setStartingId(null); }
+  };
 
-export function AdvisorLearningPathCard() {
-  return (
-    <div className="p-5 rounded-none border border-slate-200 bg-white shadow-xs space-y-4">
+  return <div className={`p-5 rounded-none space-y-4 ${borderless ? "bg-white" : "border border-slate-200 bg-white shadow-xs"}`}>
+    {!borderless ? (
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-        <div className="flex items-center gap-2.5">
-          <Compass className="w-5 h-5 text-[#0A3268]" />
-          <h3 className="text-base sm:text-lg font-bold text-slate-900">
-            Lộ trình học tập đề xuất
-          </h3>
-        </div>
-        <Link
-          href="/danh-gia"
-          className="text-xs sm:text-sm text-blue-700 hover:underline font-semibold"
-        >
-          Xem tất cả
-        </Link>
+        <div className="flex items-center gap-2.5"><Compass className="w-5 h-5 text-[#0A3268]" /><h3 className="text-base sm:text-lg font-bold text-slate-900">Lộ trình học tập đề xuất</h3></div>
+        {steps.length > 2 && <button type="button" onClick={() => setShowAll(!showAll)} className="text-xs sm:text-sm text-blue-700 hover:underline font-semibold cursor-pointer">{showAll ? 'Thu gọn' : 'Xem tất cả'}</button>}
       </div>
+    ) : steps.length > 2 ? (
+      <div className="flex justify-end pb-1 border-b border-slate-100">
+        <button type="button" onClick={() => setShowAll(!showAll)} className="text-xs text-blue-700 hover:underline font-semibold cursor-pointer">{showAll ? 'Thu gọn' : 'Xem tất cả'}</button>
+      </div>
+    ) : null}
+    {startError && <p role="alert" className="text-sm text-red-600">{startError}</p>}
+    {loading ? <Spinner text="Đang tải lộ trình học..." /> : error ? <p role="alert" className="text-sm text-red-600">{error}</p> : !steps.length ? <p className="py-6 text-sm text-slate-500 text-center">Chưa có lộ trình học tập đề xuất.</p> : <div className="divide-y divide-slate-100">
+      {(showAll ? sorted : sorted.slice(0, 2)).map((step) => {
+        const content = step.content;
+        const activities = [...(content?.theory_tests || []), ...(content?.assessments || [])];
+        const readings = content?.reading_materials || [];
+        const whyReason = content?.why_reason || content?.description || step.reason;
+        const nextStep = content?.next_step;
 
-      {/* 2 bước rõ ràng, chữ to chuẩn readability */}
-      <div className="divide-y divide-slate-100">
-        {MOCK_LEARNING_PATH.map((item) => {
-          const isCurrent = item.status === "IN_PROGRESS";
+        return <div key={step.id} className="py-4 first:pt-1 last:pb-1 space-y-4">
+          <div className="space-y-1.5 min-w-0">
+            <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{content?.title || (content?.weak_topic ? `${content.weak_topic.topic_code}${content.weak_topic.topic_name ? ` — ${content.weak_topic.topic_name}` : ''}` : `Bước ${step.step_order}`)}</h4>
+            {content?.weak_competency && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-slate-400">Trọng tâm năng lực:</span>
+                <span className="font-bold text-[#0A3268]">{content.weak_competency.competency_name || content.weak_competency.competency_code}</span>
+                {content.weak_competency.level !== null && <span className="px-2 py-0.5 bg-blue-50 text-blue-700 font-semibold border border-blue-200 text-[11px]">Mức {content.weak_competency.level}/5</span>}
+              </div>
+            )}
+          </div>
 
-          return (
-            <div
-              key={item.id}
-              className={`py-3.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
-                isCurrent ? "bg-blue-50/50 -mx-2 px-2" : ""
-              }`}
-            >
-              <div className="flex items-start gap-3 min-w-0 flex-1">
-                {/* Số thứ tự bước */}
-                <span
-                  className={`w-7 h-7 rounded-none flex items-center justify-center text-sm font-bold shrink-0 mt-0.5 ${
-                    isCurrent
-                      ? "bg-[#0A3268] text-white"
-                      : "bg-slate-100 text-slate-700 border border-slate-200"
-                  }`}
-                >
-                  {item.stepOrder}
-                </span>
+          <div className="space-y-3.5">
+            {whyReason && (
+              <div className="p-3 bg-amber-50/60 border border-amber-200/80 space-y-1 text-xs">
+                <div className="flex items-center gap-1.5 text-amber-900 font-bold">
+                  <HelpCircle className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Tại sao cần hành động này?</span>
+                </div>
+                <p className="text-amber-900/90 leading-relaxed text-[11.5px]">{whyReason}</p>
+              </div>
+            )}
 
-                <div className="space-y-1.5 min-w-0">
-                  {/* Tiêu đề & chuyên khoa */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
-                      {item.title}
-                    </h4>
-                    <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 border border-slate-200/80">
-                      {item.specialty}
-                    </span>
-                  </div>
-
-                  {/* Mô tả chi tiết */}
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    {item.description}
-                  </p>
-
-                  {/* Mục tiêu & thời lượng */}
-                  <div className="text-xs text-slate-700 flex items-center gap-2 flex-wrap pt-0.5">
-                    <span className="text-slate-400">Trọng tâm:</span>
-                    <span className="font-semibold text-[#0A3268]">{item.competencyTarget}</span>
-                    <span className="text-slate-300">•</span>
-                    <span className="text-slate-500 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" /> {item.estimatedHours}
-                    </span>
-                  </div>
+            {readings.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <BookOpen className="w-3.5 h-3.5 text-blue-700" />
+                  <span>1. Tài liệu cần đọc & nghiên cứu</span>
+                </div>
+                <div className="space-y-1.5">
+                  {readings.map((doc) => (
+                    <div key={doc.id} className="p-2.5 bg-slate-50 border border-slate-200 flex items-center justify-between text-xs hover:border-[#0A3268] transition-colors">
+                      <div className="space-y-0.5 min-w-0 pr-2">
+                        <p className="font-semibold text-slate-900 truncate">{doc.title}</p>
+                        <p className="text-[11px] text-slate-400">{doc.category} · {doc.publisher || "Bộ môn"}</p>
+                      </div>
+                      <a href={`/tai-lieu?q=${encodeURIComponent(doc.title)}`} className="text-[11px] text-[#0A3268] font-bold hover:underline shrink-0 flex items-center gap-1">
+                        Xem tài liệu <ArrowRight className="w-3 h-3" />
+                      </a>
+                    </div>
+                  ))}
                 </div>
               </div>
+            )}
 
-              {/* Nút hành động */}
-              <div className="shrink-0 pl-10 sm:pl-0">
-                <Link
-                  href={item.actionUrl}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-none transition-colors ${
-                    isCurrent
-                      ? "text-white bg-[#0A3268] hover:bg-blue-800"
-                      : "text-blue-900 bg-blue-50 border border-blue-200 hover:bg-blue-100"
-                  }`}
-                >
-                  <span>Bắt đầu học</span>
-                  <ArrowUpRight className="w-4 h-4" />
-                </Link>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                <span>2. Bài kiểm tra & Ca bệnh thực hành</span>
               </div>
+              {!activities.length ? (
+                <p className="text-xs text-slate-500">Chưa có bài thi hoặc ca bệnh phù hợp cho bước này.</p>
+              ) : (
+                activities.map((activity) => (
+                  <div key={`${activity.type}-${activity.id}`} className="bg-blue-50/50 border border-blue-100 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 break-words">{activity.title}</p>
+                      <p className="text-xs text-slate-500">{activity.type === 'theory_test' ? 'Lý thuyết' : activity.type === 'mini_cex' ? 'Mini-CEX' : 'CBD'} · {activity.code} · v{activity.version}</p>
+                    </div>
+                    <button type="button" disabled={!!startingId || !user} onClick={() => startActivity(activity)} className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-none bg-[#0A3268] text-white hover:bg-blue-800 disabled:opacity-40 cursor-pointer shrink-0">
+                      {startingId === `${activity.type}-${activity.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Bắt đầu học<ArrowUpRight className="w-4 h-4" /></>}
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+
+            {nextStep && (
+              <div className="p-2.5 bg-blue-50/40 border border-blue-200/60 text-xs flex items-start gap-2 text-slate-700">
+                <ArrowRight className="w-3.5 h-3.5 text-[#0A3268] shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <span className="font-bold text-[#0A3268] text-[11px] uppercase tracking-wider block">Sau hành động này sẽ làm gì?</span>
+                  <p className="text-[11.5px] leading-relaxed text-slate-600">{nextStep}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>;
+      })}
+    </div>}
+  </div>;
 }

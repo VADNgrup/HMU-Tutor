@@ -1,0 +1,158 @@
+name: HMU
+
+on:
+  push:
+    branches: [deploy]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: hmu-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: environments
+    env:
+      DEPLOY_PATH: /home/ducanh/hmu
+      IMAGE_PREFIX: ghcr.io/vadngrup/hmumedu
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate required configuration
+        shell: bash
+        env:
+          ENV_WEB: ${{ secrets.ENV_WEB }}
+          ENV_API_TUTOR: ${{ secrets.ENV_API_TUTOR }}
+          ENV_API_OSCE: ${{ secrets.ENV_API_OSCE }}
+          ENV_API_ADVISOR: ${{ secrets.ENV_API_ADVISOR }}
+          SSH_HOST: ${{ secrets.SERVER_HOST }}
+          SSH_USER: ${{ secrets.SERVER_USER }}
+          SSH_PORT: ${{ secrets.SERVER_PORT }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          set -euo pipefail
+          for name in ENV_WEB ENV_API_TUTOR ENV_API_OSCE ENV_API_ADVISOR SSH_HOST SSH_USER SSH_PRIVATE_KEY GHCR_TOKEN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing secret: $name"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s\n' "$ENV_WEB" > apps/web/.env.production
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api-advisor/go.mod
+          cache-dependency-path: apps/api-advisor/go.sum
+
+      - name: Test Advisor
+        working-directory: apps/api-advisor
+        run: go test ./...
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: nvietanh1909
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Build and push images without loading into runner Docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          for service in web api-tutor api-osce api-advisor; do
+            docker buildx build --push \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "$IMAGE_PREFIX-$service:$GITHUB_SHA" "apps/$service"
+            # Each image is already in GHCR; release local build cache before the next build.
+            docker buildx prune --all --force
+          done
+
+      - name: Prepare server configuration
+        shell: bash
+        env:
+          ENV_API_TUTOR: ${{ secrets.ENV_API_TUTOR }}
+          ENV_API_OSCE: ${{ secrets.ENV_API_OSCE }}
+          ENV_API_ADVISOR: ${{ secrets.ENV_API_ADVISOR }}
+        run: |
+          set -euo pipefail
+          umask 077
+          bundle="$RUNNER_TEMP/hmu-deploy"
+          mkdir -p "$bundle/env"
+          cp docker-compose.deploy.yml "$bundle/"
+          cp .github/scripts/deploy.sh "$bundle/"
+          cp .github/scripts/cleanup-images.sh "$bundle/"
+          printf '%s\n' "$ENV_API_TUTOR" > "$bundle/env/api-tutor.env"
+          printf '%s\n' "$ENV_API_OSCE" > "$bundle/env/api-osce.env"
+          printf '%s\n' "$ENV_API_ADVISOR" > "$bundle/env/api-advisor.env"
+          printf '%s\n' "WEB_IMAGE_TAG=$GITHUB_SHA" "TUTOR_IMAGE_TAG=$GITHUB_SHA" \
+            "OSCE_IMAGE_TAG=$GITHUB_SHA" "ADVISOR_IMAGE_TAG=$GITHUB_SHA" > "$bundle/.env.images"
+
+      - name: Configure SSH
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/hmu_deploy
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            echo 'SSH_HOST_KEY_POLICY=yes' >> "$GITHUB_ENV"
+          else
+            touch ~/.ssh/known_hosts
+            echo 'SSH_HOST_KEY_POLICY=accept-new' >> "$GITHUB_ENV"
+          fi
+          chmod 600 ~/.ssh/hmu_deploy ~/.ssh/known_hosts
+
+      - name: Transfer configuration and deploy
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SERVER_HOST }}
+          SSH_USER: ${{ secrets.SERVER_USER }}
+          SSH_PORT: ${{ secrets.SERVER_PORT }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          set -euo pipefail
+          ssh_args=(-i "$HOME/.ssh/hmu_deploy" -p "${SSH_PORT:-22}" -o BatchMode=yes -o "StrictHostKeyChecking=$SSH_HOST_KEY_POLICY")
+          remote="$SSH_USER@$SSH_HOST"
+          incoming="$DEPLOY_PATH/incoming-$GITHUB_SHA"
+          ssh "${ssh_args[@]}" "$remote" "umask 077; mkdir -p '$DEPLOY_PATH/env' '$DEPLOY_PATH/data/advisor-files' '$incoming'"
+          tar -C "$RUNNER_TEMP/hmu-deploy" -czf - . | \
+            ssh "${ssh_args[@]}" "$remote" "tar -xzf - -C '$incoming'"
+          # The script snapshots the previous deployment before installing the bundle.
+          printf '%s\n' "$GHCR_TOKEN" | ssh "${ssh_args[@]}" "$remote" \
+            "bash '$incoming/deploy.sh' '$DEPLOY_PATH' '$incoming'"
+
+      - name: Remove remote temporary configuration
+        if: always()
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SERVER_HOST }}
+          SSH_USER: ${{ secrets.SERVER_USER }}
+          SSH_PORT: ${{ secrets.SERVER_PORT }}
+        run: |
+          if [ -f "$HOME/.ssh/hmu_deploy" ] && [ -n "${SSH_HOST_KEY_POLICY:-}" ]; then
+            ssh -i "$HOME/.ssh/hmu_deploy" -p "${SSH_PORT:-22}" \
+              -o BatchMode=yes -o "StrictHostKeyChecking=$SSH_HOST_KEY_POLICY" \
+              "$SSH_USER@$SSH_HOST" "rm -rf -- '$DEPLOY_PATH/incoming-$GITHUB_SHA'"
+          fi
+
+      - name: Remove temporary secrets
+        if: always()
+        shell: bash
+        run: |
+          rm -f apps/web/.env.production "$HOME/.ssh/hmu_deploy"
+          rm -rf -- "$RUNNER_TEMP/hmu-deploy"

@@ -128,7 +128,7 @@ class MRStatusUpdateRequest(BaseModel):
 
 class MRCreateRequest(MRContent):
     code: str
-    version: str
+    version: int = Field(ge=1)
 
 
 class MRReplaceRequest(MRContent):
@@ -151,7 +151,7 @@ class MRSummaryResponse(BaseModel):
     code: str
     title: str
     specialty: str
-    version: str
+    version: int = Field(ge=1)
     is_active: bool
     created_at: datetime
     updated_at: datetime | None = None
@@ -166,7 +166,7 @@ class MRAdminDetailResponse(MRContent):
 
     id: str
     code: str
-    version: str
+    version: int = Field(ge=1)
     created_by: str
     created_at: datetime
     updated_at: datetime | None = None

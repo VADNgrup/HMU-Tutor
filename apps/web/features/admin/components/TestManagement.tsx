@@ -8,6 +8,7 @@ import {
   fetchAdminQuestions,
 } from "../services/admin.api";
 import { AdminTestItem, AdminQuestionItem } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,7 +59,9 @@ import {
   Search,
   Layers,
   ExternalLink,
+  MoreHorizontal,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 export function TestManagement() {
   const [tests, setTests] = useState<AdminTestItem[]>([]);
@@ -77,7 +80,7 @@ export function TestManagement() {
       setLoading(true);
       const [resTests, resQuestions] = await Promise.all([
         fetchAdminTests(100, 0, true),
-        fetchAdminQuestions(100, 0, true),
+        fetchAdminQuestions(100, 0, "PUBLISHED"),
       ]);
       setTests((resTests.items || []).filter((t) => t.is_active !== false));
       setAllQuestions(resQuestions.items || []);
@@ -99,18 +102,37 @@ export function TestManagement() {
     try {
       await deleteAdminTest(deleteTarget.id, deleteTarget.version || 1);
       setTests((prev) => prev.filter((t) => t.id !== deleteTarget.id));
+      notifyAdminSuccess("Đã xóa đề thi thành công");
       setDeleteTarget(null);
-    } catch {
+    } catch (err: unknown) {
+      notifyAdminError(err, "Không thể xóa đề thi");
     }
   };
 
   const getSpecialtyFromTopic = (topicCode: string) => {
-    if (topicCode.startsWith("RESP")) return { code: "RESP", label: "Hô hấp" };
+    if (topicCode.startsWith("RESP"))
+      return {
+        code: "RESP",
+        label: "Hô hấp",
+        className: "bg-sky-50 text-sky-700 border-sky-200",
+      };
     if (topicCode.startsWith("CARD") || topicCode.includes("TM"))
-      return { code: "CARD", label: "Tim mạch" };
+      return {
+        code: "CARD",
+        label: "Tim mạch",
+        className: "bg-rose-50 text-rose-700 border-rose-200",
+      };
     if (topicCode.startsWith("ORTHO"))
-      return { code: "ORTHO", label: "CT Chỉnh hình" };
-    return { code: "OTHER", label: "Chung" };
+      return {
+        code: "ORTHO",
+        label: "CT Chỉnh hình",
+        className: "bg-amber-50 text-amber-700 border-amber-200",
+      };
+    return {
+      code: "OTHER",
+      label: "Chung",
+      className: "bg-slate-50 text-slate-700 border-slate-200",
+    };
   };
 
   const filteredTests = useMemo(() => {
@@ -141,7 +163,7 @@ export function TestManagement() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Quản lý Đề thi Lý thuyết Y khoa
+            Quản lý Đề thi Lý thuyết
           </h1>
           <p className="text-sm text-slate-500 mt-1">
             Danh mục các đề thi lượng giá lý thuyết phân cấp theo chuyên ngành và chủ đề đào tạo
@@ -213,33 +235,33 @@ export function TestManagement() {
                 <colgroup>
                   <col className="w-14" />
                   <col />
-                  <col className="w-32" />
+                  <col className="w-36" />
                   <col className="w-56" />
                   <col className="w-24" />
-                  <col className="w-24" />
                   <col className="w-28" />
+                  <col className="w-16" />
                 </colgroup>
                 <TableHeader className="bg-slate-50 border-b border-slate-200">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-14 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="w-14 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                       STT
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
+                    <TableHead className="text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
                       Tên đề thi
                     </TableHead>
-                    <TableHead className="w-32 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="w-36 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
                       Chuyên ngành
                     </TableHead>
-                    <TableHead className="w-56 text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-4">
+                    <TableHead className="w-56 text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
                       Chủ đề
                     </TableHead>
-                    <TableHead className="w-24 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="w-24 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
                       Số câu
                     </TableHead>
-                    <TableHead className="w-24 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="w-28 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
                       Thời lượng
                     </TableHead>
-                    <TableHead className="w-28 text-center text-xs font-bold text-slate-700 uppercase tracking-wider py-3 px-2">
+                    <TableHead className="w-16 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
                       Thao tác
                     </TableHead>
                   </TableRow>
@@ -250,81 +272,78 @@ export function TestManagement() {
                     const spec = getSpecialtyFromTopic(t.topic_code);
 
                     return (
-                      <TableRow key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                        <TableCell className="w-14 text-center align-top py-3.5 px-2 text-xs font-semibold text-slate-600 font-mono">
+                      <TableRow
+                        key={t.id}
+                        className="hover:bg-slate-50/70 transition-colors cursor-pointer group"
+                        onClick={() => setViewingTest(t)}
+                      >
+                        <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-400 font-mono">
                           {itemIndex}
                         </TableCell>
-                        <TableCell className="align-top py-3.5 px-4">
-                          <p className="text-sm font-medium text-slate-900 leading-relaxed break-words whitespace-normal">
+                        <TableCell className="align-middle py-3.5 px-4">
+                          <p className="text-sm text-slate-800 leading-snug break-words whitespace-normal group-hover:text-[#0A3268] transition-colors">
                             {t.title}
                           </p>
                         </TableCell>
-                        <TableCell className="w-32 text-center align-top py-3.5 px-2">
-                          <span className="inline-block text-xs font-medium py-0.5 px-2.5 rounded-none border border-slate-300 text-slate-700 bg-slate-50">
+                        <TableCell className="w-36 align-middle py-3.5 px-3">
+                          <p className="text-xs text-slate-600 truncate" title={spec.label}>
                             {spec.label}
-                          </span>
+                          </p>
                         </TableCell>
-                        <TableCell className="w-56 align-top py-3.5 px-4">
-                          <p className="text-xs text-slate-600 leading-relaxed break-words whitespace-normal">
+                        <TableCell className="w-56 align-middle py-3.5 px-4">
+                          <p className="text-xs text-slate-600 truncate" title={t.topic_name || t.topic_code}>
                             {t.topic_name || t.topic_code}
                           </p>
                         </TableCell>
-                        <TableCell className="w-24 text-center align-top py-3.5 px-2 text-xs font-medium font-mono text-slate-700">
+                        <TableCell className="w-24 text-center align-middle py-3.5 px-3 text-xs font-mono text-slate-600">
                           {t.questions.length} câu
                         </TableCell>
-                        <TableCell className="w-24 text-center align-top py-3.5 px-2 text-xs font-medium font-mono text-slate-700">
+                        <TableCell className="w-28 text-center align-middle py-3.5 px-3 text-xs font-mono text-slate-600">
                           {t.time_limit_seconds ? Math.round(t.time_limit_seconds / 60) : 15} phút
                         </TableCell>
-                        <TableCell className="w-28 text-center align-top py-3.5 px-2">
-                          <div className="flex items-center justify-center gap-1">
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Link
-                                    href={`/quan-tri/de-thi/${t.id}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center justify-center h-8 w-8 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer transition-colors"
-                                  >
-                                    <Edit2 className="h-4 w-4" />
-                                  </Link>
-                                }
-                              />
-                              <TooltipContent side="top">Chỉnh sửa đề thi</TooltipContent>
-                            </Tooltip>
+                        <TableCell
+                          className="w-16 text-center align-middle py-3.5 px-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-none cursor-pointer"
+                                  aria-label="Tùy chọn thao tác"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <DropdownMenuContent align="end" className="w-44 rounded-none border border-slate-200 shadow-md">
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => setViewingTest(t)}
+                              >
+                                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Xem chi tiết</span>
+                              </DropdownMenuItem>
 
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setViewingTest(t)}
-                                    className="h-8 w-8 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded-none cursor-pointer"
-                                  >
-                                    <Eye className="h-4 w-4" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Xem chi tiết đề thi</TooltipContent>
-                            </Tooltip>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => window.open(`/quan-tri/de-thi/${t.id}`, "_blank")}
+                              >
+                                <Edit2 className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Chỉnh sửa đề thi</span>
+                              </DropdownMenuItem>
 
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setDeleteTarget(t)}
-                                    className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-none cursor-pointer"
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                }
-                              />
-                              <TooltipContent side="top">Xóa đề thi</TooltipContent>
-                            </Tooltip>
-                          </div>
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2 text-rose-600 focus:text-rose-700"
+                                onClick={() => setDeleteTarget(t)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Xóa đề thi</span>
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     );
@@ -431,7 +450,11 @@ export function TestManagement() {
               <DialogHeader className="space-y-2 border-b border-slate-200 pb-4 shrink-0 text-left">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold py-0.5 px-2 rounded-none border border-slate-300 text-slate-700 bg-slate-50 uppercase tracking-wider">
+                    <span
+                      className={`text-[11px] font-semibold py-0.5 px-2.5 rounded-full border uppercase tracking-wider ${
+                        getSpecialtyFromTopic(viewingTest.topic_code).className
+                      }`}
+                    >
                       {getSpecialtyFromTopic(viewingTest.topic_code).label}
                     </span>
                     <span className="text-xs font-mono font-bold text-slate-500">
@@ -460,12 +483,13 @@ export function TestManagement() {
                 ) : (
                   viewingTest.questions.map((item, qIdx) => {
                     const qData = questionsMap.get(item.question_id);
-                    const isMcq = qData?.content?.type === "MCQ";
-                    const mcqOptions = qData?.content?.mcq_content?.options || qData?.content?.options || [];
-                    const correctKey = qData?.content?.mcq_content?.correct_key || qData?.content?.correct_key;
-                    const rubricGuide = qData?.content?.rubric_guide;
-                    const refAnswer = qData?.content?.sa_content?.reference_answer || qData?.content?.reference_answer;
-                    const points = qData?.content?.sa_content?.answer_points || qData?.content?.answer_points || [];
+                    const content = item.question_snapshot || qData?.content;
+                    const isMcq = content?.type === "MCQ";
+                    const mcqOptions = content?.mcq_content?.options || content?.options || [];
+                    const correctKey = content?.mcq_content?.correct_key || content?.correct_key;
+                    const rubricGuide = content?.rubric_guide;
+                    const refAnswer = content?.sa_content?.reference_answer || content?.reference_answer;
+                    const points = content?.sa_content?.answer_points || content?.answer_points || [];
 
                     return (
                       <div
@@ -473,21 +497,26 @@ export function TestManagement() {
                         className="p-5 border border-slate-200 bg-slate-50/40 space-y-3.5"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs font-bold font-mono text-slate-700 bg-white border border-slate-300 px-2.5 py-0.5">
                               Câu {qIdx + 1}
                             </span>
-                            {qData?.content?.type ? (
+                            {content?.type ? (
                               <span
-                                className={`text-[10px] font-semibold uppercase px-2 py-0.5 border ${
+                                className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border ${
                                   isMcq
                                     ? "bg-blue-50 text-blue-700 border-blue-200"
-                                    : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    : "bg-purple-50 text-purple-700 border-purple-200"
                                 }`}
                               >
                                 {isMcq ? "Trắc nghiệm MCQ" : "Tự luận ngắn SA"}
                               </span>
                             ) : null}
+                            {qData?.code && (
+                              <span className="text-xs font-mono font-medium text-slate-500">
+                                {qData.code}
+                              </span>
+                            )}
                           </div>
                           <span className="text-xs font-mono font-semibold text-slate-600 bg-white border border-slate-200 px-2 py-0.5">
                             Điểm tối đa: {item.max_score || 1}
@@ -495,7 +524,7 @@ export function TestManagement() {
                         </div>
 
                         <p className="text-sm font-medium text-slate-900 leading-relaxed break-words whitespace-pre-wrap">
-                          {qData?.content?.stem || `Mã câu hỏi: ${item.question_id}`}
+                          {content?.stem || `Mã câu hỏi: ${item.question_id}`}
                         </p>
 
                         {isMcq && mcqOptions.length > 0 && (

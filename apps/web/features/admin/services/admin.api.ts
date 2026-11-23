@@ -1,7 +1,16 @@
 import { fetchApi } from "@/lib/api-client";
+
+export async function uploadMedicalImage(file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return fetchApi<{ image_url: string }>("/api/v1/images", { method: "POST", body });
+}
 import {
   AdminQuestionListResponse,
   AdminQuestionItem,
+  TopicCompetencyKey,
+  QuestionIRT,
+  QuestionDifficulty,
   AdminTestListResponse,
   AdminTestItem,
   AdminUserItem,
@@ -9,17 +18,31 @@ import {
   AdminClassItem,
 } from "../types/admin.types";
 
-export async function fetchAdminQuestions(limit: number = 50, offset: number = 0, isActive: boolean = true): Promise<AdminQuestionListResponse> {
+export async function fetchAdminSpecialties() {
+  return await fetchApi<Array<{ id: string; code: string; name: string; major_specialty?: string }>>("/api/v1/specialties");
+}
+
+export async function fetchAdminKnowledgeTopics(limit = 100, offset = 0) {
+  return await fetchApi<{ items: Array<{ id: string; code: string; name: string; specialty_code: string; description?: string; status: import("../types/admin.types").ContentStatus }>; total: number }>(
+    `/api/v1/training/knowledge-topics?limit=${limit}&offset=${offset}`
+  );
+}
+
+export async function fetchAdminQuestions(limit: number = 50, offset: number = 0, status?: import("../types/admin.types").ContentStatus): Promise<AdminQuestionListResponse> {
   const safeLimit = Math.min(Math.max(limit, 1), 100);
-  const query = isActive ? `&is_active=true` : "";
+  const query = status ? `&status=${status}` : "";
   return await fetchApi<AdminQuestionListResponse>(`/api/v1/admin/theory/questions?limit=${safeLimit}&offset=${offset}${query}`);
 }
 
 export async function createAdminQuestion(payload: {
+  difficulty?: QuestionDifficulty;
+  topic_competencies: TopicCompetencyKey[];
+  irt?: QuestionIRT | null;
   code: string;
   content: {
     type: "MCQ" | "SA";
     stem: string;
+    image_url?: string | null;
     mcq_content?: {
       options: Array<{ key: string; text: string }>;
       correct_key: string;
@@ -42,11 +65,12 @@ export async function createAdminQuestion(payload: {
       weight: number;
     }>;
   };
-  is_active?: boolean;
+
 }): Promise<AdminQuestionItem> {
   const contentPayload: Record<string, unknown> = {
     type: payload.content.type,
     stem: payload.content.stem,
+    image_url: payload.content.image_url,
   };
 
   if (payload.content.type === "MCQ") {
@@ -69,8 +93,10 @@ export async function createAdminQuestion(payload: {
     method: "POST",
     body: JSON.stringify({
       code: payload.code,
+      difficulty: payload.difficulty ?? "MEDIUM",
+      topic_competencies: payload.topic_competencies,
+      irt: payload.irt,
       content: contentPayload,
-      is_active: payload.is_active ?? true,
     }),
   });
 }
@@ -78,11 +104,15 @@ export async function createAdminQuestion(payload: {
 export async function updateAdminQuestion(
   questionId: string,
   payload: {
+    difficulty: QuestionDifficulty;
+    topic_competencies: TopicCompetencyKey[];
+    irt?: QuestionIRT | null;
     code: string;
     expected_version: number;
     content: {
       type: "MCQ" | "SA";
       stem: string;
+    image_url?: string | null;
       mcq_content?: {
         options: Array<{ key: string; text: string }>;
         correct_key: string;
@@ -105,12 +135,13 @@ export async function updateAdminQuestion(
         weight: number;
       }>;
     };
-    is_active?: boolean;
+
   }
 ): Promise<AdminQuestionItem> {
   const contentPayload: Record<string, unknown> = {
     type: payload.content.type,
     stem: payload.content.stem,
+    image_url: payload.content.image_url,
   };
 
   if (payload.content.type === "MCQ") {
@@ -134,8 +165,10 @@ export async function updateAdminQuestion(
     body: JSON.stringify({
       code: payload.code,
       expected_version: payload.expected_version,
+      difficulty: payload.difficulty,
+      topic_competencies: payload.topic_competencies,
+      irt: payload.irt,
       content: contentPayload,
-      is_active: payload.is_active ?? true,
     }),
   });
 }
@@ -143,6 +176,20 @@ export async function updateAdminQuestion(
 export async function deleteAdminQuestion(questionId: string, expectedVersion: number = 1): Promise<void> {
   await fetchApi<void>(`/api/v1/admin/theory/questions/${questionId}?expected_version=${expectedVersion}`, {
     method: "DELETE",
+  });
+}
+
+export async function updateAdminQuestionStatus(questionId: string, status: import("../types/admin.types").ContentStatus): Promise<AdminQuestionItem> {
+  return await fetchApi<AdminQuestionItem>(`/api/v1/admin/theory/questions/${questionId}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function copyAdminQuestionVersion(questionId: string, newCode?: string): Promise<AdminQuestionItem> {
+  return await fetchApi<AdminQuestionItem>(`/api/v1/admin/theory/questions/${questionId}/copy-version`, {
+    method: "POST",
+    body: JSON.stringify({ code: newCode }),
   });
 }
 
@@ -236,13 +283,43 @@ export async function updateAdminUser(userId: string, payload: Partial<AdminUser
   });
 }
 
-export async function fetchCaseMiniCexConfigs(limit = 50, offset = 0) {
+export async function fetchCaseMiniCexConfigs(limit = 50, offset = 0, q = "") {
   return await fetchApi<{ items: import("../types/admin.types").CaseMiniCEXConfigItem[]; total: number }>(
-    `/api/v1/clinical/case-minicex-configs/?limit=${limit}&offset=${offset}`
+    `/api/v1/clinical/case-minicex-configs?limit=${limit}&offset=${offset}&q=${encodeURIComponent(q)}`
   );
 }
 
-export async function updateCaseMiniCexConfig(id: string, payload: Partial<import("../types/admin.types").CaseMiniCEXConfigItem>) {
+export async function fetchMedicalRecords(limit = 50, offset = 0, q = "") {
+  return await fetchApi<import("../types/admin.types").CaseConfigListResponse<import("../types/admin.types").MedicalRecordSummary>>(
+    `/api/v1/clinical/medical-records?limit=${limit}&offset=${offset}&q=${encodeURIComponent(q)}`
+  );
+}
+
+export async function fetchMedicalRecord(id: string) {
+  return await fetchApi<import("../types/admin.types").MedicalRecordItem>(`/api/v1/clinical/medical-records/${id}`);
+}
+
+export async function createMedicalRecord(payload: import("../types/admin.types").MedicalRecordPayload) {
+  return await fetchApi<import("../types/admin.types").MedicalRecordItem>("/api/v1/clinical/medical-records/", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function updateMedicalRecord(id: string, payload: import("../types/admin.types").MedicalRecordContent) {
+  return await fetchApi<import("../types/admin.types").MedicalRecordItem>(`/api/v1/clinical/medical-records/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+}
+
+export async function deleteMedicalRecord(id: string) {
+  return await fetchApi<void>(`/api/v1/clinical/medical-records/${id}`, { method: "DELETE" });
+}
+
+export async function createCaseMiniCexConfig(payload: import("../types/admin.types").CaseConfigPayload) {
+  return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>("/api/v1/clinical/case-minicex-configs/", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function createCaseCbdConfig(payload: import("../types/admin.types").CBDConfigPayload) {
+  return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>("/api/v1/clinical/case-cbd-configs/", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function updateCaseMiniCexConfig(id: string, payload: Omit<import("../types/admin.types").CaseConfigPayload, "code" | "version">) {
   return await fetchApi<import("../types/admin.types").CaseMiniCEXConfigItem>(
     `/api/v1/clinical/case-minicex-configs/${id}`,
     {
@@ -276,13 +353,13 @@ export async function deleteCaseMiniCexConfig(id: string) {
   );
 }
 
-export async function fetchCaseCbdConfigs(limit = 50, offset = 0) {
+export async function fetchCaseCbdConfigs(limit = 50, offset = 0, q = "") {
   return await fetchApi<{ items: import("../types/admin.types").CaseCBDConfigItem[]; total: number }>(
-    `/api/v1/clinical/case-cbd-configs/?limit=${limit}&offset=${offset}`
+    `/api/v1/clinical/case-cbd-configs?limit=${limit}&offset=${offset}&q=${encodeURIComponent(q)}`
   );
 }
 
-export async function updateCaseCbdConfig(id: string, payload: Partial<import("../types/admin.types").CaseCBDConfigItem>) {
+export async function updateCaseCbdConfig(id: string, payload: Omit<import("../types/admin.types").CBDConfigPayload, "code" | "version">) {
   return await fetchApi<import("../types/admin.types").CaseCBDConfigItem>(
     `/api/v1/clinical/case-cbd-configs/${id}`,
     {
@@ -316,7 +393,13 @@ export async function deleteCaseCbdConfig(id: string) {
   );
 }
 
-export async function addClassMember(classId: string, userId: string, classRole: "TEACHER" | "LEARNER" = "LEARNER") {
+export async function fetchAdminClassRoster(classId: string, offset = 0) {
+  return await fetchApi<{ members: Array<{ user_id: string }>; total: number }>(
+    `/api/v1/classes/${classId}/roster?limit=100&offset=${offset}`
+  );
+}
+
+export async function addClassMember(classId: string, userId: string, classRole: "TEACHER" | "RESIDENT" | "STUDENT" = "RESIDENT") {
   return await fetchApi(
     `/api/v1/classes/${classId}/members`,
     {
@@ -341,9 +424,10 @@ export async function fetchClassLearningPaths(classId: string) {
   );
 }
 
+// Options for applying competencies; management lists use training.api.ts.
 export async function fetchCompetencyFrameworks(limit: number = 50, offset: number = 0) {
   return await fetchApi<{ items: import("../types/admin.types").CompetencyFrameworkSummary[]; total: number }>(
-    `/api/v1/training/competency-frameworks/?limit=${limit}&offset=${offset}`
+    `/api/v1/training/competency-frameworks?limit=${limit}&offset=${offset}&status=PUBLISHED`
   );
 }
 
@@ -384,7 +468,7 @@ export async function updateContentStatus(
 export async function copyTrainingTreeVersion(
   kind: "framework" | "topic",
   documentId: string,
-  payload: { code?: string; version?: number | string } = {}
+  payload: { code?: string; version?: number } = {}
 ) {
   return await fetchApi(
     `/api/v1/admin/training-tree/${kind}/${documentId}/copy-version`,
@@ -393,4 +477,9 @@ export async function copyTrainingTreeVersion(
       body: JSON.stringify(payload),
     }
   );
+}
+
+export async function deleteTrainingContent(kind: "framework" | "topic", documentId: string) {
+  const resource = kind === "framework" ? "competency-frameworks" : "knowledge-topics";
+  return fetchApi<void>(`/api/v1/training/${resource}/${documentId}`, { method: "DELETE" });
 }

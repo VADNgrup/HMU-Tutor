@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/v1/users", tags=["User Management"])
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
-@router.get("/", response_model=list[UserResponse])
+@router.get("", response_model=list[UserResponse])
 async def list_users(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, le=100),

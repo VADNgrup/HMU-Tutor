@@ -12,7 +12,6 @@ from schemas.theory_test.theory_test import SaveAnswersRequest, SessionItemRespo
 from services.theory_test.bank_service import get_document, require_object_id
 from services.theory_test.errors import TheoryError
 from schemas.theory_test.sa_grading import SAGradingRequest
-from services.theory_test.sa_grading_service import grade_answer
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +94,7 @@ async def grade(session: TheoryTestSession, now: datetime) -> None:
             content = item.question_snapshot.sa_content
             if content is not None and content.answer_points:
                 try:
+                    from services.theory_test.sa_grading_service import grade_answer
                     result = await grade_answer(SAGradingRequest(
                         answer_points=content.answer_points,
                         student_answer=item.user_answer.sa_text or "",
@@ -193,9 +193,9 @@ def public_session(session: TheoryTestSession) -> SessionResponse:
         **values,
         items=[
             SessionItemResponse(
+                difficulty=item.difficulty, selection_topic_code=item.selection_topic_code,
                 item_id=item.item_id, question_id=item.question_id, question_seq=item.question_seq,
-                topic_codes=list(item.topic_codes),
-                competency_refs=[ref.model_copy(deep=True) for ref in item.competency_refs],
+                topic_competencies=[key.model_copy(deep=True) for key in item.topic_competencies],
                 type=item.question_snapshot.type, stem=item.question_snapshot.stem,
                 image_url=item.question_snapshot.image_url,
                 options=item.question_snapshot.mcq_content.options if item.question_snapshot.mcq_content else None,

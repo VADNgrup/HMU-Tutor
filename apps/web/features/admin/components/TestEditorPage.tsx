@@ -9,6 +9,7 @@ import {
   updateAdminTest,
 } from "../services/admin.api";
 import { AdminTestItem, AdminQuestionItem } from "../types/admin.types";
+import { notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,6 +87,7 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
     overlapPercent: number;
     matchedTestTitle: string;
   } | null>(null);
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
     async function init() {
@@ -93,10 +95,10 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
         setLoading(true);
         const [testsRes, questionsRes] = await Promise.all([
           fetchAdminTests(100, 0, true),
-          fetchAdminQuestions(100, 0, true),
+          fetchAdminQuestions(100, 0, "PUBLISHED"),
         ]);
         setExistingTests((testsRes.items || []).filter((t) => t.is_active !== false));
-        setAllQuestions((questionsRes.items || []).filter((q) => q.is_active !== false));
+        setAllQuestions((questionsRes.items || []).filter((q) => q.status === "PUBLISHED"));
 
         if (mode === "edit" && testId) {
           const found = (testsRes.items || []).find((t) => t.id === testId);
@@ -127,7 +129,7 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
       }
     });
     allQuestions.forEach((q) => {
-      (q.topic_codes || []).forEach((tc) => {
+      [...new Set(q.topic_competencies.map(key => key.topic_code))].forEach((tc) => {
         if (!topicMap.has(tc)) {
           topicMap.set(tc, KNOWN_TOPICS[tc] || tc);
         }
@@ -158,8 +160,8 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
       const matchTopic =
         !topicCode ||
         topicCode === "ALL_TOPICS" ||
-        (q.topic_codes || []).length === 0 ||
-        (q.topic_codes || []).includes(topicCode);
+        [...new Set(q.topic_competencies.map(key => key.topic_code))].length === 0 ||
+        [...new Set(q.topic_competencies.map(key => key.topic_code))].includes(topicCode);
       return matchSearch && matchType && matchTopic;
     });
   }, [allQuestions, questionSearch, filterType, topicCode]);
@@ -212,12 +214,15 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError("");
     if (!title.trim()) {
-      alert("Vui lòng nhập tên đề thi.");
+      setFormError("Vui lòng nhập tên đề thi.");
+      notifyAdminError("Vui lòng nhập tên đề thi.", "Thiếu thông tin bắt buộc");
       return;
     }
     if (selectedQuestionIds.length === 0) {
-      alert("Vui lòng chọn ít nhất 1 câu hỏi vào đề thi.");
+      setFormError("Vui lòng chọn ít nhất 1 câu hỏi vào đề thi.");
+      notifyAdminError("Vui lòng chọn ít nhất 1 câu hỏi vào đề thi.", "Chưa có câu hỏi");
       return;
     }
 
@@ -252,10 +257,10 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
         await createAdminTest(payload);
       }
 
+      notifyAdminSuccess(mode === "edit" ? "Cập nhật đề thi thành công" : "Tạo đề thi mới thành công");
       router.push("/quan-tri/de-thi");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi lưu đề thi";
-      alert(msg);
+      notifyAdminError(err, "Không thể lưu đề thi");
     } finally {
       setSaving(false);
     }
@@ -308,6 +313,12 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
                 Thông tin chung đề thi
               </h2>
             </div>
+
+            {formError && (
+              <div role="alert" className="p-3 bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                {formError}
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="title" className="text-xs font-semibold text-slate-700">
@@ -425,7 +436,7 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
                     : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >
-                AI gợi ý đề
+                Chọn ngẫu nhiên đề
               </button>
             </div>
 
@@ -621,7 +632,7 @@ export function TestEditorPage({ mode, testId }: TestEditorPageProps) {
                         >
                           {isMcq ? "Trắc nghiệm" : "Tự luận"}
                         </span>
-                        {(q.topic_codes || []).map((tc) => (
+                        {[...new Set(q.topic_competencies.map(key => key.topic_code))].map((tc) => (
                           <span
                             key={tc}
                             className="text-[11px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 border border-slate-200"

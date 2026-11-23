@@ -2,6 +2,10 @@ import { Suspense } from "react";
 import { TestEditorPage } from "@/features/admin/components/TestEditorPage";
 import { Spinner } from "@/components/common/Spinner";
 
+export const metadata = {
+  title: "Soạn thảo Đề thi | Quản trị vMedTAS",
+};
+
 export default async function EditTestPage({
   params,
 }: {

@@ -32,7 +32,6 @@ export interface CaseConfigItem {
   title: string;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   medical_record_id: string;
-  rubric_id: string;
   mode?: "basic" | "advance";
   created_at: string;
 }
@@ -68,7 +67,6 @@ export interface CASessionDetailResponse {
   assessment_mode: "AI_SIMULATION" | "HUMAN" | "HYBRID";
   learner_id: string;
   medical_record_id: string;
-  rubric_id: string;
   status: "DRAFT" | "IN_PROGRESS" | "PAUSED" | "AWAITING_REVIEW" | "COMPLETED" | "CANCELLED";
   phase:
     | "PREPARATION"
@@ -114,6 +112,7 @@ export interface CAInteractionItem {
     | "PATIENT_MESSAGE"
     | "SYSTEM_EVENT";
   content?: Record<string, unknown> | string | null;
+  image_urls?: string[];
   created_at: string;
 }
 
@@ -132,46 +131,15 @@ export interface ExecutionResponse {
   error?: string | null;
 }
 
-export interface CriterionLevelItem {
-  criterion_code: string;
-  criterion_name: string;
-  topic_codes?: string[];
-  weight?: number;
-  status: "ASSESSED" | "UNOBSERVED" | "NOT_ASSESSABLE" | "FLAGGED";
-  level?: number | null;
-  comment?: string | null;
-  interaction_ids?: string[];
-}
-
-export interface CaseObservationScoreItem {
-  observation_code: string;
-  criterion_code: string;
-  criterion_name: string;
-  weight?: number;
-  status: "ASSESSED" | "UNOBSERVED" | "NOT_ASSESSABLE" | "FLAGGED";
-  level?: number | null;
-  comment?: string | null;
-}
-
-export interface AssessmentRevisionItem {
-  reviewer_id: string;
-  criterion_code: string;
-  previous_level?: number | null;
-  previous_comment?: string | null;
-  level: number;
-  detail?: string | null;
-  revised_at?: string;
-}
-
 export interface CAResultResponse {
+  competency_scores?: { code: string; competency_code: string; competency_name: string; topic_code?: string | null; status: string; level?: number | null; comment?: string | null }[];
   id: string;
   session_id: string;
   version?: number;
   status: string;
   assessment_type: "MINI_CEX" | "CBD" | "DOPS";
-  criterion_levels?: CriterionLevelItem[];
-  observation_scores?: CaseObservationScoreItem[];
-  revisions?: AssessmentRevisionItem[];
+  cbd_form?: { title: string; sections: { code: string; label: string; status: string; level: number | null; comment: string | null }[]; ratings: { level: number; label: string }[] } | null;
+  minicex_form?: CAResultResponse["cbd_form"];
   learner_self_assessment?: {
     performed_well?: string;
     needs_improvement?: string;
@@ -195,7 +163,7 @@ export interface CBDQuestionData {
   prompt: string;
   difficulty_level: string;
   index: number;
-  total: number;
+  total: number | null;
 }
 
 export interface CBDCaseStateResponse {
