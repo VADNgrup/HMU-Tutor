@@ -1,15 +1,12 @@
 package retrieval
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
-	"strings"
 	"time"
 
+	"hmu/api-advisor/internal/graph"
 	"hmu/api-advisor/internal/storage"
 )
 
@@ -32,6 +29,7 @@ type SearchResult struct {
 
 type Retriever struct {
 	mongo    *storage.MongoDB
+	kgAgent  *graph.KnowledgeGraphAgent
 	tutorURL string
 	client   *http.Client
 }
@@ -48,80 +46,39 @@ func NewRetriever(m *storage.MongoDB) *Retriever {
 	}
 }
 
+func (r *Retriever) SetKnowledgeGraphAgent(kg *graph.KnowledgeGraphAgent) {
+	r.kgAgent = kg
+}
+
 func (r *Retriever) Search(query string, limit int) ([]SearchResult, error) {
 	if limit <= 0 {
 		limit = 5
 	}
 
-	searchURL := fmt.Sprintf("%s/api/v1/documents/search?query=%s&limit=%d",
-		r.tutorURL, url.QueryEscape(query), limit)
-
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, searchURL, nil)
-	if err != nil {
+	if r.kgAgent == nil {
 		return []SearchResult{}, nil
 	}
 
-	resp, err := r.client.Do(req)
-	if err != nil {
-		return []SearchResult{}, nil
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
+	wikis, err := r.kgAgent.SearchWikipages(query, limit)
+	if err != nil || len(wikis) == 0 {
 		return []SearchResult{}, nil
 	}
 
-	var apiResults []struct {
-		ChunkID       string          `json:"chunk_id"`
-		DocumentID    string          `json:"document_id"`
-		DocumentTitle string          `json:"document_title"`
-		Header        string          `json:"header"`
-		SectionTitle  string          `json:"section_title"`
-		PageNumber    int             `json:"page_number"`
-		Images        []DocumentImage `json:"images"`
-		Content       string          `json:"content"`
-		Score         float64         `json:"score"`
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&apiResults); err != nil {
-		return []SearchResult{}, nil
-	}
-
-	results := make([]SearchResult, 0, len(apiResults))
-	for _, res := range apiResults {
-		section := res.SectionTitle
-		if section == "" {
-			section = res.Header
+	results := make([]SearchResult, 0, len(wikis))
+	for idx, w := range wikis {
+		content := w.Summary
+		if content == "" {
+			content = w.ContentMarkdown
 		}
-		page := res.PageNumber
-		if page <= 0 {
-			page = 1
-		}
-
-		images := make([]DocumentImage, 0, len(res.Images))
-		for _, img := range res.Images {
-			u := img.URL
-			if strings.HasPrefix(u, "/") {
-				u = r.tutorURL + u
-			}
-			images = append(images, DocumentImage{
-				URL:      u,
-				Filename: img.Filename,
-				Caption:  img.Caption,
-			})
-		}
-
 		results = append(results, SearchResult{
-			ChunkID:       res.ChunkID,
-			DocumentID:    res.DocumentID,
-			DocumentTitle: res.DocumentTitle,
-			Content:       res.Content,
-			SectionTitle:  section,
-			PageNumber:    page,
-			Images:        images,
-			Score:         res.Score,
+			ChunkID:       fmt.Sprintf("wiki_%s", w.ID),
+			DocumentID:    w.TopicID,
+			DocumentTitle: fmt.Sprintf("Bách khoa Y học (Wiki): %s", w.Title),
+			Content:       content,
+			SectionTitle:  w.WhyReason,
+			PageNumber:    1,
+			Score:         1.0 - float64(idx)*0.05,
 		})
 	}
-
 	return results, nil
 }
