@@ -5,16 +5,7 @@ from typing import Literal
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo import IndexModel
-import unicodedata
 
-
-def framework_code(major_specialty: str, version: int) -> str:
-    major = "".join(character for character in unicodedata.normalize("NFKD", major_specialty)
-                    if not unicodedata.combining(character)).strip().lower()
-    prefix = {"noi khoa": "I", "ngoai khoa": "S", "i": "I", "s": "S"}.get(major)
-    if prefix is None:
-        raise ValueError("Framework major_specialty must be Nội khoa or Ngoại khoa")
-    return f"CF-{prefix}-v{version}"
 
 class Milestone(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
