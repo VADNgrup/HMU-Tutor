@@ -44,16 +44,23 @@ func (e *Engine) RunClinicalReasoning(req *ReasoningRequest) (*ReasoningResponse
 	evidenceList, _ := e.retriever.Search(req.Prompt, 3)
 
 	var evidenceContext strings.Builder
+	var imageURLs []string
 	if len(evidenceList) > 0 {
 		evidenceContext.WriteString("\n\n[TÀI LIỆU Y VĂN / PHÁC ĐỒ THAM CHIẾU]:\n")
 		for i, ev := range evidenceList {
 			evidenceContext.WriteString(fmt.Sprintf("%d. Nguồn: %s (Mục: %s, Trang: %d)\nNội dung: %s\n",
 				i+1, ev.DocumentTitle, ev.SectionTitle, ev.PageNumber, ev.Content))
+			for _, img := range ev.Images {
+				if img.URL != "" {
+					imageURLs = append(imageURLs, img.URL)
+				}
+			}
 		}
 	}
 
 	systemPrompt := `Bạn là Trợ lý Cố vấn Lâm sàng AI (Clinical Preceptor) của Đại học Y Hà Nội (HMU).
 Nhiệm vụ của bạn là hỗ trợ bác sĩ nội trú biện luận ca bệnh, chẩn đoán, giải phẫu và xử trí dựa trên Y học chứng cứ.
+Nếu có hình ảnh y khoa đính kèm từ tài liệu, hãy quan sát và đưa ra nhận xét, liên hệ trực tiếp với tổn thương/đặc điểm lâm sàng trong ảnh.
 Quy tắc nguồn tham chiếu:
 Ở cuối phản hồi, luôn tạo một mục riêng theo định dạng Markdown để trích dẫn nguồn dựa trên ngữ cảnh đã cung cấp:
 ---
@@ -65,7 +72,7 @@ Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cun
 
 	userContent := req.Prompt + evidenceContext.String()
 
-	llmResponse, err := e.callLLM(systemPrompt, userContent)
+	llmResponse, err := e.callLLM(systemPrompt, userContent, imageURLs...)
 	if err != nil {
 		llmResponse = "Hệ thống ghi nhận ca bệnh và đối chiếu dữ kiện lâm sàng."
 	}
@@ -77,16 +84,34 @@ Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cun
 	}, nil
 }
 
-func (e *Engine) callLLM(systemPrompt, userPrompt string) (string, error) {
+func (e *Engine) callLLM(systemPrompt, userPrompt string, imageURLs ...string) (string, error) {
 	if e.openAIAPIKey == "" {
 		return "Chế độ phản hồi mô phỏng (Chưa cấu hình OPENAI_API_KEY).", nil
 	}
 
+	var userMessageContent interface{} = userPrompt
+	if len(imageURLs) > 0 {
+		parts := []map[string]interface{}{
+			{"type": "text", "text": userPrompt},
+		}
+		for _, imgURL := range imageURLs {
+			if strings.TrimSpace(imgURL) != "" {
+				parts = append(parts, map[string]interface{}{
+					"type": "image_url",
+					"image_url": map[string]string{
+						"url": imgURL,
+					},
+				})
+			}
+		}
+		userMessageContent = parts
+	}
+
 	payload := map[string]interface{}{
 		"model": e.modelName,
-		"messages": []map[string]string{
+		"messages": []map[string]interface{}{
 			{"role": "system", "content": systemPrompt},
-			{"role": "user", "content": userPrompt},
+			{"role": "user", "content": userMessageContent},
 		},
 		"temperature": 0.2,
 	}
@@ -135,7 +160,7 @@ func (e *Engine) callLLM(systemPrompt, userPrompt string) (string, error) {
 	return "", fmt.Errorf("empty completion response")
 }
 
-func (e *Engine) StreamLLM(systemPrompt, userPrompt string, onDelta func(string) error) error {
+func (e *Engine) StreamLLM(systemPrompt, userPrompt string, onDelta func(string) error, imageURLs ...string) error {
 	if e.openAIAPIKey == "" {
 		mockText := "Hệ thống đang hoạt động ở chế độ mô phỏng. Đây là phản hồi lâm sàng dựa trên dữ liệu đối chiếu."
 		words := strings.Fields(mockText)
@@ -148,11 +173,29 @@ func (e *Engine) StreamLLM(systemPrompt, userPrompt string, onDelta func(string)
 		return nil
 	}
 
+	var userMessageContent interface{} = userPrompt
+	if len(imageURLs) > 0 {
+		parts := []map[string]interface{}{
+			{"type": "text", "text": userPrompt},
+		}
+		for _, imgURL := range imageURLs {
+			if strings.TrimSpace(imgURL) != "" {
+				parts = append(parts, map[string]interface{}{
+					"type": "image_url",
+					"image_url": map[string]string{
+						"url": imgURL,
+					},
+				})
+			}
+		}
+		userMessageContent = parts
+	}
+
 	payload := map[string]interface{}{
 		"model": e.modelName,
-		"messages": []map[string]string{
+		"messages": []map[string]interface{}{
 			{"role": "system", "content": systemPrompt},
-			{"role": "user", "content": userPrompt},
+			{"role": "user", "content": userMessageContent},
 		},
 		"temperature": 0.2,
 		"stream":      true,

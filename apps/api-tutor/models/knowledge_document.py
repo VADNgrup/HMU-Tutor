@@ -28,6 +28,7 @@ class KnowledgeDocument(Document):
     category: DocumentCategory = DocumentCategory.GIAO_TRINH
     publisher: Optional[str] = None
     year: Optional[int] = None
+    topic_codes: list[str] = Field(default_factory=list)
     raw_file_name: str = "tailieu.pdf"
     raw_file_path: str = ""
     raw_file_size: int = 0

@@ -106,6 +106,33 @@ export async function createNewAdvisorSession(
   return await res.json();
 }
 
+export async function renameAdvisorSession(
+  sessionId: string,
+  title: string
+): Promise<{ status: string; session_id: string; title: string }> {
+  const res = await fetch(`${ADVISOR_BASE_URL}/api/v1/sessions/${sessionId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to rename session: ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function deleteAdvisorSession(
+  sessionId: string
+): Promise<{ status: string; session_id: string }> {
+  const res = await fetch(`${ADVISOR_BASE_URL}/api/v1/sessions/${sessionId}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to delete session: ${res.status}`);
+  }
+  return await res.json();
+}
+
 export async function listAdvisorSessionMessages(
   sessionId: string
 ): Promise<SessionMessageListResponse> {

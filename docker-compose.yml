@@ -53,6 +53,22 @@ services:
       - kafka
     restart: unless-stopped
 
+  api-lecture:
+    build:
+      context: ./apps/api-lecture
+      dockerfile: Dockerfile
+    container_name: hmu-api-lecture
+    ports:
+      - "8004:8004"
+    environment:
+      - PORT=8004
+      - DATABASE_URL=mongodb://mongo:27017
+      - DATABASE_NAME=hmu
+      - ALLOWED_ORIGINS=http://localhost:3000
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
   mongo:
     image: mongo:7.0
     container_name: hmu-mongodb

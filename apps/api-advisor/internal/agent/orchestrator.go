@@ -441,11 +441,21 @@ Dựa trên thông tin hồ sơ được cung cấp, đưa ra lời khuyên y kh
 		_ = emit("status", "Đang hoàn thiện phản hồi lâm sàng...")
 		synthesisContext := o.buildSynthesisContext(graphRels, dbChunks, webResults, mcpRes)
 
+		var chunkImageURLs []string
+		for _, ch := range dbChunks {
+			for _, img := range ch.Images {
+				if img.URL != "" {
+					chunkImageURLs = append(chunkImageURLs, img.URL)
+				}
+			}
+		}
+
 		reasoningSystem := `Bạn là Trợ lý Cố vấn Lâm sàng AI (Clinical Preceptor) của Đại học Y Hà Nội (HMU).
 Nhiệm vụ của bạn là hỗ trợ bác sĩ nội trú biện luận ca bệnh, chẩn đoán phân biệt và xử trí dựa trên Y học chứng cứ và ngữ cảnh được cung cấp:
 1. Phân tích triệu chứng, cơ chế giải phẫu - sinh lý bệnh.
 2. Đề xuất các chẩn đoán phân biệt khả dĩ và xét nghiệm cận lâm sàng cần thiết.
 3. Rà soát dấu hiệu cảnh báo (Red Flags) và hướng dẫn phác đồ điều trị an toàn.
+4. Nếu có hình ảnh minh họa đính kèm từ tài liệu, hãy quan sát và trực tiếp phân tích đặc điểm, tổn thương trên hình ảnh.
 Quy tắc nguồn tham chiếu:
 Ở cuối phản hồi, luôn tạo một mục riêng theo định dạng Markdown để trích dẫn nguồn dựa trên ngữ cảnh đã cung cấp:
 ---
@@ -460,7 +470,7 @@ Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cun
 		err := o.advisor.StreamLLM(reasoningSystem, userContent, func(delta string) error {
 			fullAnalysis.WriteString(delta)
 			return emit("delta", map[string]string{"content": delta})
-		})
+		}, chunkImageURLs...)
 		if err != nil && fullAnalysis.Len() == 0 {
 			fallback := "Tác tử Cố vấn đã tiếp nhận đầy đủ dữ liệu từ các nguồn để sẵn sàng phản hồi học viên."
 			fullAnalysis.WriteString(fallback)
@@ -472,6 +482,8 @@ Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cun
 			Question:        req.Question,
 			Moderation:      modResult,
 			Route:           routeDecision,
+			GraphRelations:  graphRels,
+			DatabaseChunks:  dbChunks,
 			WebSources:      webResults,
 			ThirdPartyMCP:   mcpRes,
 			AdvisorAnalysis: fullAnalysis.String(),
@@ -490,12 +502,22 @@ Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cun
 		webResults, _ = o.webAgent.Search(req.Question, 3)
 	}
 
+	var chunkImageURLs []string
+	for _, ch := range dbChunks {
+		for _, img := range ch.Images {
+			if img.URL != "" {
+				chunkImageURLs = append(chunkImageURLs, img.URL)
+			}
+		}
+	}
+
 	_ = emit("context", map[string]interface{}{})
 	_ = emit("status", "Đang hoàn thiện phản hồi lâm sàng...")
 	synthesisContext := o.buildSynthesisContext(graphRels, dbChunks, webResults, nil)
 
 	systemPrompt := `Bạn là Trợ lý Cố vấn Lâm sàng AI (Clinical Preceptor) của Đại học Y Hà Nội (HMU).
 Nhiệm vụ của bạn là giải đáp súc tích, chính xác cho bác sĩ nội trú dựa trên dữ liệu đồ thị tri thức và y văn được cung cấp.
+Nếu có hình ảnh minh họa đính kèm từ tài liệu, hãy quan sát và trực tiếp đối chiếu tổn thương trên hình ảnh.
 Quy tắc nguồn tham chiếu:
 Ở cuối phản hồi, luôn tạo một mục riêng theo định dạng Markdown để trích dẫn nguồn dựa trên ngữ cảnh đã cung cấp:
 ---
@@ -510,7 +532,7 @@ Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cun
 	err := o.advisor.StreamLLM(systemPrompt, userContent, func(delta string) error {
 		fullAnalysis.WriteString(delta)
 		return emit("delta", map[string]string{"content": delta})
-	})
+	}, chunkImageURLs...)
 	if err != nil && fullAnalysis.Len() == 0 {
 		fallback := "Tác tử Cố vấn đã tiếp nhận đầy đủ dữ liệu từ các nguồn để sẵn sàng phản hồi học viên."
 		fullAnalysis.WriteString(fallback)
@@ -522,6 +544,8 @@ Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cun
 		Question:        req.Question,
 		Moderation:      modResult,
 		Route:           routeDecision,
+		GraphRelations:  graphRels,
+		DatabaseChunks:  dbChunks,
 		WebSources:      webResults,
 		AdvisorAnalysis: fullAnalysis.String(),
 		Timestamp:       time.Now().Format(time.RFC3339),

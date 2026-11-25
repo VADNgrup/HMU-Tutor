@@ -68,6 +68,8 @@ func (r *Router) setupRoutes() {
 		apiV1.GET("/sessions", r.handleGetOrCreateSession)
 		apiV1.GET("/sessions/list", r.handleListSessions)
 		apiV1.POST("/sessions", r.handleCreateSession)
+		apiV1.PATCH("/sessions/:session_id", r.handleUpdateSession)
+		apiV1.DELETE("/sessions/:session_id", r.handleDeleteSession)
 		apiV1.GET("/sessions/:session_id/messages", r.handleListSessionMessages)
 	}
 }
@@ -409,6 +411,60 @@ func (r *Router) handleListSessionMessages(c *gin.Context) {
 		"messages":   msgs,
 		"count":      len(msgs),
 	})
+}
+
+func (r *Router) handleUpdateSession(c *gin.Context) {
+	ctx := c.Request.Context()
+	sessID := c.Param("session_id")
+	if sessID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "session_id is required"})
+		return
+	}
+
+	var req struct {
+		Title string `json:"title" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	update := bson.M{
+		"$set": bson.M{
+			"title":      req.Title,
+			"updated_at": time.Now(),
+		},
+	}
+	res, err := r.mongo.Sessions.UpdateOne(ctx, bson.M{"_id": sessID}, update)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if res.MatchedCount == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "session not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"status": "ok", "session_id": sessID, "title": req.Title})
+}
+
+func (r *Router) handleDeleteSession(c *gin.Context) {
+	ctx := c.Request.Context()
+	sessID := c.Param("session_id")
+	if sessID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "session_id is required"})
+		return
+	}
+
+	_, err := r.mongo.Sessions.DeleteOne(ctx, bson.M{"_id": sessID})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	_, _ = r.mongo.Messages.DeleteMany(ctx, bson.M{"session_id": sessID})
+
+	c.JSON(http.StatusOK, gin.H{"status": "deleted", "session_id": sessID})
 }
 
 func (r *Router) handleListDocuments(c *gin.Context) {

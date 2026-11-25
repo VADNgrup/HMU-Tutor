@@ -83,28 +83,78 @@ async def generate_learning_path(profile, graph):
                 if competency_name:
                     break
 
-        docs = await KnowledgeDocument.find().limit(3).to_list()
+        wikipage_info = None
+        try:
+            from routes.kg_api import get_neo4j_driver
+            driver = get_neo4j_driver()
+            with driver.session() as session:
+                kg_res = session.run("""
+                    MATCH (t:Topic {id: $topic_code})-[:HAS_WIKIPAGE]->(w:Wikipage)
+                    OPTIONAL MATCH (w)-[:CITES]->(d:Document)
+                    OPTIONAL MATCH (w)-[:EMBEDS]->(img:Image)
+                    RETURN w.id AS wiki_id, w.title AS title, w.summary AS summary,
+                           w.why_reason AS why_reason, w.prerequisites AS prerequisites,
+                           w.minio_url AS minio_url, w.content_markdown AS content,
+                           d.id AS doc_id, d.title AS doc_title, d.src AS doc_src,
+                           collect(DISTINCT {id: img.id, url: img.url, caption: img.caption}) AS images
+                """, topic_code=weak_topic.topic_code).single()
+                if kg_res:
+                    wikipage_info = dict(kg_res)
+        except Exception:
+            wikipage_info = None
+
         reading_materials = []
-        for d in docs:
+        if wikipage_info:
             reading_materials.append({
-                "id": str(d.id),
-                "title": d.title,
-                "category": d.category.value if hasattr(d.category, "value") else str(d.category),
-                "publisher": d.publisher or "Bộ môn",
-                "raw_file_name": d.raw_file_name
+                "id": str(wikipage_info.get("wiki_id") or "wiki"),
+                "title": f"Bài giảng tổng quan (Wiki): {wikipage_info.get('title') or topic_name}",
+                "category": "WIKIPAGE",
+                "publisher": "Kho tri thức ĐH Y Hà Nội",
+                "raw_file_name": wikipage_info.get("minio_url", ""),
+                "summary": wikipage_info.get("summary", ""),
+                "content_markdown": wikipage_info.get("content", ""),
+                "images": wikipage_info.get("images", [])
             })
+            if wikipage_info.get("doc_title"):
+                reading_materials.append({
+                    "id": str(wikipage_info.get("doc_id") or "doc"),
+                    "title": str(wikipage_info.get("doc_title")),
+                    "category": "GIAO_TRINH",
+                    "publisher": "Bộ môn",
+                    "raw_file_name": str(wikipage_info.get("doc_src") or "")
+                })
+        else:
+            docs = await KnowledgeDocument.find().limit(3).to_list()
+            for d in docs:
+                reading_materials.append({
+                    "id": str(d.id),
+                    "title": d.title,
+                    "category": d.category.value if hasattr(d.category, "value") else str(d.category),
+                    "publisher": d.publisher or "Bộ môn",
+                    "raw_file_name": d.raw_file_name
+                })
 
         prereq_names = [graph.topics[c].name for c in prerequisites if c in graph.topics]
+        if wikipage_info and wikipage_info.get("prerequisites"):
+            for p_code in wikipage_info["prerequisites"]:
+                if p_code in graph.topics:
+                    prereq_names.append(graph.topics[p_code].name)
+                elif p_code not in prereq_names:
+                    prereq_names.append(p_code)
+
         current_lvl = competency.level if competency.level is not None else 0
 
-        why_reason = (
-            f"Dựa trên đánh giá năng lực hiện tại, bạn đang ở Mức {current_lvl}/5 đối với tiêu chí '{competency_name or competency.competency_code}'. "
-            f"Hệ thống phát hiện lỗ hổng kiến thức ở chủ đề '{topic_name}'"
-        )
-        if prereq_names:
-            why_reason += f", bao gồm các kiến thức nền tảng: {', '.join(prereq_names[:2])}."
+        if wikipage_info and wikipage_info.get("why_reason"):
+            why_reason = f"Đánh giá năng lực tiêu chí '{competency_name or competency.competency_code}' (Mức {current_lvl}/5): {wikipage_info['why_reason']}"
         else:
-            why_reason += ", cần được củng cố ngay."
+            why_reason = (
+                f"Dựa trên đánh giá năng lực hiện tại, bạn đang ở Mức {current_lvl}/5 đối với tiêu chí '{competency_name or competency.competency_code}'. "
+                f"Hệ thống phát hiện lỗ hổng kiến thức ở chủ đề '{topic_name}'"
+            )
+            if prereq_names:
+                why_reason += f", bao gồm các kiến thức nền tảng: {', '.join(prereq_names[:2])}."
+            else:
+                why_reason += ", cần được củng cố ngay."
 
         target_lvl = min(current_lvl + 1, 5)
         next_step_action = (

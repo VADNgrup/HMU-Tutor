@@ -144,8 +144,8 @@ export function AssessmentView() {
         </div>
       </div>
 
-      {/* 2. Hàng 3 Card Dạng Bài Thi Lâm Sàng */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+      {/* 2. Hàng Card Dạng Bài Thi Lâm Sàng & Thích Ứng */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch">
         {/* CARD 1: MCQ */}
         <div
           onClick={() => setActiveModal("MCQ")}
@@ -210,13 +210,13 @@ export function AssessmentView() {
           </div>
         </div>
 
-        <div onClick={() => setActiveModal("ADAPTIVE")} className="border border-slate-200 bg-white hover:border-blue-400 hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between overflow-hidden group">
+        <div onClick={() => setActiveModal("ADAPTIVE")} className="border border-slate-200 bg-white hover:border-cyan-600 hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between overflow-hidden group">
           <div>
-            <div className="relative h-28 bg-gradient-to-r from-[#0A3268] via-[#104382] to-[#1A569D] p-4 flex flex-col justify-between text-white overflow-hidden">
+            <div className="relative h-28 bg-gradient-to-r from-[#0E4C5A] via-[#106072] to-[#16788F] p-4 flex flex-col justify-between text-white overflow-hidden">
               <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:12px_12px]" />
               <div className="flex items-center justify-between z-10">
                 <span className="text-[10px] font-bold uppercase tracking-wider bg-white/20 backdrop-blur-xs px-2 py-0.5 border border-white/30 text-white">Luyện tập thích ứng</span>
-                <span className="text-xs font-mono font-semibold text-blue-200">{adaptiveTopicCount ?? "—"} Chủ đề</span>
+                <span className="text-xs font-mono font-semibold text-cyan-200">{adaptiveTopicCount ?? "—"} Chủ đề</span>
               </div>
               <div className="flex items-center gap-2.5 z-10">
                 <div className="w-9 h-9 rounded-none bg-white/10 backdrop-blur-xs border border-white/20 flex items-center justify-center text-white shrink-0">
@@ -224,7 +224,7 @@ export function AssessmentView() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold leading-tight text-white">Trắc nghiệm thích ứng</h3>
-                  <p className="text-[11px] text-blue-200">Adaptive MCQ</p>
+                  <p className="text-[11px] text-cyan-200">Adaptive MCQ</p>
                 </div>
               </div>
             </div>
@@ -241,13 +241,13 @@ export function AssessmentView() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Mục tiêu đo lường:</span>
-                  <span className="font-semibold text-[#0A3268]">Kiến thức củng cố</span>
+                  <span className="font-semibold text-[#0E4C5A]">Kiến thức củng cố</span>
                 </div>
               </div>
             </div>
           </div>
           <div className="p-5 pt-0">
-            <button type="button" className="w-full py-2.5 bg-slate-50 group-hover:bg-[#0A3268] text-slate-800 group-hover:text-white border border-slate-200 group-hover:border-[#0A3268] text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+            <button type="button" className="w-full py-2.5 bg-slate-50 group-hover:bg-[#0E4C5A] text-slate-800 group-hover:text-white border border-slate-200 group-hover:border-[#0E4C5A] text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
               <span>Bắt đầu luyện tập</span>
               <ChevronRight className="w-4 h-4" />
             </button>
