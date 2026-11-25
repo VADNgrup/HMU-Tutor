@@ -17,9 +17,9 @@ const base = "/api/v1/adaptive-mcq";
 export const fetchAdaptiveTopics = () => fetchApi<AdaptiveTopic[]>(`${base}/topics`);
 export const fetchActiveAdaptive = () => fetchApi<AdaptiveSession | null>(`${base}/sessions/active`);
 export const fetchAdaptiveSession = (id: string) => fetchApi<AdaptiveSession>(`${base}/sessions/${id}`);
-export const startAdaptive = (topic_codes: string[], max_questions: number, initial_difficulty: Difficulty) =>
+export const startAdaptive = (topic_codes: string[], max_questions: number) =>
   fetchApi<AdaptiveSession>(`${base}/sessions`, {
-    method: "POST", body: JSON.stringify({ topic_codes, max_questions, initial_difficulty, replace_active: true }),
+    method: "POST", body: JSON.stringify({ topic_codes, max_questions, replace_active: true }),
   });
 export const answerAdaptive = (session: AdaptiveSession, item_id: string, mcq_selected: string) =>
   fetchApi<AdaptiveSession>(`${base}/sessions/${session.id}/answers`, {

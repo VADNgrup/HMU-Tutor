@@ -56,7 +56,6 @@ class ResultStatus(str, Enum):
 class CompetencyAssessmentStatus(str, Enum):
     ASSESSED = "ASSESSED"
     NOT_OBSERVED = "NOT_OBSERVED"
-    NOT_ASSESSABLE = "NOT_ASSESSABLE"
 
 class MiniCEXSetting(str, Enum):
     OUTPATIENT = "OUTPATIENT"      # Ngoại trú

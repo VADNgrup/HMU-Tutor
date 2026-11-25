@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { LogOut, ArrowLeft, Sparkles, CheckCircle2 } from "lucide-react";
+import { LogOut, ArrowLeft, Sparkles } from "lucide-react";
 import { ClinicalImages } from "@/features/minicex/components/ClinicalImages";
 import { AdaptiveSession, answerAdaptive, fetchAdaptiveSession } from "../services/adaptive.api";
+import { AdaptiveResults } from "./AdaptiveResults";
 
 const difficulties = { EASY: "Dễ", MEDIUM: "Trung bình", HARD: "Khó" };
 
@@ -82,6 +83,7 @@ export function AdaptiveExamContent({ sessionId }: { sessionId: string }) {
         <p>Câu trả lời đúng</p>
         <Link href="/danh-gia" className="inline-block bg-[#0A3268] text-white px-5 py-3">Về trang đánh giá</Link>
       </section>}
+      {complete && session && <AdaptiveResults session={session} />}
       {session?.status === "IN_PROGRESS" && current && <form className="bg-white border p-6 space-y-5" onSubmit={async (event) => {
         event.preventDefault(); if (!selected || saving) return;
         setSaving(true); setError("");
