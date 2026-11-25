@@ -2,14 +2,12 @@ from datetime import datetime, timezone
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, Field
 from pymongo import IndexModel
-from models.theory_test.question import Difficulty
 from models.theory_test.test import TestItem
 from models.theory_test.session import SessionItem, SessionStatus
 
 class AdaptiveConfig(BaseModel):
     topic_codes: list[str]
     max_questions: int = Field(ge=1, le=100)
-    initial_difficulty: Difficulty = Difficulty.MEDIUM
     pool: list[TestItem] = Field(default_factory=list)
 
 class AdaptiveSession(Document):

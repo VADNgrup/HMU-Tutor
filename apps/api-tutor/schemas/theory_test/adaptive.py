@@ -1,5 +1,4 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from models.theory_test.question import Difficulty
 from datetime import datetime
 from beanie import PydanticObjectId
 from models.theory_test.session import SessionStatus
@@ -9,7 +8,6 @@ class AdaptiveStartRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     topic_codes: list[str] = Field(min_length=1)
     max_questions: int = Field(ge=1, le=100)
-    initial_difficulty: Difficulty = Difficulty.MEDIUM
     replace_active: bool = False
 
     @field_validator("topic_codes")
@@ -38,5 +36,4 @@ class AdaptiveSessionResponse(BaseModel):
     version: int
     topic_codes: list[str]
     max_questions: int
-    initial_difficulty: Difficulty
     answered_count: int

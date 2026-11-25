@@ -71,14 +71,12 @@ export interface AdaptiveSessionResponse {
   version: number;
   topic_codes: string[];
   max_questions: number;
-  initial_difficulty: "EASY" | "MEDIUM" | "HARD";
   answered_count: number;
 }
 
 export interface AdaptiveStartPayload {
   topic_codes: string[];
   max_questions: number;
-  initial_difficulty?: "EASY" | "MEDIUM" | "HARD";
 }
 
 export interface AdaptiveAnswerPayload {
