@@ -1,0 +1,96 @@
+from typing import Optional
+
+from beanie import PydanticObjectId
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from pydantic import BaseModel
+
+from auth.current_user import require_role
+from models.enums import UserRole
+from service.station_library_service import StationLibraryService
+
+router = APIRouter()
+admin_role = require_role(UserRole.SYSTEM_ADMIN, UserRole.TEACHER)
+service = StationLibraryService()
+
+
+class LibraryAssetUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    specialty: Optional[str] = None
+    folder_label: Optional[str] = None
+    author: Optional[str] = None
+    license: Optional[str] = None
+    attribution: Optional[str] = None
+
+
+@router.get("/assets")
+async def list_library_assets(
+    specialty: Optional[str] = Query(None),
+    media_type: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    user=Depends(admin_role),
+):
+    items = await service.list_assets(specialty=specialty, media_type=media_type, search=search)
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/assets", status_code=status.HTTP_201_CREATED)
+async def upload_library_asset(
+    file: UploadFile = File(...),
+    title: str = Form(...),
+    specialty: str = Form("Dùng chung"),
+    folder_label: str = Form(""),
+    author: str = Form(""),
+    license: str = Form(""),
+    attribution: str = Form(""),
+    source_url: Optional[str] = Form(None),
+    user=Depends(admin_role),
+):
+    if not file.filename:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Thiếu tên tệp tải lên")
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tệp tải lên rỗng")
+    return await service.upload_asset(
+        filename=file.filename,
+        raw_bytes=raw_bytes,
+        title=title,
+        specialty=specialty,
+        folder_label=folder_label,
+        author=author,
+        license_name=license,
+        attribution=attribution,
+        source_url=source_url,
+    )
+
+
+@router.patch("/assets/{asset_id}")
+async def update_library_asset(
+    asset_id: str,
+    payload: LibraryAssetUpdateRequest,
+    user=Depends(admin_role),
+):
+    try:
+        oid = PydanticObjectId(asset_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã tài nguyên không hợp lệ")
+    return await service.update_asset(
+        oid,
+        title=payload.title,
+        specialty=payload.specialty,
+        folder_label=payload.folder_label,
+        author=payload.author,
+        license_name=payload.license,
+        attribution=payload.attribution,
+    )
+
+
+@router.delete("/assets/{asset_id}")
+async def delete_library_asset(
+    asset_id: str,
+    user=Depends(admin_role),
+):
+    try:
+        oid = PydanticObjectId(asset_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã tài nguyên không hợp lệ")
+    return await service.delete_asset(oid)

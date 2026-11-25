@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 from beanie import PydanticObjectId
 from pydantic import BaseModel, Field
+from models.clinical_3d_station import TemplateConfig
 
 
 class SocketFeedbackView(BaseModel):
@@ -55,12 +56,14 @@ class Clinical3DStationExamView(BaseModel):
     specialty: str
     time_limit: int
     instruction: Optional[str] = None
+    runtime_mode: str = "CUSTOM_BUNDLE"
     environment: EnvironmentView
     tools: List[StationToolView] = Field(default_factory=list)
     sockets: List[StationSocketView] = Field(default_factory=list)
     reasoning_questions: List[ReasoningQuestionView] = Field(default_factory=list)
     bundle_url: Optional[str] = None
     station_code: Optional[str] = None
+    template_config: Optional[Dict[str, Any]] = None
 
 
 class TelemetryEventPayload(BaseModel):
@@ -146,6 +149,7 @@ class StationAdminItemView(BaseModel):
     title: str
     specialty: str
     time_limit: int
+    runtime_mode: str = "CUSTOM_BUNDLE"
     landmark_count: int
     landmarks: List[str] = Field(default_factory=list)
     status: str
@@ -190,3 +194,33 @@ class StationPreviewResponse(BaseModel):
 
 class StationStatusUpdateRequest(BaseModel):
     status: str
+
+
+class TemplateReasoningQuestionPayload(BaseModel):
+    id: Optional[str] = None
+    question_content: str = Field(min_length=1)
+    accepted_keywords: List[str] = Field(default_factory=list)
+    rubric_criteria: Optional[str] = None
+    max_score: float = Field(default=2.0, ge=0.0)
+
+
+class TemplateStationUpsertRequest(BaseModel):
+    station_bank_id: str
+    station_code: Optional[str] = None
+    title: str = Field(min_length=2)
+    specialty: str = "Nội khoa"
+    time_limit: int = Field(default=300, ge=30, le=3600)
+    instruction: Optional[str] = None
+    template_config: TemplateConfig
+    reasoning_questions: List[TemplateReasoningQuestionPayload] = Field(default_factory=list)
+    reviewer_name: Optional[str] = None
+    status: Optional[str] = None
+
+
+class StationAssetUploadResponse(BaseModel):
+    success: bool = True
+    asset_id: str
+    media_type: str
+    original_filename: str
+    preview_url: str
+    size_bytes: int

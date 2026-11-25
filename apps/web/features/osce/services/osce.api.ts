@@ -90,6 +90,8 @@ export async function fetchCurrentStation(sessionId: string): Promise<CurrentSta
     total_stations: data.total || 1,
     title: st.title || "Trạm thi OSCE",
     time_limit_seconds: st.time_limit || 300,
+    timer_started: data.timer_started,
+    deadline_at: data.deadline_at ?? null,
     instruction: st.instruction || "",
     video_url: st.video_url || "/osce_demo.mp4",
     checkpoints: (st.checkpoints || []).map((cp: any) => ({
@@ -111,6 +113,28 @@ export async function fetchCurrentStation(sessionId: string): Promise<CurrentSta
     })),
     clinical_3d: data.station_type === "CLINICAL_3D" ? st : undefined,
   };
+}
+
+export async function startStationTimer(
+  sessionId: string,
+  attemptId?: string
+): Promise<{
+  attempt_id: string;
+  timer_started: boolean;
+  deadline_at: string | null;
+  time_limit: number;
+}> {
+  const res = await fetch(`${OSCE_BASE_URL}/sessions/${sessionId}/current-station/start-timer`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(attemptId ? { attempt_id: attemptId } : {}),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Không thể bắt đầu tính giờ trạm thi");
+  }
+  return await res.json();
 }
 
 export async function submitStation(sessionId: string, payload: {

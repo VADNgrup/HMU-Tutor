@@ -55,6 +55,7 @@ export interface StationAdminItem {
   title: string;
   specialty: string;
   time_limit: number;
+  runtime_mode?: string;
   landmark_count: number;
   landmarks: string[];
   status: string;

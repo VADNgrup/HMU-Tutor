@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Eye, Power, RotateCw, Stethoscope, Search, Layers } from "lucide-react";
+import { Eye, Pencil, Power, RotateCw, Stethoscope, Search, Layers, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -28,11 +29,15 @@ interface StationManagementTableProps {
     previewData?: StationPreviewResponse,
     stationId?: string
   ) => void;
+  onEditStation?: (item: StationAdminItem) => void;
+  onDeleteStation?: (item: StationAdminItem) => void;
   refreshTrigger?: number;
 }
 
 export function StationManagementTable({
   onOpenPreview,
+  onEditStation,
+  onDeleteStation,
   refreshTrigger = 0,
 }: StationManagementTableProps) {
   const [stations, setStations] = useState<StationAdminItem[]>([]);
@@ -67,7 +72,7 @@ export function StationManagementTable({
         prev.map((s) => (s.id === item.id ? { ...s, status: nextStatus } : s))
       );
     } catch (e: any) {
-      alert(e.message || "Cập nhật trạng thái thất bại");
+      toast.error(e.message || "Cập nhật trạng thái thất bại");
     } finally {
       setUpdatingId(null);
     }
@@ -78,7 +83,7 @@ export function StationManagementTable({
       const data = await fetchStationPreviewUrl(item.id);
       onOpenPreview(data.preview_url, item.title, item.station_code, data, item.id);
     } catch (e: any) {
-      alert(e.message || "Không thể xem trước trạm thi");
+      toast.error(e.message || "Không thể xem trước trạm thi");
     }
   };
 
@@ -187,7 +192,10 @@ export function StationManagementTable({
                             : "bg-slate-400 hover:bg-slate-400 text-white"
                         }`}
                       >
-                        {item.status}
+                        {item.status === "ACTIVE" ? "Đang mở" : "Chưa kích hoạt"}
+                      </Badge>
+                      <Badge variant="secondary" className="text-xs bg-slate-100 text-slate-700">
+                        {item.runtime_mode === "DECLARATIVE_TEMPLATE" ? "Trực quan" : "Gói 3D"}
                       </Badge>
                     </div>
 
@@ -218,22 +226,36 @@ export function StationManagementTable({
                 </div>
 
                 <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePreview(item)}
-                    className="gap-1.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200 font-medium"
-                  >
-                    <Eye className="h-4 w-4" />
-                    <span>Xem trước</span>
-                  </Button>
+                  {item.runtime_mode === "DECLARATIVE_TEMPLATE" ? (
+                    onEditStation && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onEditStation(item)}
+                        className="rounded-none gap-1.5 text-[#0A3268] hover:bg-blue-50 border-slate-200 font-medium cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Chỉnh sửa</span>
+                      </Button>
+                    )
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePreview(item)}
+                      className="rounded-none gap-1.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200 font-medium cursor-pointer"
+                    >
+                      <Eye className="h-4 w-4" />
+                      <span>Xem trước</span>
+                    </Button>
+                  )}
 
                   <Button
                     variant="ghost"
                     size="sm"
                     disabled={updatingId === item.id}
                     onClick={() => handleToggleStatus(item)}
-                    className={`gap-1.5 text-xs font-semibold ${
+                    className={`rounded-none gap-1.5 text-xs font-semibold cursor-pointer ${
                       item.status === "ACTIVE"
                         ? "text-amber-600 hover:text-amber-700 hover:bg-amber-50"
                         : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
@@ -242,6 +264,18 @@ export function StationManagementTable({
                     <Power className="h-3.5 w-3.5" />
                     <span>{item.status === "ACTIVE" ? "Tạm dừng" : "Kích hoạt"}</span>
                   </Button>
+
+                  {onDeleteStation && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onDeleteStation(item)}
+                      className="rounded-none text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 cursor-pointer"
+                      title="Xóa trạm thi"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

@@ -1,32 +1,197 @@
+import io
 import os
 import tempfile
-from datetime import timedelta
-from typing import Optional, List
+import uuid
+from datetime import datetime, timedelta
+from typing import Optional, List, Tuple
 
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import JSONResponse
 
-from auth.current_user import get_current_user, require_role
-from config.config import Settings
-from core.minio_client import MinioClient
-from models.clinical_3d_station import Clinical3DStation
-from models.enums import RecordStatus, UserRole
+from auth.current_user import require_role
+from models.clinical_3d_station import Clinical3DStation, ReasoningQuestionItem, TemplateConfig
+from models.enums import AssetScope, RecordStatus, StationRuntimeMode, UserRole
 from models.media_asset import MediaAsset
+from models.station_bank import StationBank
 from schemas.clinical_3d_station import (
     StationAdminItemView,
     StationAdminListResponse,
+    StationAssetUploadResponse,
     StationPreviewResponse,
     StationPreviewSocketItem,
     StationPreviewToolItem,
     StationStatusUpdateRequest,
     StationUploadResponse,
+    TemplateStationUpsertRequest,
 )
+from service.crud.clinical_3d_station_service import Clinical3DStationService
 from service.simulation_3d.ingestion.importer import StationIngestionImporter
 from service.simulation_3d.ingestion.validator import StationIngestionValidator
+from service.station_library_service import (
+    build_osce_minio_client,
+    infer_media_type,
+    sanitize_filename,
+)
 
 router = APIRouter(prefix="/clinical-3d-stations", tags=["Clinical 3D Station Admin"])
 admin_role = require_role(UserRole.SYSTEM_ADMIN, UserRole.TEACHER)
+
+
+async def _classify_template_assets(
+    cfg: TemplateConfig,
+) -> Tuple[List[PydanticObjectId], List[PydanticObjectId]]:
+    ref_ids: List[PydanticObjectId] = []
+    owned_ids: List[PydanticObjectId] = []
+    for asset_oid in [cfg.visual_asset_id, cfg.audio_asset_id]:
+        if not asset_oid:
+            continue
+        asset = await MediaAsset.get(asset_oid)
+        if not asset:
+            continue
+        if asset.scope == AssetScope.SHARED_LIBRARY:
+            if asset.id not in ref_ids:
+                ref_ids.append(asset.id)
+        else:
+            if asset.id not in owned_ids:
+                owned_ids.append(asset.id)
+    return ref_ids, owned_ids
+
+
+def _build_reasoning_items(raw_questions) -> List[ReasoningQuestionItem]:
+    items: List[ReasoningQuestionItem] = []
+    for q in raw_questions:
+        q_oid: Optional[PydanticObjectId] = None
+        if q.id:
+            try:
+                q_oid = PydanticObjectId(q.id)
+            except Exception:
+                q_oid = None
+        kwargs = dict(
+            question_content=q.question_content,
+            accepted_keywords=q.accepted_keywords,
+            rubric_criteria=q.rubric_criteria,
+            max_score=q.max_score,
+        )
+        if q_oid:
+            kwargs["id"] = q_oid
+        items.append(ReasoningQuestionItem(**kwargs))
+    return items
+
+
+@router.post("/upload-asset", response_model=StationAssetUploadResponse, status_code=status.HTTP_201_CREATED)
+async def upload_station_asset(
+    file: UploadFile = File(...),
+    station_code: str = Form(""),
+    user=Depends(admin_role),
+):
+    if not file.filename:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Thiếu tên tệp tải lên")
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tệp tải lên rỗng")
+
+    media_type, mime_type = infer_media_type(file.filename)
+    safe_name = sanitize_filename(file.filename)
+    clean_code = sanitize_filename(station_code) if station_code.strip() else f"STUDIO-{uuid.uuid4().hex[:8].upper()}"
+    object_key = f"stations/{clean_code}/uploads/{uuid.uuid4().hex[:10]}_{safe_name}"
+
+    minio_client = build_osce_minio_client()
+    if not minio_client.bucket_exists(minio_client.bucket_name):
+        minio_client.client.make_bucket(minio_client.bucket_name)
+
+    minio_client.upload(
+        object_key,
+        io.BytesIO(raw_bytes),
+        length=len(raw_bytes),
+        content_type=mime_type,
+    )
+
+    asset = MediaAsset(
+        media_type=media_type,
+        scope=AssetScope.STATION_OWNED,
+        object_key=object_key,
+        original_filename=safe_name,
+        mime_type=mime_type,
+        size_bytes=len(raw_bytes),
+        owner_station_code=clean_code,
+    )
+    await asset.insert()
+
+    preview_url = minio_client.presigned_get_url(
+        object_key,
+        expires=timedelta(hours=1),
+        response_headers={"response-cache-control": "public, max-age=31536000, immutable"},
+    )
+    return StationAssetUploadResponse(
+        success=True,
+        asset_id=str(asset.id),
+        media_type=media_type.value,
+        original_filename=safe_name,
+        preview_url=preview_url,
+        size_bytes=len(raw_bytes),
+    )
+
+
+@router.post("/template", status_code=status.HTTP_201_CREATED)
+async def create_template_station(
+    payload: TemplateStationUpsertRequest,
+    user=Depends(admin_role),
+):
+    try:
+        bank_oid = PydanticObjectId(payload.station_bank_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã ngân hàng đề thi không hợp lệ")
+
+    bank = await StationBank.get(bank_oid)
+    if not bank:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ngân hàng đề thi")
+
+    code = (payload.station_code or "").strip() or f"STUDIO-{uuid.uuid4().hex[:8].upper()}"
+    existing = await Clinical3DStation.find_one(
+        {"station_code": code, "status": {"$ne": RecordStatus.DELETED}}
+    )
+    if existing:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Mã trạm {code} đã tồn tại")
+
+    ref_ids, owned_ids = await _classify_template_assets(payload.template_config)
+    for asset_oid in owned_ids:
+        asset = await MediaAsset.get(asset_oid)
+        if asset:
+            asset.owner_station_code = code
+            await asset.save()
+
+    target_status = RecordStatus.INACTIVE
+    if payload.status and payload.status.upper() in (RecordStatus.ACTIVE.value, RecordStatus.INACTIVE.value):
+        target_status = RecordStatus(payload.status.upper())
+
+    station = Clinical3DStation(
+        station_bank_id=bank_oid,
+        status=target_status,
+        runtime_mode=StationRuntimeMode.DECLARATIVE_TEMPLATE,
+        station_code=code,
+        title=payload.title.strip(),
+        specialty=payload.specialty.strip(),
+        time_limit=payload.time_limit,
+        instruction=payload.instruction,
+        template_config=payload.template_config,
+        referenced_library_asset_ids=ref_ids,
+        owned_asset_ids=owned_ids,
+        reasoning_questions=_build_reasoning_items(payload.reasoning_questions),
+        reviewer_name=payload.reviewer_name,
+        reviewed_at=datetime.utcnow() if payload.reviewer_name else None,
+        created_by=user.id if hasattr(user, "id") else None,
+    )
+    await station.insert()
+
+    return {
+        "success": True,
+        "message": "Đã tạo trạm thi thành công.",
+        "station_id": str(station.id),
+        "station_code": station.station_code,
+        "runtime_mode": station.runtime_mode.value,
+        "status": station.status.value,
+    }
 
 
 @router.post("/upload-package", response_model=StationUploadResponse, status_code=status.HTTP_201_CREATED)
@@ -130,8 +295,16 @@ async def list_stations_for_admin(
 
     items: List[StationAdminItemView] = []
     for s in stations:
-        landmarks = [sock.socket_id for sock in s.sockets]
-        has_preview = bool(s.bundle_entry_asset_id or s.bundle_prefix)
+        if s.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE and s.template_config:
+            cfg = s.template_config
+            landmarks = [p.label for p in cfg.points] or [
+                it.get("text", "") for it in cfg.sequence_items
+            ] or [r.label for r in cfg.regions]
+            has_preview = bool(cfg.visual_asset_id or cfg.audio_asset_id or cfg.sequence_items)
+        else:
+            landmarks = [sock.socket_id for sock in s.sockets]
+            has_preview = bool(s.bundle_entry_asset_id or s.bundle_prefix)
+
         items.append(
             StationAdminItemView(
                 id=str(s.id),
@@ -139,6 +312,7 @@ async def list_stations_for_admin(
                 title=s.title,
                 specialty=s.specialty,
                 time_limit=s.time_limit,
+                runtime_mode=s.runtime_mode.value if hasattr(s.runtime_mode, "value") else str(s.runtime_mode),
                 landmark_count=len(landmarks),
                 landmarks=landmarks,
                 status=s.status.value,
@@ -169,19 +343,8 @@ async def get_station_preview_url(
     if not station or station.status == RecordStatus.DELETED:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy trạm thi")
 
-    settings = Settings()
-    endpoint = settings.MINIO_ENDPOINT or "localhost:33041"
-    root_user = settings.MINIO_ROOT_USER or "admin"
-    root_pwd = settings.MINIO_ROOT_PASSWORD or "httt@2026"
-    bucket = settings.MINIO_BUCKET or "osce-media"
-
-    minio_client = MinioClient(
-        endpoint=endpoint,
-        access_key=root_user,
-        secret_key=root_pwd,
-        bucket_name=bucket,
-        secure=False,
-    )
+    minio_client = build_osce_minio_client()
+    bucket = minio_client.bucket_name
 
     object_key = ""
     if station.bundle_entry_asset_id:
@@ -269,3 +432,135 @@ async def update_station_status(
         "station_id": station_id,
         "status": station.status.value,
     }
+
+
+@router.get("/{station_id}/template")
+async def get_template_station(
+    station_id: str,
+    user=Depends(admin_role),
+):
+    try:
+        oid = PydanticObjectId(station_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã trạm không hợp lệ")
+
+    station = await Clinical3DStation.get(oid)
+    if not station or station.status == RecordStatus.DELETED:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy trạm thi")
+    if station.runtime_mode != StationRuntimeMode.DECLARATIVE_TEMPLATE or not station.template_config:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Trạm này không thuộc chế độ thiết kế trực quan")
+
+    minio_client = build_osce_minio_client()
+    visual_url = ""
+    audio_url = ""
+    cfg = station.template_config
+
+    if cfg.visual_asset_id:
+        v_asset = await MediaAsset.get(cfg.visual_asset_id)
+        if v_asset:
+            headers = {"response-cache-control": "public, max-age=31536000, immutable"}
+            if v_asset.content_encoding == "br":
+                headers["response-content-encoding"] = "br"
+            try:
+                visual_url = minio_client.presigned_get_url(
+                    v_asset.object_key, expires=timedelta(hours=1), response_headers=headers
+                )
+            except Exception:
+                visual_url = ""
+
+    if cfg.audio_asset_id:
+        a_asset = await MediaAsset.get(cfg.audio_asset_id)
+        if a_asset:
+            try:
+                audio_url = minio_client.presigned_get_url(
+                    a_asset.object_key,
+                    expires=timedelta(hours=1),
+                    response_headers={"response-cache-control": "public, max-age=31536000, immutable"},
+                )
+            except Exception:
+                audio_url = ""
+
+    return {
+        "id": str(station.id),
+        "station_bank_id": str(station.station_bank_id),
+        "station_code": station.station_code or "",
+        "title": station.title,
+        "specialty": station.specialty,
+        "time_limit": station.time_limit,
+        "instruction": station.instruction or "",
+        "status": station.status.value,
+        "reviewer_name": station.reviewer_name,
+        "visual_url": visual_url,
+        "audio_url": audio_url,
+        "template_config": cfg.model_dump(mode="json"),
+        "reasoning_questions": [
+            {
+                "id": str(q.id),
+                "question_content": q.question_content,
+                "accepted_keywords": q.accepted_keywords,
+                "rubric_criteria": q.rubric_criteria,
+                "max_score": q.max_score,
+            }
+            for q in station.reasoning_questions
+        ],
+    }
+
+
+@router.put("/{station_id}/template")
+async def update_template_station(
+    station_id: str,
+    payload: TemplateStationUpsertRequest,
+    user=Depends(admin_role),
+):
+    try:
+        oid = PydanticObjectId(station_id)
+        bank_oid = PydanticObjectId(payload.station_bank_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã định danh không hợp lệ")
+
+    station = await Clinical3DStation.get(oid)
+    if not station or station.status == RecordStatus.DELETED:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy trạm thi")
+
+    bank = await StationBank.get(bank_oid)
+    if not bank:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ngân hàng đề thi")
+
+    ref_ids, owned_ids = await _classify_template_assets(payload.template_config)
+    station.station_bank_id = bank_oid
+    station.title = payload.title.strip()
+    station.specialty = payload.specialty.strip()
+    station.time_limit = payload.time_limit
+    station.instruction = payload.instruction
+    station.runtime_mode = StationRuntimeMode.DECLARATIVE_TEMPLATE
+    station.template_config = payload.template_config
+    station.referenced_library_asset_ids = ref_ids
+    station.owned_asset_ids = owned_ids
+    station.reasoning_questions = _build_reasoning_items(payload.reasoning_questions)
+    if payload.reviewer_name is not None:
+        station.reviewer_name = payload.reviewer_name
+        station.reviewed_at = datetime.utcnow()
+    if payload.status and payload.status.upper() in (RecordStatus.ACTIVE.value, RecordStatus.INACTIVE.value):
+        station.status = RecordStatus(payload.status.upper())
+    station.updated_at = datetime.utcnow()
+    await station.save()
+
+    return {
+        "success": True,
+        "message": "Đã cập nhật trạm thi thành công.",
+        "station_id": str(station.id),
+    }
+
+
+@router.delete("/{station_id}")
+async def delete_clinical_3d_station(
+    station_id: str,
+    user=Depends(admin_role),
+):
+    try:
+        oid = PydanticObjectId(station_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã trạm không hợp lệ")
+
+    svc = Clinical3DStationService()
+    return await svc.delete_station(oid, build_osce_minio_client())

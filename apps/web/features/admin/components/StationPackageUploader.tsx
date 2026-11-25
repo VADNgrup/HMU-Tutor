@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { uploadStationPackage, StationUploadSuccess } from "../services/osce-station-admin.api";
 
 interface StationPackageUploaderProps {
+  stationBankId?: string;
   onUploadSuccess?: (result: StationUploadSuccess) => void;
   onOpenPreview?: (
     previewUrl: string,
@@ -19,6 +20,7 @@ interface StationPackageUploaderProps {
 }
 
 export function StationPackageUploader({
+  stationBankId,
   onUploadSuccess,
   onOpenPreview,
 }: StationPackageUploaderProps) {
@@ -80,7 +82,7 @@ export function StationPackageUploader({
     setErrorMessage(null);
 
     try {
-      const res = await uploadStationPackage(selectedFile, undefined, (pct) => {
+      const res = await uploadStationPackage(selectedFile, stationBankId, (pct) => {
         setUploadProgress(pct);
       });
       setUploadResult(res);

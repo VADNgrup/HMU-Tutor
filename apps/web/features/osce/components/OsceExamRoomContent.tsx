@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Clock,
@@ -28,6 +29,7 @@ import {
   fetchOsceResult,
   getWebSocketToken,
   cancelOsceSession,
+  startStationTimer,
 } from "../services/osce.api";
 import {
   CurrentStationData,
@@ -39,6 +41,23 @@ import {
   SandboxedSimulationHostHandle,
 } from "../3d_simulation/components/SandboxedSimulationHost";
 import { SimBridgeTelemetryPayload } from "../3d_simulation/types/simulation.types";
+import type { ExamTemplateConfig } from "@/features/osce-studio";
+
+const TemplateStationPlayer = dynamic(
+  () =>
+    import("@/features/osce-studio").then((mod) => ({
+      default: mod.TemplateStationPlayer,
+    })),
+  { ssr: false }
+);
+
+function parseUtcRemainingSeconds(deadlineAt: string | null | undefined, fallbackSeconds: number): number {
+  if (!deadlineAt) return fallbackSeconds;
+  const normalized = /([zZ]|[+-]\d{2}:\d{2})$/.test(deadlineAt) ? deadlineAt : `${deadlineAt}Z`;
+  const targetMs = Date.parse(normalized);
+  if (Number.isNaN(targetMs)) return fallbackSeconds;
+  return Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+}
 
 export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const router = useRouter();
@@ -76,7 +95,9 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const [clinical3DAnswers, setClinical3DAnswers] = useState<Record<string, string>>({});
   const [clinical3DTelemetry, setClinical3DTelemetry] = useState<SimBridgeTelemetryPayload | null>(null);
   const sandboxedSimRef = useRef<SandboxedSimulationHostHandle>(null);
-  const clinical3DTelemetryRef = useRef<SimBridgeTelemetryPayload | null>(null);
+  const clinical3DTelemetryRef = useRef<any>(null);
+  const [is3DReady, setIs3DReady] = useState<boolean>(true);
+  const timerSyncedAttemptRef = useRef<string | null>(null);
 
   const isLastStation = !!(stationData && stationData.station_index >= stationData.total_stations);
 
@@ -116,7 +137,20 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
         const data = await fetchCurrentStation(sessionId);
         if (isMounted) {
           setStationData(data);
-          setTimeLeft(data.time_limit_seconds || 300);
+          if (data.station_type === "CLINICAL_3D") {
+            if (data.timer_started) {
+              timerSyncedAttemptRef.current = data.attempt_id;
+              setIs3DReady(true);
+              setTimeLeft(parseUtcRemainingSeconds(data.deadline_at, data.time_limit_seconds || 300));
+            } else {
+              timerSyncedAttemptRef.current = null;
+              setIs3DReady(false);
+              setTimeLeft(data.time_limit_seconds || 300);
+            }
+          } else {
+            setIs3DReady(true);
+            setTimeLeft(data.time_limit_seconds || 300);
+          }
         }
       } catch (err: any) {
         if (isMounted) {
@@ -202,13 +236,36 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
     };
   }, [sessionId, stationData?.attempt_id, stationData?.station_type]);
 
+  const handle3DStationReady = useCallback(async () => {
+    if (!stationData || stationData.station_type !== "CLINICAL_3D") return;
+    const attemptId = stationData.attempt_id;
+    if (timerSyncedAttemptRef.current === attemptId) {
+      setIs3DReady(true);
+      return;
+    }
+    timerSyncedAttemptRef.current = attemptId;
+    try {
+      const res = await startStationTimer(sessionId, attemptId);
+      setTimeLeft(parseUtcRemainingSeconds(res.deadline_at, res.time_limit || stationData.time_limit_seconds || 300));
+    } catch {
+      setTimeLeft(stationData.time_limit_seconds || 300);
+    } finally {
+      setIs3DReady(true);
+    }
+  }, [sessionId, stationData]);
+
+  const handleTemplateTelemetryChange = useCallback((payload: Record<string, any>) => {
+    clinical3DTelemetryRef.current = payload;
+  }, []);
+
   useEffect(() => {
     if (isFinished || timeLeft <= 0) return;
+    if (stationData?.station_type === "CLINICAL_3D" && !is3DReady) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isFinished, timeLeft]);
+  }, [isFinished, timeLeft, stationData?.station_type, is3DReady]);
 
   useEffect(() => {
     if (timeLeft === 0 && !isFinished && !loading && stationData) {
@@ -363,7 +420,14 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
       setCurrentTime(0);
 
       setStationData(nextData);
-      setTimeLeft(nextData.time_limit_seconds || 300);
+      if (nextData.station_type === "CLINICAL_3D" && !nextData.timer_started) {
+        timerSyncedAttemptRef.current = null;
+        setIs3DReady(false);
+        setTimeLeft(nextData.time_limit_seconds || 300);
+      } else {
+        setIs3DReady(true);
+        setTimeLeft(parseUtcRemainingSeconds(nextData.deadline_at, nextData.time_limit_seconds || 300));
+      }
     } catch (err: any) {
       if (err.message && err.message.includes("Session already submitted")) {
         await handleFinishExam(true);
@@ -1226,21 +1290,43 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
         )}
 
         {stationData?.station_type === "CLINICAL_3D" && (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 flex-1 min-h-[calc(100vh-156px)]">
+          <div className="relative grid grid-cols-1 md:grid-cols-12 gap-4 flex-1 min-h-[calc(100vh-156px)]">
+            {!is3DReady && (
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-white/95 border border-slate-200 gap-3">
+                <Loader2 className="h-8 w-8 animate-spin text-[#0A3268]" />
+                <p className="text-sm font-semibold text-slate-800">
+                  Đang chuẩn bị không gian trạm thi...
+                </p>
+                <p className="text-xs text-slate-500">
+                  Thời gian làm bài sẽ tự động bắt đầu ngay khi mô hình sẵn sàng.
+                </p>
+              </div>
+            )}
+
             <div className="md:col-span-8 bg-slate-950 border border-slate-300 overflow-hidden flex flex-col relative shadow-sm h-[calc(100vh-156px)] min-h-[640px]">
-              <SandboxedSimulationHost
-                ref={sandboxedSimRef}
-                bundleUrl={stationData.clinical_3d?.bundle_url}
-                stationCode={stationData.clinical_3d?.station_code}
-                sessionId={sessionId}
-                stationId={stationData.clinical_3d?.id || stationData.attempt_id}
-                timeLimitSeconds={stationData.time_limit_seconds || 300}
-                onTelemetryUpdate={(tel) => {
-                  clinical3DTelemetryRef.current = tel;
-                  setClinical3DTelemetry(tel);
-                }}
-                onExitRequest={() => setCancelModalOpen(true)}
-              />
+              {stationData.clinical_3d?.runtime_mode === "DECLARATIVE_TEMPLATE" &&
+              stationData.clinical_3d?.template_config ? (
+                <TemplateStationPlayer
+                  config={stationData.clinical_3d.template_config as ExamTemplateConfig}
+                  onTelemetryChange={handleTemplateTelemetryChange}
+                  onReady={handle3DStationReady}
+                />
+              ) : (
+                <SandboxedSimulationHost
+                  ref={sandboxedSimRef}
+                  bundleUrl={stationData.clinical_3d?.bundle_url}
+                  stationCode={stationData.clinical_3d?.station_code}
+                  sessionId={sessionId}
+                  stationId={stationData.clinical_3d?.id || stationData.attempt_id}
+                  timeLimitSeconds={stationData.time_limit_seconds || 300}
+                  onTelemetryUpdate={(tel) => {
+                    clinical3DTelemetryRef.current = tel;
+                    setClinical3DTelemetry(tel);
+                  }}
+                  onSimulationReady={handle3DStationReady}
+                  onExitRequest={() => setCancelModalOpen(true)}
+                />
+              )}
             </div>
 
             <div className="md:col-span-4 bg-white border border-slate-200 flex flex-col h-[calc(100vh-156px)] min-h-[640px] overflow-hidden shadow-2xs">

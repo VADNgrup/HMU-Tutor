@@ -81,12 +81,14 @@ export interface Clinical3DStationExamView {
   specialty: string;
   time_limit: number;
   instruction?: string;
+  runtime_mode?: "CUSTOM_BUNDLE" | "DECLARATIVE_TEMPLATE";
   environment: StationEnvironmentConfig;
   tools: StationToolConfig[];
   sockets: StationSocketConfig[];
   reasoning_questions: Clinical3DQuestion[];
   bundle_url?: string;
   station_code?: string;
+  template_config?: Record<string, any> | null;
 }
 
 export interface SimBridgeTelemetryPayload {

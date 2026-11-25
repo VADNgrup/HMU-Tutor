@@ -12,6 +12,7 @@ from routes.station_bank import router as station_bank_router
 from routes.theory_station import router as theory_station_router
 from routes.video_checkpoint_station import router as video_checkpoint_station_router
 from routes.clinical_3d_station import router as clinical_3d_station_router
+from routes.station_library import router as station_library_router
 
 app = FastAPI(lifespan=manage_lifespan)
 
@@ -58,3 +59,4 @@ app.include_router(rubric_router, tags=["Rubric"], prefix="/rubrics")
 app.include_router(session_router, tags=["Session"], prefix="/sessions")
 app.include_router(media_router, tags=["Media"], prefix="/media")
 app.include_router(clinical_3d_station_router)
+app.include_router(station_library_router, tags=["Station Library"], prefix="/station-library")

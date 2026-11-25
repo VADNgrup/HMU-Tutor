@@ -38,6 +38,8 @@ export interface CurrentStationData {
   total_stations: number;
   title: string;
   time_limit_seconds: number;
+  timer_started?: boolean;
+  deadline_at?: string | null;
   instruction?: string;
   video_url?: string;
   checkpoints?: VideoCheckpoint[];
