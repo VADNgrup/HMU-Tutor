@@ -58,10 +58,8 @@ class ClinicalCaseMiniCEXConfig(Document):
     bank_revision: int = 0
     is_used: bool = False
     created_by: PydanticObjectId
-    approved_by: PydanticObjectId | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime | None = None
-    approved_at: datetime | None = None
 
     class Settings:
         name = "clinical_case_minicex_config"

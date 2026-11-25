@@ -25,6 +25,10 @@ class AssessmentPhase(str, Enum):
     TEACHER_REVIEW = "TEACHER_REVIEW"
     COMPLETED = "COMPLETED"
 
+class PhaseOutcome(str, Enum):
+    SUBMITTED = "SUBMITTED"
+    TIMED_OUT = "TIMED_OUT"
+
 class InteractionActor(str, Enum):
     LEARNER = "LEARNER"
     AI_PATIENT = "AI_PATIENT"
@@ -49,7 +53,7 @@ class ResultStatus(str, Enum):
     AWAITING_REVIEW = "AWAITING_REVIEW"
     FINALIZED = "FINALIZED"
 
-class CriterionLevelStatus(str, Enum):
+class CompetencyAssessmentStatus(str, Enum):
     ASSESSED = "ASSESSED"
     NOT_OBSERVED = "NOT_OBSERVED"
     NOT_ASSESSABLE = "NOT_ASSESSABLE"

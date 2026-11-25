@@ -29,7 +29,6 @@ class TrainingKnowledgeTopic(Document):
     name: str
     specialty_code: str
     description: str = ""
-    keywords: list[str] = Field(default_factory=list)
     competencies: list[TopicCompetency] = Field(default_factory=list)
     prerequisites: list[TopicPrerequisite] = Field(default_factory=list)
     similars: list[TopicSimilar] = Field(default_factory=list)

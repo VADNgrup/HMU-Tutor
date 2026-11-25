@@ -155,7 +155,7 @@ async def configure(kind, document_id, request, node_code=None):
     query = {"_id": document.id, "status": "DRAFT", "updated_at": document.updated_at}
     update = {"$set": changes}
     if kind in ("minicex_observation",):
-        query.update(bank_revision=document.bank_revision, approved_at=None, is_used=False)
+        query.update(bank_revision=document.bank_revision, is_used=False)
         update["$inc"] = {"bank_revision": 1}
     result = await MODELS[kind].get_motor_collection().update_one(
         query, update,

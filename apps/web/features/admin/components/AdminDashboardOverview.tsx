@@ -674,7 +674,7 @@ export function AdminDashboardOverview() {
                           Hồ sơ ca bệnh
                         </TableHead>
                         <TableHead className="w-28 text-center text-sm font-bold text-slate-800 uppercase py-3.5 px-3">
-                          Số tiêu chí
+                          Số năng lực
                         </TableHead>
                         <TableHead className="w-32 text-center text-sm font-bold text-slate-800 uppercase py-3.5 px-3">
                           Trạng thái
@@ -708,7 +708,12 @@ export function AdminDashboardOverview() {
                                 {c.title || c.medical_record_code || c.code}
                               </TableCell>
                               <TableCell className="py-4 px-3 text-center font-bold text-slate-800 text-[15px]">
-                                {c.criterias?.length || 0}
+                                {new Set([
+                                  ...Object.keys(c.skills || {}),
+                                  ...(isMini
+                                    ? (c.observations || []).flatMap((observation: { topic_competencies: { competency_code: string }[] }) => observation.topic_competencies.map(pair => pair.competency_code))
+                                    : (c.questions || []).flatMap((question: { topic_competency: { competency_code: string }[] }) => question.topic_competency.map(pair => pair.competency_code))),
+                                ]).size}
                               </TableCell>
                               <TableCell className="py-4 px-3 text-center">
                                 <span className="text-xs font-bold uppercase px-3 py-1 border bg-emerald-50 text-emerald-700 border-emerald-200">

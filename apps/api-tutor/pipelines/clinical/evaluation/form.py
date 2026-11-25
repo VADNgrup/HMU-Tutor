@@ -1,12 +1,12 @@
 import json
 from pydantic import BaseModel
-from models.clinical.enums import CriterionLevelStatus
+from models.clinical.enums import CompetencyAssessmentStatus
 from services.llm.types import LLMMessage, LLMRequest, MessageRole
 from .prompts.vi.form import FORM_PROMPT
 
 class CBDFormSection(BaseModel):
     code: str
-    status: CriterionLevelStatus
+    status: CompetencyAssessmentStatus
     level: int | None = None
     comment: str | None = None
 

@@ -3,7 +3,7 @@ from pymongo import IndexModel
 from typing import Annotated
 from beanie import Indexed, Document, PydanticObjectId
 from datetime import datetime
-from models.clinical.enums import CriterionLevelStatus, AssessmentType, ResultStatus
+from models.clinical.enums import CompetencyAssessmentStatus, AssessmentType, ResultStatus
 from models.clinical.case_cbd_config import CaseCBDConfigRef
 from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
 from models.learning_irt import IRTItem
@@ -16,7 +16,7 @@ class CompetencyScore(BaseModel):
     question_code: str | None = None
     observation_code: str | None = None
     irt: IRTItem | None = None
-    status: CriterionLevelStatus
+    status: CompetencyAssessmentStatus
     level: int | None = None
     comment: str | None = None
     interaction_ids: list[PydanticObjectId] = Field(default_factory=list)

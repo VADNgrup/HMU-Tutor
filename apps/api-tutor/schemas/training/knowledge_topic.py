@@ -1,6 +1,5 @@
 from models.learning_irt import ContentStatus
 from datetime import datetime
-from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from models.training.knowledge_topic import TopicPrerequisite, TopicSimilar, TopicCompetency
 
@@ -10,7 +9,6 @@ class KnowledgeTopicContent(BaseModel):
     name: str = Field(min_length=1)
     specialty_code: str
     description: str = ""
-    keywords: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)
     competencies: list[TopicCompetency] = Field(default_factory=list)
     prerequisites: list[TopicPrerequisite] = Field(default_factory=list)
     similars: list[TopicSimilar] = Field(default_factory=list)

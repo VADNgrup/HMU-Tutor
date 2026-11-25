@@ -2,7 +2,7 @@ from models.clinical.enums import AssessmentPhase, InteractionActor, Interaction
 from .context_builder import MiniCEXContextBuilder
 
 
-def build_evaluation_context(session, record, config, interactions, *, presentation_timed_out=False):
+def build_evaluation_context(session, record, config, interactions, *, timed_out=False):
     ref = session.case_minicex_config_ref
     if (ref is None or config.id != ref.config_id or config.version != ref.version
             or record.id != session.medical_record_id or record.version != session.medical_record_version
@@ -16,7 +16,8 @@ def build_evaluation_context(session, record, config, interactions, *, presentat
     presentations = [item for item in ordered if item.source_type == InteractionActor.LEARNER
                      and item.phase == AssessmentPhase.CASE_PRESENTATION
                      and item.interaction_type == InteractionType.CASE_PRESENTATION]
-    if not presentations and not presentation_timed_out:
+    timed_out = timed_out or getattr(session, "phase_outcomes", {}).get(AssessmentPhase.CASE_PRESENTATION) == "TIMED_OUT"
+    if not presentations and not timed_out:
         raise ValueError("Submitted case presentation is required")
     
     current = presentations[-1] if presentations else None

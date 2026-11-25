@@ -1,21 +1,4 @@
 export function formatAssessmentError(message: string, isStaff: boolean = false): { title: string; description: string } {
-  const competencyDetail = message.split("Each criterion topic must share a competency with the criterion: ")[1];
-  if (isStaff && competencyDetail) {
-    return { title: "Cấu hình ca bệnh chưa hợp lệ (Lệch năng lực)", description: competencyDetail };
-  }
-  if (message.includes("Each criterion topic must share a competency with the criterion")) {
-    if (isStaff) {
-      return {
-        title: "Cấu hình Ca bệnh chưa hợp lệ (Lệch Năng lực)",
-        description: "Tiêu chí đánh giá và chuyên đề đào tạo chưa cùng Năng lực trong Cây đào tạo. Vui lòng vào trang Quản trị để hiệu chỉnh lại ca bệnh.",
-      };
-    }
-    return {
-      title: "Ca bệnh tạm thời chưa khả dụng",
-      description: "Ca bệnh này đang được cập nhật nội dung. Bạn vui lòng chọn ca bệnh khác hoặc liên hệ Giảng viên hỗ trợ nhé.",
-    };
-  }
-
   if (message.includes("Mini-CEX requires a published case config") || message.includes("CBD requires a published config")) {
     if (isStaff) {
       return {

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from core.context import UnifiedContext
 from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
 from models.clinical.assessment_result import AssessmentFeedback
@@ -35,7 +36,7 @@ class CBDCapability:
                 session_id=context.session_id, action=action, reserved_version=version)
             if reservation is None:
                 raise ValueError("CBD execution reservation has changed")
-            session = await self._workflow.complete(reservation)
+            session = await self._workflow.complete(replace(reservation, timed_out=context.metadata.get("timed_out", False)))
             result.public_output["session"] = {"phase": session.phase.value, "step": session.step,
                                                "status": session.status.value, "version": session.version}
             return result
@@ -177,6 +178,7 @@ class CBDCapability:
             await answer.save()
 
     async def _evaluate(self, session, config, context, stream, *, discussion_timed_out=False):
+        context.metadata["timed_out"] = discussion_timed_out
         await self._workflow.begin_evaluation(session)
         result_document = await assessment_result_service.get_or_create_result(session)
         if result_document.cbd_form is not None:

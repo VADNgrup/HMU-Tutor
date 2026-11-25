@@ -26,7 +26,6 @@ class CAInteractionReviewResponse(
 ):
     source_user_id: str | None = None
     is_evidence: bool
-    criterion_codes: list[str] = Field(default_factory=list)
 
     @field_validator("source_user_id", mode="before")
     @classmethod

@@ -65,7 +65,6 @@ class InteractionTranscriptItem(BaseModel):
     source_type: InteractionActor
     interaction_type: InteractionType
     content: str
-    criterion_codes: list[str] = Field(default_factory=list)
 
 class ClinicalLookupStatus(str, Enum):
     MATCHED = "matched"

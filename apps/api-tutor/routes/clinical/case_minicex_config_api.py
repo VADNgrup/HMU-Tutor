@@ -60,7 +60,7 @@ async def configure_observation_irt(config_id: str, observation_code: str, reque
 @router.patch("/{config_id}/status", response_model=CaseMiniCEXConfigResponse)
 async def set_status(config_id: str, request: CaseMiniCEXConfigStatusRequest, user: User = Depends(admin)):
     try:
-        return await service.set_status(config_id, request.status, str(user.id))
+        return await service.set_status(config_id, request.status)
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
 

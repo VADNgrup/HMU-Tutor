@@ -80,7 +80,6 @@ class MiniCEXContextBuilder:
                 source_type=item.source_type,
                 interaction_type=item.interaction_type,
                 content=item.content,
-                criterion_codes=item.criterion_codes,
             )
             for item in cls._ordered(interactions)
             if item.phase == AssessmentPhase.CLINICAL_ENCOUNTER

@@ -53,7 +53,7 @@ async def replace(config_id: str, request: CaseCBDConfigReplaceRequest, user: Us
 @router.patch("/{config_id}/status", response_model=CaseCBDConfigResponse)
 async def set_status(config_id: str, request: CaseCBDConfigStatusRequest, user: User = Depends(admin)):
     try:
-        return await service.set_status(config_id, request.status, str(user.id))
+        return await service.set_status(config_id, request.status)
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
 

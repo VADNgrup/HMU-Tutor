@@ -4,7 +4,7 @@ from math import isfinite
 
 from beanie import PydanticObjectId
 from models.clinical.assessment_result import ClinicalAssessmentResult
-from models.clinical.enums import CriterionLevelStatus, ResultStatus
+from models.clinical.enums import CompetencyAssessmentStatus, ResultStatus
 from models.theory_test.question import QuestionType
 from models.theory_test.adaptive_session import AdaptiveSession
 from models.theory_test.session import GradingStatus, SessionStatus, TheoryTestSession
@@ -32,7 +32,7 @@ class EvidenceExtractor:
             result={"case_version": config_ref.version, "question_code": item.question_code,
                     "observation_code": item.observation_code, "level": item.level, "comment": item.comment,
                     "interaction_ids": [str(i) for i in item.interaction_ids]},
-        ) for item in result.competency_scores if item.status == CriterionLevelStatus.ASSESSED
+        ) for item in result.competency_scores if item.status == CompetencyAssessmentStatus.ASSESSED
             and item.level is not None and item.interaction_ids])
 
     def theory(self, session: TheoryTestSession | AdaptiveSession) -> EvidenceBatch:

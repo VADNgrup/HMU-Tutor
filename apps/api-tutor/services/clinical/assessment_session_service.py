@@ -3,8 +3,8 @@ from uuid import uuid4
 from beanie import PydanticObjectId
 from pymongo import ReturnDocument
 from core.objectid import parse_object_id
-from models.clinical.assessment_session import AssessmentContext, ClinicalAssessmentSession
-from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
+from models.clinical.assessment_session import ClinicalAssessmentSession
+from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus, PhaseOutcome
 from models.clinical.medical_record import ClinicalMedicalRecord
 from services.clinical.assessment_timing_service import state_deadline, timer_key
 from schemas.clinical.assessment_session import CASessionCreateRequest
@@ -39,14 +39,14 @@ async def create_session(
     if request.assessment_type == AssessmentType.MINI_CEX:
         from services.clinical.case_minicex_config_service import get_by_id
         config = await get_by_id(request.case_minicex_config_id)
-        if config.status != "PUBLISHED" or config.approved_at is None:
+        if config.status != "PUBLISHED":
             raise AssessmentValidationError("Mini-CEX requires a published case config")
         if request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id:
             raise AssessmentValidationError("Requested case does not match config")
     if request.assessment_type == AssessmentType.CBD:
         from services.clinical.case_cbd_config_service import get_by_id
         config = await get_by_id(request.case_cbd_config_id)
-        if config.status != "PUBLISHED" or config.approved_at is None:
+        if config.status != "PUBLISHED":
             raise AssessmentValidationError("CBD requires a published config")
         
         if request.medical_record_id and require_object_id(request.medical_record_id) != config.medical_record_id:
@@ -61,7 +61,7 @@ async def create_session(
     if config:
         newer = await type(config).find_one({
             "code": config.code, "version": {"$gt": config.version},
-            "status": "PUBLISHED", "approved_at": {"$ne": None},
+            "status": "PUBLISHED",
         })
         if newer is not None:
             raise AssessmentVersionConflictError(
@@ -74,10 +74,6 @@ async def create_session(
         await validate_config(config)
     from models.clinical.case_cbd_config import CaseCBDConfigRef
     from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
-    context = None
-    if request.assessment_context is not None:
-        context = AssessmentContext(**request.assessment_context.model_dump())
-
     session = ClinicalAssessmentSession(
         code=(
             f"{request.assessment_type.value}-"
@@ -93,10 +89,6 @@ async def create_session(
                                  if config and request.assessment_type == AssessmentType.MINI_CEX else None),
         case_cbd_config_ref=(CaseCBDConfigRef(config_id=config.id, version=config.version)
                              if config and request.assessment_type == AssessmentType.CBD else None),
-        topic_codes=(sorted({p.topic_code for q in config.questions for p in q.topic_competency})
-                     if config and request.assessment_type == AssessmentType.CBD
-                     else sorted({key.topic_code for o in config.observations for key in o.topic_competencies}) if config else []),
-        assessment_context=context,
         status=SessionStatus.DRAFT,
         phase=AssessmentPhase.PREPARATION,
         step="READY",
@@ -152,7 +144,6 @@ async def reserve_transition(
         fields["drafts.case_presentation"] = {"content": presentation_content}
     if presentation_values is not None:
         fields["drafts.case_presentation"] = presentation_values
-        fields["presentation_timed_out"] = timed_out
 
     updated = await (
         ClinicalAssessmentSession
@@ -192,6 +183,7 @@ async def complete_transition(
     current_question_index: int | None = None,
     current_question_code: str | None = None,
     clear_draft_key: str | None = None,
+    timed_out: bool = False,
 ) -> ClinicalAssessmentSession:
     object_id = require_object_id(session_id)
     now = utc_now()
@@ -201,7 +193,17 @@ async def complete_transition(
         "phase": target_phase.value,
         "step": target_step,
         "updated_at": now,
+        "phase_outcomes": {phase.value: outcome.value for phase, outcome in session.phase_outcomes.items()},
     }
+
+    timed_phases = {
+        AssessmentPhase.CLINICAL_ENCOUNTER, AssessmentPhase.CASE_DISCUSSION,
+        AssessmentPhase.CASE_PRESENTATION, AssessmentPhase.SELF_ASSESSMENT,
+    }
+    if session.phase != target_phase and session.phase in timed_phases:
+        outcomes = {phase.value: outcome.value for phase, outcome in session.phase_outcomes.items()}
+        outcomes[session.phase.value] = PhaseOutcome.TIMED_OUT.value if timed_out else PhaseOutcome.SUBMITTED.value
+        set_values["phase_outcomes"] = outcomes
 
     if current_question_index is not None:
         set_values["current_question_index"] = current_question_index

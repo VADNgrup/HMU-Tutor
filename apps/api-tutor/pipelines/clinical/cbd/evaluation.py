@@ -2,10 +2,10 @@ import json
 from pathlib import Path
 from pipelines.clinical.evaluation.form import CBDFormOutput, render_form
 from models.clinical.assessment_result import CompetencyScore
-from models.clinical.enums import CriterionLevelStatus, InteractionActor, InteractionType
+from models.clinical.enums import InteractionActor, InteractionType
 from models.training.competency_framework import TrainingCompetencyFramework
 from models.training.knowledge_topic import TrainingKnowledgeTopic
-from pipelines.clinical.evaluation.contracts import CriterionDecision
+from pipelines.clinical.evaluation.contracts import CompetencyDecision
 from services.llm.types import LLMMessage, LLMRequest, MessageRole
 from .prompts.vi.evaluation import COMPETENCY_PROMPT
 
@@ -42,7 +42,7 @@ async def evaluate_basic(llm, session, config, interactions, case_context):
     async def assess(code, competency_code, evidence, irt, question_code=None, topic_code=None):
         competency = competencies[competency_code]
         observed = [p for p in evidence if p["evidence_id"]]
-        decision = CriterionDecision(status="NOT_OBSERVED", comment="Insufficient evidence")
+        decision = CompetencyDecision(status="NOT_OBSERVED", comment="Insufficient evidence")
         if observed:
             topic = topic_map.get(topic_code)
             generated = await llm.generate_structured(LLMRequest(
@@ -54,7 +54,7 @@ async def evaluate_basic(llm, session, config, interactions, case_context):
                           }, ensure_ascii=False))],
                 temperature=0, max_input_tokens=24000, max_tokens=1024, timeout_seconds=360,
                 metadata={"session_id": str(session.id), "pipeline": "cbd_competency", "code": code},
-            ), CriterionDecision, max_attempts=1)
+            ), CompetencyDecision, max_attempts=1)
             decision = generated.value
         cited = set(decision.evidence_ids)
         scores.append(CompetencyScore(

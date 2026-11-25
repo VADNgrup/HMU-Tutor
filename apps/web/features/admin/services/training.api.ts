@@ -8,7 +8,7 @@ export interface TrainingDomain { code: string; name: string; irt: IRTNodeConfig
 export interface FrameworkContent { code: string; name: string; version: number; major_specialty: string; irt: (IRTPolicyConfig & { model_version?: string }) | null; domain_competencies: TrainingDomain[] }
 export interface CurriculumContent { code: string; name: string; version: number; specialty_code: string; is_active: boolean; courses: { code: string; name: string; round: number; topic_codes: string[] }[] }
 export interface TopicContent {
-  code: string; name: string; specialty_code: string; description: string; keywords: string[]; graph_version: number;
+  code: string; name: string; specialty_code: string; description: string; graph_version: number;
   competencies: { key: { topic_code: string; competency_code: string }; irt?: IRTNodeConfig | null }[];
   prerequisites: { topic_code: string; weight: number; rationale: string; status: string }[];
   similars: { topic_code: string; weight: number; rationale: string; status: string }[];
@@ -47,6 +47,6 @@ export function trainingContent(item: TrainingItem): TrainingContent {
     const { code, name, version, specialty_code, is_active, courses } = item;
     return { code, name, version, specialty_code, is_active, courses };
   }
-  const { code, name, specialty_code, description, keywords, graph_version, competencies, prerequisites, similars } = item;
-  return { code, name, specialty_code, description, keywords, graph_version, competencies, prerequisites, similars };
+  const { code, name, specialty_code, description, graph_version, competencies, prerequisites, similars } = item;
+  return { code, name, specialty_code, description, graph_version, competencies, prerequisites, similars };
 }
