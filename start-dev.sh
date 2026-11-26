@@ -34,7 +34,7 @@ echo "[2/4] Khoi dong api-osce (Conda: hmu-osce, Port: 8001)..."
 PID_OSCE=$!
 echo "  -> PID: $PID_OSCE | Logs: .logs/api-osce.log"
 
-echo "[3/4] Khoi dong api-advisor (Golang Gin, Port: 8002)..."
+echo "[3/5] Khoi dong api-advisor (Golang Gin, Port: 8002)..."
 (
     cd "${ROOT_DIR}/apps/api-advisor"
     go run cmd/server/main.go
@@ -42,7 +42,16 @@ echo "[3/4] Khoi dong api-advisor (Golang Gin, Port: 8002)..."
 PID_ADVISOR=$!
 echo "  -> PID: $PID_ADVISOR | Logs: .logs/api-advisor.log"
 
-echo "[4/4] Khoi dong Frontend Web (Next.js, Port: 3000)..."
+echo "[4/5] Khoi dong api-lecture (Conda: hmu-tutor, Port: 8004)..."
+(
+    cd "${ROOT_DIR}/apps/api-lecture"
+    conda activate hmu-tutor
+    uvicorn main:app --port 8004 --reload
+) > "${LOG_DIR}/api-lecture.log" 2>&1 &
+PID_LECTURE=$!
+echo "  -> PID: $PID_LECTURE | Logs: .logs/api-lecture.log"
+
+echo "[5/5] Khoi dong Frontend Web (Next.js, Port: 3000)..."
 (
     cd "${ROOT_DIR}/apps/web"
     npm run dev
@@ -53,6 +62,7 @@ echo "  -> PID: $PID_WEB | Logs: .logs/web.log"
 echo "$PID_TUTOR" > "${LOG_DIR}/pids.pid"
 echo "$PID_OSCE" >> "${LOG_DIR}/pids.pid"
 echo "$PID_ADVISOR" >> "${LOG_DIR}/pids.pid"
+echo "$PID_LECTURE" >> "${LOG_DIR}/pids.pid"
 echo "$PID_WEB" >> "${LOG_DIR}/pids.pid"
 
 echo "=========================================================="
@@ -61,6 +71,7 @@ echo "  - Web Frontend:  http://localhost:3000"
 echo "  - API Tutor:     http://localhost:8000/docs"
 echo "  - API OSCE:      http://localhost:8001/docs"
 echo "  - API Advisor:   http://localhost:8002/healthz"
+echo "  - API Lecture:   http://localhost:8004/docs"
 echo "=========================================================="
 echo "De dung tat ca service, chay: ./stop-dev.sh"
 

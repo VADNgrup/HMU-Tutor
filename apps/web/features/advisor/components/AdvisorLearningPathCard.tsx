@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Compass, Loader2, BookOpen, HelpCircle, ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowUpRight, Compass, Loader2, BookOpen, HelpCircle, ArrowRight, CheckCircle2, GraduationCap } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Spinner } from "@/components/common/Spinner";
 import { startTheorySession } from "@/features/assessment/services/assessment.api";
@@ -10,6 +10,7 @@ import { createClinicalAssessmentSession } from "@/features/minicex/services/min
 import { formatAssessmentError } from "@/features/assessment/utils/assessment-error";
 import { toast } from "sonner";
 import { LearningPathActivity, LearningPathStepResponse } from "../types/advisor.types";
+import { InteractiveLectureModal } from "./InteractiveLectureModal";
 
 export function AdvisorLearningPathCard({ steps, loading, error, borderless = false }: {
   steps: LearningPathStepResponse[]; loading: boolean; error: string; borderless?: boolean;
@@ -19,6 +20,11 @@ export function AdvisorLearningPathCard({ steps, loading, error, borderless = fa
   const [showAll, setShowAll] = useState(false);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [startError, setStartError] = useState("");
+  const [activeLecture, setActiveLecture] = useState<{
+    topicCode: string;
+    topicName: string;
+    weakReason?: string;
+  } | null>(null);
   const sorted = [...steps].sort((a, b) => a.step_order - b.step_order);
 
   const startActivity = async (activity: LearningPathActivity) => {
@@ -66,44 +72,77 @@ export function AdvisorLearningPathCard({ steps, loading, error, borderless = fa
         const whyReason = content?.why_reason || content?.description || step.reason;
         const nextStep = content?.next_step;
 
-        return <div key={step.id} className="py-4 first:pt-1 last:pb-1 space-y-4">
-          <div className="space-y-1.5 min-w-0">
-            <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{content?.title || (content?.weak_topic ? `${content.weak_topic.topic_code}${content.weak_topic.topic_name ? ` — ${content.weak_topic.topic_name}` : ''}` : `Bước ${step.step_order}`)}</h4>
+        return <div key={step.id} className="py-5 first:pt-1 last:pb-1 space-y-5">
+          <div className="space-y-2 min-w-0">
+            <h4 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">{content?.title || (content?.weak_topic ? `${content.weak_topic.topic_code}${content.weak_topic.topic_name ? ` — ${content.weak_topic.topic_name}` : ''}` : `Bước ${step.step_order}`)}</h4>
             {content?.weak_competency && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-slate-400">Trọng tâm năng lực:</span>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                <span>Trọng tâm năng lực:</span>
                 <span className="font-bold text-[#0A3268]">{content.weak_competency.competency_name || content.weak_competency.competency_code}</span>
-                {content.weak_competency.level !== null && <span className="px-2 py-0.5 bg-blue-50 text-blue-700 font-semibold border border-blue-200 text-[11px]">Mức {content.weak_competency.level}/5</span>}
+                {content.weak_competency.level !== null && <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 font-semibold border border-blue-200 text-xs rounded-sm">Mức {content.weak_competency.level}/5</span>}
               </div>
             )}
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-4">
             {whyReason && (
-              <div className="p-3 bg-amber-50/60 border border-amber-200/80 space-y-1 text-xs">
-                <div className="flex items-center gap-1.5 text-amber-900 font-bold">
-                  <HelpCircle className="w-3.5 h-3.5 text-amber-700" />
+              <div className="p-3.5 bg-amber-50/70 border border-amber-200 space-y-1.5 text-sm">
+                <div className="flex items-center gap-2 text-amber-900 font-bold">
+                  <HelpCircle className="w-4 h-4 text-amber-700 shrink-0" />
                   <span>Tại sao cần hành động này?</span>
                 </div>
-                <p className="text-amber-900/90 leading-relaxed text-[11.5px]">{whyReason}</p>
+                <p className="text-amber-950/85 leading-relaxed text-sm">{whyReason}</p>
+              </div>
+            )}
+
+            {content?.weak_topic && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-800 uppercase tracking-wide">
+                  <GraduationCap className="w-4 h-4 text-[#0A3268]" />
+                  <span>1. Bài giảng</span>
+                </div>
+                <div
+                  onClick={() =>
+                    setActiveLecture({
+                      topicCode: content.weak_topic!.topic_code,
+                      topicName:
+                        content.weak_topic!.topic_name ||
+                        content.weak_topic!.topic_code,
+                      weakReason: whyReason || undefined,
+                    })
+                  }
+                  className="p-3.5 bg-white border border-slate-200 hover:border-[#0A3268] hover:shadow-xs transition-all cursor-pointer flex items-center justify-between gap-4"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-base font-semibold text-slate-900 truncate">
+                      {content.weak_topic.topic_name || content.weak_topic.topic_code}
+                    </p>
+                    <p className="text-sm text-slate-500">
+                      Slide trình chiếu có thuyết minh &amp; câu hỏi kiểm tra nhanh
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0A3268] text-white text-sm font-medium shrink-0 hover:bg-[#082852] transition-colors rounded-xs">
+                    Vào học <ArrowRight className="w-4 h-4" />
+                  </span>
+                </div>
               </div>
             )}
 
             {readings.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                  <BookOpen className="w-3.5 h-3.5 text-blue-700" />
-                  <span>1. Tài liệu cần đọc & nghiên cứu</span>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-800 uppercase tracking-wide">
+                  <BookOpen className="w-4 h-4 text-blue-700" />
+                  <span>2. Tài liệu cần đọc & nghiên cứu</span>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {readings.map((doc) => (
-                    <div key={doc.id} className="p-2.5 bg-slate-50 border border-slate-200 flex items-center justify-between text-xs hover:border-[#0A3268] transition-colors">
-                      <div className="space-y-0.5 min-w-0 pr-2">
-                        <p className="font-semibold text-slate-900 truncate">{doc.title}</p>
-                        <p className="text-[11px] text-slate-400">{doc.category} · {doc.publisher || "Bộ môn"}</p>
+                    <div key={doc.id} className="p-3.5 bg-white border border-slate-200 flex items-center justify-between text-sm hover:border-[#0A3268] transition-colors">
+                      <div className="space-y-1 min-w-0 pr-3">
+                        <p className="text-base font-semibold text-slate-900 truncate">{doc.title}</p>
+                        <p className="text-sm text-slate-500">{doc.category} · {doc.publisher || "Bộ môn"}</p>
                       </div>
-                      <a href={`/tai-lieu?q=${encodeURIComponent(doc.title)}`} className="text-[11px] text-[#0A3268] font-bold hover:underline shrink-0 flex items-center gap-1">
-                        Xem tài liệu <ArrowRight className="w-3 h-3" />
+                      <a href={`/tai-lieu?q=${encodeURIComponent(doc.title)}`} className="text-sm text-[#0A3268] font-semibold hover:underline shrink-0 flex items-center gap-1">
+                        Xem tài liệu <ArrowRight className="w-4 h-4" />
                       </a>
                     </div>
                   ))}
@@ -111,34 +150,36 @@ export function AdvisorLearningPathCard({ steps, loading, error, borderless = fa
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-                <span>2. Bài kiểm tra & Ca bệnh thực hành</span>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-800 uppercase tracking-wide">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                <span>3. Bài kiểm tra & Ca bệnh thực hành</span>
               </div>
               {!activities.length ? (
-                <p className="text-xs text-slate-500">Chưa có bài thi hoặc ca bệnh phù hợp cho bước này.</p>
+                <p className="text-sm text-slate-500">Chưa có bài thi hoặc ca bệnh phù hợp cho bước này.</p>
               ) : (
-                activities.map((activity) => (
-                  <div key={`${activity.type}-${activity.id}`} className="bg-blue-50/50 border border-blue-100 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 break-words">{activity.title}</p>
-                      <p className="text-xs text-slate-500">{activity.type === 'theory_test' ? 'Lý thuyết' : activity.type === 'mini_cex' ? 'Mini-CEX' : 'CBD'} · {activity.code} · v{activity.version}</p>
+                <div className="space-y-2">
+                  {activities.map((activity) => (
+                    <div key={`${activity.type}-${activity.id}`} className="bg-white border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-slate-300 transition-colors">
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-base font-semibold text-slate-900 break-words">{activity.title}</p>
+                        <p className="text-sm text-slate-500">{activity.type === 'theory_test' ? 'Lý thuyết' : activity.type === 'mini_cex' ? 'Mini-CEX' : 'CBD'} · {activity.code} · v{activity.version}</p>
+                      </div>
+                      <button type="button" disabled={!!startingId || !user} onClick={() => startActivity(activity)} className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-[#0A3268] text-white hover:bg-[#082852] disabled:opacity-40 cursor-pointer shrink-0 transition-colors rounded-xs">
+                        {startingId === `${activity.type}-${activity.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Bắt đầu học <ArrowUpRight className="w-4 h-4" /></>}
+                      </button>
                     </div>
-                    <button type="button" disabled={!!startingId || !user} onClick={() => startActivity(activity)} className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-none bg-[#0A3268] text-white hover:bg-blue-800 disabled:opacity-40 cursor-pointer shrink-0">
-                      {startingId === `${activity.type}-${activity.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Bắt đầu học<ArrowUpRight className="w-4 h-4" /></>}
-                    </button>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </div>
 
             {nextStep && (
-              <div className="p-2.5 bg-blue-50/40 border border-blue-200/60 text-xs flex items-start gap-2 text-slate-700">
-                <ArrowRight className="w-3.5 h-3.5 text-[#0A3268] shrink-0 mt-0.5" />
+              <div className="p-3 bg-slate-50 border border-slate-200 text-xs flex items-start gap-2 text-slate-700">
+                <ArrowRight className="w-4 h-4 text-[#0A3268] shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <span className="font-bold text-[#0A3268] text-[11px] uppercase tracking-wider block">Sau hành động này sẽ làm gì?</span>
-                  <p className="text-[11.5px] leading-relaxed text-slate-600">{nextStep}</p>
+                  <span className="font-semibold text-[#0A3268] text-xs uppercase tracking-wider block">Sau hành động này sẽ làm gì?</span>
+                  <p className="text-xs leading-relaxed text-slate-600">{nextStep}</p>
                 </div>
               </div>
             )}
@@ -146,5 +187,14 @@ export function AdvisorLearningPathCard({ steps, loading, error, borderless = fa
         </div>;
       })}
     </div>}
+    {activeLecture && (
+      <InteractiveLectureModal
+        isOpen={true}
+        onClose={() => setActiveLecture(null)}
+        topicCode={activeLecture.topicCode}
+        topicName={activeLecture.topicName}
+        weakReason={activeLecture.weakReason}
+      />
+    )}
   </div>;
 }

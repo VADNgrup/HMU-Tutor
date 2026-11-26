@@ -188,26 +188,26 @@ export function AdvisorCompetencyProfile({
                   return (
                     <div
                       key={domain.domain_code}
-                      className="p-3.5 sm:p-4 bg-white border border-slate-200 hover:border-[#0A3268] hover:shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      className="p-4 sm:p-5 bg-white border border-slate-200 hover:border-[#0A3268] hover:shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
                     >
-                      <div className="flex items-center gap-3 md:w-5/12 min-w-0">
-                        <div className={`w-9 h-9 border ${meta.border} ${meta.bg} flex items-center justify-center shrink-0`}>
-                          <DomainIcon className={`w-4 h-4 ${meta.text}`} />
+                      <div className="flex items-center gap-3.5 md:w-5/12 min-w-0">
+                        <div className={`w-10 h-10 border ${meta.border} ${meta.bg} flex items-center justify-center shrink-0 rounded-xs`}>
+                          <DomainIcon className={`w-5 h-5 ${meta.text}`} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 mb-1">
-                            <span className={`text-[11px] font-bold font-mono px-1.5 py-0.5 border ${meta.border} ${meta.bg} ${meta.text} shrink-0`}>
+                            <span className={`text-xs font-bold font-mono px-2 py-0.5 border ${meta.border} ${meta.bg} ${meta.text} shrink-0`}>
                               {domain.domain_code}
                             </span>
-                            <span className="text-xs text-slate-500 font-medium truncate">
+                            <span className="text-sm text-slate-600 font-semibold truncate">
                               {meta.label}
                             </span>
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-xs text-slate-400">
                               • {domain.competencies?.length ? `${domain.competencies.length} năng lực nhánh` : "Chuẩn nội trú"}
                             </span>
                           </div>
                           <h4
-                            className="text-sm font-bold text-slate-900 leading-snug truncate"
+                            className="text-base font-bold text-slate-900 leading-snug truncate"
                             title={domain.domain_name || domain.domain_code}
                           >
                             {domain.domain_name || domain.domain_code}
@@ -215,21 +215,21 @@ export function AdvisorCompetencyProfile({
                         </div>
                       </div>
 
-                      <div className="md:w-4/12 flex flex-col justify-center space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-500 font-medium">Bậc tích lũy</span>
-                          <span className="font-mono font-bold text-slate-800">
+                      <div className="md:w-4/12 flex flex-col justify-center space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-slate-600 font-semibold">Bậc tích lũy</span>
+                          <span className="font-mono font-bold text-slate-900 text-sm">
                             {assessed ? `Mức ${currentLevel}/5` : "0/5"}
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-5 gap-1.5 h-2 w-full">
+                        <div className="grid grid-cols-5 gap-1.5 h-2.5 w-full">
                           {[1, 2, 3, 4, 5].map((step) => {
                             const isFilled = assessed && currentLevel >= step;
                             return (
                               <div
                                 key={step}
-                                className={`h-full transition-all ${
+                                className={`h-full transition-all rounded-xs ${
                                   isFilled
                                     ? meta.bar
                                     : "bg-slate-100 border border-slate-200/60"
@@ -240,15 +240,15 @@ export function AdvisorCompetencyProfile({
                           })}
                         </div>
 
-                        <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium">
+                        <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
                           <span>Mức 1</span>
-                          <span className="text-slate-600 font-semibold">Chuẩn tốt nghiệp (Mức 3)</span>
+                          <span className="text-slate-700 font-semibold">Chuẩn tốt nghiệp (Mức 3)</span>
                           <span>Mức 5</span>
                         </div>
                       </div>
 
-                      <div className="md:w-3/12 flex items-center justify-between md:justify-end gap-3 shrink-0 border-t md:border-t-0 pt-2 md:pt-0 border-slate-100">
-                        <span className={`text-xs ${assessed ? "text-emerald-700 font-medium" : "text-slate-400"}`}>
+                      <div className="md:w-3/12 flex items-center justify-between md:justify-end gap-3.5 shrink-0 border-t md:border-t-0 pt-2.5 md:pt-0 border-slate-100">
+                        <span className={`text-sm ${assessed ? "text-emerald-700 font-medium" : "text-slate-500"}`}>
                           {assessed
                             ? domain.estimate?.evidence_count
                               ? `${domain.estimate.evidence_count} bằng chứng`
@@ -258,11 +258,11 @@ export function AdvisorCompetencyProfile({
 
                         <div>
                           {assessed ? (
-                            <span className="inline-flex items-center px-2.5 py-1 text-xs font-extrabold bg-blue-50 text-blue-800 border border-blue-200 font-mono">
+                            <span className="inline-flex items-center px-3 py-1.5 text-xs font-extrabold bg-blue-50 text-blue-800 border border-blue-200 font-mono rounded-xs">
                               Level {currentLevel} / 5
                             </span>
                           ) : (
-                            <span className="inline-flex items-center px-2.5 py-1 text-xs font-medium bg-slate-50 text-slate-500 border border-slate-200">
+                            <span className="inline-flex items-center px-3 py-1.5 text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200 rounded-xs">
                               Chưa đánh giá
                             </span>
                           )}

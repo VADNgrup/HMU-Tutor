@@ -41,6 +41,7 @@ func main() {
 	if err != nil {
 		log.Printf("Warning: Neo4j not connected: %v", err)
 	} else {
+		retriever.SetKnowledgeGraphAgent(kgAgent)
 		defer func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
