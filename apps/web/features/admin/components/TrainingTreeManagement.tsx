@@ -15,6 +15,7 @@ import {
   Folder,
   Target,
   FileText,
+  ArrowLeft,
 } from "lucide-react";
 import { formatAdminError, notifyAdminError, notifyAdminSuccess } from "../utils/admin-error";
 import {
@@ -68,6 +69,12 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
   const [deleteTarget, setDeleteTarget] = useState<TrainingTreeNode | null>(null);
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const [showConfigModal, setShowConfigModal] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      setShowConfigModal(false);
+    };
+  }, []);
 
   const [policyForm, setPolicyForm] = useState<IRTPolicyConfig>({
     k: 30,
@@ -390,6 +397,286 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
     );
   };
 
+  if (showConfigModal && selectedNode) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowConfigModal(false)}
+              className="h-9 px-3 rounded-none border-slate-300 text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer font-medium"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Quay lại cây năng lực</span>
+            </Button>
+            <div className="flex items-center gap-2.5">
+              <SlidersHorizontal className="w-5 h-5 text-[#0A3268]" />
+              <div>
+                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+                  Cấu hình Tham số IRT & Thiết lập Node
+                </h2>
+                <p className="text-xs text-slate-500 font-medium">
+                  {selectedNode.code} — {selectedNode.name}
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <span
+              className={`text-xs px-2.5 py-1 uppercase font-bold border rounded-none ${
+                selectedNode.status === "PUBLISHED"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : selectedNode.status === "DRAFT"
+                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                  : "bg-slate-50 text-slate-500 border-slate-200"
+              }`}
+            >
+              {selectedNode.status === "PUBLISHED"
+                ? "Đã ban hành"
+                : selectedNode.status === "DRAFT"
+                ? "Bản nháp"
+                : "Đã lưu trữ"}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowConfigModal(false)}
+              className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              Đóng biểu mẫu
+            </Button>
+          </div>
+        </div>
+
+        <Card className="rounded-none border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
+          {selectedNode.kind === "framework" ? (
+            <div className="space-y-4">
+              <div className="p-3.5 bg-blue-50/80 border border-blue-200 text-sm text-blue-950 space-y-1">
+                <span className="font-bold">Chính sách đo lường tổng thể (IRTPolicy):</span>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Áp dụng cho toàn bộ khung năng lực để suy diễn Level theo EAP (Expected A Posteriori) và kiểm soát ngưỡng tin cậy posterior.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800">K Evidence gần nhất (k)</label>
+                  <input
+                    type="number"
+                    placeholder="VD: 20"
+                    value={policyForm.k}
+                    onChange={(e) => setPolicyForm({ ...policyForm, k: Number(e.target.value) })}
+                    className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800">Min Evidence (min_evidence)</label>
+                  <input
+                    type="number"
+                    placeholder="VD: 5"
+                    value={policyForm.min_evidence}
+                    onChange={(e) => setPolicyForm({ ...policyForm, min_evidence: Number(e.target.value) })}
+                    className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800">Ngưỡng xác suất q (0.5 - 1.0)</label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    placeholder="VD: 0.8"
+                    value={policyForm.q}
+                    onChange={(e) => setPolicyForm({ ...policyForm, q: Number(e.target.value) })}
+                    className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="text-xs font-bold text-slate-800">SD Posterior tối đa (max_sd)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="VD: 0.5"
+                    value={policyForm.max_sd}
+                    onChange={(e) => setPolicyForm({ ...policyForm, max_sd: Number(e.target.value) })}
+                    className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <div className="p-3.5 bg-slate-50 border border-slate-200 text-sm space-y-1 text-slate-800">
+                <span className="font-bold">Tham số Latent IRT (IRTNode):</span>
+                <p className="text-xs text-slate-500 font-mono">
+                  Công thức: θ_con = λ × θ_cha + ε với ε ~ N(μ, σ²).
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800">Loading (λ)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="VD: 1.0"
+                    value={nodeForm.loading}
+                    onChange={(e) => setNodeForm({ ...nodeForm, loading: Number(e.target.value) })}
+                    className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800">Mean (μ)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="VD: 0"
+                    value={nodeForm.mean}
+                    onChange={(e) => setNodeForm({ ...nodeForm, mean: Number(e.target.value) })}
+                    className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800">SD (σ)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="VD: 1.0"
+                    value={nodeForm.sd}
+                    onChange={(e) => setNodeForm({ ...nodeForm, sd: Number(e.target.value) })}
+                    className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-800 block">
+                  5 Ngưỡng Milestone Cutpoints (c1 &lt; c2 &lt; c3 &lt; c4 &lt; c5)
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {nodeForm.cutpoints?.map((cut, idx) => (
+                    <div key={idx} className="space-y-1">
+                      <span className="text-[11px] font-mono font-semibold text-slate-500">c{idx + 1}</span>
+                      <input
+                        type="number"
+                        step="0.25"
+                        placeholder={`VD: ${[-2, -1, 0, 1, 2][idx]}`}
+                        value={cut}
+                        onChange={(e) => {
+                          const nextCut = [...(nodeForm.cutpoints || [0, 0, 0, 0, 0])];
+                          nextCut[idx] = Number(e.target.value);
+                          setNodeForm({ ...nodeForm, cutpoints: nextCut });
+                        }}
+                        className="w-full h-9 px-2 border border-slate-300 text-xs font-mono rounded-none bg-white"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {(selectedNode.kind === "framework" || selectedNode.kind === "topic") && (
+                <>
+                  {selectedNode.status === "DRAFT" ? (
+                    <Button
+                      type="button"
+                      disabled={statusUpdating}
+                      onClick={() => handleUpdateStatus("PUBLISHED")}
+                      className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-none cursor-pointer disabled:opacity-50"
+                    >
+                      {statusUpdating ? "Đang xử lý..." : "Ban hành"}
+                    </Button>
+                  ) : selectedNode.status === "PUBLISHED" ? (
+                    <Button
+                      type="button"
+                      disabled={statusUpdating}
+                      onClick={() => handleUpdateStatus("ARCHIVED")}
+                      className="h-10 px-4 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-none cursor-pointer disabled:opacity-50"
+                    >
+                      {statusUpdating ? "Đang xử lý..." : "Lưu trữ"}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      disabled={statusUpdating}
+                      onClick={() => handleUpdateStatus("PUBLISHED")}
+                      className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-none cursor-pointer"
+                    >
+                      Ban hành lại
+                    </Button>
+                  )}
+
+                  {selectedNode.status === "DRAFT" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={statusUpdating}
+                      onClick={() => setDeleteTarget(selectedNode)}
+                      className="h-10 rounded-none text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                    >
+                      Xóa bản nháp
+                    </Button>
+                  )}
+
+                  <Button
+                    type="button"
+                    disabled={copying}
+                    onClick={handleCopyVersion}
+                    className="h-10 px-4 border border-blue-300 bg-blue-50/70 hover:bg-blue-100 text-blue-900 text-xs font-bold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Copy className="w-4 h-4 text-blue-700" />
+                    <span>{copying ? "Đang xử lý..." : "Tạo bản sao"}</span>
+                  </Button>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowConfigModal(false)}
+                className="h-10 px-5 text-xs font-semibold rounded-none border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer"
+              >
+                Đóng
+              </Button>
+
+              <Button
+                type="button"
+                disabled={saving || (selectedNode.status && selectedNode.status !== "DRAFT")}
+                onClick={handleSaveParams}
+                className="h-10 px-6 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors shadow-xs"
+                title={selectedNode.status && selectedNode.status !== "DRAFT" ? "Chỉ bản ghi ở trạng thái Bản nháp mới có thể sửa tham số" : ""}
+              >
+                <Save className="w-4 h-4" />
+                <span>{saving ? "Đang lưu..." : "Lưu thay đổi tham số"}</span>
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <AlertDialog open={!!deleteTarget} onOpenChange={open => { if (!open && !statusUpdating) setDeleteTarget(null); }}>
+          <AlertDialogContent className="rounded-none">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Xóa bản nháp?</AlertDialogTitle>
+              <AlertDialogDescription>Xóa {deleteTarget?.name} ({deleteTarget?.code}). Chỉ bản nháp chưa bị ràng buộc tham chiếu được phép xóa.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={statusUpdating}>Hủy bỏ</AlertDialogCancel>
+              <AlertDialogAction disabled={statusUpdating} onClick={e => { e.preventDefault(); void handleDelete(); }}>Xóa bản nháp</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -468,234 +755,6 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
         </Card>
       </TooltipProvider>
 
-      <Dialog open={showConfigModal} onOpenChange={setShowConfigModal}>
-        <DialogContent className="sm:max-w-4xl w-[95vw] rounded-none p-6 sm:p-8 bg-white border border-slate-200 shadow-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader className="border-b border-slate-100 pb-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <SlidersHorizontal className="w-5 h-5 text-blue-700" />
-                <DialogTitle className="text-xl font-bold text-slate-900 uppercase">
-                  Cấu hình Tham số IRT & Thiết lập Node
-                </DialogTitle>
-              </div>
-
-              {selectedNode && (
-                <span
-                  className={`text-xs px-2.5 py-1 uppercase font-bold border rounded-none ${
-                    selectedNode.status === "PUBLISHED"
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : selectedNode.status === "DRAFT"
-                      ? "bg-amber-50 text-amber-700 border-amber-200"
-                      : "bg-slate-50 text-slate-500 border-slate-200"
-                  }`}
-                >
-                  {selectedNode.status === "PUBLISHED"
-                    ? "Đã ban hành"
-                    : selectedNode.status === "DRAFT"
-                    ? "Bản nháp"
-                    : "Đã lưu trữ"}
-                </span>
-              )}
-            </div>
-
-            <DialogDescription className="text-sm text-slate-600 pt-1 font-medium">
-              {selectedNode ? `${selectedNode.code} — ${selectedNode.name}` : ""}
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedNode && (
-            <div className="space-y-6 pt-3">
-              {selectedNode.kind === "framework" ? (
-                <div className="space-y-4">
-                  <div className="p-3.5 bg-blue-50/80 border border-blue-200 text-sm text-blue-950 space-y-1">
-                    <span className="font-bold">Chính sách đo lường tổng thể (IRTPolicy):</span>
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      Áp dụng cho toàn bộ khung năng lực để suy diễn Level theo EAP (Expected A Posteriori) và kiểm soát ngưỡng tin cậy posterior.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-800">K Evidence gần nhất (k)</label>
-                      <input
-                        type="number"
-                        placeholder="VD: 20"
-                        value={policyForm.k}
-                        onChange={(e) => setPolicyForm({ ...policyForm, k: Number(e.target.value) })}
-                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-800">Min Evidence (min_evidence)</label>
-                      <input
-                        type="number"
-                        placeholder="VD: 5"
-                        value={policyForm.min_evidence}
-                        onChange={(e) => setPolicyForm({ ...policyForm, min_evidence: Number(e.target.value) })}
-                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-800">Ngưỡng xác suất q (0.5 - 1.0)</label>
-                      <input
-                        type="number"
-                        step="0.05"
-                        placeholder="VD: 0.8"
-                        value={policyForm.q}
-                        onChange={(e) => setPolicyForm({ ...policyForm, q: Number(e.target.value) })}
-                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
-                      />
-                    </div>
-                    <div className="space-y-1.5 col-span-2">
-                      <label className="text-xs font-bold text-slate-800">SD Posterior tối đa (max_sd)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        placeholder="VD: 0.5"
-                        value={policyForm.max_sd}
-                        onChange={(e) => setPolicyForm({ ...policyForm, max_sd: Number(e.target.value) })}
-                        className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-5">
-                  <div className="p-3.5 bg-slate-50 border border-slate-200 text-sm space-y-1 text-slate-800">
-                    <span className="font-bold">Tham số Latent IRT (IRTNode):</span>
-                    <p className="text-xs text-slate-500 font-mono">
-                      Công thức: θ_con = λ × θ_cha + ε với ε ~ N(μ, σ²).
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-800">Loading (λ)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        placeholder="VD: 1.0"
-                        value={nodeForm.loading}
-                        onChange={(e) => setNodeForm({ ...nodeForm, loading: Number(e.target.value) })}
-                        className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-800">Mean (μ)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        placeholder="VD: 0"
-                        value={nodeForm.mean}
-                        onChange={(e) => setNodeForm({ ...nodeForm, mean: Number(e.target.value) })}
-                        className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-800">SD (σ)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        placeholder="VD: 1.0"
-                        value={nodeForm.sd}
-                        onChange={(e) => setNodeForm({ ...nodeForm, sd: Number(e.target.value) })}
-                        className="w-full h-10 px-3 border border-slate-300 text-sm font-mono rounded-none bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-800 block">
-                      5 Ngưỡng Milestone Cutpoints (c1 &lt; c2 &lt; c3 &lt; c4 &lt; c5)
-                    </label>
-                    <div className="grid grid-cols-5 gap-2">
-                      {nodeForm.cutpoints?.map((cut, idx) => (
-                        <div key={idx} className="space-y-1">
-                          <span className="text-[11px] font-mono font-semibold text-slate-500">c{idx + 1}</span>
-                          <input
-                            type="number"
-                            step="0.25"
-                            placeholder={`VD: ${[-2, -1, 0, 1, 2][idx]}`}
-                        value={cut}
-                            onChange={(e) => {
-                              const nextCut = [...(nodeForm.cutpoints || [0, 0, 0, 0, 0])];
-                              nextCut[idx] = Number(e.target.value);
-                              setNodeForm({ ...nodeForm, cutpoints: nextCut });
-                            }}
-                            className="w-full h-9 px-2 border border-slate-300 text-xs font-mono rounded-none bg-white"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <DialogFooter className="pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  {(selectedNode.kind === "framework" || selectedNode.kind === "topic") && (
-                    <>
-                      {selectedNode.status === "DRAFT" ? (
-                        <Button
-                          type="button"
-                          disabled={statusUpdating}
-                          onClick={() => handleUpdateStatus("PUBLISHED")}
-                          className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-none cursor-pointer disabled:opacity-50"
-                        >
-                          {statusUpdating ? "Đang xử lý..." : "Ban hành"}
-                        </Button>
-                      ) : selectedNode.status === "PUBLISHED" ? (
-                        <Button
-                          type="button"
-                          disabled={statusUpdating}
-                          onClick={() => handleUpdateStatus("ARCHIVED")}
-                          className="h-10 px-4 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-none cursor-pointer disabled:opacity-50"
-                        >
-                          {statusUpdating ? "Đang xử lý..." : "Lưu trữ"}
-                        </Button>
-                      ) : <Button type="button" disabled={statusUpdating} onClick={() => handleUpdateStatus("PUBLISHED")} className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-none">Ban hành lại</Button>}
-
-                      {selectedNode.status === "DRAFT" && <Button type="button" variant="outline" disabled={statusUpdating} onClick={() => setDeleteTarget(selectedNode)} className="h-10 rounded-none text-rose-600">Xóa bản nháp</Button>}
-
-                      <Button
-                        type="button"
-                        disabled={copying}
-                        onClick={handleCopyVersion}
-                        className="h-10 px-4 border border-blue-300 bg-blue-50/70 hover:bg-blue-100 text-blue-900 text-xs font-bold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                      >
-                        <Copy className="w-4 h-4 text-blue-700" />
-                        <span>{copying ? "Đang xử lý..." : "Tạo bản sao"}</span>
-                      </Button>
-                    </>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowConfigModal(false)}
-                    className="h-10 px-5 text-xs font-semibold rounded-none border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer"
-                  >
-                    Đóng
-                  </Button>
-
-                  <Button
-                    type="button"
-                    disabled={saving || (selectedNode.status && selectedNode.status !== "DRAFT")}
-                    onClick={handleSaveParams}
-                    className="h-10 px-6 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold rounded-none flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors shadow-xs"
-                    title={selectedNode.status && selectedNode.status !== "DRAFT" ? "Chỉ bản ghi ở trạng thái Bản nháp mới có thể sửa tham số" : ""}
-                  >
-                    <Save className="w-4 h-4" />
-                    <span>{saving ? "Đang lưu..." : "Lưu thay đổi tham số"}</span>
-                  </Button>
-                </div>
-              </DialogFooter>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
       <AlertDialog open={!!deleteTarget} onOpenChange={open => { if (!open && !statusUpdating) setDeleteTarget(null); }}><AlertDialogContent className="rounded-none"><AlertDialogHeader><AlertDialogTitle>Xóa bản nháp?</AlertDialogTitle><AlertDialogDescription>Xóa {deleteTarget?.name} ({deleteTarget?.code}). Chỉ bản nháp chưa bị ràng buộc tham chiếu được phép xóa.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={statusUpdating}>Hủy bỏ</AlertDialogCancel><AlertDialogAction disabled={statusUpdating} onClick={e => { e.preventDefault(); void handleDelete(); }}>Xóa bản nháp</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>
   );

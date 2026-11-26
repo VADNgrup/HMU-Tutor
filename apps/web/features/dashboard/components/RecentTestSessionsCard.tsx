@@ -44,7 +44,7 @@ export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessions
             </div>
           </div>
         ) : (
-          sessions.map((s) => {
+          sessions.map((s, index) => {
             const dateStr = s.submitted_at || s.started_at;
             const formattedDate = dateStr
               ? new Date(dateStr).toLocaleDateString("vi-VN", {
@@ -70,20 +70,25 @@ export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessions
                 key={s.id}
                 className="px-6 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors group"
               >
-                <div className="space-y-1 min-w-0">
-                  <p className="text-sm font-bold text-slate-900 truncate group-hover:text-[#0A3268] transition-colors">
-                    {s.test_snapshot?.title || "Bài kiểm tra đánh giá năng lực"}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    {s.test_snapshot?.topic_name && (
-                      <>
-                        <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-none">
-                          {s.test_snapshot.topic_name}
-                        </span>
-                        <span>•</span>
-                      </>
-                    )}
-                    <span>Nộp bài: {formattedDate}</span>
+                <div className="flex items-start gap-3 min-w-0">
+                  <span className="w-6 h-6 rounded-full bg-slate-100 text-[#0A3268] text-xs font-bold font-mono flex items-center justify-center shrink-0 mt-0.5 border border-slate-200">
+                    {index + 1}
+                  </span>
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-sm font-bold text-slate-900 truncate group-hover:text-[#0A3268] transition-colors">
+                      {s.test_snapshot?.title || "Bài kiểm tra đánh giá năng lực"}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      {s.test_snapshot?.topic_name && (
+                        <>
+                          <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-none">
+                            {s.test_snapshot.topic_name}
+                          </span>
+                          <span>•</span>
+                        </>
+                      )}
+                      <span>Nộp bài: {formattedDate}</span>
+                    </div>
                   </div>
                 </div>
 

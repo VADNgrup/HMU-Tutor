@@ -196,9 +196,6 @@ export function AdvisorCompetencyProfile({
                         </div>
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                            <span className={`text-xs font-bold font-mono px-2 py-0.5 border ${meta.border} ${meta.bg} ${meta.text} shrink-0`}>
-                              {domain.domain_code}
-                            </span>
                             <span className="text-xs sm:text-sm text-slate-700 font-semibold whitespace-nowrap">
                               {meta.label}
                             </span>

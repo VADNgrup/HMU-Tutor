@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Eye, Edit2, Trash2, Copy, CheckCircle2, Archive, Search, RefreshCw, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Plus, Eye, Edit2, Trash2, Copy, CheckCircle2, Archive, Search, RefreshCw, ChevronLeft, ChevronRight, MoreHorizontal, ArrowLeft } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -93,6 +93,12 @@ export function TrainingConfigManagement({
     return () => { cancelled = true; clearTimeout(timer); };
   }, [kind, page, search, specialty, revision]);
 
+  useEffect(() => {
+    return () => {
+      setModal(null);
+    };
+  }, []);
+
   function changed() { setRevision(value => value + 1); onChanged?.(); }
 
   async function openItem(item: TrainingItem, mode: "view" | "edit") {
@@ -174,6 +180,63 @@ export function TrainingConfigManagement({
         />
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
+    );
+  }
+
+  if (modal) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setModal(null)}
+              className="h-9 px-3 rounded-none border-slate-300 text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer font-medium"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Quay lại danh sách</span>
+            </Button>
+            <div>
+              <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+                {modal.mode === "view" ? "Chi tiết" : modal.mode === "edit" ? "Chỉnh sửa" : "Thêm mới"} — {labels[kind]}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {kind === "framework"
+                  ? "Cấu hình chuẩn đầu ra y khoa theo các miền năng lực và mốc đánh giá."
+                  : kind === "curriculum"
+                  ? "Cấu hình các học phần và chọn bài học từ danh mục bài học đào tạo."
+                  : "Thông tin bài học/chuyên đề và liên kết chuẩn đầu ra năng lực tương ứng."}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setModal(null)}
+            className="text-xs text-slate-500 hover:text-slate-800 self-start sm:self-auto cursor-pointer"
+          >
+            Đóng biểu mẫu
+          </Button>
+        </div>
+
+        <Card className="rounded-none border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+          <TrainingConfigForm
+            key={`${modal.mode}-${modal.item?.id || "new"}`}
+            kind={kind}
+            item={modal.item}
+            readOnly={modal.mode === "view"}
+            topicRevision={0}
+            onSaved={() => {
+              setModal(null);
+              changed();
+            }}
+            onClose={() => setModal(null)}
+          />
+        </Card>
+      </div>
     );
   }
 
@@ -440,40 +503,6 @@ export function TrainingConfigManagement({
             </div>
           </Card>
         )}
-
-        <Dialog open={!!modal} onOpenChange={(open) => { if (!open) setModal(null); }}>
-          <DialogContent
-            style={{ width: "96vw", maxWidth: 1440 }}
-            className="max-h-[92vh] overflow-y-auto rounded-none bg-white p-6 sm:p-8"
-          >
-            <DialogHeader>
-              <DialogTitle className="text-xl font-extrabold text-slate-900 tracking-tight">
-                {modal?.mode === "view" ? "Chi tiết" : modal?.mode === "edit" ? "Chỉnh sửa" : "Thêm mới"} — {labels[kind]}
-              </DialogTitle>
-              <DialogDescription className="text-sm text-slate-500">
-                {kind === "framework"
-                  ? "Cấu hình chuẩn đầu ra y khoa theo các miền năng lực và mốc đánh giá."
-                  : kind === "curriculum"
-                  ? "Cấu hình các học phần và chọn bài học từ danh mục bài học đào tạo."
-                  : "Thông tin bài học/chuyên đề và liên kết chuẩn đầu ra năng lực tương ứng."}
-              </DialogDescription>
-            </DialogHeader>
-            {modal && (
-              <TrainingConfigForm
-                key={`${modal.mode}-${modal.item?.id || "new"}`}
-                kind={kind}
-                item={modal.item}
-                readOnly={modal.mode === "view"}
-                topicRevision={0}
-                onSaved={() => {
-                  setModal(null);
-                  changed();
-                }}
-                onClose={() => setModal(null)}
-              />
-            )}
-          </DialogContent>
-        </Dialog>
 
         <AlertDialog open={!!deleting} onOpenChange={(open) => { if (!open && !busy) setDeleting(null); }}>
           <AlertDialogContent className="rounded-none">

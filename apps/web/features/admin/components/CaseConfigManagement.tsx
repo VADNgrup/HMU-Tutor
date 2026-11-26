@@ -70,6 +70,7 @@ import {
   Edit2,
   Trash2,
   MoreHorizontal,
+  ArrowLeft,
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
@@ -138,6 +139,14 @@ export function CaseConfigManagement() {
 
   useEffect(() => {
     loadData();
+
+    return () => {
+      setSelectedMiniCex(null);
+      setSelectedCbd(null);
+      setEditingMiniCex(null);
+      setEditingCbd(null);
+      setCreatingType(null);
+    };
   }, []);
 
   const handleMiniCexStatusChange = async (id: string, newStatus: ClinicalCaseConfigStatus) => {
@@ -286,6 +295,89 @@ export function CaseConfigManagement() {
         );
     }
   };
+
+  const isConfigOpen = Boolean(selectedMiniCex || selectedCbd || editingMiniCex || editingCbd || creatingType);
+  if (isConfigOpen) {
+    const isMini = Boolean(selectedMiniCex || editingMiniCex || creatingType === "minicex");
+    const activeItem = selectedMiniCex || selectedCbd || editingMiniCex || editingCbd;
+    const isReadOnly = Boolean(selectedMiniCex || selectedCbd);
+    const formTitle = isReadOnly
+      ? "Chi tiết cấu hình ca bệnh"
+      : creatingType
+      ? "Thêm cấu hình ca bệnh mới"
+      : "Chỉnh sửa cấu hình ca bệnh";
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setSelectedMiniCex(null);
+                setSelectedCbd(null);
+                setEditingMiniCex(null);
+                setEditingCbd(null);
+                setCreatingType(null);
+              }}
+              className="rounded-none h-10 px-3.5 border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer flex items-center gap-2"
+              title="Quay lại danh sách ca bệnh"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Quay lại</span>
+            </Button>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                {formTitle} ({isMini ? "Mini-CEX" : "CBD"})
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Bệnh án mẫu, phân bổ năng lực khảo thí và kịch bản lượng giá lâm sàng.
+              </p>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setSelectedMiniCex(null);
+              setSelectedCbd(null);
+              setEditingMiniCex(null);
+              setEditingCbd(null);
+              setCreatingType(null);
+            }}
+            className="rounded-none h-10 px-5 text-sm font-medium border-slate-200 cursor-pointer"
+          >
+            Đóng
+          </Button>
+        </div>
+
+        <div className="bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
+          <CaseConfigForm
+            key={`${creatingType || "existing"}-${activeItem?.id || "new"}-${isReadOnly}`}
+            kind={isMini ? "minicex" : "cbd"}
+            item={activeItem || undefined}
+            readOnly={isReadOnly}
+            onClose={() => {
+              setSelectedMiniCex(null);
+              setSelectedCbd(null);
+              setEditingMiniCex(null);
+              setEditingCbd(null);
+              setCreatingType(null);
+            }}
+            onSaved={() => {
+              setEditingMiniCex(null);
+              setEditingCbd(null);
+              setCreatingType(null);
+              setCurrentPage(1);
+              loadData();
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -628,24 +720,7 @@ export function CaseConfigManagement() {
         </>
       )}
 
-      <Dialog open={!!selectedMiniCex || !!selectedCbd || !!editingMiniCex || !!editingCbd || !!creatingType} onOpenChange={(open) => {
-        if (!open) { setSelectedMiniCex(null); setSelectedCbd(null); setEditingMiniCex(null); setEditingCbd(null); setCreatingType(null); }
-      }}>
-        <DialogContent className="sm:max-w-4xl lg:max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto rounded-none p-6 sm:p-8 bg-white">
-          <DialogHeader>
-            <DialogTitle>{selectedMiniCex || selectedCbd ? "Chi tiết cấu hình" : creatingType ? "Thêm cấu hình" : "Chỉnh sửa cấu hình"} {selectedMiniCex || editingMiniCex || creatingType === "minicex" ? "Mini-CEX" : "CBD"}</DialogTitle>
-            <DialogDescription>Bệnh án, năng lực và nội dung đánh giá.</DialogDescription>
-          </DialogHeader>
-          {(selectedMiniCex || selectedCbd || editingMiniCex || editingCbd || creatingType) && <CaseConfigForm
-            key={`${creatingType || "existing"}-${(selectedMiniCex || selectedCbd || editingMiniCex || editingCbd)?.id || "new"}-${!!selectedMiniCex || !!selectedCbd}`}
-            kind={selectedMiniCex || editingMiniCex || creatingType === "minicex" ? "minicex" : "cbd"}
-            item={selectedMiniCex || selectedCbd || editingMiniCex || editingCbd || undefined}
-            readOnly={!!selectedMiniCex || !!selectedCbd}
-            onClose={() => { setSelectedMiniCex(null); setSelectedCbd(null); setEditingMiniCex(null); setEditingCbd(null); setCreatingType(null); }}
-            onSaved={() => { setEditingMiniCex(null); setEditingCbd(null); setCreatingType(null); setCurrentPage(1); loadData(); }}
-          />}
-        </DialogContent>
-      </Dialog>
+      {/* Dialog replaced by inline full-card view */}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent className="rounded-none border border-slate-200 bg-white p-6 shadow-xl max-w-md">

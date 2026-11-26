@@ -149,9 +149,9 @@ export function KnowledgeGapsCard({
                 key={gap.id}
                 className="px-6 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
               >
-                <div className="space-y-1 min-w-0">
+                <div className="space-y-1 min-w-0 flex-1">
                   <p
-                    className="text-sm font-bold text-slate-900 truncate"
+                    className="text-sm font-bold text-slate-900 leading-snug break-words"
                     title={gap.title}
                   >
                     {gap.title}

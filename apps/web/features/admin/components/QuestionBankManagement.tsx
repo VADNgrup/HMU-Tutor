@@ -55,7 +55,7 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { toast } from "sonner";
-import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy, CheckCircle2, Archive, MoreHorizontal } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, FileQuestion, Eye, Copy, CheckCircle2, Archive, MoreHorizontal, ArrowLeft } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 export function QuestionBankManagement() {
@@ -134,6 +134,13 @@ export function QuestionBankManagement() {
 
   useEffect(() => {
     loadData();
+    resetForm();
+    setShowAddModal(false);
+
+    return () => {
+      resetForm();
+      setShowAddModal(false);
+    };
   }, []);
 
   useEffect(() => {
@@ -431,383 +438,54 @@ export function QuestionBankManagement() {
     currentPage * pageSize
   );
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Ngân hàng Câu hỏi Khảo thí & Tình huống
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Quản trị ngân hàng câu hỏi trắc nghiệm (MCQ) và tự luận ngắn (SA) tích hợp chuẩn đo lường IRT
-          </p>
-        </div>
 
-        <Button
-          onClick={() => {
-            resetForm();
-            setShowAddModal(true);
-          }}
-          className="bg-[#0A3268] hover:bg-blue-800 text-white rounded-none h-11 px-5 font-bold text-sm shadow-sm gap-2 shrink-0 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Thêm câu hỏi mới</span>
-        </Button>
-      </div>
-
-      {specialtyError && <p role="alert" className="text-sm text-red-600">{specialtyError}</p>}
-      <div className="bg-white border border-slate-200 shadow-xs">
-        <div className="p-3.5 border-b border-slate-200 bg-slate-50/60">
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-            <div className="relative sm:col-span-5">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Tìm kiếm mã câu hỏi, từ khóa nội dung..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="pl-10 h-9 rounded-none text-xs sm:text-sm border-slate-200 bg-white focus-visible:ring-blue-600"
-              />
+  if (showAddModal) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowAddModal(false);
+                resetForm();
+              }}
+              className="rounded-none h-10 px-3.5 border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer flex items-center gap-2"
+              title="Quay lại danh sách câu hỏi"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Quay lại</span>
+            </Button>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                {editingQuestion ? "Chỉnh sửa Câu hỏi Khảo thí" : "Thêm Câu hỏi mới vào Ngân hàng"}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                {editingQuestion
+                  ? "Cập nhật nội dung câu hỏi, phương án đáp án, chuyên đề và tiêu chí năng lực."
+                  : "Soạn thảo câu hỏi trắc nghiệm hoặc tự luận ngắn theo đúng chuẩn khảo thí y khoa."}
+              </p>
             </div>
+          </div>
 
-            <div className="sm:col-span-7 flex flex-wrap items-center gap-2.5 justify-end">
-              <Select
-                value={specialtyFilter}
-                onValueChange={(val) => {
-                  setSpecialtyFilter(val || "ALL");
-                  setCurrentPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-xs sm:text-sm font-medium w-full sm:w-44">
-                  <SelectValue placeholder="Chuyên ngành" />
-                </SelectTrigger>
-                <SelectContent className="rounded-none">
-                  <SelectItem value="ALL">Tất cả chuyên ngành</SelectItem>
-                  {specialties.map((s) => (
-                    <SelectItem key={s.code} value={s.code}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select
-                value={typeFilter}
-                onValueChange={(val) => {
-                  setTypeFilter(val || "ALL");
-                  setCurrentPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-xs sm:text-sm font-medium w-full sm:w-40">
-                  <SelectValue placeholder="Loại câu hỏi" />
-                </SelectTrigger>
-                <SelectContent className="rounded-none">
-                  <SelectItem value="ALL">Tất cả định dạng</SelectItem>
-                  <SelectItem value="MCQ">Trắc nghiệm (MCQ)</SelectItem>
-                  <SelectItem value="SA">Tự luận ngắn (SA)</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Select
-                value={statusFilter}
-                onValueChange={(val) => {
-                  setStatusFilter(val || "ALL");
-                  setCurrentPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-xs sm:text-sm font-medium w-full sm:w-36">
-                  <SelectValue placeholder="Trạng thái" />
-                </SelectTrigger>
-                <SelectContent className="rounded-none">
-                  <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
-                  <SelectItem value="PUBLISHED">Đã ban hành</SelectItem>
-                  <SelectItem value="DRAFT">Bản nháp</SelectItem>
-                  <SelectItem value="ARCHIVED">Đã lưu trữ</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={creating || uploadingImage}
+              onClick={() => {
+                setShowAddModal(false);
+                resetForm();
+              }}
+              className="rounded-none h-10 px-5 text-sm font-medium border-slate-200 cursor-pointer"
+            >
+              Hủy bỏ
+            </Button>
           </div>
         </div>
 
-        {loading ? (
-          <div className="py-20 flex justify-center">
-            <Spinner text="Đang tải danh sách câu hỏi khảo thí..." />
-          </div>
-        ) : filteredQuestions.length === 0 ? (
-          <div className="p-16 text-center">
-            <FileQuestion className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-slate-800">Không tìm thấy câu hỏi</h3>
-            <p className="text-sm text-slate-500 mt-1">
-              Không có câu hỏi nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại.
-            </p>
-          </div>
-        ) : (
-          <TooltipProvider delay={100}>
-            <div className="w-full overflow-hidden">
-              <Table className="w-full table-fixed">
-                <colgroup>
-                  <col className="w-14" />
-                  <col className="w-[52%]" />
-                  <col className="w-[18%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-16" />
-                </colgroup>
-                <TableHeader className="bg-slate-50 border-b border-slate-200">
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-14 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
-                      STT
-                    </TableHead>
-                    <TableHead className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
-                      Nội dung câu hỏi
-                    </TableHead>
-                    <TableHead className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
-                      Chuyên ngành
-                    </TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
-                      Định dạng
-                    </TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
-                      Trạng thái
-                    </TableHead>
-                    <TableHead className="w-16 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
-                      Thao tác
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="divide-y divide-slate-100">
-                  {paginatedQuestions.map((q, idx) => {
-                    const isMcq = q.content.type === "MCQ";
-                    const itemIndex = (currentPage - 1) * pageSize + idx + 1;
-                    const specName = [...new Set(q.topic_competencies.map(p => p.topic_code).flatMap((code) => {
-                      const topic = topics.find((item) => item.code === code);
-                      const specialty = specialties.find((item) => item.code === topic?.specialty_code);
-                      return specialty ? [specialty.name] : [];
-                    }))].join(", ");
-
-                    return (
-                      <TableRow
-                        key={q.id}
-                        className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
-                        onClick={() => setViewingQuestion(q)}
-                      >
-                        <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-400 font-mono">
-                          {itemIndex}
-                        </TableCell>
-                        <TableCell className="align-middle py-3.5 px-4">
-                          <p className="text-sm text-slate-800 leading-relaxed break-words whitespace-normal group-hover:text-[#0A3268] transition-colors">
-                            {q.content.stem}
-                          </p>
-                        </TableCell>
-                        <TableCell className="align-middle py-3.5 px-3">
-                          <p className="text-xs text-slate-600 truncate" title={specName || "Chưa gán bộ môn"}>
-                            {specName || "Chưa gán"}
-                          </p>
-                        </TableCell>
-                        <TableCell className="text-center align-middle py-3.5 px-2">
-                          <span className="inline-flex items-center px-2 py-0.5 text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-none font-mono">
-                            {isMcq ? "MCQ" : "SA"}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-center align-middle py-3.5 px-2">
-                          {q.status && (
-                            <span
-                              className={`inline-flex items-center px-2.5 py-0.5 rounded-none text-xs font-bold border ${
-                                q.status === "PUBLISHED"
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : q.status === "DRAFT"
-                                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                                  : "bg-slate-100 text-slate-600 border-slate-200"
-                              }`}
-                            >
-                              {q.status === "PUBLISHED" ? "Đã ban hành" : q.status === "DRAFT" ? "Bản nháp" : "Đã lưu trữ"}
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell
-                          className="text-center align-middle py-3.5 px-2"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  disabled={actionLoading}
-                                  className="h-8 w-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-none cursor-pointer"
-                                  aria-label="Tùy chọn thao tác"
-                                >
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              }
-                            />
-                            <DropdownMenuContent align="end" className="w-44 rounded-none border border-slate-200 shadow-md">
-                              <DropdownMenuItem
-                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
-                                onClick={() => setViewingQuestion(q)}
-                              >
-                                <Eye className="h-3.5 w-3.5 text-slate-500" />
-                                <span>Xem chi tiết</span>
-                              </DropdownMenuItem>
-
-                              <DropdownMenuItem
-                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
-                                onClick={() => handleOpenEdit(q)}
-                              >
-                                <Edit2 className="h-3.5 w-3.5 text-slate-500" />
-                                <span>Chỉnh sửa</span>
-                              </DropdownMenuItem>
-
-                              <DropdownMenuItem
-                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
-                                onClick={() => handleCopyQuestion(q)}
-                              >
-                                <Copy className="h-3.5 w-3.5 text-slate-500" />
-                                <span>Nhân bản</span>
-                              </DropdownMenuItem>
-
-                              <DropdownMenuItem
-                                className="cursor-pointer text-xs flex items-center gap-2 py-2 text-slate-700"
-                                onClick={() => handleStatusChange(q, q.status === "PUBLISHED" ? "ARCHIVED" : "PUBLISHED")}
-                              >
-                                {q.status === "PUBLISHED" ? (
-                                  <>
-                                    <Archive className="h-3.5 w-3.5 text-amber-600" />
-                                    <span>Lưu trữ</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                    <span>Ban hành</span>
-                                  </>
-                                )}
-                              </DropdownMenuItem>
-
-                              {q.status === "DRAFT" && (
-                                <DropdownMenuItem
-                                  className="cursor-pointer text-xs flex items-center gap-2 py-2 text-rose-600 focus:text-rose-700"
-                                  onClick={() => setDeleteTarget(q)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                  <span>Xóa câu hỏi</span>
-                                </DropdownMenuItem>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-
-            <div className="px-5 py-3.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm">
-              <span className="text-slate-600 font-medium">
-                Hiển thị <span className="font-bold text-slate-900">{filteredQuestions.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}</span> – <span className="font-bold text-slate-900">{Math.min(currentPage * pageSize, filteredQuestions.length)}</span> trên tổng số <span className="font-bold text-slate-900">{filteredQuestions.length}</span> câu hỏi
-              </span>
-
-              <Pagination className="mx-0 w-auto justify-end">
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
-                      text="Trước"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        if (currentPage > 1) setCurrentPage((p) => p - 1);
-                      }}
-                      aria-disabled={currentPage === 1}
-                      className={`h-9 px-3 rounded-none border border-slate-200 text-xs font-semibold cursor-pointer ${
-                        currentPage === 1 ? "pointer-events-none opacity-40 bg-slate-50" : "hover:bg-slate-100"
-                      }`}
-                    />
-                  </PaginationItem>
-
-                  {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter((page) => {
-                      if (totalPages <= 5) return true;
-                      if (page === 1 || page === totalPages) return true;
-                      return Math.abs(page - currentPage) <= 1;
-                    })
-                    .map((page, idx, arr) => {
-                      const prev = arr[idx - 1];
-                      const showEllipsis = prev && page - prev > 1;
-
-                      return (
-                        <span key={page} className="inline-flex items-center gap-0.5">
-                          {showEllipsis && (
-                            <PaginationItem>
-                              <PaginationEllipsis className="h-9 w-8 text-slate-400" />
-                            </PaginationItem>
-                          )}
-                          <PaginationItem>
-                            <PaginationLink
-                              isActive={currentPage === page}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                setCurrentPage(page);
-                              }}
-                              className={`h-9 min-w-9 px-3 text-xs font-mono font-bold rounded-none cursor-pointer border ${
-                                currentPage === page
-                                  ? "bg-blue-700 text-white border-blue-700 hover:bg-blue-800"
-                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                              }`}
-                            >
-                              {page}
-                            </PaginationLink>
-                          </PaginationItem>
-                        </span>
-                      );
-                    })}
-
-                  <PaginationItem>
-                    <PaginationNext
-                      text="Sau"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        if (currentPage < totalPages) setCurrentPage((p) => p + 1);
-                      }}
-                      aria-disabled={currentPage >= totalPages}
-                      className={`h-9 px-3 rounded-none border border-slate-200 text-xs font-semibold cursor-pointer ${
-                        currentPage >= totalPages ? "pointer-events-none opacity-40 bg-slate-50" : "hover:bg-slate-100"
-                      }`}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
-            </div>
-          </TooltipProvider>
-        )}
-      </div>
-
-      <Dialog
-        open={showAddModal}
-        onOpenChange={(open) => {
-          if (uploadingImage || creating) return;
-          setShowAddModal(open);
-          if (!open) resetForm();
-        }}
-      >
-        <DialogContent className="sm:max-w-5xl lg:max-w-6xl xl:max-w-7xl w-[96vw] max-w-[96vw] rounded-none p-6 sm:p-7 bg-white border border-slate-200 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
-          <DialogHeader className="text-left space-y-1 pb-3 border-b border-slate-100 shrink-0">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <DialogTitle className="text-xl font-bold text-slate-900 tracking-tight">
-                  {editingQuestion ? "Chỉnh sửa Câu hỏi Khảo thí" : "Thêm Câu hỏi mới vào Ngân hàng"}
-                </DialogTitle>
-                <DialogDescription className="text-sm text-slate-500 mt-0.5">
-                  {editingQuestion
-                    ? "Cập nhật nội dung câu hỏi, phương án đáp án, chuyên đề và tiêu chí năng lực."
-                    : "Soạn thảo câu hỏi trắc nghiệm hoặc tự luận ngắn theo đúng chuẩn khảo thí y khoa."}
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          {editingQuestion && editingQuestion.status === "PUBLISHED" && (
+        {editingQuestion && editingQuestion.status === "PUBLISHED" && (
             <div className="p-3.5 bg-amber-50 border border-amber-300 text-amber-950 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 my-2">
               <div className="leading-relaxed">
                 <span className="font-bold uppercase tracking-wide text-amber-800 mr-1.5">[ĐÃ XUẤT BẢN]</span>
@@ -827,6 +505,9 @@ export function QuestionBankManagement() {
             </div>
           )}
 
+
+
+        <div className="bg-white border border-slate-200 p-6 shadow-xs">
           <form onSubmit={handleCreate} className="flex-1 overflow-y-auto overflow-x-hidden space-y-4 pt-2 pr-1">
             {formError && <p role="alert" className="text-sm font-semibold text-red-600 bg-red-50 p-3 border border-red-200">{formError}</p>}
 
@@ -1189,12 +870,15 @@ export function QuestionBankManagement() {
               </div>
             </div>
 
-            <DialogFooter className="pt-4 border-t border-slate-100 flex flex-row items-center justify-end gap-3 shrink-0">
+            <div className="pt-5 border-t border-slate-200 flex flex-row items-center justify-end gap-3 shrink-0 bg-white">
               <Button
                 type="button"
                 variant="outline"
                 disabled={creating || uploadingImage}
-                onClick={() => setShowAddModal(false)}
+                onClick={() => {
+                  setShowAddModal(false);
+                  resetForm();
+                }}
                 className="rounded-none h-10 px-5 text-sm font-medium border-slate-200 cursor-pointer"
               >
                 Hủy bỏ
@@ -1206,10 +890,366 @@ export function QuestionBankManagement() {
               >
                 {creating ? "Đang lưu..." : editingQuestion ? "Cập nhật câu hỏi" : "Lưu vào ngân hàng"}
               </Button>
-            </DialogFooter>
+            </div>
           </form>
-        </DialogContent>
-      </Dialog>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+            Ngân hàng Câu hỏi Khảo thí & Tình huống
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Quản trị ngân hàng câu hỏi trắc nghiệm (MCQ) và tự luận ngắn (SA) tích hợp chuẩn đo lường IRT
+          </p>
+        </div>
+
+        <Button
+          onClick={() => {
+            resetForm();
+            setShowAddModal(true);
+          }}
+          className="bg-[#0A3268] hover:bg-blue-800 text-white rounded-none h-11 px-5 font-bold text-sm shadow-sm gap-2 shrink-0 cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Thêm câu hỏi mới</span>
+        </Button>
+      </div>
+
+      {specialtyError && <p role="alert" className="text-sm text-red-600">{specialtyError}</p>}
+      <div className="bg-white border border-slate-200 shadow-xs">
+        <div className="p-3.5 border-b border-slate-200 bg-slate-50/60">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+            <div className="relative sm:col-span-5">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                placeholder="Tìm kiếm mã câu hỏi, từ khóa nội dung..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="pl-10 h-9 rounded-none text-xs sm:text-sm border-slate-200 bg-white focus-visible:ring-blue-600"
+              />
+            </div>
+
+            <div className="sm:col-span-7 flex flex-wrap items-center gap-2.5 justify-end">
+              <Select
+                value={specialtyFilter}
+                onValueChange={(val) => {
+                  setSpecialtyFilter(val || "ALL");
+                  setCurrentPage(1);
+                }}
+              >
+                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-xs sm:text-sm font-medium w-full sm:w-44">
+                  <SelectValue placeholder="Chuyên ngành" />
+                </SelectTrigger>
+                <SelectContent className="rounded-none">
+                  <SelectItem value="ALL">Tất cả chuyên ngành</SelectItem>
+                  {specialties.map((s) => (
+                    <SelectItem key={s.code} value={s.code}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={typeFilter}
+                onValueChange={(val) => {
+                  setTypeFilter(val || "ALL");
+                  setCurrentPage(1);
+                }}
+              >
+                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-xs sm:text-sm font-medium w-full sm:w-40">
+                  <SelectValue placeholder="Loại câu hỏi" />
+                </SelectTrigger>
+                <SelectContent className="rounded-none">
+                  <SelectItem value="ALL">Tất cả định dạng</SelectItem>
+                  <SelectItem value="MCQ">Trắc nghiệm (MCQ)</SelectItem>
+                  <SelectItem value="SA">Tự luận ngắn (SA)</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  setStatusFilter(val || "ALL");
+                  setCurrentPage(1);
+                }}
+              >
+                <SelectTrigger className="h-9 rounded-none border-slate-200 bg-white text-xs sm:text-sm font-medium w-full sm:w-36">
+                  <SelectValue placeholder="Trạng thái" />
+                </SelectTrigger>
+                <SelectContent className="rounded-none">
+                  <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="PUBLISHED">Đã ban hành</SelectItem>
+                  <SelectItem value="DRAFT">Bản nháp</SelectItem>
+                  <SelectItem value="ARCHIVED">Đã lưu trữ</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-20 flex justify-center">
+            <Spinner text="Đang tải danh sách câu hỏi khảo thí..." />
+          </div>
+        ) : filteredQuestions.length === 0 ? (
+          <div className="p-16 text-center">
+            <FileQuestion className="h-12 w-12 text-slate-300 mx-auto mb-3" />
+            <h3 className="text-base font-bold text-slate-800">Không tìm thấy câu hỏi</h3>
+            <p className="text-sm text-slate-500 mt-1">
+              Không có câu hỏi nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại.
+            </p>
+          </div>
+        ) : (
+          <TooltipProvider delay={100}>
+            <div className="w-full overflow-hidden">
+              <Table className="w-full table-fixed">
+                <colgroup>
+                  <col className="w-14" />
+                  <col className="w-[52%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-16" />
+                </colgroup>
+                <TableHeader className="bg-slate-50 border-b border-slate-200">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-14 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
+                      STT
+                    </TableHead>
+                    <TableHead className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
+                      Nội dung câu hỏi
+                    </TableHead>
+                    <TableHead className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-3">
+                      Chuyên ngành
+                    </TableHead>
+                    <TableHead className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
+                      Định dạng
+                    </TableHead>
+                    <TableHead className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
+                      Trạng thái
+                    </TableHead>
+                    <TableHead className="w-16 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-2">
+                      Thao tác
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-slate-100">
+                  {paginatedQuestions.map((q, idx) => {
+                    const isMcq = q.content.type === "MCQ";
+                    const itemIndex = (currentPage - 1) * pageSize + idx + 1;
+                    const specName = [...new Set(q.topic_competencies.map(p => p.topic_code).flatMap((code) => {
+                      const topic = topics.find((item) => item.code === code);
+                      const specialty = specialties.find((item) => item.code === topic?.specialty_code);
+                      return specialty ? [specialty.name] : [];
+                    }))].join(", ");
+
+                    return (
+                      <TableRow
+                        key={q.id}
+                        className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
+                        onClick={() => setViewingQuestion(q)}
+                      >
+                        <TableCell className="w-14 text-center align-middle py-3.5 px-2 text-sm text-slate-400 font-mono">
+                          {itemIndex}
+                        </TableCell>
+                        <TableCell className="align-middle py-3.5 px-4">
+                          <p className="text-sm text-slate-800 leading-relaxed break-words whitespace-normal group-hover:text-[#0A3268] transition-colors">
+                            {q.content.stem}
+                          </p>
+                        </TableCell>
+                        <TableCell className="align-middle py-3.5 px-3">
+                          <p className="text-xs text-slate-600 truncate" title={specName || "Chưa gán bộ môn"}>
+                            {specName || "Chưa gán"}
+                          </p>
+                        </TableCell>
+                        <TableCell className="text-center align-middle py-3.5 px-2">
+                          <span className="inline-flex items-center px-2 py-0.5 text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-none font-mono">
+                            {isMcq ? "MCQ" : "SA"}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-center align-middle py-3.5 px-2">
+                          {q.status && (
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-none text-xs font-bold border ${
+                                q.status === "PUBLISHED"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : q.status === "DRAFT"
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                              }`}
+                            >
+                              {q.status === "PUBLISHED" ? "Đã ban hành" : q.status === "DRAFT" ? "Bản nháp" : "Đã lưu trữ"}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell
+                          className="text-center align-middle py-3.5 px-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={actionLoading}
+                                  className="h-8 w-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-none cursor-pointer"
+                                  aria-label="Tùy chọn thao tác"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <DropdownMenuContent align="end" className="w-44 rounded-none border border-slate-200 shadow-md">
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => setViewingQuestion(q)}
+                              >
+                                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Xem chi tiết</span>
+                              </DropdownMenuItem>
+
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => handleOpenEdit(q)}
+                              >
+                                <Edit2 className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Chỉnh sửa</span>
+                              </DropdownMenuItem>
+
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2"
+                                onClick={() => handleCopyQuestion(q)}
+                              >
+                                <Copy className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Nhân bản</span>
+                              </DropdownMenuItem>
+
+                              <DropdownMenuItem
+                                className="cursor-pointer text-xs flex items-center gap-2 py-2 text-slate-700"
+                                onClick={() => handleStatusChange(q, q.status === "PUBLISHED" ? "ARCHIVED" : "PUBLISHED")}
+                              >
+                                {q.status === "PUBLISHED" ? (
+                                  <>
+                                    <Archive className="h-3.5 w-3.5 text-amber-600" />
+                                    <span>Lưu trữ</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                    <span>Ban hành</span>
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+
+                              {q.status === "DRAFT" && (
+                                <DropdownMenuItem
+                                  className="cursor-pointer text-xs flex items-center gap-2 py-2 text-rose-600 focus:text-rose-700"
+                                  onClick={() => setDeleteTarget(q)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <span>Xóa câu hỏi</span>
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm">
+              <span className="text-slate-600 font-medium">
+                Hiển thị <span className="font-bold text-slate-900">{filteredQuestions.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}</span> – <span className="font-bold text-slate-900">{Math.min(currentPage * pageSize, filteredQuestions.length)}</span> trên tổng số <span className="font-bold text-slate-900">{filteredQuestions.length}</span> câu hỏi
+              </span>
+
+              <Pagination className="mx-0 w-auto justify-end">
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious
+                      text="Trước"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (currentPage > 1) setCurrentPage((p) => p - 1);
+                      }}
+                      aria-disabled={currentPage === 1}
+                      className={`h-9 px-3 rounded-none border border-slate-200 text-xs font-semibold cursor-pointer ${
+                        currentPage === 1 ? "pointer-events-none opacity-40 bg-slate-50" : "hover:bg-slate-100"
+                      }`}
+                    />
+                  </PaginationItem>
+
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter((page) => {
+                      if (totalPages <= 5) return true;
+                      if (page === 1 || page === totalPages) return true;
+                      return Math.abs(page - currentPage) <= 1;
+                    })
+                    .map((page, idx, arr) => {
+                      const prev = arr[idx - 1];
+                      const showEllipsis = prev && page - prev > 1;
+
+                      return (
+                        <span key={page} className="inline-flex items-center gap-0.5">
+                          {showEllipsis && (
+                            <PaginationItem>
+                              <PaginationEllipsis className="h-9 w-8 text-slate-400" />
+                            </PaginationItem>
+                          )}
+                          <PaginationItem>
+                            <PaginationLink
+                              isActive={currentPage === page}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setCurrentPage(page);
+                              }}
+                              className={`h-9 min-w-9 px-3 text-xs font-mono font-bold rounded-none cursor-pointer border ${
+                                currentPage === page
+                                  ? "bg-blue-700 text-white border-blue-700 hover:bg-blue-800"
+                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                              }`}
+                            >
+                              {page}
+                            </PaginationLink>
+                          </PaginationItem>
+                        </span>
+                      );
+                    })}
+
+                  <PaginationItem>
+                    <PaginationNext
+                      text="Sau"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (currentPage < totalPages) setCurrentPage((p) => p + 1);
+                      }}
+                      aria-disabled={currentPage >= totalPages}
+                      className={`h-9 px-3 rounded-none border border-slate-200 text-xs font-semibold cursor-pointer ${
+                        currentPage >= totalPages ? "pointer-events-none opacity-40 bg-slate-50" : "hover:bg-slate-100"
+                      }`}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
+          </TooltipProvider>
+        )}
+      </div>
+
+      {/* Editor form moved inline */}
 
       {/* Shadcn Alert Dialog Confirm Delete */}
       <Dialog

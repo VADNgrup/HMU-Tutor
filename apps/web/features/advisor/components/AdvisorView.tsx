@@ -47,6 +47,9 @@ import {
   Edit2,
   Trash2,
   Check,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Bot,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -231,6 +234,8 @@ export function AdvisorView() {
   const [pathError, setPathError] = useState("");
   const [nameError, setNameError] = useState("");
   const [rightPanelTab, setRightPanelTab] = useState<"competency" | "learning_path">("competency");
+  const [chatbotCollapsed, setChatbotCollapsed] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"chat" | "learning">("chat");
 
   useEffect(() => {
     if (!user?.id) return;
@@ -687,16 +692,66 @@ export function AdvisorView() {
   };
 
   return (
-    <div className="w-full h-[calc(100vh-65px)] px-4 sm:px-6 lg:px-8 py-3 flex flex-col overflow-hidden">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch flex-1 min-h-0">
-        <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={`lg:col-span-5 flex flex-col rounded-none border bg-white shadow-none overflow-hidden h-full relative transition-colors ${
-            isDragging ? "border-blue-500 ring-2 ring-blue-500/30" : "border-slate-200"
+    <div className="w-full h-[calc(100vh-65px)] px-3 sm:px-6 lg:px-8 py-2 sm:py-3 flex flex-col overflow-hidden">
+      {/* Mobile Tab Switcher: Hiển thị khi ở màn hình nhỏ (< lg) để không bị mất panel nào */}
+      <div className="flex lg:hidden items-center justify-center p-1 bg-slate-100 rounded-lg mb-2 shrink-0 border border-slate-200">
+        <button
+          type="button"
+          onClick={() => setMobileTab("chat")}
+          className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            mobileTab === "chat"
+              ? "bg-white text-[#0A3268] shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
           }`}
         >
+          <Bot className="w-3.5 h-3.5" />
+          <span>AI Cố vấn Lâm sàng</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab("learning")}
+          className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            mobileTab === "learning"
+              ? "bg-white text-[#0A3268] shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          <Compass className="w-3.5 h-3.5" />
+          <span>Lộ trình & Năng lực</span>
+        </button>
+      </div>
+
+      <div className="flex flex-col lg:flex-row gap-4 items-stretch flex-1 min-h-0 overflow-hidden">
+        {chatbotCollapsed ? (
+          <div className="hidden lg:flex flex-col items-center py-4 px-2 bg-white border border-slate-200 shrink-0 w-12 justify-between">
+            <button
+              type="button"
+              onClick={() => setChatbotCollapsed(false)}
+              className="p-2 text-slate-600 hover:text-[#0A3268] hover:bg-slate-100 rounded transition-colors cursor-pointer"
+              title="Mở rộng AI Cố vấn"
+            >
+              <PanelLeftOpen className="h-5 w-5" />
+            </button>
+            <div
+              onClick={() => setChatbotCollapsed(false)}
+              className="[writing-mode:vertical-rl] rotate-180 text-xs font-bold text-slate-600 tracking-wider cursor-pointer hover:text-[#0A3268] flex items-center gap-2 select-none"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
+              <span>AI CỐ VẤN LÂM SÀNG</span>
+            </div>
+            <div className="h-5 w-5" />
+          </div>
+        ) : (
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`${
+              mobileTab === "chat" ? "flex" : "hidden"
+            } lg:flex w-full lg:w-[460px] xl:w-[480px] shrink-0 flex-col rounded-none border bg-white shadow-none overflow-hidden h-full relative transition-all ${
+              isDragging ? "border-blue-500 ring-2 ring-blue-500/30" : "border-slate-200"
+            }`}
+          >
           {isDragging && (
             <div className="absolute inset-0 z-50 bg-white/95 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
               <p className="text-sm font-bold text-slate-800">Thả hình ảnh vào đây</p>
@@ -715,12 +770,12 @@ export function AdvisorView() {
                 />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base sm:text-lg font-bold text-slate-900">AI Cố vấn Lâm sàng</h3>
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                <div className="flex items-center gap-1.5">
+                  <h3 className="text-sm font-bold text-slate-900">AI Cố vấn Lâm sàng</h3>
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 </div>
-                <p className="text-xs sm:text-sm text-slate-500">
-                  Hướng dẫn ca bệnh & Giải đáp chuyên môn
+                <p className="text-[11px] text-slate-500">
+                  Hướng dẫn ca bệnh &amp; Giải đáp chuyên môn
                 </p>
               </div>
             </div>
@@ -841,6 +896,15 @@ export function AdvisorView() {
                 title="Tạo cuộc trò chuyện mới"
               >
                 <Plus className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setChatbotCollapsed(true)}
+                className="p-1.5 text-slate-400 hover:text-[#0A3268] hover:bg-slate-100 transition-colors cursor-pointer rounded hidden lg:inline-flex"
+                title="Thu gọn khung chat"
+              >
+                <PanelLeftClose className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -964,7 +1028,7 @@ export function AdvisorView() {
                     ? "Nhập câu hỏi hoặc mô tả cho hình ảnh..."
                     : "Hỏi AI Cố vấn lâm sàng..."
                 }
-                className="flex-1 bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none disabled:text-slate-400"
+                className="flex-1 bg-transparent text-xs sm:text-sm text-slate-800 placeholder:text-xs sm:placeholder:text-sm placeholder-slate-400 focus:outline-none disabled:text-slate-400"
               />
 
               <div className="relative shrink-0">
@@ -1078,8 +1142,11 @@ export function AdvisorView() {
             </div>
           </div>
         </div>
+      )}
 
-        <div className="lg:col-span-7 flex flex-col h-full border border-slate-200 bg-white overflow-hidden">
+      <div className={`${
+        mobileTab === "learning" ? "flex" : "hidden"
+      } lg:flex flex-1 flex-col h-full border border-slate-200 bg-white overflow-hidden min-w-0`}>
           {nameError && <p role="alert" className="text-xs text-amber-700 p-2 shrink-0">{nameError}</p>}
 
           <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0">

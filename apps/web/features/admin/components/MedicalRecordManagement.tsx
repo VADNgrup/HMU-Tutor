@@ -14,7 +14,7 @@ import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { Spinner } from "@/components/common/Spinner";
-import { Plus, Eye, Edit2, Trash2, Search, ChevronLeft, ChevronRight, RefreshCw, MoreHorizontal } from "lucide-react";
+import { Plus, Eye, Edit2, Trash2, Search, ChevronLeft, ChevronRight, RefreshCw, MoreHorizontal, ArrowLeft } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 interface MedicalRecordManagementProps {
@@ -66,7 +66,10 @@ export function MedicalRecordManagement({
       finally { if (!cancelled) setLoading(false); }
     };
     load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      setModal(null);
+    };
   }, [page, search, revision]);
 
   const openRecord = async (id: string, mode: "view" | "edit") => {
@@ -93,6 +96,64 @@ export function MedicalRecordManagement({
     }
     finally { setBusy(false); }
   };
+
+  if (modal) {
+    const title =
+      modal.mode === "view"
+        ? "Chi tiết ca bệnh lâm sàng"
+        : modal.mode === "edit"
+        ? "Chỉnh sửa ca bệnh lâm sàng"
+        : "Thêm ca bệnh mới";
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setModal(null)}
+              className="rounded-none h-10 px-3.5 border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer flex items-center gap-2"
+              title="Quay lại danh sách ca bệnh"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Quay lại</span>
+            </Button>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                {title}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Thông tin bệnh án mẫu, tiền sử, bệnh sử và diễn biến lâm sàng.
+              </p>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setModal(null)}
+            className="rounded-none h-10 px-5 text-sm font-medium border-slate-200 cursor-pointer"
+          >
+            Đóng
+          </Button>
+        </div>
+
+        <div className="bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
+          <MedicalRecordForm
+            key={`${modal.mode}-${modal.item?.id || "new"}`}
+            item={modal.item}
+            readOnly={modal.mode === "view"}
+            onClose={() => setModal(null)}
+            onSaved={() => {
+              setModal(null);
+              setRevision((value) => value + 1);
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return <div className="space-y-6">
     <Card className="rounded-none border-slate-200 bg-white shadow-none overflow-hidden">
@@ -231,10 +292,7 @@ export function MedicalRecordManagement({
         </div>
       )}
     </Card>
-    <Dialog open={!!modal} onOpenChange={(open) => { if (!open) setModal(null); }}><DialogContent className="sm:max-w-4xl lg:max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto rounded-none p-6 sm:p-8 bg-white">
-      <DialogHeader><DialogTitle>{modal?.mode === 'view' ? 'Chi tiết ca bệnh' : modal?.mode === 'edit' ? 'Chỉnh sửa ca bệnh' : 'Thêm ca bệnh mới'}</DialogTitle><DialogDescription>Thông tin bệnh án, bệnh sử và diễn biến lâm sàng.</DialogDescription></DialogHeader>
-      {modal && <MedicalRecordForm key={`${modal.mode}-${modal.item?.id || 'new'}`} item={modal.item} readOnly={modal.mode === 'view'} onClose={() => setModal(null)} onSaved={() => { setModal(null); setRevision((value) => value + 1); }} />}
-    </DialogContent></Dialog>
+    {/* Dialog replaced by inline full-card view */}
     <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !busy) setDeleteTarget(null); }}><AlertDialogContent className="rounded-none"><AlertDialogHeader><AlertDialogTitle>Xóa ca bệnh?</AlertDialogTitle><AlertDialogDescription>Xóa ca bệnh {deleteTarget?.code}. Bệnh án đã được sử dụng có thể không được phép xóa.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={busy}>Hủy bỏ</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={(event) => { event.preventDefault(); confirmDelete(); }}>Xóa ca bệnh</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
