@@ -297,16 +297,22 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   }, []);
 
   useEffect(() => {
-    if (isFinished || timeLeft <= 0) return;
+    if (isFinished || timeLeft <= 0 || stationData?.session_status === "CANCELLED") return;
     if (stationData?.station_type === "CLINICAL_3D" && !is3DReady) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isFinished, timeLeft, stationData?.station_type, is3DReady]);
+  }, [isFinished, timeLeft, stationData?.station_type, stationData?.session_status, is3DReady]);
 
   useEffect(() => {
-    if (timeLeft === 0 && !isFinished && !loading && stationData) {
+    if (
+      timeLeft === 0 &&
+      !isFinished &&
+      !loading &&
+      stationData &&
+      stationData.session_status !== "CANCELLED"
+    ) {
       const isLast = stationData.station_index >= stationData.total_stations;
       if (isLast) {
         handleSubmitExam();
@@ -1358,12 +1364,14 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
               {stationData.clinical_3d?.runtime_mode === "DECLARATIVE_TEMPLATE" &&
               stationData.clinical_3d?.template_config ? (
                 <TemplateStationPlayer
+                  key={stationData.attempt_id}
                   config={stationData.clinical_3d.template_config as ExamTemplateConfig}
                   onTelemetryChange={handleTemplateTelemetryChange}
                   onReady={handle3DStationReady}
                 />
               ) : (
                 <SandboxedSimulationHost
+                  key={stationData.attempt_id}
                   ref={sandboxedSimRef}
                   bundleUrl={stationData.clinical_3d?.bundle_url}
                   stationCode={stationData.clinical_3d?.station_code}

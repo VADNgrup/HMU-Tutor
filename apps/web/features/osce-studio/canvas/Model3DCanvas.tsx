@@ -112,6 +112,7 @@ export function Model3DCanvas({
     } catch {
       setLoading(false);
       setError("Trình duyệt không hỗ trợ hiển thị mô hình 3D");
+      callbacksRef.current.onReady?.();
       return;
     }
 
@@ -193,6 +194,7 @@ export function Model3DCanvas({
         if (disposed) return;
         setLoading(false);
         setError("Không thể tải mô hình 3D");
+        callbacksRef.current.onReady?.();
       }
     );
 

@@ -68,6 +68,7 @@ export function TemplateStationPlayer({
 }: TemplateStationPlayerProps) {
   const readyFiredRef = useRef(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [hiddenPicks, setHiddenPicks] = useState<HiddenPickItem[]>([]);
@@ -102,7 +103,11 @@ export function TemplateStationPlayer({
     }
     setOrderedSteps(items);
 
-    if (config.media_mode === "AUDIO_ONLY" || !config.visual_url) {
+    if (
+      config.media_mode === "AUDIO_ONLY" ||
+      !config.visual_url ||
+      (config.media_mode === "IMAGE_2D" && imgRef.current?.complete)
+    ) {
       fireReadyOnce();
     }
   }, [config, resetSignal]);
@@ -349,10 +354,12 @@ export function TemplateStationPlayer({
                       style={{ aspectRatio: `${imgW} / ${imgH}` }}
                     >
                       <img
+                        ref={imgRef}
                         src={config.visual_url}
                         alt="Hình ảnh trạm thi"
                         draggable={false}
                         onLoad={fireReadyOnce}
+                        onError={fireReadyOnce}
                         className="h-full w-full select-none object-contain"
                       />
                       <svg
