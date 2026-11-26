@@ -67,6 +67,13 @@ const INTERACTION_OPTIONS: { value: TemplateInteractionType; label: string }[] =
   { value: "audio-count", label: "Nghe âm thanh và đếm nhịp" },
 ];
 
+const DEFAULT_PROMPTS: Record<TemplateInteractionType, string> = {
+  "hotspot-sequence": "Chạm các mốc giải phẫu theo đúng thứ tự yêu cầu.",
+  sequence: "Sắp xếp các bước quy trình theo đúng thứ tự.",
+  "image-region": "Chọn các vùng giải phẫu tương ứng trên hình ảnh.",
+  "audio-count": "Nghe đoạn âm thanh và đếm chính xác số nhịp.",
+};
+
 interface StationEditorProps {
   banks: StationBankItem[];
   editingStationId?: string | null;
@@ -108,7 +115,6 @@ export function StationEditor({
   const [interactionType, setInteractionType] =
     useState<TemplateInteractionType>("hotspot-sequence");
   const [hideMarkers, setHideMarkers] = useState(false);
-  const [prompt, setPrompt] = useState("Thực hiện thao tác theo đúng yêu cầu.");
   const [practiceMaxScore, setPracticeMaxScore] = useState(6);
   const [answerExplanation, setAnswerExplanation] = useState("");
 
@@ -191,7 +197,6 @@ export function StationEditor({
         setAudioUrl(detail.audio_url || "");
         setInteractionType(cfg.interaction_type);
         setHideMarkers(Boolean(cfg.hide_markers));
-        setPrompt(cfg.prompt || "");
         setPracticeMaxScore(cfg.practice_max_score ?? 6);
         setAnswerExplanation(cfg.answer_explanation || "");
         setPoints(cfg.points || []);
@@ -506,7 +511,7 @@ export function StationEditor({
         audio_asset_id: interactionType === "audio-count" ? audioAssetId : null,
         interaction_type: interactionType,
         hide_markers: hideMarkers,
-        prompt: prompt.trim() || "Thực hiện thao tác theo đúng yêu cầu.",
+        prompt: DEFAULT_PROMPTS[interactionType],
         points: interactionType === "hotspot-sequence" ? points : [],
         sequence_items: interactionType === "sequence" ? sequenceItems : [],
         sequence_anchors: interactionType === "sequence" ? sequenceAnchors : [],
@@ -540,7 +545,6 @@ export function StationEditor({
       imageHeight,
       audioAssetId,
       hideMarkers,
-      prompt,
       points,
       sequenceItems,
       sequenceAnchors,
@@ -1140,16 +1144,6 @@ export function StationEditor({
             </select>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">Yêu cầu hiển thị cho học viên</label>
-            <textarea
-              rows={2}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              className="w-full border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-[#0A3268] focus:outline-none"
-            />
-          </div>
-
           {interactionType === "hotspot-sequence" && (
             <div className="space-y-3 pt-2 border-t border-slate-100">
               <label className="flex items-start gap-2 border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700 cursor-pointer">
@@ -1499,9 +1493,9 @@ export function StationEditor({
 
         {reasoningExpanded && (
           <div className="border-t border-slate-100 p-4 space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">
+            <div className="grid grid-cols-1 md:grid-cols-[190px_minmax(0,1fr)] gap-4 items-start">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700">
                   Điểm tối đa phần thực hành
                 </label>
                 <Input
@@ -1510,19 +1504,19 @@ export function StationEditor({
                   step={0.5}
                   value={practiceMaxScore}
                   onChange={(e) => setPracticeMaxScore(Number(e.target.value) || 0)}
-                  className="h-9 rounded-none text-xs"
+                  className="h-10 rounded-none text-xs"
                 />
               </div>
-              <div className="md:col-span-2 space-y-1">
-                <label className="text-xs font-semibold text-slate-700">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700">
                   Giải thích đáp án (hiển thị sau khi nộp bài / chạy thử)
                 </label>
                 <textarea
-                  rows={2}
+                  rows={1}
                   value={answerExplanation}
                   onChange={(e) => setAnswerExplanation(e.target.value)}
                   placeholder="Giải thích chuyên môn giúp học viên đối chiếu sau khi hoàn thành trạm..."
-                  className="w-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0A3268] focus:outline-none"
+                  className="block min-h-10 h-10 w-full resize-y overflow-y-auto border border-slate-200 bg-white px-3 py-2 text-xs leading-5 text-slate-800 focus:border-[#0A3268] focus:outline-none"
                 />
               </div>
             </div>

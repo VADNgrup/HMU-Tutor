@@ -102,7 +102,6 @@ export function AssetLibraryTab() {
   const [newSpecialty, setNewSpecialty] = useState("Dùng chung");
   const [newFolderLabel, setNewFolderLabel] = useState("");
   const [newAuthor, setNewAuthor] = useState("");
-  const [newLicense, setNewLicense] = useState("");
   const [newAttribution, setNewAttribution] = useState("");
   const [newSourceUrl, setNewSourceUrl] = useState("");
 
@@ -111,7 +110,6 @@ export function AssetLibraryTab() {
   const [editSpecialty, setEditSpecialty] = useState("Dùng chung");
   const [editFolderLabel, setEditFolderLabel] = useState("");
   const [editAuthor, setEditAuthor] = useState("");
-  const [editLicense, setEditLicense] = useState("");
   const [editAttribution, setEditAttribution] = useState("");
   const [editSourceUrl, setEditSourceUrl] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
@@ -155,7 +153,6 @@ export function AssetLibraryTab() {
     setNewSpecialty("Dùng chung");
     setNewFolderLabel("");
     setNewAuthor("");
-    setNewLicense("");
     setNewAttribution("");
     setNewSourceUrl("");
   };
@@ -197,7 +194,6 @@ export function AssetLibraryTab() {
         specialty: newSpecialty,
         folderLabel: newFolderLabel.trim(),
         author: newAuthor.trim(),
-        license: newLicense.trim(),
         attribution: newAttribution.trim(),
         sourceUrl: newSourceUrl.trim() || undefined,
       });
@@ -218,7 +214,6 @@ export function AssetLibraryTab() {
     setEditSpecialty(asset.specialty || "Dùng chung");
     setEditFolderLabel(asset.folder_label || "");
     setEditAuthor(asset.author || "");
-    setEditLicense(asset.license || "");
     setEditAttribution(asset.attribution || "");
     setEditSourceUrl(asset.source_url || "");
   };
@@ -233,7 +228,6 @@ export function AssetLibraryTab() {
         specialty: editSpecialty,
         folder_label: editFolderLabel.trim(),
         author: editAuthor.trim(),
-        license: editLicense.trim(),
         attribution: editAttribution.trim(),
         source_url: editSourceUrl.trim(),
       });
@@ -531,7 +525,7 @@ export function AssetLibraryTab() {
           }
         }}
       >
-        <DialogContent className="max-w-lg rounded-none border border-slate-200 bg-white p-6">
+        <DialogContent className="sm:max-w-2xl rounded-none border border-slate-200 bg-white p-6">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-slate-900">
               Thêm tài nguyên vào kho dùng chung
@@ -650,27 +644,15 @@ export function AssetLibraryTab() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Giấy phép</label>
-                <Input
-                  value={newLicense}
-                  onChange={(e) => setNewLicense(e.target.value)}
-                  placeholder="Ví dụ: CC BY 4.0"
-                  className="rounded-none text-sm"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Liên kết nguồn</label>
-                <Input
-                  type="url"
-                  value={newSourceUrl}
-                  onChange={(e) => setNewSourceUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="rounded-none text-sm"
-                />
-              </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700">Liên kết nguồn</label>
+              <Input
+                type="url"
+                value={newSourceUrl}
+                onChange={(e) => setNewSourceUrl(e.target.value)}
+                placeholder="https://..."
+                className="rounded-none text-sm"
+              />
             </div>
 
             <DialogFooter className="gap-2 pt-3 border-t border-slate-100">
@@ -703,7 +685,7 @@ export function AssetLibraryTab() {
       </Dialog>
 
       <Dialog open={!!editingAsset} onOpenChange={(o) => !o && !savingEdit && setEditingAsset(null)}>
-        <DialogContent className="max-w-lg rounded-none border border-slate-200 bg-white p-6">
+        <DialogContent className="sm:max-w-2xl rounded-none border border-slate-200 bg-white p-6">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-slate-900">
               Chỉnh sửa thông tin tài nguyên
@@ -753,24 +735,14 @@ export function AssetLibraryTab() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Giấy phép</label>
-                <Input
-                  value={editLicense}
-                  onChange={(e) => setEditLicense(e.target.value)}
-                  className="rounded-none text-sm"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Liên kết nguồn</label>
-                <Input
-                  type="url"
-                  value={editSourceUrl}
-                  onChange={(e) => setEditSourceUrl(e.target.value)}
-                  className="rounded-none text-sm"
-                />
-              </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700">Liên kết nguồn</label>
+              <Input
+                type="url"
+                value={editSourceUrl}
+                onChange={(e) => setEditSourceUrl(e.target.value)}
+                className="rounded-none text-sm"
+              />
             </div>
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700">Ghi chú bản quyền</label>
