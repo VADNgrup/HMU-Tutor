@@ -16,6 +16,7 @@ import { AssetLibraryTab } from "./AssetLibraryTab";
 import { CreateStationBankModal } from "./CreateStationBankModal";
 import { DeleteStationConfirmModal } from "./DeleteStationConfirmModal";
 import { StationEditor } from "./StationEditor";
+import { TemplatePreviewModal } from "./TemplatePreviewModal";
 
 type MainTab = "list" | "create" | "library";
 type BuilderMode = "visual" | "zip";
@@ -30,6 +31,7 @@ export function OsceStudioPage() {
   const [bankModalOpen, setBankModalOpen] = useState(false);
 
   const [editingStationId, setEditingStationId] = useState<string | null>(null);
+  const [templatePreviewStationId, setTemplatePreviewStationId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string;
     title: string;
@@ -165,6 +167,7 @@ export function OsceStudioPage() {
       {activeTab === "list" && (
         <StationManagementTable
           onOpenPreview={handleOpenPreview}
+          onOpenTemplatePreview={(item) => setTemplatePreviewStationId(item.id)}
           onEditStation={handleEditStation}
           onDeleteStation={(item) =>
             setDeleteTarget({
@@ -303,6 +306,12 @@ export function OsceStudioPage() {
         stationCode={previewState.code}
         stationId={previewState.stationId}
         previewData={previewState.previewData}
+      />
+
+      <TemplatePreviewModal
+        open={Boolean(templatePreviewStationId)}
+        onClose={() => setTemplatePreviewStationId(null)}
+        stationId={templatePreviewStationId}
       />
 
       <DeleteStationConfirmModal

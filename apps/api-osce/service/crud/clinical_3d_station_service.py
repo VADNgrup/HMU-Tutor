@@ -185,6 +185,9 @@ class Clinical3DStationService:
                 socket_labels[reg.id] = reg.label
         question_map = {str(q.id): q for q in (station.reasoning_questions if station else [])}
 
+        is_template = bool(
+            station and station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE
+        )
         if result:
             for td in result.telemetry_details:
                 label = socket_labels.get(td.socket_id, td.socket_id)
@@ -198,12 +201,20 @@ class Clinical3DStationService:
                         "feedback": td.feedback,
                     }
                 )
+                if is_template:
+                    answer_summary = (
+                        f"Thời lượng: {td.dwell_time_seconds:.0f}s"
+                        if td.dwell_time_seconds > 0
+                        else ("Đạt chuẩn thực hành" if td.is_passed else "Chưa đạt chuẩn")
+                    )
+                else:
+                    answer_summary = f"Thời gian thực hiện: {td.dwell_time_seconds:.1f}s"
                 items.append(
                     {
                         "ref_id": td.socket_id,
                         "item_type": "TELEMETRY",
                         "question_content": f"Thao tác kỹ thuật: {label}",
-                        "answer_text": f"Thời gian thực hiện: {td.dwell_time_seconds:.1f}s",
+                        "answer_text": answer_summary,
                         "accepted_answers": [f"Đạt chuẩn thực hành ({td.max_score}đ)"],
                         "is_correct": td.is_passed,
                         "score": td.score,

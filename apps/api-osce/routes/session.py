@@ -117,7 +117,11 @@ async def auto_save(
     session_id: PydanticObjectId, payload: SubmitStationRequest, user: User = Depends(get_current_user)
 ):
     answers = {str(a.question_id): a.answer_text for a in payload.answers}
-    return await service.auto_save(session_id, payload.attempt_id, answers, _owner_filter(user))
+    raw_payload: dict = dict(answers)
+    if payload.telemetry is not None:
+        raw_payload["telemetry"] = payload.telemetry
+        raw_payload["answers"] = answers
+    return await service.auto_save(session_id, payload.attempt_id, raw_payload, _owner_filter(user))
 
 
 @router.get("/{session_id}/results")
@@ -250,6 +254,13 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
         await websocket.close(code=1008)
         return
 
+    try:
+        session_doc = await service.get_session(session_obj_id, _owner_filter(user))
+    except HTTPException as e:
+        await websocket.send_json({"event": "error", "detail": e.detail})
+        await websocket.close(code=1008)
+        return
+
     attempt_id_param = websocket.query_params.get("attempt_id")
     attempt = None
     if attempt_id_param:
@@ -263,7 +274,7 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
 
     if not attempt:
         try:
-            attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
+            attempt = await message_service.get_active_interview_attempt(session_obj_id, session_doc.user_id)
         except HTTPException as e:
             await websocket.send_json({"event": "error", "detail": e.detail})
             await websocket.close(code=1008)
@@ -368,9 +379,6 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
                         await _stream_reply_to_client(websocket, attempt, student_message, reply_stream, enable_voice=active_voice)
                     except HTTPException as e:
                         await websocket.send_json({"event": "error", "detail": e.detail})
-                    except Exception as e:
-                        logger.error("Failed to process audio message: %s", e)
-                        await websocket.send_json({"event": "error", "detail": str(e)})
                     except Exception as e:
                         logger.error("Failed to process audio message: %s", e)
                         await websocket.send_json({"event": "error", "detail": str(e)})

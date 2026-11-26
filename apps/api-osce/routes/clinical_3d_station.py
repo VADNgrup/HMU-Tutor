@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from auth.current_user import require_role
 from models.clinical_3d_station import Clinical3DStation, ReasoningQuestionItem, TemplateConfig
-from models.enums import AssetScope, RecordStatus, StationRuntimeMode, UserRole
+from models.enums import AssetScope, MediaType, RecordStatus, StationRuntimeMode, UserRole
 from models.media_asset import MediaAsset
 from models.station_bank import StationBank
 from schemas.clinical_3d_station import (
@@ -32,6 +32,8 @@ from service.station_library_service import (
     build_osce_minio_client,
     infer_media_type,
     sanitize_filename,
+    validate_safe_svg,
+    validate_upload_size,
 )
 
 router = APIRouter(prefix="/clinical-3d-stations", tags=["Clinical 3D Station Admin"])
@@ -82,6 +84,7 @@ def _build_reasoning_items(raw_questions) -> List[ReasoningQuestionItem]:
 @router.post("/upload-asset", response_model=StationAssetUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_station_asset(
     file: UploadFile = File(...),
+    thumbnail: Optional[UploadFile] = File(None),
     station_code: str = Form(""),
     user=Depends(admin_role),
 ):
@@ -92,9 +95,13 @@ async def upload_station_asset(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tệp tải lên rỗng")
 
     media_type, mime_type = infer_media_type(file.filename)
+    validate_upload_size(media_type, len(raw_bytes))
+    if mime_type == "image/svg+xml":
+        validate_safe_svg(raw_bytes)
     safe_name = sanitize_filename(file.filename)
     clean_code = sanitize_filename(station_code) if station_code.strip() else f"STUDIO-{uuid.uuid4().hex[:8].upper()}"
-    object_key = f"stations/{clean_code}/uploads/{uuid.uuid4().hex[:10]}_{safe_name}"
+    upload_prefix = uuid.uuid4().hex[:10]
+    object_key = f"stations/{clean_code}/uploads/{upload_prefix}_{safe_name}"
 
     minio_client = build_osce_minio_client()
     if not minio_client.bucket_exists(minio_client.bucket_name):
@@ -107,6 +114,27 @@ async def upload_station_asset(
         content_type=mime_type,
     )
 
+    preview_object_key: Optional[str] = None
+    if thumbnail and thumbnail.filename:
+        thumb_bytes = await thumbnail.read()
+        if thumb_bytes:
+            thumb_ext = os.path.splitext(thumbnail.filename)[1].lower()
+            thumb_mime_map = {
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".webp": "image/webp",
+            }
+            thumb_mime = thumb_mime_map.get(thumb_ext)
+            if thumb_mime:
+                preview_object_key = f"stations/{clean_code}/uploads/{upload_prefix}_preview{thumb_ext}"
+                minio_client.upload(
+                    preview_object_key,
+                    io.BytesIO(thumb_bytes),
+                    length=len(thumb_bytes),
+                    content_type=thumb_mime,
+                )
+
     asset = MediaAsset(
         media_type=media_type,
         scope=AssetScope.STATION_OWNED,
@@ -115,6 +143,7 @@ async def upload_station_asset(
         mime_type=mime_type,
         size_bytes=len(raw_bytes),
         owner_station_code=clean_code,
+        preview_object_key=preview_object_key,
     )
     await asset.insert()
 
@@ -293,14 +322,58 @@ async def list_stations_for_admin(
     skip = (page - 1) * limit
     stations = await Clinical3DStation.find(query).sort("-created_at").skip(skip).limit(limit).to_list()
 
+    visual_asset_ids = list({
+        s.template_config.visual_asset_id
+        for s in stations
+        if s.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE
+        and s.template_config
+        and s.template_config.visual_asset_id
+    })
+    asset_map = {}
+    if visual_asset_ids:
+        fetched_assets = await MediaAsset.find({"_id": {"$in": visual_asset_ids}}).to_list()
+        asset_map = {str(a.id): a for a in fetched_assets}
+
+    minio_client = None
+    if asset_map:
+        try:
+            minio_client = build_osce_minio_client()
+        except Exception:
+            minio_client = None
+
     items: List[StationAdminItemView] = []
     for s in stations:
+        interaction_type_val: Optional[str] = None
+        media_mode_val: Optional[str] = None
+        thumbnail_url_val: Optional[str] = None
+
         if s.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE and s.template_config:
             cfg = s.template_config
+            interaction_type_val = (
+                cfg.interaction_type.value
+                if hasattr(cfg.interaction_type, "value")
+                else str(cfg.interaction_type)
+            )
+            media_mode_val = cfg.media_mode
             landmarks = [p.label for p in cfg.points] or [
                 it.get("text", "") for it in cfg.sequence_items
             ] or [r.label for r in cfg.regions]
             has_preview = bool(cfg.visual_asset_id or cfg.audio_asset_id or cfg.sequence_items)
+            if cfg.visual_asset_id and minio_client:
+                visual_asset = asset_map.get(str(cfg.visual_asset_id))
+                if visual_asset:
+                    thumb_key = visual_asset.preview_object_key or (
+                        visual_asset.object_key if visual_asset.media_type == MediaType.IMAGE else None
+                    )
+                    if thumb_key:
+                        try:
+                            thumbnail_url_val = minio_client.presigned_get_url(
+                                thumb_key,
+                                expires=timedelta(hours=1),
+                                response_headers={"response-cache-control": "public, max-age=31536000, immutable"},
+                            )
+                        except Exception:
+                            thumbnail_url_val = None
         else:
             landmarks = [sock.socket_id for sock in s.sockets]
             has_preview = bool(s.bundle_entry_asset_id or s.bundle_prefix)
@@ -313,6 +386,9 @@ async def list_stations_for_admin(
                 specialty=s.specialty,
                 time_limit=s.time_limit,
                 runtime_mode=s.runtime_mode.value if hasattr(s.runtime_mode, "value") else str(s.runtime_mode),
+                interaction_type=interaction_type_val,
+                media_mode=media_mode_val,
+                thumbnail_url=thumbnail_url_val,
                 landmark_count=len(landmarks),
                 landmarks=landmarks,
                 status=s.status.value,

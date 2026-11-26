@@ -20,6 +20,7 @@ class LibraryAssetUpdateRequest(BaseModel):
     author: Optional[str] = None
     license: Optional[str] = None
     attribution: Optional[str] = None
+    source_url: Optional[str] = None
 
 
 @router.get("/assets")
@@ -36,6 +37,7 @@ async def list_library_assets(
 @router.post("/assets", status_code=status.HTTP_201_CREATED)
 async def upload_library_asset(
     file: UploadFile = File(...),
+    thumbnail: Optional[UploadFile] = File(None),
     title: str = Form(...),
     specialty: str = Form("Dùng chung"),
     folder_label: str = Form(""),
@@ -50,6 +52,14 @@ async def upload_library_asset(
     raw_bytes = await file.read()
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tệp tải lên rỗng")
+
+    thumb_bytes: Optional[bytes] = None
+    thumb_name: Optional[str] = None
+    if thumbnail and thumbnail.filename:
+        thumb_bytes = await thumbnail.read()
+        if thumb_bytes:
+            thumb_name = thumbnail.filename
+
     return await service.upload_asset(
         filename=file.filename,
         raw_bytes=raw_bytes,
@@ -60,6 +70,8 @@ async def upload_library_asset(
         license_name=license,
         attribution=attribution,
         source_url=source_url,
+        thumbnail_filename=thumb_name,
+        thumbnail_bytes=thumb_bytes,
     )
 
 
@@ -81,6 +93,7 @@ async def update_library_asset(
         author=payload.author,
         license_name=payload.license,
         attribution=payload.attribution,
+        source_url=payload.source_url,
     )
 
 

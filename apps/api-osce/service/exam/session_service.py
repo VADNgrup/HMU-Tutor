@@ -271,7 +271,7 @@ class SessionService:
         if not station:
             raise HTTPException(status_code=404, detail="Station content not found")
 
-        await handler.grade_submission(attempt, station, payload)
+        await handler.save_draft(attempt, station, payload)
         return {"saved": True}
 
     async def get_results(

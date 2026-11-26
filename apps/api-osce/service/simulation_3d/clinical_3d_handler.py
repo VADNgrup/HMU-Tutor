@@ -179,9 +179,7 @@ class Clinical3DStationHandler(StationTypeHandler):
             station, model_url, audio_urls, bundle_url, template_payload
         )
 
-    async def grade_submission(
-        self, attempt: StationAttempt, station: Clinical3DStation, payload: Dict[str, Any]
-    ) -> Clinical3DResult:
+    def _extract_payload_parts(self, payload: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         raw_answers = payload.get("answers") if isinstance(payload, dict) else None
         if not isinstance(raw_answers, dict):
             raw_answers = {k: v for k, v in (payload or {}).items() if k not in ("telemetry", "answers")}
@@ -190,7 +188,11 @@ class Clinical3DStationHandler(StationTypeHandler):
             if isinstance(payload, dict) and isinstance(payload.get("telemetry"), dict)
             else {}
         )
+        return raw_answers, telemetry_payload
 
+    def _evaluate_telemetry_parts(
+        self, station: Clinical3DStation, telemetry_payload: Dict[str, Any]
+    ) -> Tuple[float, List[Clinical3DTelemetryDetail]]:
         if station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE:
             final_telemetry_score, _, raw_details = TemplateEvaluator.evaluate(
                 station, telemetry_payload
@@ -214,14 +216,78 @@ class Clinical3DStationHandler(StationTypeHandler):
             )
             for d in raw_details
         ]
+        return final_telemetry_score, telemetry_details
 
-        has_any_answer = any(
-            bool((raw_answers.get(str(q.id)) or "").strip())
-            for q in station.reasoning_questions
-        )
+    async def save_draft(
+        self, attempt: StationAttempt, station: Clinical3DStation, payload: Dict[str, Any]
+    ) -> None:
+        raw_answers, telemetry_payload = self._extract_payload_parts(payload)
+        has_telemetry = bool(telemetry_payload)
+        result = await self.result_helper.get_by_attempt(attempt.id)
+
+        if not result:
+            tel_score = 0.0
+            tel_details: List[Clinical3DTelemetryDetail] = []
+            if has_telemetry:
+                tel_score, tel_details = self._evaluate_telemetry_parts(station, telemetry_payload)
+
+            reasoning_items: List[Clinical3DResultItem] = []
+            for q in station.reasoning_questions:
+                user_val = raw_answers.get(str(q.id))
+                ans_text = user_val if isinstance(user_val, str) else None
+                reasoning_items.append(
+                    Clinical3DResultItem(
+                        ref_id=q.id,
+                        item_type="REASONING",
+                        answer_text=ans_text,
+                    )
+                )
+
+            draft_result = Clinical3DResult(
+                attempt_id=attempt.id,
+                session_id=attempt.session_id,
+                status=ResultStatus.PENDING,
+                telemetry_score=tel_score,
+                reasoning_score=0.0,
+                total_score=tel_score,
+                max_score=self.station_service.max_score(station),
+                telemetry_details=tel_details,
+                items=reasoning_items,
+            )
+            await self.result_helper.create(draft_result)
+            return
+
+        if result.status == ResultStatus.GRADED:
+            return
+
+        if has_telemetry:
+            tel_score, tel_details = self._evaluate_telemetry_parts(station, telemetry_payload)
+            result.telemetry_score = tel_score
+            result.telemetry_details = tel_details
+            result.total_score = tel_score
+
+        for item in result.items:
+            user_val = raw_answers.get(str(item.ref_id))
+            if user_val is not None:
+                item.answer_text = user_val if isinstance(user_val, str) else None
+
+        await result.save()
+
+    async def grade_submission(
+        self, attempt: StationAttempt, station: Clinical3DStation, payload: Dict[str, Any]
+    ) -> Clinical3DResult:
+        raw_answers, telemetry_payload = self._extract_payload_parts(payload)
+        has_telemetry = bool(telemetry_payload)
 
         result = await self.result_helper.get_by_attempt(attempt.id)
         if not result:
+            final_telemetry_score, telemetry_details = self._evaluate_telemetry_parts(
+                station, telemetry_payload
+            )
+            has_any_answer = any(
+                bool((raw_answers.get(str(q.id)) or "").strip())
+                for q in station.reasoning_questions
+            )
             status = ResultStatus.PENDING if has_any_answer else ResultStatus.GRADED
             reasoning_items: List[Clinical3DResultItem] = []
             for q in station.reasoning_questions:
@@ -255,8 +321,14 @@ class Clinical3DStationHandler(StationTypeHandler):
         if result.status == ResultStatus.GRADED:
             return result
 
-        result.telemetry_score = final_telemetry_score
-        result.telemetry_details = telemetry_details
+        has_saved_telemetry = bool(result.telemetry_details) or (result.telemetry_score or 0.0) > 0.0
+        if has_telemetry or not has_saved_telemetry:
+            final_telemetry_score, telemetry_details = self._evaluate_telemetry_parts(
+                station, telemetry_payload
+            )
+            result.telemetry_score = final_telemetry_score
+            result.telemetry_details = telemetry_details
+
         for item in result.items:
             user_val = raw_answers.get(str(item.ref_id))
             if user_val is not None:
@@ -268,7 +340,7 @@ class Clinical3DStationHandler(StationTypeHandler):
                 item.is_correct = False
                 item.feedback = "Không có câu trả lời."
             result.reasoning_score = 0.0
-            result.total_score = final_telemetry_score
+            result.total_score = result.telemetry_score
             result.status = ResultStatus.GRADED
             result.graded_at = datetime.utcnow()
 

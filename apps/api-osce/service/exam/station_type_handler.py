@@ -34,6 +34,9 @@ class StationTypeHandler(ABC):
     async def on_activate(self, attempt: StationAttempt, station: Any) -> None:
         return None
 
+    async def save_draft(self, attempt: StationAttempt, station: Any, payload: Dict[str, Any]) -> None:
+        return None
+
     @abstractmethod
     async def grade_submission(self, attempt: StationAttempt, station: Any, payload: Dict[str, Any]) -> BaseResult:
         ...

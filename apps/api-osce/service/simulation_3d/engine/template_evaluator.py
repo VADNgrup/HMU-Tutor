@@ -9,6 +9,21 @@ class TemplateEvaluator:
     def _euclidean(a: List[float], b: List[float]) -> float:
         return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
 
+    @staticmethod
+    def _parse_coords(raw: Any, expected_len: int) -> Optional[List[float]]:
+        if not isinstance(raw, list) or len(raw) < expected_len:
+            return None
+        parsed: List[float] = []
+        for item in raw[:expected_len]:
+            try:
+                val = float(item)
+            except (TypeError, ValueError):
+                return None
+            if not math.isfinite(val):
+                return None
+            parsed.append(val)
+        return parsed
+
     @classmethod
     def _eval_hotspot_sequence(
         cls, cfg: TemplateConfig, payload: Dict[str, Any]
@@ -47,17 +62,22 @@ class TemplateEvaluator:
 
                 passed = False
                 dist_feedback = ""
-                if cfg.media_mode == "MODEL_3D" and pt.position3D and isinstance(pick.get("position3D"), list):
-                    dist_m = cls._euclidean(pt.position3D, [float(v) for v in pick["position3D"][:3]])
-                    passed = dist_m <= pt.tolerance_radius_m
-                    dist_feedback = f"Lệch {dist_m * 100:.1f} cm (cho phép {pt.tolerance_radius_m * 100:.1f} cm)"
-                elif "x" in pick and "y" in pick:
-                    dist_px = cls._euclidean([pt.x, pt.y], [float(pick["x"]), float(pick["y"])])
-                    passed = dist_px <= pt.tolerance_radius_px
-                    dist_feedback = f"Lệch {dist_px:.0f} px (cho phép {pt.tolerance_radius_px:.0f} px)"
-                elif pick.get("point_id") == pid:
-                    passed = True
-                    dist_feedback = "Định vị chính xác"
+                if cfg.media_mode == "MODEL_3D" and pt.position3D:
+                    coords_3d = cls._parse_coords(pick.get("position3D"), 3)
+                    if coords_3d is not None:
+                        dist_m = cls._euclidean(pt.position3D, coords_3d)
+                        passed = dist_m <= pt.tolerance_radius_m
+                        dist_feedback = f"Lệch {dist_m * 100:.1f} cm (cho phép {pt.tolerance_radius_m * 100:.1f} cm)"
+                    else:
+                        dist_feedback = "Thiếu hoặc sai định dạng vị trí 3D"
+                else:
+                    coords_2d = cls._parse_coords([pick.get("x"), pick.get("y")], 2)
+                    if coords_2d is not None:
+                        dist_px = cls._euclidean([pt.x, pt.y], coords_2d)
+                        passed = dist_px <= pt.tolerance_radius_px
+                        dist_feedback = f"Lệch {dist_px:.0f} px (cho phép {pt.tolerance_radius_px:.0f} px)"
+                    else:
+                        dist_feedback = "Thiếu hoặc sai định dạng vị trí trên ảnh"
 
                 score = round(per_weight, 2) if passed else 0.0
                 earned += score
@@ -156,6 +176,7 @@ class TemplateEvaluator:
         per_weight = round(max_score / len(expected_set), 2)
 
         details: List[Dict[str, Any]] = []
+        penalty_per_fp = round(0.5 * per_weight, 2)
         for rid in cfg.correct_region_ids:
             passed = rid in selected_set
             details.append({
@@ -163,7 +184,7 @@ class TemplateEvaluator:
                 "label": region_labels.get(rid, rid),
                 "dwell_time_seconds": 0.0,
                 "is_passed": passed,
-                "score": per_weight if passed and fp == 0 else 0.0,
+                "score": per_weight if passed else 0.0,
                 "max_score": per_weight,
                 "feedback": "Chọn đúng vùng" if passed else "Bỏ sót vùng đáp án",
             })
@@ -176,7 +197,7 @@ class TemplateEvaluator:
                 "is_passed": False,
                 "score": 0.0,
                 "max_score": 0.0,
-                "feedback": "Chọn nhầm vùng không thuộc đáp án",
+                "feedback": f"Chọn nhầm vùng không thuộc đáp án (trừ {penalty_per_fp}đ)",
             })
 
         return earned, max_score, details

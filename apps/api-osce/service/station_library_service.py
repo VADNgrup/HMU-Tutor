@@ -20,10 +20,52 @@ ALLOWED_LIBRARY_EXTENSIONS: Dict[str, Tuple[MediaType, str]] = {
     ".jpg": (MediaType.IMAGE, "image/jpeg"),
     ".jpeg": (MediaType.IMAGE, "image/jpeg"),
     ".webp": (MediaType.IMAGE, "image/webp"),
+    ".svg": (MediaType.IMAGE, "image/svg+xml"),
     ".wav": (MediaType.AUDIO, "audio/wav"),
     ".mp3": (MediaType.AUDIO, "audio/mpeg"),
     ".ogg": (MediaType.AUDIO, "audio/ogg"),
 }
+
+ALLOWED_THUMBNAIL_EXTENSIONS: Dict[str, str] = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+}
+
+MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024
+MAX_MODEL_BYTES = 50 * 1024 * 1024
+MAX_MEDIA_BYTES = 15 * 1024 * 1024
+UNSAFE_SVG_PATTERN = re.compile(
+    r"(<\s*script\b|<\s*foreignobject\b|javascript\s*:|\bon[a-z]+\s*=)",
+    re.IGNORECASE,
+)
+
+
+def validate_upload_size(media_type: MediaType, size_bytes: int) -> None:
+    limit = MAX_MODEL_BYTES if media_type == MediaType.MODEL_3D else MAX_MEDIA_BYTES
+    if size_bytes > limit:
+        limit_mb = limit // (1024 * 1024)
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Tệp tải lên vượt quá giới hạn tối đa {limit_mb} MB",
+        )
+
+
+def validate_safe_svg(raw_bytes: bytes) -> None:
+    try:
+        decoded = raw_bytes.decode("utf-8", errors="ignore")
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tệp hình ảnh không hợp lệ",
+        )
+    if UNSAFE_SVG_PATTERN.search(decoded):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tệp hình ảnh chứa nội dung không an toàn",
+        )
 
 
 def build_osce_minio_client() -> MinioClient:
@@ -48,7 +90,7 @@ def infer_media_type(filename: str) -> Tuple[MediaType, str]:
     if ext not in ALLOWED_LIBRARY_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail="Định dạng tệp chưa hỗ trợ. Vui lòng dùng .glb, .png, .jpg, .webp, .wav, .mp3 hoặc .ogg.",
+            detail="Định dạng tệp chưa hỗ trợ. Vui lòng dùng .glb, .png, .jpg, .webp, .svg, .wav, .mp3 hoặc .ogg.",
         )
     return ALLOWED_LIBRARY_EXTENSIONS[ext]
 
@@ -153,12 +195,37 @@ class StationLibraryService:
         license_name: str = "",
         attribution: str = "",
         source_url: Optional[str] = None,
+        thumbnail_filename: Optional[str] = None,
+        thumbnail_bytes: Optional[bytes] = None,
     ) -> Dict[str, Any]:
         media_type, mime_type = infer_media_type(filename)
+        validate_upload_size(media_type, len(raw_bytes))
+        if mime_type == "image/svg+xml":
+            validate_safe_svg(raw_bytes)
+
         safe_name = sanitize_filename(filename)
         asset_id = PydanticObjectId()
         folder = library_folder_for_media(media_type)
         object_key = f"library/{folder}/{asset_id}/{safe_name}"
+
+        preview_object_key: Optional[str] = None
+        thumb_mime: Optional[str] = None
+        if thumbnail_bytes and thumbnail_filename:
+            if len(thumbnail_bytes) > MAX_THUMBNAIL_BYTES:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Ảnh đại diện vượt quá giới hạn 5 MB",
+                )
+            thumb_ext = os.path.splitext(thumbnail_filename)[1].lower()
+            if thumb_ext not in ALLOWED_THUMBNAIL_EXTENSIONS:
+                raise HTTPException(
+                    status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                    detail="Ảnh đại diện chỉ hỗ trợ PNG, JPEG, WebP hoặc SVG",
+                )
+            thumb_mime = ALLOWED_THUMBNAIL_EXTENSIONS[thumb_ext]
+            if thumb_mime == "image/svg+xml":
+                validate_safe_svg(thumbnail_bytes)
+            preview_object_key = f"library/{folder}/{asset_id}/preview{thumb_ext}"
 
         if not self.minio_client.bucket_exists(self.minio_client.bucket_name):
             self.minio_client.client.make_bucket(self.minio_client.bucket_name)
@@ -169,6 +236,14 @@ class StationLibraryService:
             length=len(raw_bytes),
             content_type=mime_type,
         )
+
+        if preview_object_key and thumbnail_bytes and thumb_mime:
+            self.minio_client.upload(
+                preview_object_key,
+                io.BytesIO(thumbnail_bytes),
+                length=len(thumbnail_bytes),
+                content_type=thumb_mime,
+            )
 
         asset = MediaAsset(
             id=asset_id,
@@ -185,6 +260,7 @@ class StationLibraryService:
             license=license_name.strip(),
             attribution=attribution.strip(),
             source_url=source_url,
+            preview_object_key=preview_object_key,
         )
         await asset.insert()
 
@@ -193,10 +269,16 @@ class StationLibraryService:
             "media_type": asset.media_type.value,
             "title": asset.title,
             "original_filename": asset.original_filename,
+            "mime_type": asset.mime_type,
             "specialty": asset.specialty,
             "folder_label": asset.folder_label,
+            "author": asset.author or "",
+            "license": asset.license or "",
+            "attribution": asset.attribution or "",
+            "source_url": asset.source_url,
             "size_bytes": asset.size_bytes,
             "url": self._presign_asset_url(asset.object_key),
+            "preview_url": self._presign_asset_url(asset.preview_object_key) if asset.preview_object_key else "",
             "usage_count": 0,
         }
 
@@ -209,6 +291,7 @@ class StationLibraryService:
         author: Optional[str] = None,
         license_name: Optional[str] = None,
         attribution: Optional[str] = None,
+        source_url: Optional[str] = None,
     ) -> Dict[str, Any]:
         asset = await MediaAsset.get(asset_id)
         if not asset or asset.scope != AssetScope.SHARED_LIBRARY:
@@ -226,6 +309,8 @@ class StationLibraryService:
             asset.license = license_name.strip()
         if attribution is not None:
             asset.attribution = attribution.strip()
+        if source_url is not None:
+            asset.source_url = source_url.strip() or None
         asset.updated_at = datetime.utcnow()
         await asset.save()
 

@@ -150,6 +150,9 @@ class StationAdminItemView(BaseModel):
     specialty: str
     time_limit: int
     runtime_mode: str = "CUSTOM_BUNDLE"
+    interaction_type: Optional[str] = None
+    media_mode: Optional[str] = None
+    thumbnail_url: Optional[str] = None
     landmark_count: int
     landmarks: List[str] = Field(default_factory=list)
     status: str

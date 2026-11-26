@@ -98,7 +98,8 @@ export async function updateTemplateStation(
 
 export async function uploadStationOwnedAsset(
   file: File,
-  stationCode?: string
+  stationCode?: string,
+  thumbnail?: File | null
 ): Promise<{
   success: boolean;
   asset_id: string;
@@ -109,6 +110,9 @@ export async function uploadStationOwnedAsset(
 }> {
   const formData = new FormData();
   formData.append("file", file);
+  if (thumbnail) {
+    formData.append("thumbnail", thumbnail);
+  }
   if (stationCode) {
     formData.append("station_code", stationCode);
   }
@@ -153,19 +157,25 @@ export async function fetchLibraryAssets(params?: {
 
 export async function uploadLibraryAsset(payload: {
   file: File;
+  thumbnail?: File | null;
   title: string;
   specialty: string;
   folderLabel?: string;
   author?: string;
   license?: string;
+  attribution?: string;
+  sourceUrl?: string;
 }): Promise<LibraryAssetItem> {
   const formData = new FormData();
   formData.append("file", payload.file);
+  if (payload.thumbnail) formData.append("thumbnail", payload.thumbnail);
   formData.append("title", payload.title);
   formData.append("specialty", payload.specialty);
   if (payload.folderLabel) formData.append("folder_label", payload.folderLabel);
   if (payload.author) formData.append("author", payload.author);
   if (payload.license) formData.append("license", payload.license);
+  if (payload.attribution) formData.append("attribution", payload.attribution);
+  if (payload.sourceUrl) formData.append("source_url", payload.sourceUrl);
 
   const res = await fetch(`${OSCE_BASE_URL}/station-library/assets`, {
     method: "POST",
@@ -177,7 +187,15 @@ export async function uploadLibraryAsset(payload: {
 
 export async function updateLibraryAsset(
   assetId: string,
-  payload: { title?: string; specialty?: string; folder_label?: string }
+  payload: {
+    title?: string;
+    specialty?: string;
+    folder_label?: string;
+    author?: string;
+    license?: string;
+    attribution?: string;
+    source_url?: string;
+  }
 ): Promise<{ success: boolean; message: string }> {
   const res = await fetch(`${OSCE_BASE_URL}/station-library/assets/${assetId}`, {
     method: "PATCH",

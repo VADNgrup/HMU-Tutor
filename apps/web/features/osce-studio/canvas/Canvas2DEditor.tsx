@@ -9,6 +9,11 @@ import type {
   TemplateRegionItem,
 } from "../types/studio.types";
 
+type DragTarget =
+  | { kind: "point"; id: string }
+  | { kind: "anchor"; id: string }
+  | { kind: "vertex"; regionId: string; vertexIndex: number };
+
 interface Canvas2DEditorProps {
   imageUrl: string;
   imageWidth: number;
@@ -21,8 +26,10 @@ interface Canvas2DEditorProps {
   activePlacementId?: string | null;
   onPlacePoint?: (x: number, y: number) => void;
   onMovePoint?: (id: string, x: number, y: number) => void;
+  onMoveRegionVertex?: (regionId: string, vertexIndex: number, x: number, y: number) => void;
   onAddRegion?: (vertices: [number, number][]) => void;
   onImageLoaded?: (w: number, h: number) => void;
+  onDropAsset?: (assetId: string) => void;
 }
 
 export function Canvas2DEditor({
@@ -37,20 +44,37 @@ export function Canvas2DEditor({
   activePlacementId,
   onPlacePoint,
   onMovePoint,
+  onMoveRegionVertex,
   onAddRegion,
   onImageLoaded,
+  onDropAsset,
 }: Canvas2DEditorProps) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragTarget, setDragTarget] = useState<DragTarget | null>(null);
   const [draftVertices, setDraftVertices] = useState<[number, number][]>([]);
+  const [dragOver, setDragOver] = useState(false);
 
   const width = imageWidth || 800;
   const height = imageHeight || 600;
   const radius = Math.max(Math.min(width, height) * 0.022, 10);
+  const vertexRadius = Math.max(radius * 0.55, 6);
 
   const getCoords = (e: React.PointerEvent<SVGSVGElement>): [number, number] | null => {
     const svg = svgRef.current;
     if (!svg) return null;
+
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const local = pt.matrixTransform(ctm.inverse());
+      return [
+        Math.round(Math.max(0, Math.min(width, local.x))),
+        Math.round(Math.max(0, Math.min(height, local.y))),
+      ];
+    }
+
     const rect = svg.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     const x = Math.round(((e.clientX - rect.left) / rect.width) * width);
@@ -61,8 +85,16 @@ export function Canvas2DEditor({
     ];
   };
 
-  const handleSvgClick = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (draggingId) return;
+  const beginDrag = (e: React.PointerEvent<SVGGElement>, target: DragTarget) => {
+    e.preventDefault();
+    e.stopPropagation();
+    svgRef.current?.setPointerCapture(e.pointerId);
+    setDragTarget(target);
+  };
+
+  const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (dragTarget) return;
+    if (e.target !== e.currentTarget) return;
     const coords = getCoords(e);
     if (!coords) return;
 
@@ -77,10 +109,23 @@ export function Canvas2DEditor({
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!draggingId || !onMovePoint) return;
+    if (!dragTarget) return;
     const coords = getCoords(e);
     if (!coords) return;
-    onMovePoint(draggingId, coords[0], coords[1]);
+
+    if (dragTarget.kind === "vertex") {
+      onMoveRegionVertex?.(dragTarget.regionId, dragTarget.vertexIndex, coords[0], coords[1]);
+      return;
+    }
+
+    onMovePoint?.(dragTarget.id, coords[0], coords[1]);
+  };
+
+  const handlePointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (dragTarget && svgRef.current?.hasPointerCapture(e.pointerId)) {
+      svgRef.current.releasePointerCapture(e.pointerId);
+    }
+    setDragTarget(null);
   };
 
   const handleCompleteRegion = () => {
@@ -94,7 +139,7 @@ export function Canvas2DEditor({
       {mode === "regions" && draftVertices.length > 0 && (
         <div className="flex items-center justify-between border border-blue-200 bg-blue-50 px-3 py-2 text-xs">
           <span className="font-medium text-blue-900">
-            Đang vẽ vùng mới ({draftVertices.length} điểm)
+            Đang vẽ vùng mới ({draftVertices.length} đỉnh — cần ít nhất 3 đỉnh)
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -121,9 +166,26 @@ export function Canvas2DEditor({
         </div>
       )}
 
-      <div className="relative flex justify-center overflow-hidden border border-slate-200 bg-slate-50 p-3">
+      <div
+        onDragOver={(e) => {
+          if (!onDropAsset) return;
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          setDragOver(false);
+          if (!onDropAsset) return;
+          e.preventDefault();
+          const assetId = e.dataTransfer.getData("application/x-osce-asset");
+          if (assetId) onDropAsset(assetId);
+        }}
+        className={`relative flex justify-center overflow-hidden border bg-[#f4f6f2] p-3 transition-colors ${
+          dragOver ? "border-blue-600 ring-2 ring-blue-200" : "border-slate-200"
+        }`}
+      >
         <div
-          className="relative w-full max-w-[680px]"
+          className="relative w-full max-w-[700px]"
           style={{ aspectRatio: `${width} / ${height}` }}
         >
           <img
@@ -141,46 +203,78 @@ export function Canvas2DEditor({
           <svg
             ref={svgRef}
             viewBox={`0 0 ${width} ${height}`}
-            onPointerDown={handleSvgClick}
+            preserveAspectRatio="xMidYMid meet"
+            onPointerDown={handleSvgPointerDown}
             onPointerMove={handlePointerMove}
-            onPointerUp={() => setDraggingId(null)}
-            onPointerLeave={() => setDraggingId(null)}
-            className={`absolute inset-0 h-full w-full ${
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
+            className={`absolute inset-0 h-full w-full touch-none ${
               mode === "regions" || activePlacementId ? "cursor-crosshair" : "cursor-default"
             }`}
           >
             {regions.map((region, idx) => {
               const isCorrect = correctRegionIds.includes(region.id);
               const pts = region.vertices.map(([x, y]) => `${x},${y}`).join(" ");
+              const cx =
+                region.vertices.reduce((acc, [x]) => acc + x, 0) /
+                Math.max(region.vertices.length, 1);
+              const cy =
+                region.vertices.reduce((acc, [, y]) => acc + y, 0) /
+                Math.max(region.vertices.length, 1);
               return (
                 <g key={region.id}>
                   <polygon
                     points={pts}
-                    fill={isCorrect ? "rgba(5, 150, 105, 0.28)" : "rgba(10, 50, 104, 0.18)"}
+                    fill={isCorrect ? "rgba(5, 150, 105, 0.26)" : "rgba(10, 50, 104, 0.16)"}
                     stroke={isCorrect ? "#059669" : "#0A3268"}
-                    strokeWidth={Math.max(width * 0.004, 2)}
+                    strokeWidth={Math.max(width * 0.0035, 2)}
+                    pointerEvents="none"
                   />
-                  {region.vertices[0] && (
-                    <text
-                      x={region.vertices[0][0] + 6}
-                      y={region.vertices[0][1] + radius}
-                      fill="#0f172a"
-                      fontSize={radius * 1.1}
-                      fontWeight={700}
-                    >
-                      {idx + 1}
-                    </text>
-                  )}
+                  <text
+                    x={cx}
+                    y={cy}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={isCorrect ? "#065F46" : "#0A3268"}
+                    fontSize={radius * 1.05}
+                    fontWeight={700}
+                    pointerEvents="none"
+                  >
+                    {idx + 1}
+                  </text>
+                  {mode === "regions" &&
+                    region.vertices.map(([vx, vy], vIdx) => (
+                      <g
+                        key={`${region.id}-v-${vIdx}`}
+                        onPointerDown={(e) =>
+                          beginDrag(e, {
+                            kind: "vertex",
+                            regionId: region.id,
+                            vertexIndex: vIdx,
+                          })
+                        }
+                        className="cursor-move"
+                      >
+                        <circle
+                          cx={vx}
+                          cy={vy}
+                          r={vertexRadius}
+                          fill={isCorrect ? "#059669" : "#0A3268"}
+                          stroke="#ffffff"
+                          strokeWidth={2}
+                        />
+                      </g>
+                    ))}
                 </g>
               );
             })}
 
             {draftVertices.length > 0 && (
-              <g>
+              <g pointerEvents="none">
                 <polyline
                   points={draftVertices.map(([x, y]) => `${x},${y}`).join(" ")}
-                  fill="rgba(37, 99, 235, 0.16)"
-                  stroke="#2563EB"
+                  fill="rgba(37, 99, 235, 0.14)"
+                  stroke="#D97706"
                   strokeWidth={Math.max(width * 0.004, 2)}
                   strokeDasharray="6 4"
                 />
@@ -189,8 +283,8 @@ export function Canvas2DEditor({
                     key={`draft-${i}`}
                     cx={x}
                     cy={y}
-                    r={radius * 0.45}
-                    fill="#2563EB"
+                    r={vertexRadius * 0.9}
+                    fill="#D97706"
                     stroke="#ffffff"
                     strokeWidth={2}
                   />
@@ -202,16 +296,13 @@ export function Canvas2DEditor({
               points.map((pt, idx) => (
                 <g
                   key={pt.id}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    setDraggingId(pt.id);
-                  }}
+                  onPointerDown={(e) => beginDrag(e, { kind: "point", id: pt.id })}
                   className="cursor-move"
                 >
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={radius}
+                    r={activePlacementId === pt.id ? radius * 1.15 : radius}
                     fill={activePlacementId === pt.id ? "#2563EB" : "#0A3268"}
                     stroke="#ffffff"
                     strokeWidth={Math.max(radius * 0.2, 2)}
@@ -224,9 +315,11 @@ export function Canvas2DEditor({
                     fill="#ffffff"
                     fontSize={radius * 0.95}
                     fontWeight={700}
+                    pointerEvents="none"
                   >
                     {idx + 1}
                   </text>
+                  <title>{pt.label}</title>
                 </g>
               ))}
 
@@ -234,17 +327,14 @@ export function Canvas2DEditor({
               anchors.map((a, idx) => (
                 <g
                   key={a.step_id}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    setDraggingId(a.step_id);
-                  }}
+                  onPointerDown={(e) => beginDrag(e, { kind: "anchor", id: a.step_id })}
                   className="cursor-move"
                 >
                   <circle
                     cx={a.x}
                     cy={a.y}
-                    r={radius}
-                    fill="#D97706"
+                    r={activePlacementId === a.step_id ? radius * 1.15 : radius}
+                    fill={activePlacementId === a.step_id ? "#2563EB" : "#D97706"}
                     stroke="#ffffff"
                     strokeWidth={Math.max(radius * 0.2, 2)}
                   />
@@ -256,6 +346,7 @@ export function Canvas2DEditor({
                     fill="#ffffff"
                     fontSize={radius * 0.95}
                     fontWeight={700}
+                    pointerEvents="none"
                   >
                     {idx + 1}
                   </text>
@@ -263,6 +354,11 @@ export function Canvas2DEditor({
               ))}
           </svg>
         </div>
+        {dragTarget && (
+          <span className="pointer-events-none absolute bottom-2.5 left-3 border border-blue-200 bg-white/95 px-2.5 py-1 text-[11px] font-medium text-[#0A3268]">
+            Đang kéo vị trí — thả chuột để lưu
+          </span>
+        )}
       </div>
     </div>
   );
