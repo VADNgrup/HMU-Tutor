@@ -148,10 +148,23 @@ class Clinical3DStationService:
             owned_conditions.append({"object_key": {"$regex": f"^stations/{station.station_code}/"}})
 
         if owned_conditions:
-            await MediaAsset.find({
+            owned_query = {
                 "scope": AssetScope.STATION_OWNED,
                 "$or": owned_conditions,
-            }).delete()
+            }
+            owned_assets = await MediaAsset.find(owned_query).to_list()
+            for asset in owned_assets:
+                for key in (asset.object_key, asset.preview_object_key):
+                    if not key or not key.startswith("stations/"):
+                        continue
+                    if any(key.startswith(p) for p in prefixes):
+                        continue
+                    try:
+                        minio_client.delete_object(key)
+                        deleted_storage_count += 1
+                    except Exception:
+                        pass
+            await MediaAsset.find(owned_query).delete()
 
         await station.delete()
 
