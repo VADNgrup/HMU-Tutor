@@ -41,6 +41,7 @@ import {
 import { fetchClassSessions, fetchSessionInteractions, fetchSessionResult } from "@/features/minicex/services/mini-cex.api";
 import { CASessionDetailResponse, CAInteractionItem, CAResultResponse } from "@/features/minicex/types/mini-cex.types";
 import { TeacherReviewModal } from "@/features/minicex/components/TeacherReviewModal";
+import { CurriculumPathListView } from "@/features/advisor/components/CurriculumPathListView";
 
 export function ClassManagement() {
   const [classes, setClasses] = useState<AdminClassItem[]>([]);
@@ -63,6 +64,7 @@ export function ClassManagement() {
   const [pathClass, setPathClass] = useState<AdminClassItem | null>(null);
   const [classPathsData, setClassPathsData] = useState<ClassPathAggregateResponse | null>(null);
   const [loadingPaths, setLoadingPaths] = useState(false);
+  const [pathViewMode, setPathViewMode] = useState<"action_path" | "curriculum_list">("action_path");
 
   const loadData = async () => {
     try {
@@ -290,22 +292,51 @@ export function ClassManagement() {
               </div>
             </div>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setPathModalOpen(false);
-              setPathClass(null);
-              setClassPathsData(null);
-            }}
-            className="text-xs text-slate-500 hover:text-slate-800 self-start sm:self-auto cursor-pointer"
-          >
-            Đóng
-          </Button>
+          <div className="flex items-center gap-3">
+            <div className="flex border border-slate-200 bg-slate-50 p-0.5 rounded-none">
+              <button
+                type="button"
+                onClick={() => setPathViewMode("action_path")}
+                className={`px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                  pathViewMode === "action_path"
+                    ? "bg-[#0A3268] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Lộ trình ngắn hạn (Vá lỗ hổng)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPathViewMode("curriculum_list")}
+                className={`px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                  pathViewMode === "curriculum_list"
+                    ? "bg-[#0A3268] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Lộ trình dài hạn (Khung đào tạo)
+              </button>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setPathModalOpen(false);
+                setPathClass(null);
+                setClassPathsData(null);
+              }}
+              className="text-xs text-slate-500 hover:text-slate-800 self-start sm:self-auto cursor-pointer"
+            >
+              Đóng
+            </Button>
+          </div>
         </div>
 
-        <Card className="rounded-none border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+        {pathViewMode === "curriculum_list" ? (
+          <CurriculumPathListView specialtyCode={pathClass.specialty_code || undefined} />
+        ) : (
+          <Card className="rounded-none border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
           {loadingPaths ? (
             <div className="py-16 flex justify-center">
               <Spinner text="Đang phân tích lộ trình học tập của lớp..." />
@@ -408,6 +439,7 @@ export function ClassManagement() {
             </div>
           )}
         </Card>
+        )}
       </div>
     );
   }

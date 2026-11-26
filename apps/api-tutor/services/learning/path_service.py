@@ -1,8 +1,19 @@
 from core.objectid import parse_object_id
 from models.user import User
 from models import LearningProfile, LearningPathStep
-from schemas.tutor.learning_profile import LearningProfileResponse, UserInfo
+from schemas.tutor.learning_profile import (
+    LearningProfileResponse,
+    UserInfo,
+    LongTermCurriculumPathResponse,
+    CourseInCurriculum,
+    TopicInCurriculum,
+    AICurriculumAdvice,
+)
+from services.llm.dependencies import get_llm_client
+from services.llm.types import LLMRequest, LLMMessage, MessageRole
 from services.learning.profile_service import get_profiles_by_class_id
+from models.training.curriculum import TrainingCurriculum
+from models.training.knowledge_topic import TrainingKnowledgeTopic
 from models.theory_test.test import TheoryTest
 from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig
 from models.clinical.case_cbd_config import ClinicalCaseCBDConfig
@@ -227,3 +238,187 @@ async def get_class_path_aggregate(class_id: str, db):
             })
 
     return aggregate_data
+
+
+async def get_long_term_curriculum_path(
+    user_id: str, specialty_code: str | None = None, with_ai: bool = False
+) -> LongTermCurriculumPathResponse | None:
+    user_oid = parse_object_id(user_id)
+    if user_oid is None:
+        return None
+
+    profile = await LearningProfile.find_one({"user_id": user_oid})
+    target_specialty = specialty_code or (profile.specialty_code if profile else None) or "RESP"
+
+    curriculum = await TrainingCurriculum.find_one(
+        {"specialty_code": target_specialty, "is_active": True}
+    )
+    if not curriculum:
+        curriculum = await TrainingCurriculum.find_one({"specialty_code": target_specialty})
+    if not curriculum:
+        curriculum = await TrainingCurriculum.find_one({"is_active": True})
+    if not curriculum:
+        return None
+
+    all_topic_codes = [code for c in curriculum.courses for code in c.topic_codes]
+    topics_list = await TrainingKnowledgeTopic.find(
+        {"code": {"$in": all_topic_codes}}
+    ).to_list()
+    topics_map = {t.code: t for t in topics_list}
+
+    user_topic_levels: dict[str, int | None] = {}
+    if profile and profile.framework_progress:
+        for fw in profile.framework_progress:
+            for domain in fw.domain_competencies:
+                for comp in domain.competencies:
+                    for tp in comp.topic_progress:
+                        if tp.topic_code not in user_topic_levels or (
+                            tp.level is not None
+                            and (user_topic_levels[tp.topic_code] is None or tp.level > user_topic_levels[tp.topic_code])
+                        ):
+                            user_topic_levels[tp.topic_code] = tp.level
+
+    courses_resp: list[CourseInCurriculum] = []
+    total_curriculum_topics = 0
+    total_completed_topics = 0
+
+    for course in curriculum.courses:
+        course_topics: list[TopicInCurriculum] = []
+        course_completed = 0
+        for code in course.topic_codes:
+            topic_obj = topics_map.get(code)
+            lvl = user_topic_levels.get(code)
+            is_mastered = lvl is not None and lvl >= 3
+            is_in_progress = lvl is not None and lvl > 0 and lvl < 3
+
+            if is_mastered:
+                course_completed += 1
+                total_completed_topics += 1
+
+            comp_codes = []
+            if topic_obj and topic_obj.competencies:
+                comp_codes = [tc.key.competency_code for tc in topic_obj.competencies]
+
+            course_topics.append(
+                TopicInCurriculum(
+                    code=code,
+                    name=topic_obj.name if topic_obj else code,
+                    description=topic_obj.description if topic_obj else "",
+                    status=topic_obj.status if topic_obj else "DRAFT",
+                    competency_codes=comp_codes,
+                    current_level=lvl,
+                    is_mastered=is_mastered,
+                    is_in_progress=is_in_progress,
+                )
+            )
+
+        c_total = len(course_topics)
+        total_curriculum_topics += c_total
+        progress_pct = round((course_completed / c_total * 100), 1) if c_total > 0 else 0.0
+
+        courses_resp.append(
+            CourseInCurriculum(
+                code=course.code,
+                name=course.name,
+                round=course.round,
+                topics=course_topics,
+                completed_topics=course_completed,
+                total_topics=c_total,
+                progress_percentage=progress_pct,
+            )
+        )
+
+    overall_pct = (
+        round((total_completed_topics / total_curriculum_topics * 100), 1)
+        if total_curriculum_topics > 0
+        else 0.0
+    )
+
+    ai_advice: AICurriculumAdvice | None = None
+    if with_ai:
+        ai_advice = await generate_ai_curriculum_advice(
+            curriculum_name=curriculum.name,
+            specialty_code=curriculum.specialty_code,
+            courses=courses_resp,
+            overall_pct=overall_pct,
+        )
+
+    return LongTermCurriculumPathResponse(
+        curriculum_id=str(curriculum.id),
+        curriculum_code=curriculum.code,
+        curriculum_name=curriculum.name,
+        specialty_code=curriculum.specialty_code,
+        version=curriculum.version,
+        total_courses=len(courses_resp),
+        total_topics=total_curriculum_topics,
+        completed_topics=total_completed_topics,
+        overall_progress_percentage=overall_pct,
+        courses=courses_resp,
+        ai_advice=ai_advice,
+    )
+
+
+async def generate_ai_curriculum_advice(
+    curriculum_name: str,
+    specialty_code: str,
+    courses: list[CourseInCurriculum],
+    overall_pct: float,
+) -> AICurriculumAdvice | None:
+    try:
+        llm = get_llm_client()
+        courses_summary = []
+        weak_topics = []
+        for c in courses:
+            c_weak = [t.name for t in c.topics if t.is_in_progress or not t.is_mastered]
+            if c_weak:
+                weak_topics.extend(c_weak[:2])
+            courses_summary.append({
+                "code": c.code,
+                "name": c.name,
+                "round": c.round,
+                "completed": f"{c.completed_topics}/{c.total_topics}",
+                "progress_percentage": f"{c.progress_percentage}%",
+                "sample_topics": [t.name for t in c.topics[:4]],
+            })
+
+        prompt = f"""Bạn là Cố vấn Đào tạo Y khoa AI (Medical Education Advisor) tại Đại học Y Hà Nội.
+Hãy phân tích khung chương trình đào tạo Bác sĩ Nội trú:
+- Chương trình: {curriculum_name} (Chuyên khoa: {specialty_code})
+- Tiến độ tổng thể hiện tại của học viên: {overall_pct}%
+- Chi tiết các học phần:
+{courses_summary}
+
+Hãy đóng vai trò chuyên gia đào tạo lâm sàng, đề xuất lộ trình dài hạn cá nhân hóa theo định dạng JSON với các trường:
+1. `priority_order`: Danh sách mã (hoặc tên ngắn) các học phần/chuyên đề học viên nên ưu tiên hoàn thành trước (dựa trên tính nền tảng và tiến độ hiện tại).
+2. `analysis_summary`: Nhận xét tổng quan mang tính động viên và định hướng học tập lâm sàng (khoảng 2-3 câu).
+3. `semester_recommendations`: Danh sách các giai đoạn (ví dụ: Giai đoạn 1 - Kiến thức cơ sở & Kỹ năng thăm khám; Giai đoạn 2 - Bệnh học chuyên sâu & Ca lâm sàng; Giai đoạn 3 - Cấp cứu & Năng lực ra quyết định phức tạp), mỗi mục có 'stage_name', 'target_courses', 'advice'.
+4. `weak_areas_highlight`: Danh sách 2-4 mảng kỹ năng/kiến thức trọng tâm cần chú ý rèn luyện liên tục.
+"""
+        req = LLMRequest(
+            messages=[
+                LLMMessage(role=MessageRole.SYSTEM, content="Bạn là cố vấn học tập y khoa chuyên nghiệp của ĐH Y Hà Nội."),
+                LLMMessage(role=MessageRole.USER, content=prompt),
+            ],
+            temperature=0.3,
+        )
+        res = await llm.generate_structured(req, AICurriculumAdvice)
+        return res.value
+    except Exception:
+        return AICurriculumAdvice(
+            priority_order=[c.code for c in courses if c.progress_percentage < 100][:3],
+            analysis_summary=f"Học viên hiện đã hoàn thành {overall_pct}% khung chương trình. Cần tập trung củng cố các chuyên đề lâm sàng cốt lõi trong học phần hiện tại.",
+            semester_recommendations=[
+                {
+                    "stage_name": "Giai đoạn 1 (Năm 1)",
+                    "target_courses": [c.name for c in courses if c.round == 1][:2],
+                    "advice": "Tập trung hoàn thiện kỹ năng khám và tiếp cận chẩn đoán cơ bản.",
+                },
+                {
+                    "stage_name": "Giai đoạn 2 (Năm 2 - Năm 3)",
+                    "target_courses": [c.name for c in courses if c.round > 1][:2],
+                    "advice": "Rèn luyện xử trí ca bệnh lâm sàng phức tạp và cấp cứu chuyên khoa.",
+                },
+            ],
+            weak_areas_highlight=weak_topics[:3] or ["Kỹ năng lâm sàng cơ bản", "Chẩn đoán và điều trị bệnh học"],
+        )
+

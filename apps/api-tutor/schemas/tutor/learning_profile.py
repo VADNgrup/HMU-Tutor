@@ -70,3 +70,57 @@ class ClassLearningPathAggregateResponse(BaseModel):
             return str(v)
         return v
 
+
+class TopicInCurriculum(BaseModel):
+    code: str
+    name: str
+    description: str = ""
+    status: str = "DRAFT"
+    competency_codes: list[str] = Field(default_factory=list)
+    current_level: Optional[int] = None
+    is_mastered: bool = False
+    is_in_progress: bool = False
+
+
+class CourseInCurriculum(BaseModel):
+    code: str
+    name: str
+    round: int
+    topics: list[TopicInCurriculum] = Field(default_factory=list)
+    completed_topics: int = 0
+    total_topics: int = 0
+    progress_percentage: float = 0.0
+
+
+class AICurriculumAdvice(BaseModel):
+    priority_order: list[str] = Field(
+        default_factory=list,
+        description="Danh sách mã các học phần hoặc mã chuyên đề được AI đề xuất ưu tiên học trước"
+    )
+    analysis_summary: str = Field(
+        description="Nhận xét tổng quan của AI về tiến độ và năng lực của học viên"
+    )
+    semester_recommendations: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Lộ trình gợi ý phân bổ theo các kỳ hoặc giai đoạn (năm 1, năm 2, năm 3)"
+    )
+    weak_areas_highlight: list[str] = Field(
+        default_factory=list,
+        description="Các mảng kiến thức trọng tâm cần củng cố xuyên suốt khóa học"
+    )
+
+
+class LongTermCurriculumPathResponse(BaseModel):
+    curriculum_id: str
+    curriculum_code: str
+    curriculum_name: str
+    specialty_code: str
+    version: int
+    total_courses: int
+    total_topics: int
+    completed_topics: int
+    overall_progress_percentage: float
+    courses: list[CourseInCurriculum] = Field(default_factory=list)
+    ai_advice: Optional[AICurriculumAdvice] = None
+
+

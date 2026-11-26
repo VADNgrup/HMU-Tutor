@@ -53,6 +53,52 @@ export interface LearningPathActivity {
   type: "theory_test" | "mini_cex" | "cbd";
 }
 
+export interface TopicInCurriculum {
+  code: string;
+  name: string;
+  description: string;
+  status: string;
+  competency_codes: string[];
+  current_level: number | null;
+  is_mastered: boolean;
+  is_in_progress: boolean;
+}
+
+export interface CourseInCurriculum {
+  code: string;
+  name: string;
+  round: number;
+  topics: TopicInCurriculum[];
+  completed_topics: number;
+  total_topics: number;
+  progress_percentage: number;
+}
+
+export interface AICurriculumAdvice {
+  priority_order: string[];
+  analysis_summary: string;
+  semester_recommendations: Array<{
+    stage_name: string;
+    target_courses: string[];
+    advice: string;
+  }>;
+  weak_areas_highlight: string[];
+}
+
+export interface LongTermCurriculumPathResponse {
+  curriculum_id: string;
+  curriculum_code: string;
+  curriculum_name: string;
+  specialty_code: string;
+  version: number;
+  total_courses: number;
+  total_topics: number;
+  completed_topics: number;
+  overall_progress_percentage: number;
+  courses: CourseInCurriculum[];
+  ai_advice?: AICurriculumAdvice | null;
+}
+
 export interface GraphRelationItem {
   source: string;
   relation: string;

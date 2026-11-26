@@ -60,6 +60,33 @@ export async function fetchMyLearningPath(): Promise<LearningPathStepResponse[]>
   return await fetchApi<LearningPathStepResponse[]>("/api/v1/learning-paths/me");
 }
 
+export async function fetchMyLongTermCurriculumPath(
+  specialtyCode?: string,
+  withAi: boolean = false
+): Promise<import("../types/advisor.types").LongTermCurriculumPathResponse | null> {
+  const params = new URLSearchParams();
+  if (specialtyCode) params.set("specialty_code", specialtyCode);
+  if (withAi) params.set("with_ai", "true");
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return await fetchApi<import("../types/advisor.types").LongTermCurriculumPathResponse | null>(
+    `/api/v1/learning-paths/curriculum/me${query}`
+  );
+}
+
+export async function fetchUserLongTermCurriculumPath(
+  userId: string,
+  specialtyCode?: string,
+  withAi: boolean = false
+): Promise<import("../types/advisor.types").LongTermCurriculumPathResponse | null> {
+  const params = new URLSearchParams();
+  if (specialtyCode) params.set("specialty_code", specialtyCode);
+  if (withAi) params.set("with_ai", "true");
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return await fetchApi<import("../types/advisor.types").LongTermCurriculumPathResponse | null>(
+    `/api/v1/learning-paths/curriculum/user/${encodeURIComponent(userId)}${query}`
+  );
+}
+
 export async function fetchMyTheorySessions(): Promise<SessionListResponse> {
   return await fetchApi<SessionListResponse>("/api/v1/me/theory-test-sessions?limit=50");
 }

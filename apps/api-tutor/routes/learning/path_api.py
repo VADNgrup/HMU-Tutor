@@ -5,9 +5,35 @@ from models import User, UserRole, ClassMember
 from services.learning import profile_service
 from services.learning import path_service
 from services.class_.teacher_access import class_members
-from schemas.tutor.learning_profile import LearningPathStepResponse, ClassLearningPathAggregateResponse, ProfileWithPathResponse
+from schemas.tutor.learning_profile import (
+    LearningPathStepResponse,
+    ClassLearningPathAggregateResponse,
+    ProfileWithPathResponse,
+    LongTermCurriculumPathResponse,
+)
 
 router = APIRouter(prefix="/api/v1/learning-paths", tags=["Learning Path"])
+
+@router.get("/curriculum/me", response_model=LongTermCurriculumPathResponse | None)
+async def get_my_long_term_curriculum_path(
+    specialty_code: str | None = None,
+    with_ai: bool = False,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_db)
+):
+    """Lộ trình dài hạn theo khung chương trình đào tạo BSNT (dạng list các học phần & chuyên đề, hỗ trợ phân tích AI)."""
+    return await path_service.get_long_term_curriculum_path(str(current_user.id), specialty_code, with_ai=with_ai)
+
+@router.get("/curriculum/user/{user_id}", response_model=LongTermCurriculumPathResponse | None)
+async def get_user_long_term_curriculum_path(
+    user_id: str,
+    specialty_code: str | None = None,
+    with_ai: bool = False,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_db)
+):
+    """Lộ trình dài hạn của một học viên cụ thể (dành cho Giảng viên / Quản trị viên)."""
+    return await path_service.get_long_term_curriculum_path(user_id, specialty_code, with_ai=with_ai)
 
 @router.get("/me", response_model=list[LearningPathStepResponse])
 async def get_my_path(

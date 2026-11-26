@@ -27,6 +27,7 @@ import {
 } from "../types/advisor.types";
 import { AdvisorCompetencyProfile } from "./AdvisorCompetencyProfile";
 import { AdvisorLearningPathCard } from "./AdvisorLearningPathCard";
+import { CurriculumPathListView } from "./CurriculumPathListView";
 import {
   RotateCcw,
   Mic,
@@ -50,6 +51,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Bot,
+  GraduationCap,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -1149,33 +1151,33 @@ export function AdvisorView() {
       } lg:flex flex-1 flex-col h-full border border-slate-200 bg-white overflow-hidden min-w-0`}>
           {nameError && <p role="alert" className="text-xs text-amber-700 p-2 shrink-0">{nameError}</p>}
 
-          <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0">
+          <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0 overflow-x-auto">
             <button
               type="button"
               onClick={() => setRightPanelTab("competency")}
-              className={`flex items-center gap-2.5 px-5 sm:px-6 py-3.5 text-sm sm:text-base font-bold border-b-2 transition-colors cursor-pointer ${
+              className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 rightPanelTab === "competency"
                   ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
                   : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
               }`}
             >
-              <Layers className="w-5 h-5 text-[#0A3268]" />
-              <span>Ma trận năng lực hiện tại</span>
+              <Layers className="w-4 h-4 text-[#0A3268]" />
+              <span>Ma trận năng lực</span>
             </button>
 
             <button
               type="button"
               onClick={() => setRightPanelTab("learning_path")}
-              className={`flex items-center gap-2.5 px-5 sm:px-6 py-3.5 text-sm sm:text-base font-bold border-b-2 transition-colors cursor-pointer ${
+              className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 rightPanelTab === "learning_path"
                   ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
                   : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
               }`}
             >
-              <Compass className="w-5 h-5 text-[#0A3268]" />
-              <span>Lộ trình học tập đề xuất</span>
+              <Compass className="w-4 h-4 text-[#0A3268]" />
+              <span>Lộ trình học tập</span>
               {paths.length > 0 && (
-                <span className="px-2 py-0.5 text-xs font-mono bg-blue-100 text-[#0A3268] font-bold rounded-xs">
+                <span className="px-1.5 py-0.2 text-[11px] font-mono bg-blue-100 text-[#0A3268] font-bold rounded-xs">
                   {paths.length}
                 </span>
               )}
