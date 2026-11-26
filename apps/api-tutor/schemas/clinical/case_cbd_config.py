@@ -43,8 +43,6 @@ class CaseCBDConfigResponse(CaseCBDConfigContent):
     status: ConfigStatus
     is_used: bool
     created_by: PydanticObjectId
-    approved_by: PydanticObjectId | None = None
-    approved_at: datetime | None = None
     created_at: datetime
     updated_at: datetime | None = None
 

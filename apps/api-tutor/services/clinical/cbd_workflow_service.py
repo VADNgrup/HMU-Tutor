@@ -84,7 +84,7 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
             session_id=session.id, phase=AssessmentPhase.CASE_DISCUSSION,
             source_type=InteractionActor.LEARNER, source_user_id=actor_id,
             interaction_type=InteractionType.REASONING_ANSWER, content=prepared.content,
-            is_evidence=True, criterion_codes=[],
+            is_evidence=True,
             metadata={"question_code": question.code, "question_index": session.current_question_index,
                       **({"base_question_code": config.questions[session.current_question_index].code}
                          if config.mode == "advance" else {}),
@@ -122,6 +122,7 @@ class CBDWorkflowService(AssessmentWorkflowService[CBDAction]):
             target_step="AWAITING_SUBMISSION" if finished else "AWAITING_ANSWER",
             target_status=reservation.transition.target.status,
             mark_started=action == self.start_action, current_question_index=index,
+            timed_out=reservation.timed_out,
             current_question_code=next_code,
             clear_draft_key="case_discussion" if action != self.start_action else None,
         )

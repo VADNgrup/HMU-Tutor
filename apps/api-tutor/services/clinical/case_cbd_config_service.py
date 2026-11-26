@@ -25,7 +25,7 @@ async def get_by_id(config_id: str) -> ClinicalCaseCBDConfig:
 
 async def load_pinned(ref: CaseCBDConfigRef) -> ClinicalCaseCBDConfig:
     document = await get_by_id(ref.config_id)
-    if document.version != ref.version or document.approved_at is None:
+    if document.version != ref.version or document.status == "DRAFT":
         raise AssessmentValidationError("Pinned CBD config is unavailable")
     return document
 
@@ -69,7 +69,7 @@ async def list(*, q=None, medical_record_id=None, status=None, offset=0, limit=2
         query["medical_record_id"] = {"$in": ids}
     if latest_only:
         rows = await ClinicalCaseCBDConfig.get_motor_collection().aggregate([
-            {"$match": {"status": "PUBLISHED", "approved_at": {"$ne": None}}},
+            {"$match": {"status": "PUBLISHED"}},
             {"$sort": {"code": 1, "version": -1}},
             {"$group": {"_id": "$code", "document": {"$first": "$$ROOT"}}},
             {"$replaceRoot": {"newRoot": "$document"}},
@@ -90,7 +90,7 @@ async def list(*, q=None, medical_record_id=None, status=None, offset=0, limit=2
 async def mutate(document, values, *, draft_only=False):
     query = {"_id": document.id, "bank_revision": document.bank_revision}
     if draft_only:
-        query.update(status="DRAFT", approved_at=None, is_used=False)
+        query.update(status="DRAFT", is_used=False)
     updated = await ClinicalCaseCBDConfig.get_motor_collection().find_one_and_update(
         query, {"$set": {**values, "updated_at": datetime.now(timezone.utc)}, "$inc": {"bank_revision": 1}},
         return_document=ReturnDocument.AFTER,
@@ -105,15 +105,14 @@ async def replace(config_id: str, request: CaseCBDConfigReplaceRequest):
     values = await content_values(request)
     return await mutate(document, values, draft_only=True)
 
-async def set_status(config_id: str, status: str, actor_id: str):
+async def set_status(config_id: str, status: str):
     document = await get_by_id(config_id)
-    if status == "DRAFT" and (document.status != "DRAFT" or document.approved_at):
+    if status == "DRAFT" and document.status != "DRAFT":
         raise AssessmentVersionConflictError("A published config cannot return to draft")
     values = {"status": status}
-    if status == "PUBLISHED" and document.approved_at is None:
+    if status == "PUBLISHED" and document.status != "PUBLISHED":
         record = await validate_config(document)
         await record.get_motor_collection().update_one({"_id": record.id}, {"$set": {"is_used": True}})
-        values.update(approved_by=object_id(actor_id), approved_at=datetime.now(timezone.utc))
     return await mutate(document, values)
 
 async def copy_version(config_id: str, created_by: str):
@@ -128,7 +127,7 @@ async def delete(config_id: str):
     document = await get_by_id(config_id)
     result = await ClinicalCaseCBDConfig.get_motor_collection().delete_one({
         "_id": document.id, "bank_revision": document.bank_revision,
-        "status": "DRAFT", "approved_at": None, "is_used": False,
+        "status": "DRAFT", "is_used": False,
     })
     if not result.deleted_count:
         raise AssessmentVersionConflictError("Only an unused draft config can be deleted")

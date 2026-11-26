@@ -155,7 +155,7 @@ async def configure(kind, document_id, request, node_code=None):
     query = {"_id": document.id, "status": "DRAFT", "updated_at": document.updated_at}
     update = {"$set": changes}
     if kind in ("minicex_observation",):
-        query.update(bank_revision=document.bank_revision, approved_at=None, is_used=False)
+        query.update(bank_revision=document.bank_revision, is_used=False)
         update["$inc"] = {"bank_revision": 1}
     result = await MODELS[kind].get_motor_collection().update_one(
         query, update,
@@ -198,7 +198,7 @@ async def copy_version(kind, document_id, request):
     if kind == "framework":
         if request.version is not None and (not isinstance(request.version, int) or request.version < 1):
             raise HTTPException(422, "Framework version must be a positive integer")
-        from models.training.competency_framework import framework_code
+        from services.training.competency_framework_service import framework_code
         latest = await model.find({"major_specialty": source.major_specialty}).sort("-version").first_or_none()
         values["version"] = request.version or (latest.version + 1 if latest else 1)
         code = framework_code(source.major_specialty, values["version"])

@@ -86,9 +86,6 @@ export function TopicConfigFields({ form, frameworks, topics, onChange }: {
       <label className="block space-y-2 text-sm font-bold">Mô tả chủ đề
         <Textarea value={form.description} onChange={event => onChange({ ...form, description: event.target.value })} />
       </label>
-      <label className="block space-y-2 text-sm font-bold">Từ khóa (phân cách bằng dấu phẩy)
-        <Input value={form.keywords.join(",")} onChange={event => onChange({ ...form, keywords: event.target.value.split(",") })} />
-      </label>
       <section className="space-y-3 border border-slate-200 p-4">
         <h3 className="text-sm font-bold">Năng lực kiến thức liên kết ({form.competencies.length})</h3>
         <p className="text-xs text-slate-500">Chủ đề chỉ liên kết với năng lực KNOWLEDGE.</p>

@@ -30,10 +30,6 @@ const ERROR_TRANSLATIONS: Record<string, { title: string; description: string }>
     title: "Trùng lặp mã hoặc xung đột đề thi",
     description: "Mã định danh đã tồn tại trong hệ thống hoặc chuyên đề này đã có đề thi đang kích hoạt.",
   },
-  "Each criterion topic must share a competency with the criterion": {
-    title: "Lệch chuẩn năng lực tiêu chí",
-    description: "Mỗi chuyên đề của tiêu chí phải thuộc cùng chuẩn năng lực với tiêu chí được chọn.",
-  },
   "Each item topic must share a competency with the item": {
     title: "Lệch chuẩn năng lực câu hỏi",
     description: "Mỗi chuyên đề phải có cùng chuẩn năng lực tương ứng với câu hỏi.",
@@ -84,9 +80,6 @@ export function formatAdminError(err: unknown, fallbackTitle = "Thao tác thất
 
   for (const [key, mapping] of Object.entries(ERROR_TRANSLATIONS)) {
     if (raw.includes(key)) {
-      if (key === "Each criterion topic must share a competency with the criterion" && raw.includes(`${key}: `)) {
-        return { ...mapping, description: raw.split(`${key}: `)[1] };
-      }
       return mapping;
     }
   }

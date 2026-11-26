@@ -44,7 +44,7 @@ function blank(kind: TrainingKind): TrainingContent {
   const common = { code: generateAutoCode({ framework: "CF-", curriculum: "CUR-", topic: "TOPIC-" }[kind]), name: "" };
   if (kind === "framework") return { ...common, code: "", version: 1, major_specialty: "", irt: null, domain_competencies: [] };
   if (kind === "curriculum") return { ...common, version: 1, specialty_code: "", is_active: true, courses: [] };
-  return { ...common, specialty_code: "", description: "", keywords: [], graph_version: 1, competencies: [], prerequisites: [], similars: [] };
+  return { ...common, specialty_code: "", description: "", graph_version: 1, competencies: [], prerequisites: [], similars: [] };
 }
 
 export function TrainingConfigForm({
@@ -109,8 +109,7 @@ export function TrainingConfigForm({
     setBusy(true);
     setError("");
     try {
-      const content = "keywords" in form ? { ...form, keywords: form.keywords.map((value) => value.trim()).filter(Boolean) } : form;
-      await saveTrainingItem(kind, content, item?.id);
+      await saveTrainingItem(kind, form, item?.id);
       notifyAdminSuccess("Đã lưu thành công");
       onSaved();
     } catch (err) {

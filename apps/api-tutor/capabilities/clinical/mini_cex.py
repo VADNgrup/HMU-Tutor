@@ -41,6 +41,7 @@ class MiniCEXCapability:
                 session_id=context.session_id,
                 action=action,
                 reserved_version=reserved_version,
+                timed_out=context.metadata.get("timed_out", False),
             )
             result.public_output["session"] = {
                 "phase": session.phase.value,
@@ -95,7 +96,7 @@ class MiniCEXCapability:
         elif action == MiniCEXAction.SUBMIT_CASE_PRESENTATION:
             pipeline = MiniCEXEvaluationPipeline(
                 self._llm, session, record, config, interactions,
-                presentation_timed_out=context.metadata.get("timed_out", False))
+                timed_out=context.metadata.get("timed_out", False))
         elif action == MiniCEXAction.GENERATE_FEEDBACK:
 
             result_document = await assessment_result_service.get_result_by_session_id(context.session_id)
@@ -129,7 +130,6 @@ class MiniCEXCapability:
                 source_type=InteractionActor(output["actor"]),
                 interaction_type=InteractionType(output["interaction_type"]),
                 content=output["content"],
-                criterion_codes=output.get("criterion_codes", []),
                 metadata=result.private_output if "lookup" in result.private_output else None,
             )
             return

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AdaptiveSession, AdaptiveTopic, Difficulty, fetchActiveAdaptive, fetchAdaptiveTopics, startAdaptive } from "../services/adaptive.api";
+import { AdaptiveSession, AdaptiveTopic, fetchActiveAdaptive, fetchAdaptiveTopics, startAdaptive } from "../services/adaptive.api";
 
 export function AdaptiveStartForm() {
   const router = useRouter();
@@ -11,7 +11,6 @@ export function AdaptiveStartForm() {
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [topicSearch, setTopicSearch] = useState("");
   const [max, setMax] = useState(10);
-  const [difficulty, setDifficulty] = useState<Difficulty>("MEDIUM");
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
@@ -38,7 +37,7 @@ export function AdaptiveStartForm() {
     }
     setStarting(true); setError("");
     try {
-      const session = await startAdaptive(topics.filter(t => selectedTopics.includes(t.code)).map(t => t.code), max, difficulty);
+      const session = await startAdaptive(topics.filter(t => selectedTopics.includes(t.code)).map(t => t.code), max);
       router.push(`/danh-gia/adaptive/${session.id}`);
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
@@ -80,14 +79,9 @@ export function AdaptiveStartForm() {
         {!filteredTopics.length && <p className="p-4 text-xs text-slate-500">Không tìm thấy chủ đề.</p>}
       </div>
     </fieldset>
-    <div className="grid grid-cols-2 gap-3">
+    <div className="max-w-sm">
     <label className="block text-xs font-medium">Số câu tối đa
       <input type="number" min={1} max={100} required value={max} onChange={e => setMax(e.target.valueAsNumber)} className="block w-full border px-2 py-1.5 mt-1 text-sm" />
-    </label>
-    <label className="block text-xs font-medium">Độ khó khởi tạo
-      <select value={difficulty} onChange={e => setDifficulty(e.target.value as Difficulty)} className="block w-full border px-2 py-1.5 mt-1 text-sm">
-        <option value="EASY">Dễ</option><option value="MEDIUM">Trung bình</option><option value="HARD">Khó</option>
-      </select>
     </label>
     </div>
     <p className="text-xs text-slate-500">Mỗi lần hiển thị một câu. Độ khó câu tiếp theo thay đổi theo câu trả lời của bạn.</p>

@@ -12,7 +12,7 @@ from models.clinical.assessment_session import ClinicalAssessmentSession, Assess
 from models.clinical.medical_record import ClinicalMedicalRecord
 from models.clinical.case_cbd_config import ClinicalCaseCBDConfig, CBDTimingPolicy
 from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig, MiniCEXTimingPolicy
-from models.clinical.enums import InteractionActor, InteractionType, CriterionLevelStatus, AssessmentPhase, AssessmentType
+from models.clinical.enums import InteractionActor, InteractionType, CompetencyAssessmentStatus, AssessmentPhase, AssessmentType
 from models.theory_test.question import TheoryQuestion, QuestionType
 from models.theory_test.test import TheoryTest, TestItem
 from models.theory_test.session import TheoryTestSession

@@ -1,11 +1,11 @@
 import json
 from pathlib import Path
 from models.clinical.assessment_result import CompetencyScore
-from models.clinical.enums import CriterionLevelStatus, InteractionActor
+from models.clinical.enums import InteractionActor
 from models.training.competency_framework import TrainingCompetencyFramework
 from models.training.knowledge_topic import TrainingKnowledgeTopic
 from pipelines import BasePipeline, PipelineResult
-from pipelines.clinical.evaluation.contracts import CriterionDecision
+from pipelines.clinical.evaluation.contracts import CompetencyDecision
 from pipelines.clinical.evaluation.form import render_form
 from services.llm.types import LLMMessage, LLMRequest, MessageRole
 from .prompts.vi.evaluation import COMPETENCY_PROMPT
@@ -17,12 +17,12 @@ FORM_PATH = Path(__file__).resolve().parent / "prompts/vi/Mini-CEX.json"
 class MiniCEXEvaluationPipeline(BasePipeline):
     name = "mini_cex_evaluation"
 
-    def __init__(self, llm, session, record, config, interactions, *, presentation_timed_out=False):
+    def __init__(self, llm, session, record, config, interactions, *, timed_out=False):
         self._llm = llm
         self._session = session
         self._config = config
         self._context, self._interactions = build_evaluation_context(
-            session, record, config, interactions, presentation_timed_out=presentation_timed_out)
+            session, record, config, interactions, timed_out=timed_out)
 
     async def run(self, context, stream):
         config = self._config
@@ -38,7 +38,7 @@ class MiniCEXEvaluationPipeline(BasePipeline):
 
         async def assess(code, competency_code, irt, observation=None, topic_code=None):
             competency = competencies[competency_code]
-            decision = CriterionDecision(status="NOT_OBSERVED", comment="Insufficient evidence")
+            decision = CompetencyDecision(status="NOT_OBSERVED", comment="Insufficient evidence")
             if learners:
                 topic = topic_map.get(topic_code)
                 generated = await self._llm.generate_structured(LLMRequest(
@@ -52,7 +52,7 @@ class MiniCEXEvaluationPipeline(BasePipeline):
                               }, ensure_ascii=False))],
                     temperature=0, max_input_tokens=24000, max_tokens=1024, timeout_seconds=360,
                     metadata={"session_id": str(self._session.id), "pipeline": "minicex_competency", "code": code},
-                ), CriterionDecision, max_attempts=1)
+                ), CompetencyDecision, max_attempts=1)
                 decision = generated.value
                 if not set(decision.evidence_ids) <= learners.keys():
                     raise ValueError("Competency assessment requires learner evidence from this session")

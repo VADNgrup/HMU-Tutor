@@ -1,21 +1,10 @@
 from datetime import datetime, timezone
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from core.objectid import validate_object_id
-from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
+from models.clinical.enums import AssessmentType, AssessmentPhase, SessionStatus, PhaseOutcome
 from models.clinical.assessment_session import AssessmentDrafts
 from models.clinical.case_cbd_config import CaseCBDConfigRef, CBDTimingPolicy
 from models.clinical.case_minicex_config import CaseMiniCEXConfigRef, MiniCEXTimingPolicy
-
-# ---------------------------------------------------------------------
-# Embedded payloads
-# ---------------------------------------------------------------------
-
-class CAContextPayload(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    clinical_setting: str | None = None
-    rotation_name: str | None = None
-    focus_areas: list[str] = Field(default_factory=list)
-    expected_duration_minutes: int | None = Field(default=None, ge=1)
 
 # ---------------------------------------------------------------------
 # Requests
@@ -28,7 +17,6 @@ class CASessionCreateRequest(BaseModel):
     medical_record_id: str | None = None
     case_minicex_config_id: str | None = None
     case_cbd_config_id: str | None = None
-    assessment_context: CAContextPayload | None = None
 
     @field_validator(
         "learner_id",
@@ -101,13 +89,9 @@ class CASessionDetailResponse(CASessionSummaryResponse):
     phase_expires_at: datetime | None = None
     drafts: AssessmentDrafts = Field(default_factory=AssessmentDrafts)
     draft_revision: int = 0
-    presentation_timed_out: bool = False
+    phase_outcomes: dict[AssessmentPhase, PhaseOutcome] = Field(default_factory=dict)
     medical_record_id: str
     medical_record_version: int
-    topic_codes: list[str] = Field(default_factory=list)
-    assessment_context: CAContextPayload | None = None
-    cancelled_at: datetime | None = None
-    cancellation_reason: str | None = None
     created_by: str
     updated_at: datetime
     version: int

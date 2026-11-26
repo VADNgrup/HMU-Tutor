@@ -87,6 +87,7 @@ export interface CASessionDetailResponse {
   server_now?: string;
   timing_policy?: MiniCEXTimingPolicy | null;
   phase_expires_at?: string | null;
+  phase_outcomes?: Partial<Record<CASessionDetailResponse["phase"], "SUBMITTED" | "TIMED_OUT">>;
   drafts?: MiniCEXDrafts;
   draft_revision?: number;
 }

@@ -58,7 +58,7 @@ def select_next(config, items):
     topic = min(available, key=lambda code: len(histories[code]))
     history = histories[topic]
     levels = list(Difficulty)
-    target = levels.index(config.initial_difficulty)
+    target = levels.index(Difficulty.MEDIUM)
     if history:
         last = history[-1]
         target = max(0, min(len(levels) - 1, levels.index(last.difficulty) + (1 if last.score else -1)))
@@ -85,8 +85,7 @@ async def start(request, user_id):
     existing = await AdaptiveSession.find_one(query)
     if existing is not None and not request.replace_active:
         if (existing.adaptive.topic_codes == request.topic_codes
-                and existing.adaptive.max_questions == request.max_questions
-                and existing.adaptive.initial_difficulty == request.initial_difficulty):
+                and existing.adaptive.max_questions == request.max_questions):
             return existing
         raise TheoryError("Another adaptive session is in progress", 409)
 
@@ -195,11 +194,10 @@ def public_session(session):
         options=item.question_snapshot.mcq_content.options,
     ) for item in session.items]
     fields = set(AdaptiveSessionResponse.model_fields) - {
-        "items", "topic_codes", "max_questions", "initial_difficulty", "answered_count",
+        "items", "topic_codes", "max_questions", "answered_count",
     }
     return AdaptiveSessionResponse(
         **session.model_dump(include=fields), items=items,
         topic_codes=config.topic_codes, max_questions=config.max_questions,
-        initial_difficulty=config.initial_difficulty,
         answered_count=sum(item.answered_at is not None for item in session.items),
     )

@@ -2,7 +2,8 @@ from models.learning_irt import ContentStatus
 from models.learning_irt import IRTPolicy
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from models.training.competency_framework import DomainCompetency, framework_code
+from models.training.competency_framework import DomainCompetency
+from services.training.competency_framework_service import framework_code
 
 class CompetencyFrameworkContent(BaseModel):
     irt: IRTPolicy | None = None

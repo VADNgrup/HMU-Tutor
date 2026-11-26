@@ -188,26 +188,26 @@ export function AdvisorCompetencyProfile({
                   return (
                     <div
                       key={domain.domain_code}
-                      className="p-4 sm:p-5 bg-white border border-slate-200 hover:border-[#0A3268] hover:shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      className="p-4 sm:p-5 bg-white border border-slate-200 hover:border-[#0A3268] hover:shadow-xs transition-all flex flex-col xl:flex-row xl:items-center justify-between gap-4"
                     >
-                      <div className="flex items-center gap-3.5 md:w-5/12 min-w-0">
-                        <div className={`w-10 h-10 border ${meta.border} ${meta.bg} flex items-center justify-center shrink-0 rounded-xs`}>
+                      <div className="flex items-start sm:items-center gap-3.5 xl:w-5/12 min-w-0">
+                        <div className={`w-10 h-10 border ${meta.border} ${meta.bg} flex items-center justify-center shrink-0 rounded-xs mt-0.5 sm:mt-0`}>
                           <DomainIcon className={`w-5 h-5 ${meta.text}`} />
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 mb-1">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                             <span className={`text-xs font-bold font-mono px-2 py-0.5 border ${meta.border} ${meta.bg} ${meta.text} shrink-0`}>
                               {domain.domain_code}
                             </span>
-                            <span className="text-sm text-slate-600 font-semibold truncate">
+                            <span className="text-xs sm:text-sm text-slate-700 font-semibold whitespace-nowrap">
                               {meta.label}
                             </span>
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-slate-400 whitespace-nowrap">
                               • {domain.competencies?.length ? `${domain.competencies.length} năng lực nhánh` : "Chuẩn nội trú"}
                             </span>
                           </div>
                           <h4
-                            className="text-base font-bold text-slate-900 leading-snug truncate"
+                            className="text-base font-bold text-slate-900 leading-snug line-clamp-2 sm:line-clamp-1"
                             title={domain.domain_name || domain.domain_code}
                           >
                             {domain.domain_name || domain.domain_code}
@@ -215,7 +215,7 @@ export function AdvisorCompetencyProfile({
                         </div>
                       </div>
 
-                      <div className="md:w-4/12 flex flex-col justify-center space-y-2">
+                      <div className="xl:w-4/12 flex flex-col justify-center space-y-2 border-t xl:border-t-0 pt-3 xl:pt-0 border-slate-100">
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-slate-600 font-semibold">Bậc tích lũy</span>
                           <span className="font-mono font-bold text-slate-900 text-sm">
@@ -247,8 +247,8 @@ export function AdvisorCompetencyProfile({
                         </div>
                       </div>
 
-                      <div className="md:w-3/12 flex items-center justify-between md:justify-end gap-3.5 shrink-0 border-t md:border-t-0 pt-2.5 md:pt-0 border-slate-100">
-                        <span className={`text-sm ${assessed ? "text-emerald-700 font-medium" : "text-slate-500"}`}>
+                      <div className="xl:w-3/12 flex items-center justify-between xl:justify-end gap-3.5 shrink-0 border-t xl:border-t-0 pt-2.5 xl:pt-0 border-slate-100">
+                        <span className={`text-sm ${assessed ? "text-emerald-700 font-medium" : "text-slate-500"} whitespace-nowrap`}>
                           {assessed
                             ? domain.estimate?.evidence_count
                               ? `${domain.estimate.evidence_count} bằng chứng`
@@ -256,13 +256,13 @@ export function AdvisorCompetencyProfile({
                             : "Chờ làm bài thi"}
                         </span>
 
-                        <div>
+                        <div className="shrink-0">
                           {assessed ? (
-                            <span className="inline-flex items-center px-3 py-1.5 text-xs font-extrabold bg-blue-50 text-blue-800 border border-blue-200 font-mono rounded-xs">
+                            <span className="inline-flex items-center px-3 py-1.5 text-xs font-extrabold bg-blue-50 text-blue-800 border border-blue-200 font-mono rounded-xs whitespace-nowrap">
                               Level {currentLevel} / 5
                             </span>
                           ) : (
-                            <span className="inline-flex items-center px-3 py-1.5 text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200 rounded-xs">
+                            <span className="inline-flex items-center px-3 py-1.5 text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200 rounded-xs whitespace-nowrap">
                               Chưa đánh giá
                             </span>
                           )}

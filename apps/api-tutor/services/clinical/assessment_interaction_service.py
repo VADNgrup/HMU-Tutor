@@ -41,7 +41,6 @@ async def append_interaction(
     content: str,
     source_user_id: str | PydanticObjectId | None = None,
     is_evidence: bool = False,
-    criterion_codes: list[str] | None = None,
     metadata: dict | None = None,
 ) -> ClinicalAssessmentInteraction:
     parsed_session_id = (
@@ -76,7 +75,6 @@ async def append_interaction(
         content=normalized_content,
         metadata=metadata or {},
         is_evidence=is_evidence,
-        criterion_codes=sorted(set(criterion_codes or [])),
     )
 
     await interaction.insert()
@@ -107,19 +105,3 @@ async def count_interactions(*, session_id: str) -> int:
     return await ClinicalAssessmentInteraction.find(
         ClinicalAssessmentInteraction.session_id == parsed_session_id
     ).count()
-
-async def mark_as_evidence(
-    *,
-    interaction_id: PydanticObjectId,
-    criterion_codes: list[str],
-) -> ClinicalAssessmentInteraction:
-    interaction = await ClinicalAssessmentInteraction.get(interaction_id)
-
-    if interaction is None:
-        raise AssessmentValidationError("Evidence interaction not found")
-
-    interaction.is_evidence = True
-    interaction.criterion_codes = sorted(set(criterion_codes))
-    await interaction.save()
-
-    return interaction

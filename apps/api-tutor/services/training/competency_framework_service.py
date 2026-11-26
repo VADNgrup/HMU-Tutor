@@ -1,13 +1,29 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from models.learning_irt import ContentStatus
 from datetime import datetime, timezone
 import re
+import unicodedata
 from beanie.exceptions import RevisionIdWasChanged
 from pymongo.errors import DuplicateKeyError
 from core.objectid import parse_object_id
 from models.training.competency_framework import TrainingCompetencyFramework
-from schemas.training.competency_framework import CompetencyFrameworkCreateRequest, CompetencyFrameworkReplaceRequest
 from fastapi import HTTPException
 from pymongo import ReturnDocument
+
+
+if TYPE_CHECKING:
+    from schemas.training.competency_framework import CompetencyFrameworkCreateRequest, CompetencyFrameworkReplaceRequest
+
+
+def framework_code(major_specialty: str, version: int) -> str:
+    major = "".join(character for character in unicodedata.normalize("NFKD", major_specialty)
+                    if not unicodedata.combining(character)).strip().lower()
+    prefix = {"noi khoa": "I", "ngoai khoa": "S"}.get(major)
+    if prefix is None:
+        raise ValueError("Framework major_specialty must be Nội khoa or Ngoại khoa")
+    return f"CF-{prefix}-v{version}"
 
 
 async def create(request: CompetencyFrameworkCreateRequest, created_by: str) -> TrainingCompetencyFramework:
