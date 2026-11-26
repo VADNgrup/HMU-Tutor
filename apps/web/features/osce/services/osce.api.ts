@@ -151,7 +151,7 @@ export async function submitStation(sessionId: string, payload: {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    if (err.detail === "Session already submitted" || res.status === 400) {
+    if (err.detail === "Session already submitted") {
       return { is_finished: true, status: "COMPLETED" };
     }
     throw new Error(err.detail || `Không thể nộp bài trạm thi (${res.status})`);
@@ -195,14 +195,17 @@ export async function fetchOsceResult(sessionId: string): Promise<OsceEvaluation
   const list = await res.json();
   const stationResults = Array.isArray(list) ? list : [list];
 
+  const round2 = (val: number) => Math.round(val * 100) / 100;
+
   let totalScore = 0;
   let maxScore = 0;
 
   const formattedStations = stationResults.map((sr: any) => {
-    const stationScore = sr.total_score !== undefined ? sr.total_score : (sr.awarded_score !== undefined ? sr.awarded_score : 0);
-    const stationMax = sr.max_score || 10;
-    totalScore += stationScore;
-    maxScore += stationMax;
+    const rawStationScore = sr.total_score !== undefined ? sr.total_score : (sr.awarded_score !== undefined ? sr.awarded_score : 0);
+    const stationScore = round2(Number(rawStationScore) || 0);
+    const stationMax = round2(Number(sr.max_score || 10));
+    totalScore = round2(totalScore + stationScore);
+    maxScore = round2(maxScore + stationMax);
 
     return {
       station_index: sr.index || 1,

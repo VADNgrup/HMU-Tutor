@@ -87,7 +87,9 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
   const [messages, setMessages] = useState<Array<{ sender: "AI" | "USER"; text: string }>>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatStreaming, setChatStreaming] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   const [theoryAnswers, setTheoryAnswers] = useState<Record<string, string>>({});
   const [selectedTheoryQIndex, setSelectedTheoryQIndex] = useState(0);
@@ -135,22 +137,35 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
       setErrorMsg(null);
       try {
         const data = await fetchCurrentStation(sessionId);
-        if (isMounted) {
-          setStationData(data);
-          if (data.station_type === "CLINICAL_3D") {
-            if (data.timer_started) {
-              timerSyncedAttemptRef.current = data.attempt_id;
-              setIs3DReady(true);
-              setTimeLeft(parseUtcRemainingSeconds(data.deadline_at, data.time_limit_seconds || 300));
-            } else {
-              timerSyncedAttemptRef.current = null;
-              setIs3DReady(false);
-              setTimeLeft(data.time_limit_seconds || 300);
-            }
-          } else {
+        if (!isMounted) return;
+        setStationData(data);
+        if (data.session_status === "COMPLETED" || data.session_status === "FINALIZING") {
+          if (data.session_status === "FINALIZING") {
+            try {
+              await finishOsceSession(sessionId);
+            } catch {}
+          }
+          const res = await fetchOsceResult(sessionId);
+          if (isMounted) {
+            setResultData(res);
+            setIsFinished(true);
             setIs3DReady(true);
+          }
+          return;
+        }
+        if (data.station_type === "CLINICAL_3D") {
+          if (data.timer_started) {
+            timerSyncedAttemptRef.current = data.attempt_id;
+            setIs3DReady(true);
+            setTimeLeft(parseUtcRemainingSeconds(data.deadline_at, data.time_limit_seconds || 300));
+          } else {
+            timerSyncedAttemptRef.current = null;
+            setIs3DReady(false);
             setTimeLeft(data.time_limit_seconds || 300);
           }
+        } else {
+          setIs3DReady(true);
+          setTimeLeft(parseUtcRemainingSeconds(data.deadline_at, data.time_limit_seconds || 300));
         }
       } catch (err: any) {
         if (isMounted) {
@@ -186,13 +201,16 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
 
     async function initWs() {
       try {
+        setChatError(null);
         const wsToken = await getWebSocketToken();
         if (!isMounted) return;
-        //const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        //const wsUrl = `${wsProtocol}//127.0.0.1:8001/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
         const wsBaseUrl = process.env.NEXT_PUBLIC_OSCE_WS_URL || "ws://127.0.0.1:8001";
         const wsUrl = `${wsBaseUrl}/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
         ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+          if (isMounted) setChatError(null);
+        };
 
         ws.onmessage = (event) => {
           try {
@@ -204,6 +222,7 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
               }));
               setMessages(formatted);
             } else if (payload.event === "reply_start") {
+              setChatError(null);
               setChatStreaming(true);
             } else if (payload.event === "reply_end" && payload.message) {
               setMessages((prev) => [
@@ -211,15 +230,34 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
                 { sender: "AI", text: payload.message.text },
               ]);
               setChatStreaming(false);
-            } else if (payload.event === "reply_error") {
+            } else if (payload.event === "reply_error" || payload.event === "error") {
               setChatStreaming(false);
+              setChatError(payload.detail || "Không thể nhận phản hồi từ người bệnh ảo. Vui lòng thử gửi lại.");
             }
-          } catch {}
+          } catch {
+            setChatStreaming(false);
+          }
+        };
+
+        ws.onerror = () => {
+          if (isMounted) {
+            setChatStreaming(false);
+            setChatError("Kết nối hội thoại gặp sự cố. Vui lòng thử lại hoặc tải lại trang.");
+          }
+        };
+
+        ws.onclose = () => {
+          if (isMounted) {
+            setChatStreaming(false);
+          }
         };
 
         wsRef.current = ws;
-      } catch (err: any) {
-        console.error("WS error:", err);
+      } catch {
+        if (isMounted) {
+          setChatStreaming(false);
+          setChatError("Không thể kết nối tới người bệnh ảo.");
+        }
       }
     }
 
@@ -284,14 +322,18 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, chatStreaming]);
+
   const handleTimeUpdate = () => {
-    if (!videoRef.current || !stationData?.checkpoints) return;
+    if (!videoRef.current || !stationData?.checkpoints || activeCheckpoint) return;
     const cur = videoRef.current.currentTime;
     setCurrentTime(cur);
 
     for (const cp of stationData.checkpoints) {
       if (
-        Math.abs(cur - cp.timestamp_seconds) < 0.5 &&
+        cur >= cp.timestamp_seconds &&
         !answeredCheckpoints.includes(cp.id)
       ) {
         videoRef.current.pause();
@@ -318,15 +360,17 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
 
   const handleSendChat = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chatInput.trim()) return;
+    if (!chatInput.trim() || chatStreaming) return;
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      setChatError("Kết nối hội thoại chưa sẵn sàng. Vui lòng chờ giây lát hoặc tải lại trang.");
+      return;
+    }
     const userMsg = chatInput.trim();
+    setChatError(null);
     setMessages((prev) => [...prev, { sender: "USER", text: userMsg }]);
     setChatInput("");
-
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: "text", text: userMsg }));
-      setChatStreaming(true);
-    }
+    wsRef.current.send(JSON.stringify({ type: "text", text: userMsg }));
+    setChatStreaming(true);
   };
 
   const collectAnswersPayload = () => {
@@ -1181,6 +1225,13 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
                     <span>Người bệnh đang trả lời...</span>
                   </div>
                 )}
+                {chatError && (
+                  <div className="p-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                    <span>{chatError}</span>
+                  </div>
+                )}
+                <div ref={chatEndRef} />
               </div>
 
               <form onSubmit={handleSendChat} className="p-3 border-t border-slate-200 flex items-center gap-2">
@@ -1387,8 +1438,8 @@ export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
                       </div>
                     ))
                   ) : (
-                    <div className="text-center text-slate-400 text-xs py-8">
-                      Đang tải danh sách câu hỏi lượng giá...
+                    <div className="text-center text-slate-500 text-xs py-6 border border-dashed border-slate-200 bg-slate-50/50 px-4">
+                      Trạm này chỉ đánh giá thao tác thực hành (không có câu hỏi biện luận).
                     </div>
                   )}
                 </div>

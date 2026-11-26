@@ -49,26 +49,66 @@ export const SandboxedSimulationHost = forwardRef<
   const [isReady, setIsReady] = useState(false);
   const [hasError, setHasError] = useState(false);
   const lastTelemetryRef = useRef<SimBridgeTelemetryPayload | null>(null);
+  const readyNotifiedRef = useRef(false);
+  const loadFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingFinalPromiseRef = useRef<{
     resolve: (val: SimBridgeTelemetryPayload | null) => void;
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
 
+  const clearFallbackTimer = useCallback(() => {
+    if (loadFallbackTimerRef.current) {
+      clearTimeout(loadFallbackTimerRef.current);
+      loadFallbackTimerRef.current = null;
+    }
+  }, []);
+
+  const notifySimulationReady = useCallback(() => {
+    clearFallbackTimer();
+    if (readyNotifiedRef.current) return;
+    readyNotifiedRef.current = true;
+    setIsReady(true);
+    if (iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.postMessage(
+        {
+          type: "SIMULATION_INIT",
+          payload: {
+            session_id: sessionId,
+            station_id: stationId,
+            station_code: stationCode,
+            time_limit_seconds: timeLimitSeconds,
+          },
+        },
+        "*"
+      );
+    }
+    if (onSimulationReady) {
+      onSimulationReady();
+    }
+  }, [clearFallbackTimer, sessionId, stationId, stationCode, timeLimitSeconds, onSimulationReady]);
+
   const handleDispose = useCallback(() => {
+    clearFallbackTimer();
     if (iframeRef.current) {
       try {
         iframeRef.current.contentWindow?.postMessage({ type: "SIMULATION_DISPOSE" }, "*");
         iframeRef.current.src = "about:blank";
       } catch {}
     }
-  }, []);
+  }, [clearFallbackTimer]);
 
   const handleReload = () => {
     handleDispose();
+    readyNotifiedRef.current = false;
     setIsReady(false);
     setHasError(false);
     setIframeKey((prev) => prev + 1);
   };
+
+  useEffect(() => {
+    readyNotifiedRef.current = false;
+    clearFallbackTimer();
+  }, [bundleUrl, stationId, clearFallbackTimer]);
 
   useImperativeHandle(ref, () => ({
     requestFinalTelemetry: () => {
@@ -104,24 +144,7 @@ export const SandboxedSimulationHost = forwardRef<
       if (!data || typeof data !== "object" || !data.type) return;
 
       if (data.type === "SIMULATION_READY") {
-        setIsReady(true);
-        if (iframeRef.current?.contentWindow) {
-          iframeRef.current.contentWindow.postMessage(
-            {
-              type: "SIMULATION_INIT",
-              payload: {
-                session_id: sessionId,
-                station_id: stationId,
-                station_code: stationCode,
-                time_limit_seconds: timeLimitSeconds,
-              },
-            },
-            "*"
-          );
-        }
-        if (onSimulationReady) {
-          onSimulationReady();
-        }
+        notifySimulationReady();
       } else if (data.type === "SIMULATION_TELEMETRY") {
         const payload = data.payload as SimBridgeTelemetryPayload;
         if (payload) {
@@ -146,8 +169,16 @@ export const SandboxedSimulationHost = forwardRef<
         }
       }
     },
-    [sessionId, stationId, stationCode, timeLimitSeconds, onSimulationReady, onTelemetryUpdate, onExitRequest]
+    [notifySimulationReady, onTelemetryUpdate, onExitRequest]
   );
+
+  const handleIframeLoad = useCallback(() => {
+    if (readyNotifiedRef.current) return;
+    clearFallbackTimer();
+    loadFallbackTimerRef.current = setTimeout(() => {
+      notifySimulationReady();
+    }, 2000);
+  }, [clearFallbackTimer, notifySimulationReady]);
 
   useEffect(() => {
     window.addEventListener("message", handleMessage);
@@ -227,6 +258,7 @@ export const SandboxedSimulationHost = forwardRef<
         className="h-full w-full border-0 select-none"
         sandbox="allow-scripts allow-same-origin allow-forms"
         allow="autoplay"
+        onLoad={handleIframeLoad}
         onError={() => setHasError(true)}
       />
 

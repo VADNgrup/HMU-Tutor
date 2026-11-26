@@ -255,6 +255,12 @@ class Clinical3DStationService:
         tel_s = result.telemetry_score if result else 0.0
         rea_s = result.reasoning_score if result else 0.0
 
+        base_feedback = f"Điểm thao tác thực hành 3D: {tel_s}đ • Điểm tư duy biện luận lâm sàng: {rea_s}đ"
+        if is_template and station and station.template_config and station.template_config.answer_explanation:
+            explanation = station.template_config.answer_explanation.strip()
+            if explanation:
+                base_feedback = f"{base_feedback} • Giải thích đáp án: {explanation}"
+
         return Clinical3DResultView(
             attempt_id=str(attempt.id),
             session_id=str(attempt.session_id),
@@ -266,7 +272,7 @@ class Clinical3DStationService:
             reasoning_score=rea_s,
             total_score=total,
             max_score=max_tot,
-            feedback=f"Điểm thao tác thực hành 3D: {tel_s}đ • Điểm tư duy biện luận lâm sàng: {rea_s}đ",
+            feedback=base_feedback,
             telemetry_details=telemetry_details,
             items=items,
         )
