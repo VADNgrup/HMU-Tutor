@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  BookOpen,
   Box,
   ExternalLink,
   Eye,
@@ -47,33 +46,6 @@ const SPECIALTIES = [
   "Hồi sức Cấp cứu",
 ];
 
-const OPEN_MEDICAL_SOURCES = [
-  {
-    name: "Servier Medical Art",
-    detail: "Bộ hình minh họa giải phẫu, sinh lý và dụng cụ y khoa chất lượng cao.",
-    license: "CC BY 4.0",
-    url: "https://smart.servier.com/",
-  },
-  {
-    name: "Human Atlas · BodyParts3D",
-    detail: "Kho mô hình giải phẫu 3D chi tiết theo từng hệ cơ quan (tim, phổi, xương, khớp).",
-    license: "CC BY 4.0",
-    url: "https://human-atlas.co/",
-  },
-  {
-    name: "PhysioNet · PTB-XL",
-    detail: "Kho dữ liệu điện tâm đồ (ECG) và tín hiệu sinh học lâm sàng chuẩn quốc tế.",
-    license: "CC BY 4.0",
-    url: "https://physionet.org/",
-  },
-  {
-    name: "Wikimedia Commons (Y khoa)",
-    detail: "Sơ đồ giải phẫu, X-quang, hình ảnh và âm thanh y khoa mở.",
-    license: "Kiểm tra theo từng tệp",
-    url: "https://commons.wikimedia.org/",
-  },
-];
-
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -115,7 +87,6 @@ export function AssetLibraryTab() {
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [previewAsset, setPreviewAsset] = useState<LibraryAssetItem | null>(null);
-  const [sourcesOpen, setSourcesOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadAssets = useCallback(async () => {
@@ -332,20 +303,6 @@ export function AssetLibraryTab() {
               ))}
             </div>
           </div>
-        </div>
-
-        <div className="pt-3 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={() => setSourcesOpen(true)}
-            className="flex w-full items-center justify-between border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:border-[#0A3268]/40 hover:bg-blue-50/40 hover:text-[#0A3268] transition-colors cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Nguồn tư liệu y khoa mở</span>
-            </span>
-            <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-          </button>
         </div>
       </aside>
 
@@ -772,43 +729,6 @@ export function AssetLibraryTab() {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={sourcesOpen} onOpenChange={setSourcesOpen}>
-        <DialogContent className="max-w-xl rounded-none border border-slate-200 bg-white p-6">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900">
-              Nguồn tư liệu y khoa mở tham khảo
-            </DialogTitle>
-          </DialogHeader>
-          <p className="text-xs text-slate-500">
-            Khi sử dụng tài nguyên từ các kho mở, vui lòng lưu thông tin tác giả và giấy phép để đảm bảo ghi công đầy đủ.
-          </p>
-          <div className="space-y-2.5 pt-1">
-            {OPEN_MEDICAL_SOURCES.map((src) => (
-              <div
-                key={src.name}
-                className="flex items-start justify-between gap-3 border border-slate-200 bg-slate-50/70 p-3"
-              >
-                <div className="space-y-0.5">
-                  <p className="text-sm font-bold text-slate-900">{src.name}</p>
-                  <p className="text-xs text-slate-600">{src.detail}</p>
-                  <span className="inline-block border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#0A3268]">
-                    {src.license}
-                  </span>
-                </div>
-                <a
-                  href={src.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-slate-200 bg-white text-[#0A3268] hover:bg-blue-50"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </div>
-            ))}
-          </div>
         </DialogContent>
       </Dialog>
 
