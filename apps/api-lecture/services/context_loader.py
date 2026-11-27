@@ -48,6 +48,83 @@ def read_minio_text(path: str) -> Optional[str]:
         return None
 
 
+async def get_frequent_wrong_questions(topic_code: str, limit: int = 5) -> List[Dict[str, Any]]:
+    db = get_mongo_db()
+    if db is None:
+        return []
+    try:
+        pipeline = [
+            {
+                "$match": {
+                    "status": "SUBMITTED",
+                    "$or": [
+                        {"test_snapshot.topic_code": topic_code},
+                        {"items.selection_topic_code": topic_code},
+                    ],
+                }
+            },
+            {"$sort": {"submitted_at": -1}},
+            {"$limit": 1000},
+            {"$unwind": "$items"},
+            {
+                "$match": {
+                    "$or": [
+                        {"items.selection_topic_code": topic_code},
+                        {"test_snapshot.topic_code": topic_code},
+                    ],
+                    "items.score": {"$in": [0, 0.0, None]},
+                }
+            },
+            {
+                "$group": {
+                    "_id": "$items.question_id",
+                    "wrong_count": {"$sum": 1},
+                    "snapshot": {"$first": "$items.question_snapshot"},
+                }
+            },
+            {"$sort": {"wrong_count": -1}},
+            {"$limit": limit},
+        ]
+        results = await db["theory_test_sessions"].aggregate(pipeline).to_list(length=limit)
+        
+        wrong_questions = []
+        for r in results:
+            qid = r.get("_id")
+            count = r.get("wrong_count", 0)
+            snapshot = r.get("snapshot")
+            if snapshot and isinstance(snapshot, dict) and snapshot.get("stem"):
+                wrong_questions.append({
+                    "question_id": str(qid),
+                    "wrong_count": count,
+                    "stem": snapshot.get("stem", ""),
+                    "options": [
+                        {"key": opt.get("key"), "text": opt.get("text")}
+                        for opt in (snapshot.get("mcq_content", {}) or {}).get("options", [])
+                    ],
+                    "correct_key": (snapshot.get("mcq_content", {}) or {}).get("correct_key", ""),
+                    "explanation": snapshot.get("explanation", ""),
+                })
+            elif qid:
+                q_doc = await db["theory_questions"].find_one({"_id": qid})
+                if q_doc and q_doc.get("content"):
+                    c = q_doc.get("content", {})
+                    wrong_questions.append({
+                        "question_id": str(qid),
+                        "wrong_count": count,
+                        "stem": c.get("stem", ""),
+                        "options": [
+                            {"key": opt.get("key"), "text": opt.get("text")}
+                            for opt in (c.get("mcq_content", {}) or {}).get("options", [])
+                        ],
+                        "correct_key": (c.get("mcq_content", {}) or {}).get("correct_key", ""),
+                        "explanation": c.get("explanation", ""),
+                    })
+
+        return wrong_questions
+    except Exception:
+        return []
+
+
 async def resolve_topic_context(
     topic_code: str,
     topic_name: str,
@@ -55,6 +132,37 @@ async def resolve_topic_context(
 ) -> Tuple[str, str, List[str], List[Dict[str, Any]]]:
     source_refs: List[str] = []
     images: List[Dict[str, Any]] = []
+
+    wrong_questions = await get_frequent_wrong_questions(topic_code, limit=4)
+
+    docs_context = ""
+    db = get_mongo_db()
+    if db is not None:
+        try:
+            cursor = db["knowledge_documents"].find({"topic_codes": topic_code}).limit(3)
+            doc_items = await cursor.to_list(length=3)
+            doc_lines = []
+            for d in doc_items:
+                t = d.get("title")
+                pub = d.get("publisher", "ĐH Y Hà Nội")
+                cat = d.get("category", "TÀI LIỆU")
+                if t:
+                    source_refs.append(f"{cat}: {t} ({pub})")
+                    doc_lines.append(f"- [{cat}] {t} (Nguồn: {pub})")
+            if doc_lines:
+                docs_context = "\nDANH MỤC TÀI LIỆU Y KHOA & GIÁO TRÌNH THAM CHIẾU:\n" + "\n".join(doc_lines)
+        except Exception:
+            pass
+
+    wrong_q_context = ""
+    if wrong_questions:
+        lines = ["\nCÁC CÂU HỎI TRẮC NGHIỆM / TÌNH HUỐNG NHIỀU SINH VIÊN HAY LÀM SAI NHẤT TRONG CHỦ ĐỀ NÀY (HÃY ĐƯA VÀO PHÂN TÍCH TRONG BÀI GIẢNG):"]
+        for i, wq in enumerate(wrong_questions, 1):
+            stem = str(wq.get("stem") or "").strip()
+            ans = str(wq.get("correct_key") or "")
+            exp = str(wq.get("explanation") or "").strip()
+            lines.append(f"Câu {i}: {stem}\n-> Đáp án đúng: {ans}. Giải thích nguyên nhân sai/bản chất: {exp}")
+        wrong_q_context = "\n".join(lines)
 
     driver = get_neo4j()
     if driver is not None:
@@ -83,11 +191,11 @@ async def resolve_topic_context(
                         if img and img.get("url"):
                             images.append(img)
                     if md_text.strip():
-                        return md_text[:12000], "WIKIPAGE", source_refs, images
+                        full_context = md_text[:10000] + "\n" + wrong_q_context + "\n" + docs_context
+                        return full_context, "WIKIPAGE", list(set(source_refs)), images
         except Exception:
             pass
 
-    db = get_mongo_db()
     if db is not None:
         try:
             doc = await db["knowledge_documents"].find_one({"topic_codes": topic_code})
@@ -97,11 +205,13 @@ async def resolve_topic_context(
                 if doc.get("title"):
                     source_refs.append(str(doc.get("title")))
                 if md_text and md_text.strip():
-                    return md_text[:12000], "DOCUMENT", source_refs, images
+                    full_context = md_text[:10000] + "\n" + wrong_q_context + "\n" + docs_context
+                    return full_context, "DOCUMENT", list(set(source_refs)), images
         except Exception:
             pass
 
     fallback_ctx = f"Chủ đề y khoa: {topic_name} ({topic_code})."
     if weak_reason:
         fallback_ctx += f"\nTrọng tâm cần củng cố: {weak_reason}"
-    return fallback_ctx, "TOPIC_PROFILE", source_refs, images
+    fallback_ctx += "\n" + wrong_q_context + "\n" + docs_context
+    return fallback_ctx, "TOPIC_PROFILE", list(set(source_refs)), images

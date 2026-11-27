@@ -707,7 +707,7 @@ export function AdvisorView() {
           }`}
         >
           <Bot className="w-3.5 h-3.5" />
-          <span>AI Cố vấn Lâm sàng</span>
+          <span>AI Cố vấn Học tập</span>
         </button>
         <button
           type="button"
@@ -739,7 +739,7 @@ export function AdvisorView() {
               className="[writing-mode:vertical-rl] rotate-180 text-xs font-bold text-slate-600 tracking-wider cursor-pointer hover:text-[#0A3268] flex items-center gap-2 select-none"
             >
               <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
-              <span>AI CỐ VẤN LÂM SÀNG</span>
+              <span>AI CỐ VẤN HỌC TẬP</span>
             </div>
             <div className="h-5 w-5" />
           </div>
@@ -773,11 +773,11 @@ export function AdvisorView() {
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h3 className="text-sm font-bold text-slate-900">AI Cố vấn Lâm sàng</h3>
+                  <h3 className="text-sm font-bold text-slate-900">AI Cố vấn Học tập</h3>
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Hướng dẫn ca bệnh &amp; Giải đáp chuyên môn
+                  Giải đáp tri thức y khoa &amp; Hướng dẫn học tập
                 </p>
               </div>
             </div>
@@ -1028,7 +1028,7 @@ export function AdvisorView() {
                 placeholder={
                   selectedImage
                     ? "Nhập câu hỏi hoặc mô tả cho hình ảnh..."
-                    : "Hỏi AI Cố vấn lâm sàng..."
+                    : "Hỏi AI Cố vấn học tập..."
                 }
                 className="flex-1 bg-transparent text-xs sm:text-sm text-slate-800 placeholder:text-xs sm:placeholder:text-sm placeholder-slate-400 focus:outline-none disabled:text-slate-400"
               />

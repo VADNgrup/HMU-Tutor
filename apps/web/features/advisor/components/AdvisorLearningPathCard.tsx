@@ -17,6 +17,12 @@ import {
   Play,
   Sparkles,
   Flag,
+  Lock,
+  BookMarked,
+  Target,
+  Zap,
+  CheckCircle,
+  ListChecks,
   ChevronDown,
   ChevronRight,
   MousePointerClick,
@@ -169,6 +175,8 @@ export function AdvisorLearningPathCard({
   const content = primaryStep?.content;
   const whyReason = content?.why_reason || content?.description || primaryStep?.reason;
   const nextStep = content?.next_step;
+  const nextMilestone = content?.next_milestone;
+  const unlockedTopics = content?.unlocked_topics || [];
 
   const lecture = content?.weak_topic;
   const readings = content?.reading_materials || [];
@@ -195,31 +203,16 @@ export function AdvisorLearningPathCard({
     roadmapActions.push({
       kind: "lecture",
       id: `lecture-${lecture.topic_code}`,
-      phaseLabel: "Học lý thuyết cốt lõi",
+      phaseLabel: "Học lý thuyết cốt lõi & Khắc phục lỗi sai",
       badgeLabel: "BÀI GIẢNG TƯƠNG TÁC",
       shortType: "Bài giảng tương tác",
       title: lecture.topic_name || lecture.topic_code,
-      subtitle: "Slide trình chiếu sinh động có thuyết minh AI và các câu hỏi tình huống kiểm tra nhanh.",
+      subtitle: "Tổng hợp các câu hỏi hay làm sai, thuyết minh AI và tích hợp giáo trình tài liệu y khoa.",
       code: lecture.topic_code,
       topicCode: lecture.topic_code,
       topicName: lecture.topic_name || lecture.topic_code,
     });
   }
-
-  readings.forEach((doc, idx) => {
-    const isWiki = doc.category === "WIKIPAGE";
-    roadmapActions.push({
-      kind: "reading",
-      id: `reading-${doc.id || idx}`,
-      phaseLabel: "Nghiên cứu tài liệu y khoa",
-      badgeLabel: isWiki ? "BÀI GIẢNG WIKI" : "GIÁO TRÌNH / TÀI LIỆU",
-      shortType: isWiki ? "Tài liệu Wiki Y khoa" : "Giáo trình Bộ môn",
-      title: doc.title,
-      subtitle: `${doc.publisher || "Kho tri thức ĐH Y Hà Nội"} · Tài liệu tham khảo chuẩn hóa giúp củng cố nền tảng lý thuyết.`,
-      code: doc.category || "DOC",
-      doc,
-    });
-  });
 
   theoryTests.forEach((test) => {
     roadmapActions.push({
@@ -235,7 +228,15 @@ export function AdvisorLearningPathCard({
     });
   });
 
+  // Deduplicate assessments by activity code if multiple versions exist
+  const seenAssessmentCodes = new Set<string>();
   assessments.forEach((ca) => {
+    if (ca.code && seenAssessmentCodes.has(ca.code)) {
+      return;
+    }
+    if (ca.code) {
+      seenAssessmentCodes.add(ca.code);
+    }
     const isMiniCex = ca.type === "mini_cex";
     roadmapActions.push({
       kind: "practice",
@@ -634,9 +635,93 @@ export function AdvisorLearningPathCard({
                   </div>
 
                   {selectedActionId === "goal-node" && (
-                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed mt-2.5 pt-2.5 border-t border-emerald-200/70 animate-in fade-in duration-200">
-                      {nextStep}
-                    </p>
+                    <div className="mt-4 pt-4 border-t border-slate-200/80 space-y-4 animate-in fade-in duration-200">
+                      {/* Subtitle / summary text */}
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        {nextStep}
+                      </p>
+
+                      {/* AI Next Milestone Card - Modern Slate & HMU Navy theme */}
+                      {nextMilestone && (
+                        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+                          {/* Top Header */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/70">
+                                  Chuyên đề kế tiếp
+                                </span>
+                                <span className="font-mono text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                                  {nextMilestone.topic_code}
+                                </span>
+                                {nextMilestone.course_name && (
+                                  <span className="text-xs text-slate-400">
+                                    • {nextMilestone.course_name}
+                                  </span>
+                                )}
+                              </div>
+                              <h4 className="text-base sm:text-lg font-bold text-slate-900 mt-1.5">
+                                {nextMilestone.topic_name}
+                              </h4>
+                            </div>
+
+                            <div className="flex items-center gap-2 self-start sm:self-center">
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold">
+                                <Lock className="w-3.5 h-3.5 text-amber-600" />
+                                Mở khóa khi đạt chuẩn
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Two Cards: Key Points & Activities */}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* Card 1: Key Learning Points */}
+                            {nextMilestone.key_learning_points && nextMilestone.key_learning_points.length > 0 && (
+                              <div className="rounded-xl border border-slate-200/70 bg-slate-50/50 p-4 space-y-3">
+                                <div className="flex items-center gap-2 text-slate-800">
+                                  <div className="w-6 h-6 rounded-md bg-blue-100/80 text-[#0A3268] flex items-center justify-center shrink-0">
+                                    <Target className="w-3.5 h-3.5" />
+                                  </div>
+                                  <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                    Nội dung trọng tâm cần đạt
+                                  </span>
+                                </div>
+                                <div className="space-y-2">
+                                  {nextMilestone.key_learning_points.map((pt, idx) => (
+                                    <div key={idx} className="flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[#0A3268] mt-1.5 shrink-0" />
+                                      <span>{pt}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Card 2: Upcoming Activities */}
+                            {nextMilestone.upcoming_activities && nextMilestone.upcoming_activities.length > 0 && (
+                              <div className="rounded-xl border border-slate-200/70 bg-slate-50/50 p-4 space-y-3">
+                                <div className="flex items-center gap-2 text-slate-800">
+                                  <div className="w-6 h-6 rounded-md bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
+                                    <ListChecks className="w-3.5 h-3.5" />
+                                  </div>
+                                  <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                    Hoạt động thực hành chờ đón
+                                  </span>
+                                </div>
+                                <div className="space-y-2">
+                                  {nextMilestone.upcoming_activities.map((act, idx) => (
+                                    <div key={idx} className="flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0" />
+                                      <span>{act}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

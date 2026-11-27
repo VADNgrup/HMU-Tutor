@@ -38,8 +38,17 @@ async def generate_lecture(req: GenerateLectureRequest):
     existing = await InteractiveLecture.find_one(
         InteractiveLecture.topic_code == req.topic_code
     )
-    if not req.force_regenerate and existing and existing.scenes:
-        return _serialize(existing)
+    now = datetime.now(timezone.utc)
+    if existing and existing.scenes and not req.force_regenerate:
+        created_at = existing.created_at
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        age_seconds = (now - created_at).total_seconds()
+        if age_seconds < 86400:
+            return _serialize(existing)
+        else:
+            await existing.delete()
+            existing = None
 
     context_text, source_type, source_refs, _ = await resolve_topic_context(
         req.topic_code, req.topic_name, req.weak_reason
