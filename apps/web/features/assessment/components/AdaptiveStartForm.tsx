@@ -81,7 +81,7 @@ export function AdaptiveStartForm() {
     </fieldset>
     <div className="max-w-sm">
     <label className="block text-xs font-medium">Số câu tối đa
-      <input type="number" min={1} max={100} required value={max} onChange={e => setMax(e.target.valueAsNumber)} className="block w-full border px-2 py-1.5 mt-1 text-sm" />
+      <input type="number" min={10} max={100} required value={max} onChange={e => setMax(e.target.valueAsNumber)} className="block w-full border px-2 py-1.5 mt-1 text-sm" />
     </label>
     </div>
     <p className="text-xs text-slate-500">Mỗi lần hiển thị một câu. Độ khó câu tiếp theo thay đổi theo câu trả lời của bạn.</p>

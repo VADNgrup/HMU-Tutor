@@ -5,10 +5,18 @@ from pymongo import IndexModel
 from models.theory_test.test import TestItem
 from models.theory_test.session import SessionItem, SessionStatus
 
+class EvidenceTarget(BaseModel):
+    topic_code: str
+    competency_code: str
+    model_version: str
+    min_evidence: int
+    initial_count: int = 0
+
 class AdaptiveConfig(BaseModel):
     topic_codes: list[str]
     max_questions: int = Field(ge=1, le=100)
     pool: list[TestItem] = Field(default_factory=list)
+    evidence_targets: list[EvidenceTarget] = Field(default_factory=list)
 
 class AdaptiveSession(Document):
     user_id: PydanticObjectId
