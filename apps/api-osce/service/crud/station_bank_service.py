@@ -9,6 +9,7 @@ from models.station_bank import StationBank
 from models.theory_station import TheoryStation
 from models.video_checkpoint_station import VideoCheckpointStation
 from models.interview_station import InterviewStation
+from models.clinical_3d_station import Clinical3DStation
 from schemas.station_bank import StationBankCreate, StationBankUpdate
 
 
@@ -49,7 +50,7 @@ class StationBankService:
         banks = await StationBank.find_all().to_list()
 
         counts_by_bank: Dict[str, int] = {}
-        for model in [TheoryStation, VideoCheckpointStation, InterviewStation]:
+        for model in [TheoryStation, VideoCheckpointStation, InterviewStation, Clinical3DStation]:
             pipeline = [
                 {"$match": {"status": RecordStatus.ACTIVE}},
                 {"$group": {"_id": "$station_bank_id", "count": {"$sum": 1}}},

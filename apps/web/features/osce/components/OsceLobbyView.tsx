@@ -21,7 +21,7 @@ interface StationTypeConfig {
 
 export function OsceLobbyView() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   const [stationType, setStationType] = useState<OsceStationType>("VIDEO_CHECKPOINT");
   const [specialty, setSpecialty] = useState("Ngoại khoa");
@@ -41,6 +41,10 @@ export function OsceLobbyView() {
       subject: "Khai thác bệnh sử",
     },
     THEORY: {
+      specialty: "Nội khoa",
+      subject: "Tim mạch",
+    },
+    CLINICAL_3D: {
       specialty: "Nội khoa",
       subject: "Tim mạch",
     },
@@ -100,17 +104,26 @@ export function OsceLobbyView() {
   };
 
   const currentConfig = configOptions ? configOptions[stationType] : null;
-  const currentSpecialties = currentConfig ? currentConfig.specialties : [specialty];
+  const currentSpecialties = currentConfig ? currentConfig.specialties : (specialty ? [specialty] : []);
   const currentSubjects = currentConfig && currentConfig.subjectsBySpecialty[specialty]
     ? currentConfig.subjectsBySpecialty[specialty]
-    : [subject];
+    : (subject ? [subject] : []);
 
   const currentCountKey = `${specialty}|${subject}`;
-  const availableStationsCount = currentConfig && currentConfig.counts[currentCountKey] !== undefined
-    ? currentConfig.counts[currentCountKey]
+  const availableStationsCount = currentConfig
+    ? (currentConfig.counts[currentCountKey] ?? 0)
     : 1;
+  const canStartExam = !authLoading && Boolean(user) && availableStationsCount > 0 && !starting;
 
   const handleStartExam = async () => {
+    if (!user) {
+      setErrorMsg("Vui lòng đăng nhập trước khi bắt đầu bài thi OSCE.");
+      return;
+    }
+    if (availableStationsCount <= 0) {
+      setErrorMsg("Chưa có trạm thi đang hoạt động cho chủ đề này.");
+      return;
+    }
     setStarting(true);
     setErrorMsg(null);
     try {
@@ -175,12 +188,15 @@ export function OsceLobbyView() {
               <option value="THEORY">
                 Trạm Biện luận & Phân tích cận lâm sàng
               </option>
+              <option value="CLINICAL_3D">
+                Trạm Mô phỏng 2D/3D tương tác
+              </option>
             </select>
           </div>
 
           <div className="space-y-1.5">
             <label className="font-semibold text-slate-800">2. Chuyên ngành</label>
-            {currentSpecialties.length > 1 ? (
+            {currentSpecialties.length > 0 ? (
               <select
                 value={specialty}
                 onChange={(e) => handleSpecialtyChange(e.target.value)}
@@ -254,11 +270,21 @@ export function OsceLobbyView() {
           </div>
         </div>
 
+        {!authLoading && !user ? (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 text-center">
+            Vui lòng đăng nhập tài khoản để bắt đầu làm bài thi OSCE.
+          </p>
+        ) : availableStationsCount <= 0 ? (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 text-center">
+            Chủ đề này hiện chưa có trạm thi đang hoạt động. Vui lòng chọn chủ đề khác.
+          </p>
+        ) : null}
+
         <button
           type="button"
           onClick={handleStartExam}
-          disabled={starting}
-          className="w-full py-3 bg-[#0A3268] hover:bg-blue-800 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50"
+          disabled={!canStartExam}
+          className="w-full py-3 bg-[#0A3268] hover:bg-blue-800 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {starting ? (
             <Loader2 className="w-5 h-5 animate-spin text-white" />

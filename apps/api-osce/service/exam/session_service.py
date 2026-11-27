@@ -17,6 +17,7 @@ from service.exam.interview_station_handler import InterviewStationHandler
 from service.exam.station_type_handler import StationTypeHandler
 from service.exam.theory_station_handler import TheoryStationHandler
 from service.exam.video_checkpoint_station_handler import VideoCheckpointStationHandler
+from service.simulation_3d.clinical_3d_handler import Clinical3DStationHandler
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ class SessionService:
             StationType.THEORY: TheoryStationHandler(),
             StationType.PATIENT_INTERVIEW: InterviewStationHandler(),
             StationType.VIDEO_CHECKPOINT: VideoCheckpointStationHandler(),
+            StationType.CLINICAL_3D: Clinical3DStationHandler(),
         }
 
     def _handler_for(self, station_type: StationType) -> StationTypeHandler:
@@ -47,11 +49,18 @@ class SessionService:
 
     @staticmethod
     def _deadline_of(attempt: StationAttempt) -> Optional[datetime]:
+        if attempt.station_type == StationType.CLINICAL_3D and not attempt.timer_started:
+            return None
         if not attempt.started_at:
             return None
         return attempt.started_at + timedelta(seconds=attempt.time_limit)
 
     def _is_overdue(self, attempt: StationAttempt) -> bool:
+        if attempt.station_type == StationType.CLINICAL_3D and not attempt.timer_started:
+            if attempt.activated_at:
+                load_deadline = attempt.activated_at + timedelta(seconds=120 + attempt.time_limit)
+                return datetime.utcnow() >= load_deadline
+            return False
         deadline = self._deadline_of(attempt)
         return deadline is not None and datetime.utcnow() >= deadline
 
@@ -123,8 +132,46 @@ class SessionService:
             "station_type": attempt.station_type,
             "index": attempt.index,
             "total": total,
+            "timer_started": attempt.timer_started,
             "deadline_at": self._deadline_of(attempt),
             "station": exam_view,
+        }
+
+    async def start_station_timer(
+        self,
+        session_id: PydanticObjectId,
+        attempt_id: Optional[PydanticObjectId] = None,
+        owner_id: Optional[PydanticObjectId] = None,
+    ) -> Dict[str, Any]:
+        session = await self._get_session_or_404(session_id, owner_id)
+        if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED, SessionStatus.CANCELLED):
+            raise HTTPException(status_code=400, detail="Session already finished")
+
+        attempt = (
+            await self.attempt_helper.get_by_id(attempt_id)
+            if attempt_id is not None
+            else await self.attempt_helper.get_active(session_id)
+        )
+        if not attempt or attempt.session_id != session_id:
+            raise HTTPException(status_code=404, detail="Station attempt not found in this session")
+        if attempt.status != AttemptStatus.ACTIVE:
+            raise HTTPException(status_code=400, detail="Station attempt is not active")
+
+        if not attempt.timer_started or not attempt.started_at:
+            now = datetime.utcnow()
+            await self.attempt_helper.update(
+                attempt.id,
+                {"timer_started": True, "started_at": now},
+            )
+            attempt.timer_started = True
+            attempt.started_at = now
+
+        return {
+            "attempt_id": str(attempt.id),
+            "timer_started": True,
+            "started_at": attempt.started_at,
+            "deadline_at": self._deadline_of(attempt),
+            "time_limit": attempt.time_limit,
         }
 
     async def submit_station(
@@ -146,12 +193,9 @@ class SessionService:
         if attempt.status != AttemptStatus.ACTIVE:
             raise HTTPException(status_code=400, detail="Station attempt is not active")
 
-        if self._is_overdue(attempt):
-            await self._grade_and_close(attempt, {})
-            return await self._advance_or_finalize(session_id, timed_out=True, sync_eval=sync_eval)
-
+        overdue = self._is_overdue(attempt)
         await self._grade_and_close(attempt, payload)
-        return await self._advance_or_finalize(session_id, timed_out=False, sync_eval=sync_eval)
+        return await self._advance_or_finalize(session_id, timed_out=overdue, sync_eval=sync_eval)
 
     async def finish_session(
         self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None,
@@ -227,7 +271,7 @@ class SessionService:
         if not station:
             raise HTTPException(status_code=404, detail="Station content not found")
 
-        await handler.grade_submission(attempt, station, payload)
+        await handler.save_draft(attempt, station, payload)
         return {"saved": True}
 
     async def get_results(
@@ -266,6 +310,7 @@ class SessionService:
                 "station_type": next_attempt.station_type,
                 "index": next_attempt.index,
                 "total": total,
+                "timer_started": next_attempt.timer_started,
                 "deadline_at": self._deadline_of(next_attempt),
                 "station": exam_view,
             }
@@ -295,8 +340,17 @@ class SessionService:
         now = datetime.utcnow()
         cursor = now
         for attempt in await self.attempt_helper.list_by_session(session.id):
-            await self.attempt_helper.update(attempt.id, {"started_at": cursor})
-            cursor += timedelta(seconds=attempt.time_limit)
+            if attempt.station_type == StationType.CLINICAL_3D:
+                await self.attempt_helper.update(
+                    attempt.id,
+                    {"timer_started": False, "started_at": None, "activated_at": None},
+                )
+            else:
+                await self.attempt_helper.update(
+                    attempt.id,
+                    {"timer_started": True, "started_at": cursor, "activated_at": cursor},
+                )
+                cursor += timedelta(seconds=attempt.time_limit)
 
         await self.session_helper.update(session.id, {"status": SessionStatus.IN_PROGRESS, "started_at": now})
         session.status = SessionStatus.IN_PROGRESS
@@ -327,8 +381,16 @@ class SessionService:
             raise HTTPException(status_code=404, detail=f"Station attempt #{index} not found")
 
         if attempt.status == AttemptStatus.NOT_STARTED:
-            await self.attempt_helper.transition(attempt.id, AttemptStatus.NOT_STARTED, AttemptStatus.ACTIVE)
+            now = datetime.utcnow()
+            extra: Dict[str, Any] = {"activated_at": now}
+            if attempt.station_type == StationType.CLINICAL_3D:
+                extra["timer_started"] = False
+                extra["started_at"] = None
+                attempt.timer_started = False
+                attempt.started_at = None
+            await self.attempt_helper.transition(attempt.id, AttemptStatus.NOT_STARTED, AttemptStatus.ACTIVE, extra)
             attempt.status = AttemptStatus.ACTIVE
+            attempt.activated_at = now
 
         handler = self._handler_for(attempt.station_type)
         station = await handler.get_station(attempt.station_id)

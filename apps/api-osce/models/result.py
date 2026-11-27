@@ -66,3 +66,31 @@ class VideoCheckpointResultItem(BaseModel):
 class VideoCheckpointResult(BaseResult):
     station_type: Literal[StationType.VIDEO_CHECKPOINT] = StationType.VIDEO_CHECKPOINT
     items: List[VideoCheckpointResultItem] = Field(default_factory=list)
+
+
+class Clinical3DResultItem(BaseModel):
+    ref_id: PydanticObjectId
+    item_type: str = "REASONING"
+    answer_text: Optional[str] = None
+    is_correct: Optional[bool] = None
+    score: Optional[float] = None
+    feedback: Optional[str] = None
+
+
+class Clinical3DTelemetryDetail(BaseModel):
+    socket_id: str
+    dwell_time_seconds: float = 0.0
+    is_passed: bool = False
+    score: float = 0.0
+    max_score: float = 0.0
+    feedback: Optional[str] = None
+
+
+class Clinical3DResult(BaseResult):
+    station_type: Literal[StationType.CLINICAL_3D] = StationType.CLINICAL_3D
+    telemetry_score: float = 0.0
+    reasoning_score: float = 0.0
+    total_score: float = 0.0
+    max_score: float = 0.0
+    telemetry_details: List[Clinical3DTelemetryDetail] = Field(default_factory=list)
+    items: List[Clinical3DResultItem] = Field(default_factory=list)

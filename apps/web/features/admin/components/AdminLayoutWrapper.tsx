@@ -5,7 +5,6 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Spinner } from "@/components/common/Spinner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -13,7 +12,6 @@ import {
   GraduationCap,
   Users,
   LayoutDashboard,
-  Layers,
   Activity,
   GitFork,
   ArrowLeft,
@@ -22,6 +20,7 @@ import {
   Menu,
   BookOpen,
   Network,
+  Stethoscope,
   FileCheck2,
 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -191,6 +190,19 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
             >
               <GitFork className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/cay-nang-luc" ? "text-blue-700" : "text-slate-500"}`} />
               <span>Khung Năng lực</span>
+            </Link>
+
+            <Link
+              href="/quan-tri/tram-osce"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2 rounded-none text-[15px] transition-colors ${
+                pathname === "/quan-tri/tram-osce"
+                  ? "bg-blue-50 text-blue-700 font-semibold"
+                  : "text-slate-700 font-normal hover:bg-slate-50 hover:text-slate-950"
+              }`}
+            >
+              <Stethoscope className={`h-4.5 w-4.5 shrink-0 ${pathname === "/quan-tri/tram-osce" ? "text-blue-700" : "text-slate-500"}`} />
+              <span>OSCE Studio</span>
             </Link>
           </nav>
         </div>

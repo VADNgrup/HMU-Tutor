@@ -63,6 +63,11 @@ class VideoCheckpointStationHandler(StationTypeHandler):
                 video_url = ""
         return self.station_service.to_exam_view(station, video_url)
 
+    async def save_draft(
+        self, attempt: StationAttempt, station: VideoCheckpointStation, payload: Dict[str, Any]
+    ) -> None:
+        await self.grade_submission(attempt, station, payload)
+
     async def grade_submission(
         self, attempt: StationAttempt, station: VideoCheckpointStation, payload: Dict[str, Any]
     ) -> VideoCheckpointResult:
