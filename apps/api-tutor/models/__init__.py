@@ -21,9 +21,11 @@ from models.training.competency_framework import TrainingCompetencyFramework
 from models.training.curriculum import TrainingCurriculum
 from models.training.knowledge_topic import TrainingKnowledgeTopic
 from models.knowledge_document import KnowledgeDocument
+from models.web_setting import WebSetting
 
 __all__ = [
     KnowledgeDocument,
+    WebSetting,
     TrainingCompetencyFramework,
     TrainingCurriculum,
     TrainingKnowledgeTopic,

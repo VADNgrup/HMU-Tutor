@@ -22,6 +22,27 @@ export interface LearningPathReadingMaterial {
   raw_file_name?: string;
 }
 
+export interface LearningPathUnlockedTopic {
+  topic_code: string;
+  topic_name: string;
+  course_name?: string;
+  course_code?: string;
+  target_level?: number;
+  status?: string;
+}
+
+export interface NextMilestoneDetail {
+  topic_code: string;
+  topic_name: string;
+  course_name?: string;
+  course_code?: string;
+  target_level?: number;
+  status?: string;
+  rationale?: string;
+  key_learning_points?: string[];
+  upcoming_activities?: string[];
+}
+
 export interface LearningPathStepResponse {
   id: string;
   step_order: number;
@@ -33,6 +54,8 @@ export interface LearningPathStepResponse {
     prerequisites?: string[];
     why_reason?: string;
     next_step?: string;
+    next_milestone?: NextMilestoneDetail;
+    unlocked_topics?: LearningPathUnlockedTopic[];
     reading_materials?: LearningPathReadingMaterial[];
     theory_tests?: LearningPathActivity[];
     assessments?: LearningPathActivity[];
@@ -53,12 +76,18 @@ export interface LearningPathActivity {
   type: "theory_test" | "mini_cex" | "cbd";
 }
 
+export interface TopicCompetencyDetail {
+  code: string;
+  name: string;
+}
+
 export interface TopicInCurriculum {
   code: string;
   name: string;
   description: string;
   status: string;
   competency_codes: string[];
+  competencies?: TopicCompetencyDetail[];
   current_level: number | null;
   is_mastered: boolean;
   is_in_progress: boolean;

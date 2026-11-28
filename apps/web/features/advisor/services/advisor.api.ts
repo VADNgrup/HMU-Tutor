@@ -60,6 +60,13 @@ export async function fetchMyLearningPath(): Promise<LearningPathStepResponse[]>
   return await fetchApi<LearningPathStepResponse[]>("/api/v1/learning-paths/me");
 }
 
+export async function fetchMyCurriculumRoadmap(specialtyCode?: string): Promise<import("../types/advisor.types").LongTermCurriculumPathResponse | null> {
+  const query = specialtyCode ? `?specialty_code=${specialtyCode}` : "";
+  return await fetchApi<import("../types/advisor.types").LongTermCurriculumPathResponse | null>(
+    `/api/v1/learning-paths/curriculum/me${query}`
+  );
+}
+
 export async function fetchMyLongTermCurriculumPath(
   specialtyCode?: string,
   withAi: boolean = false

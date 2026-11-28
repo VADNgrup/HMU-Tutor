@@ -13,10 +13,22 @@ export interface AdaptiveSession {
   mcq_score: number | null;
   mcq_max_score: number;
 }
+
+export interface AdaptivePracticeConfig {
+  min_questions?: number;
+  max_questions?: number;
+  default_questions?: number;
+  allow_student_select_count?: boolean;
+  stopping_se_threshold?: number;
+  time_limit_minutes?: number;
+}
+
 const base = "/api/v1/adaptive-mcq";
 export const fetchAdaptiveTopics = () => fetchApi<AdaptiveTopic[]>(`${base}/topics`);
 export const fetchActiveAdaptive = () => fetchApi<AdaptiveSession | null>(`${base}/sessions/active`);
 export const fetchAdaptiveSession = (id: string) => fetchApi<AdaptiveSession>(`${base}/sessions/${id}`);
+export const fetchAdaptivePracticeConfig = () =>
+  fetchApi<AdaptivePracticeConfig>("/api/v1/webcfg/settings/adapt-practice-config");
 export const startAdaptive = (topic_codes: string[], max_questions: number) =>
   fetchApi<AdaptiveSession>(`${base}/sessions`, {
     method: "POST", body: JSON.stringify({ topic_codes, max_questions, replace_active: true }),

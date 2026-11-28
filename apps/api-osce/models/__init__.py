@@ -8,9 +8,10 @@ from models.rubric import Rubric
 from models.session import Session
 from models.station_attempt import StationAttempt
 from models.message import Message
-from models.result import BaseResult, TheoryResult, InterviewResult, VideoCheckpointResult
+from models.result import BaseResult, TheoryResult, InterviewResult, VideoCheckpointResult, Clinical3DResult
 from models.media_asset import MediaAsset
 from models.video_checkpoint_station import VideoCheckpointStation
+from models.clinical_3d_station import Clinical3DStation
 
 DOCUMENT_MODELS = [
     User,
@@ -21,6 +22,7 @@ DOCUMENT_MODELS = [
     TheoryStation,
     InterviewStation,
     VideoCheckpointStation,
+    Clinical3DStation,
     Rubric,
     Session,
     StationAttempt,
@@ -29,5 +31,6 @@ DOCUMENT_MODELS = [
     TheoryResult,
     InterviewResult,
     VideoCheckpointResult,
+    Clinical3DResult,
     MediaAsset,
 ]

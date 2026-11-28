@@ -71,12 +71,18 @@ class ClassLearningPathAggregateResponse(BaseModel):
         return v
 
 
+class TopicCompetencyDetail(BaseModel):
+    code: str
+    name: str = ""
+
+
 class TopicInCurriculum(BaseModel):
     code: str
     name: str
     description: str = ""
     status: str = "DRAFT"
     competency_codes: list[str] = Field(default_factory=list)
+    competencies: list[TopicCompetencyDetail] = Field(default_factory=list)
     current_level: Optional[int] = None
     is_mastered: bool = False
     is_in_progress: bool = False

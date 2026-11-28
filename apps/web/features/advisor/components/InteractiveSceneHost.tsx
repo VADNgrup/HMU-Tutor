@@ -164,13 +164,14 @@ export function InteractiveSceneHost({
               </div>
 
               <div className="space-y-4">
-                {controls.map((ctrl) => {
+                {controls.map((ctrl, ctrlIdx) => {
                   const val = values[ctrl.id];
+                  const ctrlKey = ctrl.id ? `${ctrl.id}-${ctrlIdx}` : `ctrl-${ctrlIdx}`;
                   if (ctrl.type === "slider") {
                     return (
-                      <div key={ctrl.id} className="space-y-1.5">
+                      <div key={ctrlKey} className="space-y-1.5">
                         <div className="flex items-center justify-between text-sm">
-                          <label htmlFor={ctrl.id} className="font-medium text-slate-700">
+                          <label htmlFor={ctrl.id || ctrlKey} className="font-medium text-slate-700">
                             {ctrl.label}
                           </label>
                           <span className="px-2 py-0.5 bg-blue-50 text-[#0A3268] font-bold font-mono text-xs border border-blue-200 rounded">
@@ -179,7 +180,7 @@ export function InteractiveSceneHost({
                           </span>
                         </div>
                         <input
-                          id={ctrl.id}
+                          id={ctrl.id || ctrlKey}
                           type="range"
                           min={ctrl.min ?? 0}
                           max={ctrl.max ?? 100}
@@ -209,12 +210,12 @@ export function InteractiveSceneHost({
 
                   if (ctrl.type === "select") {
                     return (
-                      <div key={ctrl.id} className="space-y-1.5">
-                        <label htmlFor={ctrl.id} className="block text-sm font-medium text-slate-700">
+                      <div key={ctrlKey} className="space-y-1.5">
+                        <label htmlFor={ctrl.id || ctrlKey} className="block text-sm font-medium text-slate-700">
                           {ctrl.label}
                         </label>
                         <select
-                          id={ctrl.id}
+                          id={ctrl.id || ctrlKey}
                           value={String(val)}
                           onChange={(e) =>
                             setValues((prev) => ({
@@ -224,8 +225,8 @@ export function InteractiveSceneHost({
                           }
                           className="w-full px-3 py-2 text-sm text-slate-800 bg-white border border-slate-300 rounded focus:outline-none focus:border-[#0A3268] cursor-pointer"
                         >
-                          {(ctrl.options || []).map((opt) => (
-                            <option key={opt.value} value={opt.value}>
+                          {(ctrl.options || []).map((opt, optIdx) => (
+                            <option key={opt.value ? `${opt.value}-${optIdx}` : `opt-${optIdx}`} value={opt.value}>
                               {opt.label}
                             </option>
                           ))}
@@ -236,7 +237,7 @@ export function InteractiveSceneHost({
 
                   return (
                     <label
-                      key={ctrl.id}
+                      key={ctrlKey}
                       className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer"
                     >
                       <input

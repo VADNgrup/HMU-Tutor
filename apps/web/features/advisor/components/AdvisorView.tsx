@@ -27,7 +27,9 @@ import {
 } from "../types/advisor.types";
 import { AdvisorCompetencyProfile } from "./AdvisorCompetencyProfile";
 import { AdvisorLearningPathCard } from "./AdvisorLearningPathCard";
-import { CurriculumPathListView } from "./CurriculumPathListView";
+import { CurriculumVisualMap } from "./CurriculumVisualMap";
+import { fetchMyLongTermCurriculumPath } from "../services/advisor.api";
+import { LongTermCurriculumPathResponse } from "../types/advisor.types";
 import {
   RotateCcw,
   Mic,
@@ -38,6 +40,7 @@ import {
   Loader2,
   Layers,
   Compass,
+  Map as MapIcon,
   Zap,
   Brain,
   Plus,
@@ -235,7 +238,9 @@ export function AdvisorView() {
   const [profileError, setProfileError] = useState("");
   const [pathError, setPathError] = useState("");
   const [nameError, setNameError] = useState("");
-  const [rightPanelTab, setRightPanelTab] = useState<"competency" | "learning_path">("competency");
+  const [rightPanelTab, setRightPanelTab] = useState<"competency" | "learning_path" | "curriculum_map">("competency");
+  const [curriculumRoadmap, setCurriculumRoadmap] = useState<LongTermCurriculumPathResponse | null>(null);
+  const [loadingCurriculum, setLoadingCurriculum] = useState(false);
   const [chatbotCollapsed, setChatbotCollapsed] = useState(false);
   const [mobileTab, setMobileTab] = useState<"chat" | "learning">("chat");
 
@@ -249,11 +254,14 @@ export function AdvisorView() {
       let loadedPaths: LearningPathStepResponse[] = [];
       await Promise.all([
         fetchMyLearningProfile().then((value) => { loadedProfile = value; if (!cancelled) setProfile(value); })
-          .catch(() => { if (!cancelled) setProfileError("Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c h\u1ed3 s\u01a1 n\u0103ng l\u1ef1c."); })
+          .catch(() => { if (!cancelled) setProfileError("Không tải được hồ sơ năng lực."); })
           .finally(() => { if (!cancelled) setLoadingProfile(false); }),
         fetchMyLearningPath().then((value) => { loadedPaths = value; if (!cancelled) setPaths(value); })
-          .catch(() => { if (!cancelled) setPathError("Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c l\u1ed9 tr\u00ecnh h\u1ecdc t\u1eadp."); })
+          .catch(() => { if (!cancelled) setPathError("Không tải được lộ trình học tập."); })
           .finally(() => { if (!cancelled) setLoadingPaths(false); }),
+        fetchMyLongTermCurriculumPath().then((value) => { if (!cancelled) setCurriculumRoadmap(value); })
+          .catch(() => {})
+          .finally(() => { if (!cancelled) setLoadingCurriculum(false); }),
       ]);
       if (cancelled) return;
       const currentProfile = loadedProfile as LearningProfileResponse | null;
@@ -694,7 +702,7 @@ export function AdvisorView() {
   };
 
   return (
-    <div className="w-full h-[calc(100vh-65px)] px-3 sm:px-6 lg:px-8 py-2 sm:py-3 flex flex-col overflow-hidden">
+    <div className="w-full h-[calc(100vh-64px)] px-2 sm:px-4 lg:px-6 py-2 flex flex-col overflow-hidden">
       {/* Mobile Tab Switcher: Hiển thị khi ở màn hình nhỏ (< lg) để không bị mất panel nào */}
       <div className="flex lg:hidden items-center justify-center p-1 bg-slate-100 rounded-lg mb-2 shrink-0 border border-slate-200">
         <button
@@ -707,7 +715,7 @@ export function AdvisorView() {
           }`}
         >
           <Bot className="w-3.5 h-3.5" />
-          <span>AI Cố vấn Lâm sàng</span>
+          <span>AI Cố vấn Học tập</span>
         </button>
         <button
           type="button"
@@ -739,7 +747,7 @@ export function AdvisorView() {
               className="[writing-mode:vertical-rl] rotate-180 text-xs font-bold text-slate-600 tracking-wider cursor-pointer hover:text-[#0A3268] flex items-center gap-2 select-none"
             >
               <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
-              <span>AI CỐ VẤN LÂM SÀNG</span>
+              <span>AI CỐ VẤN HỌC TẬP</span>
             </div>
             <div className="h-5 w-5" />
           </div>
@@ -773,11 +781,11 @@ export function AdvisorView() {
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h3 className="text-sm font-bold text-slate-900">AI Cố vấn Lâm sàng</h3>
+                  <h3 className="text-sm font-bold text-slate-900">AI Cố vấn Học tập</h3>
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Hướng dẫn ca bệnh &amp; Giải đáp chuyên môn
+                  Giải đáp tri thức y khoa &amp; Hướng dẫn học tập
                 </p>
               </div>
             </div>
@@ -1028,7 +1036,7 @@ export function AdvisorView() {
                 placeholder={
                   selectedImage
                     ? "Nhập câu hỏi hoặc mô tả cho hình ảnh..."
-                    : "Hỏi AI Cố vấn lâm sàng..."
+                    : "Hỏi AI Cố vấn học tập..."
                 }
                 className="flex-1 bg-transparent text-xs sm:text-sm text-slate-800 placeholder:text-xs sm:placeholder:text-sm placeholder-slate-400 focus:outline-none disabled:text-slate-400"
               />
@@ -1182,6 +1190,19 @@ export function AdvisorView() {
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setRightPanelTab("curriculum_map")}
+              className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                rightPanelTab === "curriculum_map"
+                  ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
+                  : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
+              }`}
+            >
+              <MapIcon className="w-4 h-4 text-[#0A3268]" />
+              <span>Lộ trình tổng quan</span>
+            </button>
           </div>
 
           <div className="flex-1 overflow-y-auto">
@@ -1192,12 +1213,18 @@ export function AdvisorView() {
                 error={profileError}
                 borderless
               />
-            ) : (
+            ) : rightPanelTab === "learning_path" ? (
               <AdvisorLearningPathCard
                 steps={paths}
                 loading={loadingPaths}
                 error={pathError}
                 borderless
+              />
+            ) : (
+              <CurriculumVisualMap
+                roadmap={curriculumRoadmap}
+                loading={loadingCurriculum}
+                onGoToLearningPath={() => setRightPanelTab("learning_path")}
               />
             )}
           </div>

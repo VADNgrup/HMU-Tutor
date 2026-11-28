@@ -76,11 +76,17 @@ class MinioClient:
         bucket_name: str | None = None,
         nullable: bool = True,
         expires: timedelta = timedelta(days=7),
+        response_headers: dict | None = None,
     ) -> str:
         bucket_name = bucket_name or self.bucket_name
         if not nullable:
             self.file_exists(filename, bucket_name=bucket_name, nullable=False)
-        return self.client.presigned_get_object(bucket_name=bucket_name, object_name=filename, expires=expires)
+        return self.client.presigned_get_object(
+            bucket_name=bucket_name,
+            object_name=filename,
+            expires=expires,
+            response_headers=response_headers,
+        )
 
     def create_multipart_upload(
         self,
@@ -185,3 +191,19 @@ class MinioClient:
     ) -> Iterator[Object]:
         bucket_name = bucket_name or self.bucket_name
         return self.client.list_objects(bucket_name=bucket_name, prefix=prefix, recursive=recursive)
+
+    def delete_object(self, filename: str, *, bucket_name: str | None = None) -> None:
+        bucket_name = bucket_name or self.bucket_name
+        self.client.remove_object(bucket_name=bucket_name, object_name=filename)
+
+    def delete_prefix(self, prefix: str, *, bucket_name: str | None = None) -> int:
+        bucket_name = bucket_name or self.bucket_name
+        normalized = prefix.lstrip("/")
+        if not normalized:
+            return 0
+        objects = list(self.get_objects_list(bucket_name=bucket_name, prefix=normalized, recursive=True))
+        deleted = 0
+        for obj in objects:
+            self.client.remove_object(bucket_name=bucket_name, object_name=obj.object_name)
+            deleted += 1
+        return deleted

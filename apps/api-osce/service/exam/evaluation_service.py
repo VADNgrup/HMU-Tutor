@@ -11,8 +11,8 @@ from service.exam.interview_station_handler import InterviewStationHandler
 from service.exam.station_type_handler import StationTypeHandler
 from service.exam.theory_station_handler import TheoryStationHandler
 from service.exam.video_checkpoint_station_handler import VideoCheckpointStationHandler
+from service.simulation_3d.clinical_3d_handler import Clinical3DStationHandler
 from core.kafka import kafka_producer
-
 
 class EvaluationService:
     def __init__(self):
@@ -24,6 +24,7 @@ class EvaluationService:
             StationType.THEORY: TheoryStationHandler(),
             StationType.PATIENT_INTERVIEW: InterviewStationHandler(),
             StationType.VIDEO_CHECKPOINT: VideoCheckpointStationHandler(),
+            StationType.CLINICAL_3D: Clinical3DStationHandler(),
         }
 
     def _handler_for(self, station_type: StationType) -> StationTypeHandler:

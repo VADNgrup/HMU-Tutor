@@ -1,4 +1,6 @@
-export type OsceStationType = "VIDEO_CHECKPOINT" | "PATIENT_INTERVIEW" | "THEORY";
+import { Clinical3DStationExamView } from "../3d_simulation/types/simulation.types";
+
+export type OsceStationType = "VIDEO_CHECKPOINT" | "PATIENT_INTERVIEW" | "THEORY" | "CLINICAL_3D";
 
 export interface VideoCheckpoint {
   id: string;
@@ -36,11 +38,14 @@ export interface CurrentStationData {
   total_stations: number;
   title: string;
   time_limit_seconds: number;
+  timer_started?: boolean;
+  deadline_at?: string | null;
   instruction?: string;
   video_url?: string;
   checkpoints?: VideoCheckpoint[];
   patient_profile?: PatientProfile;
   theory_questions?: TheoryQuestion[];
+  clinical_3d?: Clinical3DStationExamView;
   initial_messages?: Array<{
     sender: "AI" | "USER";
     text: string;

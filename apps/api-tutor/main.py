@@ -36,6 +36,7 @@ from core.kafka import kafka_producer, kafka_consumer
 from routes.learning.irt_config_api import router as irt_config_router
 from routes.document_api import router as document_router
 from routes.kg_api import router as kg_router
+from routes.web_setting_api import admin_router as webcfg_admin_router, public_router as webcfg_public_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -102,6 +103,8 @@ app.include_router(knowledge_topic_router)
 app.include_router(irt_config_router)
 app.include_router(document_router)
 app.include_router(kg_router)
+app.include_router(webcfg_admin_router)
+app.include_router(webcfg_public_router)
 
 @app.get("/", tags=["Root"])
 async def read_root():

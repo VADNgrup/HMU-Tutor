@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -8,11 +9,13 @@ from models.enums import RecordStatus, ResultStatus, StationType
 from models.result import BaseResult, TheoryResult, TheoryResultItem
 from models.station_attempt import StationAttempt
 from models.theory_station import TheoryStation
-from schemas.agent_grading import TheoryAttemptGrade
+from schemas.agent_grading import TheoryAttemptGrade, TheoryItemGrade
 from schemas.theory_station import TheoryGradingPayload
 from service.agent_service.theory_grader import TheoryGrader
 from service.exam.station_type_handler import StationTypeHandler
 from service.crud.theory_station_service import TheoryStationService
+
+logger = logging.getLogger(__name__)
 
 
 class TheoryStationHandler(StationTypeHandler):
@@ -41,19 +44,54 @@ class TheoryStationHandler(StationTypeHandler):
     async def to_exam_view(self, station: TheoryStation):
         return self.station_service.to_exam_view(station)
 
+    async def save_draft(
+        self, attempt: StationAttempt, station: TheoryStation, payload: Dict[str, Any]
+    ) -> None:
+        raw_answers = payload or {}
+        result = await self.result_helper.get_by_attempt(attempt.id)
+
+        if not result:
+            result = TheoryResult(
+                attempt_id=attempt.id,
+                session_id=attempt.session_id,
+                status=ResultStatus.PENDING,
+                items=[
+                    TheoryResultItem(
+                        ref_id=q.id,
+                        answer_text=raw_answers.get(str(q.id)),
+                    )
+                    for q in station.theory_questions
+                ],
+            )
+            await self.result_helper.create(result)
+            return
+
+        if result.status == ResultStatus.GRADED:
+            return
+
+        for item in result.items:
+            new_answer = raw_answers.get(str(item.ref_id))
+            if new_answer is not None:
+                item.answer_text = new_answer
+        await result.save()
+
     async def grade_submission(
         self, attempt: StationAttempt, station: TheoryStation, payload: Dict[str, Any]
     ) -> TheoryResult:
         raw_answers = payload or {}
         result = await self.result_helper.get_by_attempt(attempt.id)
 
-        has_any_answer = any(bool(raw_answers.get(str(q.id))) for q in station.theory_questions)
+        has_any_answer = any(
+            bool((raw_answers.get(str(q.id)) or "").strip())
+            for q in station.theory_questions
+        )
         if not result:
             status = ResultStatus.PENDING if has_any_answer else ResultStatus.GRADED
             result = TheoryResult(
                 attempt_id=attempt.id,
                 session_id=attempt.session_id,
                 status=status,
+                graded_at=datetime.utcnow() if not has_any_answer else None,
                 items=[
                     TheoryResultItem(
                         ref_id=q.id,
@@ -74,6 +112,15 @@ class TheoryStationHandler(StationTypeHandler):
             new_answer = raw_answers.get(str(item.ref_id))
             if new_answer is not None:
                 item.answer_text = new_answer
+
+        if not any(bool((item.answer_text or "").strip()) for item in result.items):
+            for item in result.items:
+                item.score = 0.0
+                item.is_correct = False
+                item.feedback = "Không có câu trả lời."
+            result.status = ResultStatus.GRADED
+            result.graded_at = datetime.utcnow()
+
         await result.save()
         return result
 
@@ -91,8 +138,37 @@ class TheoryStationHandler(StationTypeHandler):
         return self.station_service.build_grading_payload(attempt.id, station, raw_answers)
 
     async def grade_batch(self, payloads: List[TheoryGradingPayload]) -> List[TheoryAttemptGrade]:
-        result = await self.theory_grader.grade(payloads)
-        return result.attempts
+        try:
+            result = await self.theory_grader.grade(payloads)
+            return result.attempts
+        except Exception:
+            logger.exception("TheoryGrader failed, falling back to keyword matching")
+
+        fallback_attempts: List[TheoryAttemptGrade] = []
+        for payload in payloads:
+            item_grades: List[TheoryItemGrade] = []
+            for item in payload.items:
+                answer = (item.student_answer or "").strip().lower()
+                accepted = [a.strip().lower() for a in (item.accepted_answers or []) if a]
+                is_correct = any(a in answer or answer in a for a in accepted) if answer else False
+                score = float(item.max_score) if is_correct else 0.0
+                feedback = (
+                    "Đạt yêu cầu"
+                    if is_correct
+                    else ("Không có câu trả lời." if not answer else "Chưa khớp đáp án chuẩn")
+                )
+                item_grades.append(
+                    TheoryItemGrade(
+                        ref_id=item.ref_id,
+                        is_correct=is_correct,
+                        score=score,
+                        feedback=feedback,
+                    )
+                )
+            fallback_attempts.append(
+                TheoryAttemptGrade(attempt_id=payload.attempt_id, items=item_grades)
+            )
+        return fallback_attempts
 
     async def apply_grade(self, attempt_grade: TheoryAttemptGrade) -> float:
         result = await self.result_helper.get_by_attempt(attempt_grade.attempt_id)

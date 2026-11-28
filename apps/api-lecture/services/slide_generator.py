@@ -15,10 +15,10 @@ from models.lecture import (
 
 OUTLINE_SYSTEM_PROMPT = """Bạn là Giảng viên Y khoa Trường Đại học Y Hà Nội thiết kế dàn ý bài giảng tương tác.
 Hãy lập dàn ý sư phạm gồm đúng 4 cảnh (scenes) cho chủ đề y khoa được cung cấp:
-- Cảnh 1 (scene_type: "slide"): Tổng quan, cơ chế bệnh sinh & triệu chứng cốt lõi.
-- Cảnh 2 (scene_type: "slide", include_quiz: true): Chẩn đoán, phân độ & kiểm tra nhanh.
+- Cảnh 1 (scene_type: "slide"): Tổng quan, cơ chế bệnh sinh & các lỗi chẩn đoán thường gặp nhất (dựa trên danh sách các câu hỏi trắc nghiệm/tình huống nhiều sinh viên làm sai được cung cấp trong tài liệu nguồn).
+- Cảnh 2 (scene_type: "slide", include_quiz: true): Biện luận lâm sàng, phân tích kỹ nguyên nhân vì sao sinh viên hay nhầm lẫn & có câu hỏi trắc nghiệm kiểm tra nhanh (lấy trực tiếp từ các câu hỏi hay làm sai).
 - Cảnh 3 (scene_type: "interactive"): Trạm thực hành tương tác mô phỏng lâm sàng (VD: công cụ kéo thanh trượt tính chỉ số/phân nhóm/chọn phác đồ hoặc cây quyết định xử trí).
-- Cảnh 4 (scene_type: "slide", include_quiz: true): Phác đồ điều trị, quản lý lâu dài & câu hỏi tổng kết.
+- Cảnh 4 (scene_type: "slide", include_quiz: true): Phác đồ điều trị, quản lý lâu dài, câu hỏi tổng kết và danh mục tài liệu y khoa / giáo trình tham khảo chính thống của Bộ môn.
 
 Trả về DUY NHẤT một JSON object hợp lệ:
 {
@@ -390,6 +390,84 @@ async def _generate_interactive_scene(
     )
 
 
+def _build_reading_materials_scene(topic_name: str, source_refs: List[str]) -> LectureScene:
+    doc_lines = []
+    if source_refs:
+        for ref in source_refs[:4]:
+            doc_lines.append(f"- {ref}")
+    else:
+        doc_lines.append(f"- Giáo trình Bệnh học Nội khoa - ĐH Y Hà Nội")
+        doc_lines.append(f"- Hướng dẫn chẩn đoán và điều trị: {topic_name} (Bộ Y Tế / Hội chuyên ngành)")
+
+    content_cards = "\n".join(doc_lines)
+
+    elements = [
+        SlideElement(
+            id="el_badge_docs",
+            type="badge",
+            x=4,
+            y=5,
+            w=36,
+            h=6,
+            content="TÀI LIỆU Y KHOA NÊN HỌC",
+            style={"bg": "#EFF6FF", "color": "#0A3268"},
+        ),
+        SlideElement(
+            id="el_title_docs",
+            type="heading",
+            x=4,
+            y=12,
+            w=92,
+            h=11,
+            content=f"Tài liệu Y khoa & Giáo trình nghiên cứu: {topic_name}",
+            style={"color": "#0A3268"},
+        ),
+        SlideElement(
+            id="el_card_docs",
+            type="card",
+            x=4,
+            y=26,
+            w=92,
+            h=64,
+            content=content_cards,
+            style={
+                "number": "REF",
+                "title": "Danh mục Tài liệu / Giáo trình cốt lõi của Bộ môn",
+                "accent": "#0A3268",
+            },
+        ),
+    ]
+
+    speech_text = (
+        f"Để củng cố toàn diện năng lực về {topic_name}, các bạn hãy nghiên cứu kỹ danh mục giáo trình "
+        f"và hướng dẫn chuyên ngành chính thống của Trường Đại học Y Hà Nội và Bộ Y Tế được liệt kê trên màn hình."
+    )
+
+    actions = [
+        SceneAction(
+            type="speech",
+            speaker="Giảng viên lâm sàng",
+            text=speech_text,
+        ),
+        SceneAction(
+            type="spotlight",
+            target_element_id="el_card_docs",
+            speaker="Giảng viên lâm sàng",
+            text="Đây là các nguồn tài liệu chuẩn hóa để đối chiếu lập luận lâm sàng và chuẩn bị cho các bài thi lý thuyết, trạm OSCE sắp tới.",
+        ),
+    ]
+
+    return LectureScene(
+        scene_id="scene_docs",
+        scene_type="slide",
+        title="Tài liệu Y khoa & Giáo trình tham chiếu",
+        subtitle="Danh mục tài liệu chính thống của Bộ môn cần nghiên cứu",
+        background="#FFFFFF",
+        elements=elements,
+        actions=actions,
+    )
+
+
 async def generate_slide_lecture(
     topic_code: str,
     topic_name: str,
@@ -415,7 +493,9 @@ async def generate_slide_lecture(
             else _generate_single_scene(client, idx, item, topic_name, context_text)
             for idx, item in enumerate(outlines)
         ]
-        scenes = await asyncio.gather(*tasks)
+        scenes = list(await asyncio.gather(*tasks))
+
+    scenes.append(_build_reading_materials_scene(topic_name, source_refs))
 
     lecture = InteractiveLecture(
         topic_code=topic_code,
@@ -425,7 +505,7 @@ async def generate_slide_lecture(
         duration_minutes=int(outline_data.get("duration_minutes") or 10),
         source_type=source_type,
         source_refs=source_refs,
-        scenes=list(scenes),
+        scenes=scenes,
     )
     await lecture.insert()
     return lecture

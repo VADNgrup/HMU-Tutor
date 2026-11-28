@@ -82,7 +82,7 @@ export function CBDConfigForm({ item, readOnly = false, onSaved, onClose }: {
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     <fieldset disabled={readOnly || busy || loading} className="space-y-4">
       <Field label="Chế độ"><select className="h-10 w-full border border-slate-200" value={form.mode} onChange={event => setForm({ ...form, mode: event.target.value as CaseCBDConfigItem["mode"] })}>
-        <option value="basic">Basic</option><option value="advance">Advance</option>
+        <option value="basic">Cơ bản</option><option value="advance">Nâng cao</option>
       </select></Field>
       {form.mode === "advance" && <Field label="Số câu hỏi sinh tối đa cho mỗi câu gốc"><Input type="number" min={1} step={1} required value={form.max_generate_question} onChange={event => setForm({ ...form, max_generate_question: Number(event.target.value) })} /></Field>}
       <Field label="Mã cấu hình"><Input value={form.code} disabled={!!item} required onChange={e => setForm({ ...form, code: e.target.value })} /></Field>

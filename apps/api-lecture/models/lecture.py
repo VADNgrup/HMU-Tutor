@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from beanie import Document
 from pydantic import BaseModel, Field, model_validator
+from pymongo import IndexModel
 
 
 class SlideElement(BaseModel):
@@ -77,3 +78,7 @@ class InteractiveLecture(Document):
 
     class Settings:
         name = "interactive_lectures"
+        indexes = [
+            IndexModel([("topic_code", 1)]),
+            IndexModel([("created_at", 1)], expireAfterSeconds=86400),
+        ]
