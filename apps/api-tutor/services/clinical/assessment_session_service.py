@@ -81,15 +81,11 @@ async def create_session(
         if request.assessment_type == AssessmentType.MINI_CEX:
             minicex_cfg = await get_setting("minicex-default-config")
             if minicex_cfg.get("time_limit_seconds"):
-                timing_policy.time_limit_seconds = minicex_cfg["time_limit_seconds"]
-            if minicex_cfg.get("warning_seconds"):
-                timing_policy.warning_seconds = minicex_cfg["warning_seconds"]
+                timing_policy.clinical_encounter_seconds = minicex_cfg["time_limit_seconds"]
         elif request.assessment_type == AssessmentType.CBD:
             cbd_cfg = await get_setting("cbd-default-config")
             if cbd_cfg.get("total_time_limit_seconds"):
-                timing_policy.total_time_limit_seconds = cbd_cfg["total_time_limit_seconds"]
-            if cbd_cfg.get("warning_seconds"):
-                timing_policy.warning_seconds = cbd_cfg["warning_seconds"]
+                timing_policy.case_discussion_seconds = cbd_cfg["total_time_limit_seconds"]
 
     session = ClinicalAssessmentSession(
         code=(

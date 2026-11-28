@@ -20,7 +20,8 @@ load_dotenv(APP / ".env", override=True)
 from core import database
 from models import (User, RefreshToken, LearningProfile, TheoryQuestion, TheoryTest,
                     TheoryTestSession, TrainingCompetencyFramework, TrainingKnowledgeTopic,
-                    ClinicalCaseMiniCEXConfig, ClinicalCaseCBDConfig, KnowledgeDocument)
+                    ClinicalCaseMiniCEXConfig, ClinicalCaseCBDConfig, KnowledgeDocument,
+                    TrainingCurriculum, WebSetting)
 from models.theory_test.adaptive_session import AdaptiveSession
 from routes.theory_test.test_api import router as theory_router
 from routes.learning.profile_api import router as profile_router
@@ -54,7 +55,7 @@ async def api_client():
             await init_beanie(database=db, document_models=[User, RefreshToken, LearningProfile,
                 TheoryQuestion, TheoryTest, TheoryTestSession, TrainingCompetencyFramework,
                 TrainingKnowledgeTopic, ClinicalCaseMiniCEXConfig, ClinicalCaseCBDConfig, KnowledgeDocument,
-                AdaptiveSession])
+                AdaptiveSession, TrainingCurriculum, WebSetting])
         user = await User.find_one({"email": "dangng235711@gmail.com"})
         assert user and user.is_active and user.specialty_code == "RESP"
         token = RefreshToken(token=secrets.token_urlsafe(32), user_id=user.id,
