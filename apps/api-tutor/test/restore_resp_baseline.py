@@ -1,3 +1,4 @@
+import argparse
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def evidence(profile):
                 e for t in c.get("topic_progress", []) for e in t.get("evidence", [])]}
 
 
-def main():
+def main(cancel_incomplete=False):
     baseline = json_util.loads(BASELINE.read_text(encoding="utf-8"),
                                json_options=json_util.JSONOptions(tz_aware=True))
     allowed = set()
@@ -32,6 +33,21 @@ def main():
         db = client[cfg["DATABASE_NAME"]]
         user = db.users.find_one({"email": "dangng235711@gmail.com"})
         assert user and user["_id"] == baseline["user_id"] and user["specialty_code"] == "RESP"
+        if cancel_incomplete:
+            # CI cleanup: only cancel sessions recorded by these test reports.
+            identifiers = [ObjectId(value) for value in allowed if value and ObjectId.is_valid(value)]
+            now = datetime.now(timezone.utc)
+            for collection, owner, statuses in (
+                (db.theory_test_sessions, "user_id", ["IN_PROGRESS"]),
+                (db.theory_test_adaptive_session, "user_id", ["IN_PROGRESS"]),
+                (db.clinical_assessment_sessions, "learner_id", ["DRAFT", "IN_PROGRESS", "PAUSED"]),
+            ):
+                result = collection.update_many(
+                    {"_id": {"$in": identifiers}, owner: user["_id"], "status": {"$in": statuses}},
+                    {"$set": {"status": "CANCELLED", "updated_at": now}, "$inc": {"version": 1}},
+                )
+                if result.modified_count:
+                    print(f"Cancelled {result.modified_count} unfinished test session(s).")
         profiles = db.tutor_learning_profiles
         current = profiles.find_one({"_id": baseline["_id"], "user_id": user["_id"]})
         assert current and current["specialty_code"] == baseline["specialty_code"] == "RESP"
@@ -83,4 +99,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Restore the RESP test learner to baseline.")
+    parser.add_argument("--cancel-incomplete", action="store_true", help="Cancel unfinished sessions from test reports before restoring.")
+    main(cancel_incomplete=parser.parse_args().cancel_incomplete)

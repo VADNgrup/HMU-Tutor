@@ -58,6 +58,46 @@ jobs:
         working-directory: apps/api-advisor
         run: go test ./...
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Test Tutor scenarios
+        working-directory: apps/api-tutor
+        shell: bash
+        env:
+          ENV_API_TUTOR: ${{ secrets.ENV_API_TUTOR }}
+          PIP_NO_CACHE_DIR: '1'
+          HF_HOME: ${{ runner.temp }}/tutor-test-models
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$ENV_API_TUTOR" > .env
+          python -m venv "$RUNNER_TEMP/tutor-test-venv"
+          source "$RUNNER_TEMP/tutor-test-venv/bin/activate"
+          # SA grading uses CPU; avoid installing CUDA wheels on the runner.
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt
+
+          python test/restore_resp_baseline.py
+          # Keep cleanup scoped to sessions created by this run.
+          rm -f test/results/scenario{1,2,3,4}/report.json
+          trap 'python test/restore_resp_baseline.py --cancel-incomplete' EXIT
+          failed=0
+          for scenario in 1 2 3 4; do
+            python -m pytest "test/test_resp_scenario${scenario}.py" \
+              "--run-resp-scenario${scenario}" -q -s --disable-warnings --tb=short || failed=1
+            python test/restore_resp_baseline.py --cancel-incomplete
+          done
+          exit "$failed"
+
+      - name: Remove Tutor test environment
+        if: always()
+        shell: bash
+        run: |
+          rm -f apps/api-tutor/.env
+          rm -rf -- "$RUNNER_TEMP/tutor-test-venv" "$RUNNER_TEMP/tutor-test-models"
+
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
@@ -154,5 +194,5 @@ jobs:
         if: always()
         shell: bash
         run: |
-          rm -f apps/web/.env.production "$HOME/.ssh/hmu_deploy"
+          rm -f apps/web/.env.production apps/api-tutor/.env "$HOME/.ssh/hmu_deploy"
           rm -rf -- "$RUNNER_TEMP/hmu-deploy"
