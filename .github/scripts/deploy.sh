@@ -62,6 +62,7 @@ if "${compose[@]}" config --quiet && "${compose[@]}" pull && "${compose[@]}" up 
 else
   echo 'Deployment failed.'
   "${compose[@]}" ps || true
+  "${compose[@]}" logs --tail 200 api-tutor || true
   if "$can_rollback"; then
     echo 'Restoring previous images, Compose configuration and backend environment.'
     cp "$backup/docker-compose.deploy.yml" .
