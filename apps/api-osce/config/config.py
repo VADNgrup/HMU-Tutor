@@ -48,4 +48,5 @@ class Settings(BaseSettings):
     AUDIO_TTS_VOICE: Optional[str] = None
     AUDIO_TTS_TIMEOUT: float = 60.0
     ENABLE_VOICE_TTS: bool = True
+    KAFKA_BOOTSTRAP_SERVERS: str = "localhost:8003"
 

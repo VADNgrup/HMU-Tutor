@@ -1,4 +1,5 @@
 import { fetchApi } from "@/lib/api-client";
+import { fetchAdvisorFramework, withFrameworkMetadata } from "@/features/advisor/services/advisor.api";
 import {
   ClassListResponse,
   LearningPathStepResponse,
@@ -8,7 +9,11 @@ import {
 
 export async function fetchMyLearningProfile(): Promise<LearningProfileResponse | null> {
   try {
-    return await fetchApi<LearningProfileResponse>("/api/v1/learning-profiles/me");
+    const profile = await fetchApi<LearningProfileResponse>("/api/v1/learning-profiles/me");
+    const progress = Array.isArray(profile.framework_progress) ? profile.framework_progress : [];
+    const results = await Promise.allSettled([...new Set(progress.map((item) => item.framework_id))].map(fetchAdvisorFramework));
+    const frameworks = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+    return { ...profile, framework_progress: withFrameworkMetadata(progress, frameworks) };
   } catch {
     return null;
   }

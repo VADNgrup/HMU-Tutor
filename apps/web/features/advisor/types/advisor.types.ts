@@ -8,8 +8,39 @@ export interface LearningProfileResponse {
   id: string;
   user_id: string;
   user_info: UserInfo;
+  specialty_code?: string | null;
+  framework_progress: import("@/features/dashboard/types/dashboard.types").FrameworkProgress[];
   created_at: string;
   updated_at?: string | null;
+}
+
+export interface LearningPathReadingMaterial {
+  id: string;
+  title: string;
+  category: string;
+  publisher?: string;
+  raw_file_name?: string;
+}
+
+export interface LearningPathUnlockedTopic {
+  topic_code: string;
+  topic_name: string;
+  course_name?: string;
+  course_code?: string;
+  target_level?: number;
+  status?: string;
+}
+
+export interface NextMilestoneDetail {
+  topic_code: string;
+  topic_name: string;
+  course_name?: string;
+  course_code?: string;
+  target_level?: number;
+  status?: string;
+  rationale?: string;
+  key_learning_points?: string[];
+  upcoming_activities?: string[];
 }
 
 export interface LearningPathStepResponse {
@@ -17,6 +48,17 @@ export interface LearningPathStepResponse {
   step_order: number;
   reason?: string | null;
   content?: {
+    weak_competency?: { competency_code: string; competency_name?: string | null; level: number | null };
+    weak_topic?: { topic_code: string; topic_name?: string | null; level: number | null };
+    topic_codes?: string[];
+    prerequisites?: string[];
+    why_reason?: string;
+    next_step?: string;
+    next_milestone?: NextMilestoneDetail;
+    unlocked_topics?: LearningPathUnlockedTopic[];
+    reading_materials?: LearningPathReadingMaterial[];
+    theory_tests?: LearningPathActivity[];
+    assessments?: LearningPathActivity[];
     title?: string;
     topic?: string;
     description?: string;
@@ -24,6 +66,66 @@ export interface LearningPathStepResponse {
     recommended_reading?: string[];
   } | null;
   created_at: string;
+}
+
+export interface LearningPathActivity {
+  id: string;
+  code: string;
+  title: string;
+  version: number | string;
+  type: "theory_test" | "mini_cex" | "cbd";
+}
+
+export interface TopicCompetencyDetail {
+  code: string;
+  name: string;
+}
+
+export interface TopicInCurriculum {
+  code: string;
+  name: string;
+  description: string;
+  status: string;
+  competency_codes: string[];
+  competencies?: TopicCompetencyDetail[];
+  current_level: number | null;
+  is_mastered: boolean;
+  is_in_progress: boolean;
+}
+
+export interface CourseInCurriculum {
+  code: string;
+  name: string;
+  round: number;
+  topics: TopicInCurriculum[];
+  completed_topics: number;
+  total_topics: number;
+  progress_percentage: number;
+}
+
+export interface AICurriculumAdvice {
+  priority_order: string[];
+  analysis_summary: string;
+  semester_recommendations: Array<{
+    stage_name: string;
+    target_courses: string[];
+    advice: string;
+  }>;
+  weak_areas_highlight: string[];
+}
+
+export interface LongTermCurriculumPathResponse {
+  curriculum_id: string;
+  curriculum_code: string;
+  curriculum_name: string;
+  specialty_code: string;
+  version: number;
+  total_courses: number;
+  total_topics: number;
+  completed_topics: number;
+  overall_progress_percentage: number;
+  courses: CourseInCurriculum[];
+  ai_advice?: AICurriculumAdvice | null;
 }
 
 export interface GraphRelationItem {
@@ -64,6 +166,8 @@ export interface MultiAgentConsultRequest {
   user_id?: string;
   question: string;
   context?: Record<string, any>;
+  mode?: "fast" | "reasoning";
+  stream?: boolean;
 }
 
 export interface MultiAgentConsultResponse {

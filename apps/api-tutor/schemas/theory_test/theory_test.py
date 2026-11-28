@@ -1,23 +1,22 @@
+from models.training.knowledge_topic import TopicCompetencyKey
 from models.learning_irt import ContentStatus
 from models.learning_irt import IRTItem
 from datetime import datetime, timezone
 from math import isfinite
 from beanie import PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from models.theory_test.question import MCQOption, QuestionContent, QuestionType
+from models.theory_test.question import Difficulty, MCQOption, QuestionContent, QuestionType
 from models.theory_test.session import GradingStatus, SessionStatus, TestSnapshot, UserAnswer
 from models.theory_test.test import TestItem
-from models.training.competency_framework import CompetencyRef
 
 class QuestionCreateRequest(BaseModel):
+    difficulty: Difficulty = Difficulty.MEDIUM
     irt: IRTItem | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     code: str = Field(min_length=1, max_length=100)
-    topic_codes: list[str] = Field(default_factory=list)
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    topic_competencies: list[TopicCompetencyKey] = Field(default_factory=list)
     content: QuestionContent
-    is_active: bool = Field(default=True, strict=True)
 
 class QuestionReplaceRequest(QuestionCreateRequest):
     expected_version: int = Field(ge=1)
@@ -106,11 +105,12 @@ class SaveAnswersRequest(BaseModel):
         return self
 
 class SessionItemResponse(BaseModel):
+    difficulty: Difficulty = Difficulty.MEDIUM
+    selection_topic_code: str | None = None
     item_id: str
     question_id: PydanticObjectId
     question_seq: int
-    topic_codes: list[str] = Field(default_factory=list)
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
+    topic_competencies: list[TopicCompetencyKey] = Field(default_factory=list)
     type: QuestionType
     stem: str
     image_url: str | None = None

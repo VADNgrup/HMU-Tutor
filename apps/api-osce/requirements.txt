@@ -40,3 +40,5 @@ minio==7.2.20
 aiokafka
 groq
 edge-tts==7.2.8
+pygltflib
+python-multipart

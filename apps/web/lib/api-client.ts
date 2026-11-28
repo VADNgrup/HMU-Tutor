@@ -28,7 +28,17 @@ export async function fetchApi<T = unknown>(
     let errorDetail = "Đã xảy ra lỗi";
     try {
       const errorJson = await response.json();
-      errorDetail = errorJson.detail || errorDetail;
+      if (typeof errorJson.detail === "string") {
+        errorDetail = errorJson.detail;
+      } else if (Array.isArray(errorJson.detail)) {
+        errorDetail = errorJson.detail
+          .map((item: any) => (item && typeof item === "object" ? item.msg || item.message || JSON.stringify(item) : String(item)))
+          .join("; ");
+      } else if (errorJson.detail && typeof errorJson.detail === "object") {
+        errorDetail = JSON.stringify(errorJson.detail);
+      } else if (errorJson.message) {
+        errorDetail = errorJson.message;
+      }
     } catch {
       errorDetail = response.statusText || errorDetail;
     }

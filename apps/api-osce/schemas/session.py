@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from beanie import PydanticObjectId
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -35,3 +35,10 @@ class SubmitStationRequest(BaseModel):
 
     attempt_id: PydanticObjectId
     answers: List[AnswerItem] = Field(default_factory=list)
+    telemetry: Optional[Dict[str, Any]] = None
+
+
+class StartTimerRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    attempt_id: Optional[PydanticObjectId] = None

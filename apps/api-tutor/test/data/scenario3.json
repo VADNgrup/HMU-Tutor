@@ -1,0 +1,137 @@
+{
+  "config_code": "TST-RESP-CBD-CO2",
+  "framework_code": "CF-I-v4",
+  "topic": "TEST-RESP-T7",
+  "answers": [
+    {
+      "question_code": "TST-RESP-CBD-CO2-Q01",
+      "answer": "pH 7,10 cho thấy toan máu nặng, PaCO2 trên 110 mmHg xác định thành phần toan hô hấp tăng CO2 rất nặng. HCO3 tăng gợi ý bù chuyển hóa và có thể có tăng CO2 mạn nền; cần đối chiếu khí máu trước đây để khẳng định cấp trên mạn. Chưa rõ FiO2 và thời điểm lấy mẫu nên không dùng riêng PaO2 để kết luận mức thiếu oxy lúc thở khí phòng. Cần tổng hợp tri giác, công thở, SpO2 và diễn biến để đánh giá tình trạng nguy kịch."
+    },
+    {
+      "question_code": "TST-RESP-CBD-CO2-Q02",
+      "answer": "Chẩn đoán làm việc là đợt cấp COPD kèm suy hô hấp tăng CO2 nặng: bệnh nhân có tiền sử COPD, hết thuốc hít 3 ngày, khó thở tăng 2 ngày, thông khí giảm, ran rít và khí máu tăng PaCO2. Hết thuốc hít có thể là yếu tố khởi phát nhưng chưa loại trừ nguyên nhân khác. Cần đối chiếu dấu sung huyết, ECG và dữ liệu tim mạch để phân biệt suy tim/phù phổi hoặc hội chứng vành cấp; tìm bằng chứng nhiễm trùng và hình ảnh tổn thương để xem xét viêm phổi; cân nhắc thuyên tắc phổi hoặc tràn khí màng phổi khi dữ kiện phù hợp. Không kết luận một nguyên nhân chỉ từ tăng PaCO2; cần giải thích cả bệnh nền và diễn biến cấp."
+    },
+    {
+      "question_code": "TST-RESP-CBD-CO2-Q03",
+      "answer": "Tôi đề xuất cho oxy và dùng thuốc giãn phế quản dạng khí dung. Cần theo dõi bệnh nhân trong quá trình điều trị. Tôi chưa xác định được mục tiêu SpO2, cách phối hợp thuốc và chỉ định các thuốc điều trị bổ sung cho ca này."
+    },
+    {
+      "question_code": "TST-RESP-CBD-CO2-Q04",
+      "answer": "NIV có thể hỗ trợ thông khí và giảm ứ CO2 ở người bệnh COPD có toan hô hấp. Tôi cần kiểm tra người bệnh còn hợp tác và có thể bảo vệ đường thở trước khi quyết định. Tôi chưa nêu được kế hoạch theo dõi đáp ứng cụ thể, tiêu chí thất bại hoặc kế hoạch chuyển sang thông khí xâm nhập."
+    }
+  ],
+  "self_assessment": {
+    "performed_well": "Tôi phân tích được khí máu và giải thích chẩn đoán đợt cấp COPD kèm suy hô hấp tăng CO2.",
+    "needs_improvement": "Tôi cần bổ sung mục tiêu oxy, phối hợp thuốc và kế hoạch theo dõi đáp ứng, thất bại NIV."
+  },
+  "expected": {
+    "questions": 4,
+    "difficulty_path": [
+      "Easy",
+      "Medium",
+      "Medium",
+      "Medium"
+    ],
+    "new_evidence": 5,
+    "MK1.level": 3,
+    "MK1.theta": {
+      "min": 0.542494,
+      "max": 0.75508
+    },
+    "MK1.sd": {
+      "min": 0.425808,
+      "max": 0.427522
+    },
+    "MK2.level": 2,
+    "MK2.theta": {
+      "min": 0.048729,
+      "max": 0.102708
+    },
+    "MK2.sd": {
+      "min": 0.494304,
+      "max": 0.494338
+    },
+    "PC1.level": null,
+    "PC1.theta": -0.925425,
+    "PC1.sd": 0.922788,
+    "PC2.level": null,
+    "PC2.theta": -1.561602,
+    "PC2.sd": 0.815268,
+    "MK1.T7.level": {
+      "min": 2,
+      "max": 3
+    },
+    "MK1.T7.theta": {
+      "min": -0.009193,
+      "max": 0.550873
+    },
+    "MK1.T7.sd": {
+      "min": 0.44543,
+      "max": 0.450982
+    },
+    "MK2.T7.level": null,
+    "MK2.T7.theta": {
+      "min": -0.968807,
+      "max": -0.940669
+    },
+    "MK2.T7.sd": {
+      "min": 0.569928,
+      "max": 0.571183
+    },
+    "grading": [
+      {
+        "code": "question:TST-RESP-CBD-CO2-Q01:TEST-RESP-T7:CF-I-v4-MK1",
+        "status": "ASSESSED",
+        "level": {
+          "min": 2,
+          "max": 3
+        }
+      },
+      {
+        "code": "question:TST-RESP-CBD-CO2-Q02:TEST-RESP-T7:CF-I-v4-MK1",
+        "status": "ASSESSED",
+        "level": {
+          "min": 3,
+          "max": 4
+        }
+      },
+      {
+        "code": "question:TST-RESP-CBD-CO2-Q03:TEST-RESP-T7:CF-I-v4-MK2",
+        "status": "ASSESSED",
+        "level": 1
+      },
+      {
+        "code": "question:TST-RESP-CBD-CO2-Q04:TEST-RESP-T7:CF-I-v4-MK2",
+        "status": "ASSESSED",
+        "level": 1
+      },
+      {
+        "code": "skill:CF-I-v4-PC1",
+        "status": "NOT_OBSERVED",
+        "level": null
+      },
+      {
+        "code": "skill:CF-I-v4-PC2",
+        "status": "ASSESSED",
+        "level": 1
+      }
+    ]
+  },
+  "compare": {
+    "nodes": [
+      "MK1",
+      "MK2",
+      "PC1",
+      "PC2",
+      "MK1.T7",
+      "MK2.T7"
+    ],
+    "fields": [
+      "level",
+      "theta",
+      "sd"
+    ],
+    "tolerance": 0.0001,
+    "range_basis": "4 permitted grading combinations; baseline CF-I-v4-test4; pinned config v1; outward rounding to 6 decimals."
+  }
+}

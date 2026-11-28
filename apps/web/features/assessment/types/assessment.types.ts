@@ -23,11 +23,14 @@ export interface MCQOption {
 }
 
 export interface SessionQuestionItem {
+  difficulty: "EASY" | "MEDIUM" | "HARD";
+  selection_topic_code?: string | null;
   item_id: string;
   question_id: string;
   question_seq: number;
   type: "MCQ" | "SA";
   stem: string;
+  image_url?: string | null;
   options?: MCQOption[] | null;
   max_score: number;
   user_answer?: {
@@ -54,4 +57,36 @@ export interface SessionDetailResponse {
   submitted_at?: string | null;
   items: SessionQuestionItem[];
   version: number;
+}
+
+export interface AdaptiveSessionResponse {
+  id: string;
+  status: "IN_PROGRESS" | "SUBMITTED" | "EXPIRED" | "CANCELLED";
+  items: SessionQuestionItem[];
+  mcq_score: number | null;
+  mcq_max_score: number;
+  started_at: string;
+  submitted_at?: string | null;
+  graded_at?: string | null;
+  version: number;
+  topic_codes: string[];
+  max_questions: number;
+  answered_count: number;
+}
+
+export interface AdaptiveStartPayload {
+  topic_codes: string[];
+  max_questions: number;
+}
+
+export interface AdaptiveAnswerPayload {
+  expected_version: number;
+  item_id: string;
+  mcq_selected: string;
+}
+
+export interface KnowledgeTopicOption {
+  code: string;
+  name: string;
+  specialty_code?: string;
 }

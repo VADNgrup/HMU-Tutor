@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -13,7 +12,6 @@ type MongoDB struct {
 	Client    *mongo.Client
 	Database  *mongo.Database
 	Documents *mongo.Collection
-	Chunks    *mongo.Collection
 	Sessions  *mongo.Collection
 	Messages  *mongo.Collection
 }
@@ -72,23 +70,13 @@ func InitMongoDB(uri, dbName string) (*MongoDB, error) {
 
 	db := client.Database(dbName)
 	docsColl := db.Collection("knowledge_documents")
-	chunksColl := db.Collection("knowledge_chunks")
 	sessionsColl := db.Collection("agent_sessions")
 	messagesColl := db.Collection("agent_messages")
-
-	indexModel := mongo.IndexModel{
-		Keys: bson.D{
-			{Key: "content", Value: "text"},
-			{Key: "section_title", Value: "text"},
-		},
-	}
-	_, _ = chunksColl.Indexes().CreateOne(ctx, indexModel)
 
 	return &MongoDB{
 		Client:    client,
 		Database:  db,
 		Documents: docsColl,
-		Chunks:    chunksColl,
 		Sessions:  sessionsColl,
 		Messages:  messagesColl,
 	}, nil

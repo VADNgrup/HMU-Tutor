@@ -1,10 +1,12 @@
+from models.training.knowledge_topic import TopicCompetencyKey
 from dataclasses import dataclass
 from math import isfinite
 
 from beanie import PydanticObjectId
 from models.clinical.assessment_result import ClinicalAssessmentResult
-from models.clinical.enums import CriterionLevelStatus, ResultStatus
+from models.clinical.enums import CompetencyAssessmentStatus, ResultStatus
 from models.theory_test.question import QuestionType
+from models.theory_test.adaptive_session import AdaptiveSession
 from models.theory_test.session import GradingStatus, SessionStatus, TheoryTestSession
 from models.tutor.learning_profile import LearningEvidence
 
@@ -21,34 +23,22 @@ class EvidenceExtractor:
         config_ref = result.case_minicex_config_ref or result.case_cbd_config_ref
         if config_ref is None:
             raise ValueError("Clinical evidence requires a pinned case config")
-        reviewed_codes = {item.criterion_code for item in result.revisions}
-        evidence = []
-        for item in result.criterion_levels:
-            if (item.status != CriterionLevelStatus.ASSESSED or item.level is None
-                    or item.is_global or item.weight <= 0
-                    or (not item.interaction_ids and item.criterion_code not in reviewed_codes)):
-                continue
-            evidence.append(LearningEvidence(
-                evidence_code=f"{result.assessment_type.value.lower()}:{config_ref.config_id}:{item.criterion_code}",
-                assessed_at=result.created_at, assessment_id=result.id,
-                source_type=result.assessment_type.value.lower(), source_version=result.version,
-                irt=item.irt,
-                competency_refs=item.competency_refs, topic_codes=sorted(set(item.topic_codes)),
-                result={
-                    "case_version": config_ref.version,
-                    "rubric_id": str(result.rubric_id),
-                    "rubric_version": result.rubric_version,
-                    "level": item.level,
-                    "weight": item.weight, 
-                    "comment": item.comment,
-                    "interaction_ids": [str(identifier) for identifier in item.interaction_ids]},
-            ))
-        return EvidenceBatch(result.id, result.version, evidence)
+        source_type = result.assessment_type.value.lower()
+        return EvidenceBatch(result.id, result.version, [LearningEvidence(
+            evidence_code=f"{source_type}:{config_ref.config_id}:{item.code}",
+            assessed_at=result.created_at, assessment_id=result.id, source_type=source_type, source_version=result.version,
+            irt=item.irt, competency_codes=[] if item.topic_code else [item.competency_code],
+            topic_competencies=[TopicCompetencyKey(topic_code=item.topic_code, competency_code=item.competency_code)] if item.topic_code else [],
+            result={"case_version": config_ref.version, "question_code": item.question_code,
+                    "observation_code": item.observation_code, "level": item.level, "comment": item.comment,
+                    "interaction_ids": [str(i) for i in item.interaction_ids]},
+        ) for item in result.competency_scores if item.status == CompetencyAssessmentStatus.ASSESSED
+            and item.level is not None and item.interaction_ids])
 
-    def theory(self, session: TheoryTestSession) -> EvidenceBatch:
+    def theory(self, session: TheoryTestSession | AdaptiveSession) -> EvidenceBatch:
         if session.status != SessionStatus.SUBMITTED or session.submitted_at is None:
             raise ValueError("Theory evidence requires a submitted test")
-        if session.grading_status != GradingStatus.GRADED:
+        if getattr(session, "test_id", None) is not None and session.grading_status != GradingStatus.GRADED:
             raise ValueError("Theory evidence requires completed grading")
         evidence = []
         for item in session.items:
@@ -76,6 +66,6 @@ class EvidenceExtractor:
                 evidence_code=f"question:{item.question_id}", assessed_at=session.submitted_at,
                 assessment_id=session.id, source_type=kind.value.lower(), source_version=session.version,
                 irt=item.irt,
-                competency_refs=item.competency_refs, topic_codes=sorted(set(item.topic_codes)), result=result,
+                topic_competencies=item.topic_competencies, result=result,
             ))
         return EvidenceBatch(session.id, session.version, evidence)

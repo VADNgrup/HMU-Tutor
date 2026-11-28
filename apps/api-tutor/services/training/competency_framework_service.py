@@ -1,12 +1,29 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+from models.learning_irt import ContentStatus
 from datetime import datetime, timezone
 import re
+import unicodedata
 from beanie.exceptions import RevisionIdWasChanged
 from pymongo.errors import DuplicateKeyError
 from core.objectid import parse_object_id
 from models.training.competency_framework import TrainingCompetencyFramework
-from schemas.training.competency_framework import CompetencyFrameworkCreateRequest, CompetencyFrameworkReplaceRequest
 from fastapi import HTTPException
 from pymongo import ReturnDocument
+
+
+if TYPE_CHECKING:
+    from schemas.training.competency_framework import CompetencyFrameworkCreateRequest, CompetencyFrameworkReplaceRequest
+
+
+def framework_code(major_specialty: str, version: int) -> str:
+    major = "".join(character for character in unicodedata.normalize("NFKD", major_specialty)
+                    if not unicodedata.combining(character)).strip().lower()
+    prefix = {"noi khoa": "I", "ngoai khoa": "S"}.get(major)
+    if prefix is None:
+        raise ValueError("Framework major_specialty must be Nội khoa or Ngoại khoa")
+    return f"CF-{prefix}-v{version}"
 
 
 async def create(request: CompetencyFrameworkCreateRequest, created_by: str) -> TrainingCompetencyFramework:
@@ -25,7 +42,7 @@ async def list(
         *, 
         q: str | None = None, 
         major_specialty: str | None = None,
-        is_active: bool | None = None, 
+        status: ContentStatus | None = None,
         offset: int = 0, 
         limit: int = 20
     ):
@@ -36,8 +53,8 @@ async def list(
     if major_specialty is not None:
         query["major_specialty"] = major_specialty
 
-    if is_active is not None:
-        query["is_active"] = is_active
+    if status is not None:
+        query["status"] = status
     total = await TrainingCompetencyFramework.find(query).count()
     items = await TrainingCompetencyFramework.find(query).sort(
         [("created_at", -1), ("_id", -1)]
@@ -56,12 +73,9 @@ async def get_by_id(document_id: str) -> TrainingCompetencyFramework:
 
 async def _require_unreferenced(document: TrainingCompetencyFramework) -> None:
     database = TrainingCompetencyFramework.get_motor_collection().database
-    if await database["training_knowledge_topics"].find_one({"competency_refs.framework_id": document.id}):
-        raise HTTPException(status_code=409, detail="Framework is referenced by a topic; create a new version")
-    if await database["clinical_assessment_rubrics"].find_one({
-        "criterias.competency_refs.framework_id": document.id,
-    }):
-        raise HTTPException(status_code=409, detail="Framework is referenced by a rubric; create a new version")
+    codes = [c.code for d in document.domain_competencies for c in d.competencies]
+    if await database["training_knowledge_topics"].find_one({"competencies.key.competency_code": {"$in": codes}}):
+        raise HTTPException(409, "Framework is referenced by a topic; create a new version")
 
 
 async def replace(document_id: str, request: CompetencyFrameworkReplaceRequest) -> TrainingCompetencyFramework:
@@ -69,10 +83,11 @@ async def replace(document_id: str, request: CompetencyFrameworkReplaceRequest) 
     if document.status != "DRAFT":
         raise HTTPException(409, "Only DRAFT frameworks can be edited; copy a new version")
     await _require_unreferenced(document)
+    values = request.model_dump()
     try:
         updated = await TrainingCompetencyFramework.get_motor_collection().find_one_and_update(
             {"_id": document.id, "status": "DRAFT", "updated_at": document.updated_at},
-            {"$set": {**request.model_dump(), "updated_at": datetime.now(timezone.utc)}},
+            {"$set": {**values, "updated_at": datetime.now(timezone.utc)}},
             return_document=ReturnDocument.AFTER,
         )
 

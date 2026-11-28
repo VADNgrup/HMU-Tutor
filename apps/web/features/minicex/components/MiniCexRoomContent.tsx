@@ -1,5 +1,7 @@
 "use client";
 
+import { ClinicalImages } from "./ClinicalImages";
+
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -98,6 +100,8 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   const [handlingActionPlan, setHandlingActionPlan] = useState(false);
+  const [revisedPlanText, setRevisedPlanText] = useState("");
+  const [showRevisePlanInput, setShowRevisePlanInput] = useState(false);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -161,7 +165,8 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
         s.phase === "ACTION_PLAN" ||
         s.phase === "COMPLETED"
       ) {
-        if (activeTab === "history") {
+        if (["history", "exam", "investigation"].includes(activeTab) ||
+            (activeTab === "presentation" && s.phase !== "CASE_PRESENTATION")) {
           setActiveTab(s.phase === "CASE_PRESENTATION" ? "presentation" : "evaluation");
         }
       }
@@ -281,12 +286,15 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
 
     setTimeLeftSeconds(calcRemaining());
 
+    let refreshing = false;
+    let lastRefresh = 0;
     const timer = setInterval(() => {
       const rem = calcRemaining();
       setTimeLeftSeconds(rem);
-      if (rem <= 0) {
-        clearInterval(timer);
-        loadData();
+      if (rem <= 0 && !refreshing && Date.now() - lastRefresh >= 2000) {
+        refreshing = true;
+        lastRefresh = Date.now();
+        void loadData().finally(() => { refreshing = false; });
       }
     }, 1000);
 
@@ -458,7 +466,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
     }
   };
 
-  const handleActionPlan = async (accepted: boolean) => {
+  const handleActionPlan = async (accepted: boolean, customText?: string) => {
     if (!session || handlingActionPlan) return;
     setHandlingActionPlan(true);
     try {
@@ -468,10 +476,12 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
         expected_version: session.version,
         client_request_id: clientReqId,
         result_expected_version: result?.version,
+        revised_action_plan: !accepted ? customText : undefined,
       });
       setSession(updated);
       const res = await fetchSessionResult(sessionId);
       setResult(res);
+      setShowRevisePlanInput(false);
     } catch {
       //
     } finally {
@@ -575,10 +585,10 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
           </div>
 
           <div className="flex items-center gap-3">
-            {timeLeftSeconds !== null && timeLeftSeconds > 0 && (
+            {timeLeftSeconds !== null && (
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white border border-white/20 text-xs font-mono font-medium">
                 <Clock className="h-3.5 w-3.5 text-blue-200" />
-                <span>{formatTimer(timeLeftSeconds)}</span>
+                <span>{timeLeftSeconds === 0 ? "Hết giờ — đang xử lý…" : formatTimer(timeLeftSeconds)}</span>
               </div>
             )}
 
@@ -669,8 +679,8 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                   </span>
                 </div>
                 <div className="space-y-1.5 text-slate-600">
-                  <p>Tiêu chí đã lượng giá: <span className="font-semibold text-slate-800">{result.criterion_levels?.length || 0} mục</span></p>
-                  <p>Điểm quan sát case: <span className="font-semibold text-slate-800">{result.observation_scores?.length || 0} mục</span></p>
+                  <p>Năng lực đã đánh giá: <span className="font-semibold text-slate-800">{result.competency_scores?.length || 0} mục</span></p>
+                  <p>Mục trên form: <span className="font-semibold text-slate-800">{result.minicex_form?.sections.length || 0} mục</span></p>
                 </div>
               </div>
             )}
@@ -723,7 +733,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                 }`}
               >
                 <FileText className="h-4 w-4" />
-                Đánh giá
+                Trình bày ca bệnh
               </button>
 
               {isEvaluationPhase && (
@@ -851,6 +861,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                               <span>#seq {item.sequence_number}</span>
                             </div>
                             <p className="text-slate-800 whitespace-pre-wrap">{text}</p>
+                            <ClinicalImages urls={item.image_urls || []} />
                           </div>
                         );
                       })}
@@ -904,6 +915,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                               <span>#seq {item.sequence_number}</span>
                             </div>
                             <p className="text-slate-800 whitespace-pre-wrap">{text}</p>
+                            <ClinicalImages urls={item.image_urls || []} />
                           </div>
                         );
                       })}
@@ -933,7 +945,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                     <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-xs text-amber-900 leading-relaxed">
                       <span className="font-bold">Hướng dẫn Đánh giá (Case Presentation):</span>
                       <br />
-                      Sau khi hoàn thành phần khám và có kết quả cận lâm sàng, hãy tóm tắt bệnh án, đưa ra chẩn đoán xác định, chẩn đoán phân biệt, biện luận và kế hoạch điều trị. Hệ thống AI sẽ chấm điểm chi tiết theo rubric tiêu chí.
+                      Sau khi hoàn thành phần khám và có kết quả cận lâm sàng, hãy tóm tắt bệnh án, đưa ra chẩn đoán xác định, chẩn đoán phân biệt, biện luận và kế hoạch điều trị. Hệ thống AI sẽ đánh giá theo năng lực và trả kết quả trên form Mini-CEX.
                     </div>
 
                     {interactions
@@ -963,7 +975,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                     {isExecuting && (
                       <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 space-y-1.5 text-xs">
                         <div className="flex items-center justify-between text-xs text-slate-500">
-                          <span className="font-semibold text-slate-700">Đánh giá theo Rubric</span>
+                          <span className="font-semibold text-slate-700">Đánh giá theo năng lực</span>
                           <span className="text-slate-400">Đang phân tích...</span>
                         </div>
                         {streamingContent ? (
@@ -982,26 +994,25 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
 
                 {activeTab === "evaluation" && (
                   <div className="space-y-6 text-xs sm:text-sm">
-                    {((result?.criterion_levels && result.criterion_levels.length > 0) ||
-                      (result?.observation_scores && result.observation_scores.length > 0)) && (
+                    {!!result?.minicex_form?.sections.length && (
                       <div className="space-y-3">
                         <h4 className="font-bold text-slate-900 text-sm">
-                          Đánh giá năng lực theo Rubric (Level 1 - 4)
+                          Kết quả Mini-CEX
                         </h4>
                         <div className="space-y-2">
-                          {(result.criterion_levels || result.observation_scores || []).map((c: any) => {
-                            const commentText = c.comment || c.feedback;
+                          {result.minicex_form.sections.map((c) => {
+                            const commentText = c.comment;
                             const isUnobserved = c.status === "UNOBSERVED" || c.status === "NOT_OBSERVED";
                             const levelVal = c.level;
 
                             return (
                               <div
-                                key={c.criterion_code || c.observation_code}
+                                key={c.code}
                                 className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                               >
                                 <div className="space-y-0.5">
                                   <span className="font-semibold text-slate-800">
-                                    {c.criterion_name}
+                                    {c.label}
                                   </span>
                                   {commentText && (
                                     <p className="text-slate-500 text-xs">{commentText}</p>
@@ -1020,7 +1031,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                                       : "bg-rose-50 text-rose-700 border-rose-300"
                                   }`}
                                 >
-                                  {isUnobserved ? "Chưa quan sát" : levelVal ? `Level ${levelVal}` : "Đạt chuẩn"}
+                                  {isUnobserved ? "Chưa quan sát" : levelVal ? result.minicex_form?.ratings.find(r => r.level === levelVal)?.label || `Level ${levelVal}` : "Đạt chuẩn"}
                                 </span>
                               </div>
                             );
@@ -1127,21 +1138,69 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
 
                     {session?.phase === "ACTION_PLAN" && (
                       <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
-                        <h4 className="font-bold text-slate-900 text-sm">
-                          Xác nhận Kế hoạch Hành động (Action Plan)
-                        </h4>
+                        <div className="flex items-center justify-between">
+                          <h4 className="font-bold text-slate-900 text-sm">
+                            Xác nhận Kế hoạch Hành động (Action Plan)
+                          </h4>
+                          <span className="text-[11px] text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">
+                            Phản hồi AI hỗ trợ • Giảng viên phê duyệt
+                          </span>
+                        </div>
                         <p className="text-xs text-slate-600 leading-relaxed">
                           {result?.action_plan || "Kế hoạch rèn luyện tăng cường kỹ năng lâm sàng."}
                         </p>
-                        <div className="flex gap-2">
-                          <Button
-                            onClick={() => handleActionPlan(true)}
-                            disabled={handlingActionPlan}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 rounded-xl px-4"
-                          >
-                            Đồng ý kế hoạch hành động
-                          </Button>
-                        </div>
+
+                        {showRevisePlanInput ? (
+                          <div className="space-y-2 pt-2 border-t border-slate-200">
+                            <label className="text-xs font-semibold text-slate-700 block">
+                              Đề xuất kế hoạch hành động điều chỉnh:
+                            </label>
+                            <textarea
+                              value={revisedPlanText}
+                              onChange={(e) => setRevisedPlanText(e.target.value)}
+                              placeholder="Nhập nội dung kế hoạch hành động bạn muốn điều chỉnh hoặc bổ sung..."
+                              rows={3}
+                              className="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-600 bg-white"
+                            />
+                            <div className="flex gap-2">
+                              <Button
+                                onClick={() => handleActionPlan(false, revisedPlanText)}
+                                disabled={handlingActionPlan || !revisedPlanText.trim()}
+                                className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 px-3 rounded-lg"
+                              >
+                                Gửi kế hoạch đã sửa
+                              </Button>
+                              <Button
+                                variant="outline"
+                                onClick={() => setShowRevisePlanInput(false)}
+                                className="text-xs h-8 px-3 rounded-lg border-slate-300"
+                              >
+                                Hủy bỏ
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex gap-2 pt-1">
+                            <Button
+                              onClick={() => handleActionPlan(true)}
+                              disabled={handlingActionPlan}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 rounded-xl px-4 cursor-pointer"
+                            >
+                              Đồng ý kế hoạch hành động
+                            </Button>
+                            <Button
+                              variant="outline"
+                              onClick={() => {
+                                setRevisedPlanText(result?.action_plan || "");
+                                setShowRevisePlanInput(true);
+                              }}
+                              disabled={handlingActionPlan}
+                              className="border-slate-300 text-slate-700 hover:bg-slate-100 text-xs h-9 rounded-xl px-4 cursor-pointer"
+                            >
+                              Chỉnh sửa kế hoạch
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -1152,7 +1211,7 @@ export function MiniCexRoomContent({ sessionId }: { sessionId: string }) {
                             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                             <span>Phiên khám đã hoàn tất toàn bộ tiến trình</span>
                           </div>
-                          <p>Toàn bộ hồ sơ tương tác, đánh giá rubric và kế hoạch hành động đã được ghi nhận.</p>
+                          <p>Toàn bộ hồ sơ tương tác, đánh giá năng lực và kế hoạch hành động đã được ghi nhận.</p>
                         </div>
 
                         {result?.learnerfeedback ? (

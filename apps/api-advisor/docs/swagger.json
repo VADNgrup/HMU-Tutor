@@ -1,0 +1,483 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "description": "API co van hoc tap va hoi dap lam sang",
+        "title": "HMU Advisor API",
+        "contact": {},
+        "version": "1.0"
+    },
+    "host": "localhost:8002",
+    "basePath": "/api/v1",
+    "paths": {
+        "/orchestrator/consult": {
+            "post": {
+                "description": "Gui cau hoi va nhan cau tra loi tu co van AI. Tu dong tao session neu khong truyen session_id.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "LMS Integration"
+                ],
+                "summary": "Hoi dap co van lam sang (API chinh tich hop LMS)",
+                "parameters": [
+                    {
+                        "description": "Thong tin cau hoi",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/agent.MultiAgentConsultationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/agent.MultiAgentConsultationResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/sessions": {
+            "post": {
+                "description": "Tao mot phien hoi dap moi cho user",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Chat Sessions"
+                ],
+                "summary": "Tao phien chat moi",
+                "parameters": [
+                    {
+                        "description": "Thong tin phien moi",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/api.CreateSessionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/storage.ChatSession"
+                        }
+                    }
+                }
+            }
+        },
+        "/sessions/list": {
+            "get": {
+                "description": "Lay danh sach cac phien hoi dap cua user",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Chat Sessions"
+                ],
+                "summary": "Danh sach phien chat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Ma nguoi dung",
+                        "name": "user_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/sessions/{session_id}": {
+            "delete": {
+                "description": "Xoa mot phien hoi dap va toan bo tin nhan ben trong",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Chat Sessions"
+                ],
+                "summary": "Xoa phien chat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Ma phien chat can xoa",
+                        "name": "session_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "description": "Cap nhat tieu de cho mot phien hoi dap",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Chat Sessions"
+                ],
+                "summary": "Doi ten phien chat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Ma phien chat",
+                        "name": "session_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Tieu de moi",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/api.UpdateSessionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/sessions/{session_id}/messages": {
+            "get": {
+                "description": "Lay toan bo tin nhan trong mot phien hoi dap",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Chat Sessions"
+                ],
+                "summary": "Lich su tin nhan cua phien",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Ma phien chat",
+                        "name": "session_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "agent.GuardrailResult": {
+            "type": "object",
+            "properties": {
+                "allowed": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "agent.MultiAgentConsultationRequest": {
+            "type": "object",
+            "required": [
+                "question",
+                "user_id"
+            ],
+            "properties": {
+                "mode": {
+                    "type": "string"
+                },
+                "question": {
+                    "type": "string",
+                    "example": "Bệnh nhân nam 65 tuổi khó thở, rale ẩm hai đáy phổi. Cần xử trí và chẩn đoán phân biệt gì?"
+                },
+                "session_id": {
+                    "type": "string",
+                    "example": "sess_123"
+                },
+                "stream": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "user_hmu_01"
+                }
+            }
+        },
+        "agent.MultiAgentConsultationResponse": {
+            "type": "object",
+            "properties": {
+                "advisor_analysis": {
+                    "type": "string"
+                },
+                "database_chunks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/retrieval.SearchResult"
+                    }
+                },
+                "graph_relations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/graph.GraphRelation"
+                    }
+                },
+                "mcp": {
+                    "$ref": "#/definitions/mcp.JSONRPCResponse"
+                },
+                "moderation": {
+                    "$ref": "#/definitions/agent.GuardrailResult"
+                },
+                "question": {
+                    "type": "string"
+                },
+                "route": {
+                    "$ref": "#/definitions/agent.RouterDecision"
+                },
+                "session_id": {
+                    "type": "string"
+                },
+                "timestamp": {
+                    "type": "string"
+                },
+                "web_sources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/agent.WebSearchResult"
+                    }
+                }
+            }
+        },
+        "agent.RouteIntent": {
+            "type": "string",
+            "enum": [
+                "KNOWLEDGE",
+                "LEARNING_PATH"
+            ],
+            "x-enum-varnames": [
+                "IntentKnowledge",
+                "IntentLearningPath"
+            ]
+        },
+        "agent.RouterDecision": {
+            "type": "object",
+            "properties": {
+                "confidence": {
+                    "type": "number"
+                },
+                "entities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "intent": {
+                    "$ref": "#/definitions/agent.RouteIntent"
+                },
+                "needs_web_search": {
+                    "type": "boolean"
+                },
+                "reasoning": {
+                    "type": "string"
+                }
+            }
+        },
+        "agent.WebSearchResult": {
+            "type": "object",
+            "properties": {
+                "snippet": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "api.CreateSessionRequest": {
+            "type": "object",
+            "required": [
+                "user_id"
+            ],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "example": "Tư vấn lâm sàng hô hấp"
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "user_hmu_01"
+                }
+            }
+        },
+        "api.UpdateSessionRequest": {
+            "type": "object",
+            "required": [
+                "title"
+            ],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "example": "Ca bệnh COPD nặng - Hồi sức"
+                }
+            }
+        },
+        "graph.GraphRelation": {
+            "type": "object",
+            "properties": {
+                "relation": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                }
+            }
+        },
+        "mcp.JSONRPCError": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "integer"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "mcp.JSONRPCResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/mcp.JSONRPCError"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "jsonrpc": {
+                    "type": "string"
+                },
+                "result": {
+                    "type": "object",
+                    "additionalProperties": true
+                }
+            }
+        },
+        "retrieval.DocumentImage": {
+            "type": "object",
+            "properties": {
+                "caption": {
+                    "type": "string"
+                },
+                "filename": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "retrieval.SearchResult": {
+            "type": "object",
+            "properties": {
+                "chunk_id": {
+                    "type": "string"
+                },
+                "content": {
+                    "type": "string"
+                },
+                "document_id": {
+                    "type": "string"
+                },
+                "document_title": {
+                    "type": "string"
+                },
+                "images": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/retrieval.DocumentImage"
+                    }
+                },
+                "page_number": {
+                    "type": "integer"
+                },
+                "score": {
+                    "type": "number"
+                },
+                "section_title": {
+                    "type": "string"
+                }
+            }
+        },
+        "storage.ChatSession": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                }
+            }
+        }
+    }
+}

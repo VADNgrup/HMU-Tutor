@@ -1,0 +1,152 @@
+{
+  "config_code": "TST-RESP-MX-COPD",
+  "framework_code": "CF-I-v4",
+  "topic": "TEST-RESP-T5",
+  "observation_codes": [
+    "TST-RESP-MX-COPD-O01",
+    "TST-RESP-MX-COPD-O02",
+    "TST-RESP-MX-COPD-O03",
+    "TST-RESP-MX-COPD-O04"
+  ],
+  "encounter": [
+    {
+      "action": "patient-message",
+      "data": {
+        "content": "Chào bác, tôi là bác sĩ khám hôm nay. Bác khó thở từ bao giờ, tăng như thế nào, có khó thở cả khi nghỉ không? Bác ho đàm màu gì, có sốt, đau ngực hoặc phù chân không? Bác đã dùng thuốc gì trong đợt này và có đỡ không?"
+      }
+    },
+    {
+      "action": "patient-message",
+      "data": {
+        "content": "Tôi xin hỏi thêm tiền sử để lựa chọn xử trí phù hợp. Bác được chẩn đoán COPD khi nào, năm qua nhập viện mấy lần, lần gần nhất khi nào, có thở oxy tại nhà không? Bác đang dùng thuốc hít nào, có tái khám đều không, còn hút thuốc không và đã hút bao nhiêu? Bác có bệnh tim, dị ứng thuốc hoặc người nhà mắc bệnh hô hấp không? Điều gì làm bác lo nhất và bác mong muốn được giúp điều gì?"
+      }
+    },
+    {
+      "action": "physical-exam",
+      "data": {
+        "examination": "Đo mạch, huyết áp, nhịp thở và SpO₂."
+      }
+    },
+    {
+      "action": "physical-exam",
+      "data": {
+        "examination": "Quan sát ý thức và kiểu thở. Nhìn lồng ngực. Gõ và đánh giá rung thanh hai bên. Nghe phổi hai bên."
+      }
+    },
+    {
+      "action": "investigation",
+      "data": {
+        "investigation_name": "Khí máu động mạch ban đầu; X-quang ngực; công thức máu và dấu ấn viêm."
+      }
+    }
+  ],
+  "presentation": "Người bệnh nam 66 tuổi, COPD 5 năm, hút thuốc 40 gói-năm, vẫn hút thuốc, có tiền sử nhồi máu cơ tim và hai lần nhập viện vì đợt cấp trong năm qua. Không thở oxy tại nhà, tự dùng Ventolin/Berodual và chưa tái khám định kỳ. Đợt này khó thở tăng 5 ngày, cả khi nghỉ, ho đàm trắng đục, thuốc giãn phế quản chỉ đỡ ít. Bác còn tỉnh nhưng thở chúm môi, co kéo cơ hô hấp phụ, nhịp thở 24 lần/phút, mạch 100, huyết áp 130/70, SpO2 86% khí phòng. Lồng ngực hình thùng, gõ vang, rung thanh và thông khí giảm hai bên, ran rít ngáy và ít ran nổ đáy phổi phải. Khí máu pH 7,285, PaCO2 94,2, HCO3 36,1 gợi ý suy hô hấp tăng CO2 cấp trên nền mạn. Cần ghi FiO2 và thời điểm lấy mẫu, không suy luận oxy hóa khí phòng từ PaO2 115,4. X-quang có thâm nhiễm mới đáy phổi phải, bạch cầu 14.000, dù dấu ấn viêm ban đầu tăng ít vẫn cần xem xét nhiễm trùng. Chẩn đoán làm việc là đợt cấp COPD kèm viêm phổi cộng đồng và suy hô hấp tăng CO2. Chưa có FEV1 sau giãn phế quản nên không kết luận GOLD 4. Cân nhắc suy tim, thuyên tắc phổi hoặc hội chứng vành cấp khi có dữ kiện phù hợp; cần bổ sung đánh giá tim mạch, ECG và xét nghiệm theo chỉ định. Xử trí ưu tiên ABC và đánh giá tại khu hồi sức: oxy có kiểm soát, mục tiêu SpO2 88–92%, khí dung SABA phối hợp SAMA, corticosteroid toàn thân nếu không chống chỉ định; kháng sinh theo hướng dẫn tại cơ sở cho viêm phổi sau đánh giá mức độ nặng, dị ứng và chức năng thận. Cân nhắc NIV khi còn hợp tác, bảo vệ đường thở và huyết động ổn; chuẩn bị đặt nội khí quản nếu tri giác xấu, mất khả năng bảo vệ đường thở, huyết động không ổn hoặc NIV thất bại. Theo dõi sát SpO2, nhịp thở, công thở, tri giác và huyết động; kiểm tra lại khí máu sớm sau hỗ trợ thông khí để đánh giá pH/PaCO2 và nâng mức hỗ trợ khi xấu đi. Khi ổn định cần rà soát điều trị hít duy trì, hướng dẫn kỹ thuật và tuân thủ, cai thuốc lá, phục hồi chức năng, tiêm chủng và tái khám sớm; đo hô hấp ký khi ổn định, dặn trở lại ngay nếu khó thở tăng hoặc lơ mơ. Tôi giải thích kế hoạch hỗ trợ hô hấp và nguy cơ phải đặt nội khí quản để giải đáp lo lắng của bác.",
+  "self_assessment": {
+    "performed_well": "Tôi đã hỏi bệnh sử, tiền sử đợt cấp, thuốc và hút thuốc; xin khám, xét nghiệm để nhận biết suy hô hấp và trình bày xử trí COPD kèm viêm phổi.",
+    "needs_improvement": "Tôi cần khai thác kỹ hơn chẩn đoán phân biệt tim mạch và cá thể hóa lựa chọn kháng sinh, điều trị duy trì sau khi có thêm dữ kiện."
+  },
+  "expected": {
+    "observations": 4,
+    "new_evidence": 6,
+    "MK1.level": {
+      "min": 3,
+      "max": 4
+    },
+    "MK1.theta": {
+      "min": 0.906895,
+      "max": 1.03278
+    },
+    "MK1.sd": {
+      "min": 0.435611,
+      "max": 0.437729
+    },
+    "MK2.level": 3,
+    "MK2.theta": {
+      "min": 0.832143,
+      "max": 1.004144
+    },
+    "MK2.sd": {
+      "min": 0.48578,
+      "max": 0.490313
+    },
+    "PC1.level": 3,
+    "PC1.theta": 0.769605,
+    "PC1.sd": 0.655242,
+    "PC2.level": 3,
+    "PC2.theta": 0.845791,
+    "PC2.sd": 0.775579,
+    "MK1.T5.level": 3,
+    "MK1.T5.theta": {
+      "min": 0.645247,
+      "max": 0.913291
+    },
+    "MK1.T5.sd": {
+      "min": 0.499564,
+      "max": 0.507213
+    },
+    "MK2.T5.level": 3,
+    "MK2.T5.theta": {
+      "min": 0.910621,
+      "max": 1.296412
+    },
+    "MK2.T5.sd": {
+      "min": 0.506834,
+      "max": 0.530344
+    },
+    "grading": [
+      {
+        "code": "observation:TST-RESP-MX-COPD-O01:TEST-RESP-T5:CF-I-v4-MK1",
+        "status": "ASSESSED",
+        "level": {
+          "min": 3,
+          "max": 4
+        }
+      },
+      {
+        "code": "observation:TST-RESP-MX-COPD-O02:TEST-RESP-T5:CF-I-v4-MK1",
+        "status": "ASSESSED",
+        "level": 4
+      },
+      {
+        "code": "observation:TST-RESP-MX-COPD-O03:TEST-RESP-T5:CF-I-v4-MK2",
+        "status": "ASSESSED",
+        "level": {
+          "min": 4,
+          "max": 5
+        }
+      },
+      {
+        "code": "observation:TST-RESP-MX-COPD-O04:TEST-RESP-T5:CF-I-v4-MK2",
+        "status": "ASSESSED",
+        "level": 4
+      },
+      {
+        "code": "skill:CF-I-v4-PC1",
+        "status": "ASSESSED",
+        "level": 4
+      },
+      {
+        "code": "skill:CF-I-v4-PC2",
+        "status": "ASSESSED",
+        "level": 4
+      }
+    ]
+  },
+  "compare": {
+    "nodes": [
+      "MK1",
+      "MK2",
+      "PC1",
+      "PC2",
+      "MK1.T5",
+      "MK2.T5"
+    ],
+    "fields": [
+      "level",
+      "theta",
+      "sd"
+    ],
+    "tolerance": 0.0001,
+    "range_basis": "4 permitted grading combinations; baseline CF-I-v4-test4; pinned config v1; outward rounding to 6 decimals."
+  }
+}

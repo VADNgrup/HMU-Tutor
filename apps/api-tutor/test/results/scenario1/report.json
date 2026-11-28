@@ -1,0 +1,146 @@
+{
+  "scenario": 1,
+  "status": "passed",
+  "learner_id": "6af8413732d6ed1a7b8c78bc",
+  "topic": "TEST-RESP-T5",
+  "before": {
+    "MK1.level": 3,
+    "MK1.theta": 0.8992856558817418,
+    "MK1.sd": 0.46676911083881534,
+    "MK1.COPD.level": null,
+    "MK1.COPD.status": "insufficient_evidence",
+    "MK1.COPD.count": 0,
+    "MK2.level": 3,
+    "MK2.theta": 0.7169362032629354,
+    "MK2.sd": 0.5447984688871854,
+    "MK2.COPD.level": null,
+    "MK2.COPD.status": "insufficient_evidence",
+    "MK2.COPD.count": 0,
+    "PC1.level": null,
+    "PC1.theta": 1.918657977914897e-17,
+    "PC1.sd": 1.0650821564555133,
+    "PC2.level": null,
+    "PC2.theta": 1.5296441781450584e-17,
+    "PC2.sd": 1.2124768039017921
+  },
+  "session_ids": [
+    "6b0a9ac6965bc4a537b16527"
+  ],
+  "assessment_ids": [
+    "6b0a9ac6965bc4a537b16527"
+  ],
+  "session_id": "6b0a9ac6965bc4a537b16527",
+  "expected": {
+    "score": 16,
+    "MK1.level": 4,
+    "MK1.theta": 1.166512,
+    "MK1.sd": 0.423947,
+    "MK1.COPD.level": 4,
+    "MK2.level": 3,
+    "MK2.theta": 1.045221,
+    "MK2.sd": 0.47779,
+    "MK2.COPD.level": 3,
+    "PC1.level": null,
+    "PC2.level": null
+  },
+  "actual": {
+    "score": 16.0,
+    "MK1.level": 4,
+    "MK1.theta": 1.166511553235658,
+    "MK1.sd": 0.4239471909035383,
+    "MK1.COPD.level": 4,
+    "MK1.COPD.status": "estimated",
+    "MK1.COPD.count": 20,
+    "MK2.level": 3,
+    "MK2.theta": 1.0452211712742367,
+    "MK2.sd": 0.4777901301466404,
+    "MK2.COPD.level": 3,
+    "MK2.COPD.status": "estimated",
+    "MK2.COPD.count": 20,
+    "PC1.level": null,
+    "PC1.theta": 1.918657977914897e-17,
+    "PC1.sd": 1.0650821564555133,
+    "PC2.level": null,
+    "PC2.theta": 1.5296441781450584e-17,
+    "PC2.sd": 1.2124768039017921
+  },
+  "comparison": [
+    {
+      "field": "score",
+      "expected": 16,
+      "actual": 16.0,
+      "delta": 0.0,
+      "passed": true
+    },
+    {
+      "field": "MK1.level",
+      "expected": 4,
+      "actual": 4,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK1.theta",
+      "expected": 1.166512,
+      "actual": 1.166511553235658,
+      "delta": -4.4676434196588843e-07,
+      "passed": true
+    },
+    {
+      "field": "MK1.sd",
+      "expected": 0.423947,
+      "actual": 0.4239471909035383,
+      "delta": 1.909035382552382e-07,
+      "passed": true
+    },
+    {
+      "field": "MK1.COPD.level",
+      "expected": 4,
+      "actual": 4,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK2.level",
+      "expected": 3,
+      "actual": 3,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK2.theta",
+      "expected": 1.045221,
+      "actual": 1.0452211712742367,
+      "delta": 1.712742367931952e-07,
+      "passed": true
+    },
+    {
+      "field": "MK2.sd",
+      "expected": 0.47779,
+      "actual": 0.4777901301466404,
+      "delta": 1.3014664040911228e-07,
+      "passed": true
+    },
+    {
+      "field": "MK2.COPD.level",
+      "expected": 3,
+      "actual": 3,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "PC1.level",
+      "expected": null,
+      "actual": null,
+      "delta": null,
+      "passed": true
+    },
+    {
+      "field": "PC2.level",
+      "expected": null,
+      "actual": null,
+      "delta": null,
+      "passed": true
+    }
+  ]
+}

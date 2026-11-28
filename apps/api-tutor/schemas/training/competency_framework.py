@@ -3,24 +3,23 @@ from models.learning_irt import IRTPolicy
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from models.training.competency_framework import DomainCompetency
+from services.training.competency_framework_service import framework_code
 
 class CompetencyFrameworkContent(BaseModel):
     irt: IRTPolicy | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    code: str = Field(min_length=1)
+    code: str = ""
     name: str = Field(min_length=1)
-    is_active: bool = True
     version: int = Field(default=1, ge=1)
     major_specialty: str = Field(min_length=1)
     domain_competencies: list[DomainCompetency] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_codes(self):
-        code_groups = [
-            ([domain.code for domain in self.domain_competencies], "Domain codes"),
-            ([competency.code for domain in self.domain_competencies
-              for competency in domain.competencies], "Competency codes"),
-        ]
+        self.code = framework_code(self.major_specialty, self.version)
+        code_groups = [([domain.code for domain in self.domain_competencies], "Domain codes"),
+                       ([competency.code for domain in self.domain_competencies
+                         for competency in domain.competencies], "Competency codes")]
         code_groups.extend(
             ([item.level for item in competency.milestones], "Milestone levels")
             for domain in self.domain_competencies for competency in domain.competencies

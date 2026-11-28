@@ -15,9 +15,16 @@ import (
 	"hmu/api-advisor/internal/agent"
 	"hmu/api-advisor/internal/api"
 	"hmu/api-advisor/internal/graph"
+	"hmu/api-advisor/internal/kafka"
 	"hmu/api-advisor/internal/retrieval"
 	"hmu/api-advisor/internal/storage"
 )
+
+// @title HMU Advisor API
+// @version 1.0
+// @description API co van hoc tap va hoi dap lam sang
+// @host localhost:8002
+// @BasePath /api/v1
 
 func main() {
 	cfg := config.LoadConfig()
@@ -40,6 +47,7 @@ func main() {
 	if err != nil {
 		log.Printf("Warning: Neo4j not connected: %v", err)
 	} else {
+		retriever.SetKnowledgeGraphAgent(kgAgent)
 		defer func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
@@ -59,19 +67,40 @@ func main() {
 		cfg.OpenAIAPIKey,
 		cfg.ModelName,
 	)
+	tutorRouter := agent.NewTutorRouter(
+		cfg.OpenAIBaseURL,
+		cfg.OpenAIAPIKey,
+		cfg.ModelName,
+	)
+	answerVerifier := agent.NewAnswerVerifier(
+		cfg.OpenAIBaseURL,
+		cfg.OpenAIAPIKey,
+		cfg.ModelName,
+	)
 	webAgent := agent.NewWebSearchAgent()
 	mcpAgent := agent.NewMCPAgent()
 
 	orchestrator := agent.NewOrchestratorAgent(
 		moderator,
+		tutorRouter,
+		answerVerifier,
 		kgAgent,
 		retriever,
 		webAgent,
 		mcpAgent,
 		clinicalAdvisor,
+		mongoStorage,
 	)
 
-	router := api.NewRouter(retriever, clinicalAdvisor, orchestrator, mongoStorage)
+	var kafkaProd *kafka.Producer
+	if cfg.KafkaBrokers != "" {
+		kafkaProd = kafka.NewProducer([]string{cfg.KafkaBrokers})
+		defer func() {
+			_ = kafkaProd.Close()
+		}()
+	}
+
+	router := api.NewRouter(retriever, clinicalAdvisor, orchestrator, mongoStorage, kafkaProd)
 
 	addr := fmt.Sprintf(":%s", cfg.Port)
 	log.Printf("api-advisor starting on port %s", cfg.Port)

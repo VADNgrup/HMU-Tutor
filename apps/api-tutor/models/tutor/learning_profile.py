@@ -1,9 +1,9 @@
+from models.training.knowledge_topic import TopicCompetencyKey
 from models.learning_irt import IRTItem, IRTEstimate
 from datetime import datetime, timezone
 from typing import Annotated
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import BaseModel, Field
-from models.training.competency_framework import CompetencyRef
 
 class LearningPathStep(BaseModel):
     id: PydanticObjectId
@@ -19,8 +19,8 @@ class LearningEvidence(BaseModel):
     assessment_id: PydanticObjectId
     source_type: str
     source_version: int = 1
-    competency_refs: list[CompetencyRef] = Field(default_factory=list)
-    topic_codes: list[str] = Field(default_factory=list)
+    competency_codes: list[str] = Field(default_factory=list)
+    topic_competencies: list[TopicCompetencyKey] = Field(default_factory=list)
     result: dict = Field(default_factory=dict)
 
 class CompetencyTopicProgress(BaseModel):
@@ -30,6 +30,7 @@ class CompetencyTopicProgress(BaseModel):
     evidence: list[LearningEvidence] = Field(default_factory=list)
 
 class CompetencyProgress(BaseModel):
+    evidence: list[LearningEvidence] = Field(default_factory=list)
     estimate: IRTEstimate = Field(default_factory=IRTEstimate)
     competency_code: str
     level: int | None = None

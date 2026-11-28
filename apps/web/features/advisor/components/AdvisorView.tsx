@@ -4,46 +4,93 @@ import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 import {
+  fetchMyLearningProfile,
+  fetchAdvisorFramework,
+  withFrameworkMetadata,
+  fetchMyLearningPath,
   consultAdvisorAgent,
+  streamAdvisorConsult,
   getOrCreateAdvisorSession,
   createNewAdvisorSession,
   listAdvisorSessionMessages,
+  listUserAdvisorSessions,
+  renameAdvisorSession,
+  deleteAdvisorSession,
 } from "../services/advisor.api";
 import {
+  LearningProfileResponse,
+  LearningPathStepResponse,
   MultiAgentConsultResponse,
   GraphRelationItem,
   DatabaseChunkCitation,
+  ChatSessionResponse,
 } from "../types/advisor.types";
+import { AdvisorCompetencyProfile } from "./AdvisorCompetencyProfile";
 import { AdvisorLearningPathCard } from "./AdvisorLearningPathCard";
+import { CurriculumVisualMap } from "./CurriculumVisualMap";
+import { fetchMyLongTermCurriculumPath } from "../services/advisor.api";
+import { LongTermCurriculumPathResponse } from "../types/advisor.types";
 import {
   RotateCcw,
   Mic,
+  MicOff,
+  Image as ImageIcon,
+  X,
   Send,
   Loader2,
-  BookOpen,
-  Share2,
-  CheckCircle2,
+  Layers,
+  Compass,
+  Map as MapIcon,
+  Zap,
+  Brain,
+  Plus,
+  ChevronDown,
   AlertTriangle,
+  History,
+  MessageSquare,
+  Edit2,
+  Trash2,
+  Check,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Bot,
+  GraduationCap,
 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface DisplayMessage {
   id?: string;
   sender: "ai" | "user";
   text: string;
+  imageUrl?: string;
   time?: string;
   graphRelations?: GraphRelationItem[];
   databaseChunks?: DatabaseChunkCitation[];
-  mcpFindings?: any;
+  mcpFindings?: unknown;
 }
 
 function renderFormattedMessage(content: string) {
   const lines = content.split("\n");
   return (
-    <div className="space-y-1.5 leading-relaxed">
+    <div className="space-y-1.5 leading-relaxed text-sm">
       {lines.map((line, idx) => {
         const trimmed = line.trim();
         if (!trimmed) {
           return <div key={idx} className="h-1" />;
+        }
+
+        if (trimmed === "---" || trimmed === "***") {
+          return <hr key={idx} className="my-2 border-slate-200" />;
         }
 
         if (trimmed.startsWith("###### ")) {
@@ -53,7 +100,7 @@ function renderFormattedMessage(content: string) {
               key={idx}
               className="font-bold text-slate-800 text-xs pt-1 pb-0.5"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h6>
           );
         }
@@ -65,7 +112,7 @@ function renderFormattedMessage(content: string) {
               key={idx}
               className="font-bold text-slate-800 text-xs pt-1 pb-0.5"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h5>
           );
         }
@@ -75,9 +122,9 @@ function renderFormattedMessage(content: string) {
           return (
             <h4
               key={idx}
-              className="font-bold text-slate-900 text-xs sm:text-sm pt-1.5 pb-0.5"
+              className="font-bold text-slate-900 text-sm pt-1.5 pb-0.5"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h4>
           );
         }
@@ -87,9 +134,9 @@ function renderFormattedMessage(content: string) {
           return (
             <h4
               key={idx}
-              className="font-bold text-slate-900 text-xs sm:text-sm pt-1.5 pb-0.5 border-b border-slate-100"
+              className="font-bold text-slate-900 text-sm pt-1.5 pb-0.5 border-b border-slate-100"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h4>
           );
         }
@@ -99,9 +146,9 @@ function renderFormattedMessage(content: string) {
           return (
             <h3
               key={idx}
-              className="font-bold text-slate-900 text-sm sm:text-base pt-2 pb-1 border-b border-slate-200"
+              className="font-bold text-slate-900 text-base pt-2 pb-1 border-b border-slate-200"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h3>
           );
         }
@@ -111,9 +158,9 @@ function renderFormattedMessage(content: string) {
           return (
             <h2
               key={idx}
-              className="font-extrabold text-slate-900 text-sm sm:text-base pt-2 pb-1"
+              className="font-extrabold text-slate-900 text-lg pt-2 pb-1"
             >
-              {renderInlineBold(title)}
+              {renderInlineMarkdown(title)}
             </h2>
           );
         }
@@ -126,17 +173,17 @@ function renderFormattedMessage(content: string) {
               key={idx}
               className={`flex items-start gap-2 ${isNested ? "pl-4" : "pl-1"}`}
             >
-              <span className="text-slate-400 mt-1.5 text-[8px] shrink-0">•</span>
-              <div className="flex-1 text-slate-700">
-                {renderInlineBold(bullet)}
+              <span className="text-[#0A3268] mt-1.5 text-[8px] shrink-0">●</span>
+              <div className="flex-1 text-slate-800 text-sm leading-relaxed">
+                {renderInlineMarkdown(bullet)}
               </div>
             </div>
           );
         }
 
         return (
-          <p key={idx} className="text-slate-700">
-            {renderInlineBold(line)}
+          <p key={idx} className="text-slate-800 text-sm leading-relaxed">
+            {renderInlineMarkdown(line)}
           </p>
         );
       })}
@@ -144,8 +191,8 @@ function renderFormattedMessage(content: string) {
   );
 }
 
-function renderInlineBold(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+function renderInlineMarkdown(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       const boldText = part.slice(2, -2);
@@ -153,6 +200,14 @@ function renderInlineBold(text: string) {
         <strong key={i} className="font-semibold text-slate-900">
           {boldText}
         </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      const italicText = part.slice(1, -1);
+      return (
+        <em key={i} className="italic text-slate-600">
+          {italicText}
+        </em>
       );
     }
     return part;
@@ -164,22 +219,90 @@ export function AdvisorView() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [inputMessage, setInputMessage] = useState("");
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const speechRecognitionRef = useRef<any>(null);
   const [isExecuting, setIsExecuting] = useState(false);
+  const [advisorMode, setAdvisorMode] = useState<"fast" | "reasoning">("fast");
+  const [showModeDropdown, setShowModeDropdown] = useState(false);
+  const [streamingStatus, setStreamingStatus] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [sessionList, setSessionList] = useState<ChatSessionResponse[]>([]);
+  const [showSessionDropdown, setShowSessionDropdown] = useState(false);
+  const [profile, setProfile] = useState<LearningProfileResponse | null>(null);
+  const [paths, setPaths] = useState<LearningPathStepResponse[]>([]);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [loadingPaths, setLoadingPaths] = useState(true);
+  const [profileError, setProfileError] = useState("");
+  const [pathError, setPathError] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [rightPanelTab, setRightPanelTab] = useState<"competency" | "learning_path" | "curriculum_map">("competency");
+  const [curriculumRoadmap, setCurriculumRoadmap] = useState<LongTermCurriculumPathResponse | null>(null);
+  const [loadingCurriculum, setLoadingCurriculum] = useState(false);
+  const [chatbotCollapsed, setChatbotCollapsed] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"chat" | "learning">("chat");
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    const loadLearningData = async () => {
+      setLoadingProfile(true); setLoadingPaths(true);
+      setProfile(null); setPaths([]); setProfileError(""); setPathError(""); setNameError("");
+      let loadedProfile: LearningProfileResponse | null = null;
+      let loadedPaths: LearningPathStepResponse[] = [];
+      await Promise.all([
+        fetchMyLearningProfile().then((value) => { loadedProfile = value; if (!cancelled) setProfile(value); })
+          .catch(() => { if (!cancelled) setProfileError("Không tải được hồ sơ năng lực."); })
+          .finally(() => { if (!cancelled) setLoadingProfile(false); }),
+        fetchMyLearningPath().then((value) => { loadedPaths = value; if (!cancelled) setPaths(value); })
+          .catch(() => { if (!cancelled) setPathError("Không tải được lộ trình học tập."); })
+          .finally(() => { if (!cancelled) setLoadingPaths(false); }),
+        fetchMyLongTermCurriculumPath().then((value) => { if (!cancelled) setCurriculumRoadmap(value); })
+          .catch(() => {})
+          .finally(() => { if (!cancelled) setLoadingCurriculum(false); }),
+      ]);
+      if (cancelled) return;
+      const currentProfile = loadedProfile as LearningProfileResponse | null;
+      const ids = [...new Set([
+        ...(currentProfile?.framework_progress || []).map((framework) => framework.framework_id),
+      ])];
+      const results = await Promise.allSettled(ids.map(fetchAdvisorFramework));
+      if (cancelled) return;
+      const frameworks = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+      if (results.some((result) => result.status === "rejected")) setNameError("Không tải được tên năng lực. Vui lòng tải lại trang.");
+      if (currentProfile) setProfile({ ...currentProfile, framework_progress: withFrameworkMetadata(currentProfile.framework_progress, frameworks) });
+      setPaths(loadedPaths.map((step) => {
+        const ref = step.content?.weak_competency;
+        if (!ref) return step;
+        const competency = frameworks.flatMap(f => f.domain_competencies.flatMap(d => d.competencies)).find(c => c.code === ref.competency_code);
+        return { ...step, content: { ...step.content, weak_competency: { ...ref, competency_name: competency?.name || ref.competency_name } } };
+      }));
+    };
+    loadLearningData();
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let isMounted = true;
     const userId = user?.id || "guest_learner";
 
-    async function loadSessionHistory() {
+    async function loadSessionHistory(targetSessionId?: string) {
       try {
         setLoadingHistory(true);
-        const session = await getOrCreateAdvisorSession(userId);
+        const currentSessionId = targetSessionId || (await getOrCreateAdvisorSession(userId)).id;
         if (!isMounted) return;
-        setSessionId(session.id);
+        setSessionId(currentSessionId);
 
-        const history = await listAdvisorSessionMessages(session.id);
+        try {
+          const listRes = await listUserAdvisorSessions(userId);
+          if (isMounted) setSessionList(listRes.sessions || []);
+        } catch {}
+
+        const history = await listAdvisorSessionMessages(currentSessionId);
         if (!isMounted) return;
 
         if (history.messages && history.messages.length > 0) {
@@ -229,6 +352,44 @@ export function AdvisorView() {
     };
   }, [user?.id, user?.full_name]);
 
+  const handleSelectSession = async (sId: string) => {
+    setShowSessionDropdown(false);
+    if (sId === sessionId) return;
+    setLoadingHistory(true);
+    try {
+      setSessionId(sId);
+      const history = await listAdvisorSessionMessages(sId);
+      if (history.messages && history.messages.length > 0) {
+        setMessages(
+          history.messages.map((m) => ({
+            id: m.id,
+            sender: m.sender,
+            text: m.text,
+            time: new Date(m.created_at).toLocaleTimeString("vi-VN", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            graphRelations: m.graph_relations,
+            databaseChunks: m.database_chunks,
+            mcpFindings: m.mcp_findings,
+          }))
+        );
+      } else {
+        setMessages([
+          {
+            sender: "ai",
+            text: "Cuộc trò chuyện này chưa có tin nhắn nào.",
+            time: "Vừa xong",
+          },
+        ]);
+      }
+    } catch {
+      toast.error("Không tải được phiên trò chuyện");
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isExecuting]);
@@ -241,6 +402,7 @@ export function AdvisorView() {
         `Tư vấn lâm sàng ${new Date().toLocaleDateString("vi-VN")}`
       );
       setSessionId(newSession.id);
+      setSessionList((prev) => [newSession, ...prev]);
       setMessages([
         {
           sender: "ai",
@@ -257,96 +419,504 @@ export function AdvisorView() {
         },
       ]);
     }
+  };
+
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
+
+  const handleStartRename = (e: React.MouseEvent, s: ChatSessionResponse) => {
+    e.stopPropagation();
+    setEditingSessionId(s.id);
+    setEditingTitle(s.title || "Tư vấn lâm sàng");
+  };
+
+  const handleSaveRename = async (e: React.MouseEvent, sId: string) => {
+    e.stopPropagation();
+    if (!editingTitle.trim()) return;
+    try {
+      await renameAdvisorSession(sId, editingTitle.trim());
+      setSessionList((prev) =>
+        prev.map((item) =>
+          item.id === sId ? { ...item, title: editingTitle.trim() } : item
+        )
+      );
+      toast.success("Đã đổi tên phiên tư vấn");
+    } catch {
+      toast.error("Không thể đổi tên phiên tư vấn");
+    } finally {
+      setEditingSessionId(null);
+    }
+  };
+
+  const handleConfirmDeleteSession = async () => {
+    if (!deletingSessionId) return;
+    const sId = deletingSessionId;
+    try {
+      await deleteAdvisorSession(sId);
+      setSessionList((prev) => prev.filter((item) => item.id !== sId));
+      if (sessionId === sId) {
+        handleResetConversation();
+      }
+      toast.success("Đã xóa phiên tư vấn");
+    } catch {
+      toast.error("Không thể xóa phiên tư vấn");
+    } finally {
+      setDeletingSessionId(null);
+    }
+  };
+
+  const handleOpenDeleteDialog = (e: React.MouseEvent, sId: string) => {
+    e.stopPropagation();
+    setDeletingSessionId(sId);
   };
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!inputMessage.trim() || isExecuting) return;
+    if ((!inputMessage.trim() && !selectedImage) || isExecuting) return;
+
+    if (isListening) {
+      stopVoiceInput();
+    }
 
     const userText = inputMessage.trim();
+    const userImage = selectedImage;
     setInputMessage("");
+    setSelectedImage(null);
 
-    setMessages((prev) => [
-      ...prev,
-      { sender: "user", text: userText, time: "Vừa xong" },
-    ]);
+    const userMsg: DisplayMessage = {
+      sender: "user",
+      text: userText || (userImage ? "[Hình ảnh ca bệnh]" : ""),
+      imageUrl: userImage || undefined,
+      time: "Vừa xong",
+    };
 
+    const aiMsgId = `ai_stream_${Date.now()}`;
+    const initialAiMsg: DisplayMessage = {
+      id: aiMsgId,
+      sender: "ai",
+      text: "",
+      time: "Vừa xong",
+    };
+
+    setMessages((prev) => [...prev, userMsg, initialAiMsg]);
     setIsExecuting(true);
 
     try {
-      const response: MultiAgentConsultResponse = await consultAdvisorAgent({
-        question: userText,
-        user_id: user?.id || "guest_learner",
-        session_id: sessionId || `sess_${Date.now()}`,
-      });
-
-      if (response.session_id && response.session_id !== sessionId) {
-        setSessionId(response.session_id);
-      }
-
-      setMessages((prev) => [
-        ...prev,
+      await streamAdvisorConsult(
         {
-          sender: "ai",
-          text: response.advisor_analysis || "Hệ thống đã tiếp nhận dữ liệu hội chẩn.",
-          time: "Vừa xong",
-          graphRelations: response.graph_relations || [],
-          databaseChunks: response.database_chunks || [],
-          mcpFindings: response.third_party_mcp?.result?.findings,
+          question: userText || "Vui lòng phân tích hình ảnh lâm sàng được đính kèm.",
+          user_id: user?.id || "guest_learner",
+          session_id: sessionId || `sess_${Date.now()}`,
+          context: userImage ? { attached_image: userImage } : undefined,
+          mode: advisorMode,
         },
-      ]);
+        {
+          onStatus: () => {},
+          onContext: (ctx) => {
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === aiMsgId
+                  ? {
+                      ...msg,
+                      graphRelations: ctx.graph_relations || msg.graphRelations,
+                      databaseChunks: ctx.database_chunks || msg.databaseChunks,
+                      mcpFindings: ctx.third_party_mcp?.result?.findings || msg.mcpFindings,
+                    }
+                  : msg
+              )
+            );
+          },
+          onDelta: (delta) => {
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === aiMsgId
+                  ? { ...msg, text: msg.text + delta }
+                  : msg
+              )
+            );
+          },
+          onDone: (response) => {
+            if (response.session_id && response.session_id !== sessionId) {
+              setSessionId(response.session_id);
+            }
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === aiMsgId
+                  ? {
+                      ...msg,
+                      text: msg.text || response.advisor_analysis || "Hệ thống đã tiếp nhận dữ liệu hội chẩn.",
+                      graphRelations: response.graph_relations || msg.graphRelations,
+                      databaseChunks: response.database_chunks || msg.databaseChunks,
+                      mcpFindings: response.third_party_mcp?.result?.findings || msg.mcpFindings,
+                    }
+                  : msg
+              )
+            );
+            setStreamingStatus(null);
+          },
+          onError: () => {
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === aiMsgId && !msg.text
+                  ? { ...msg, text: "Hiện tại không thể kết nối AI cố vấn. Vui lòng thử lại sau." }
+                  : msg
+              )
+            );
+            setStreamingStatus(null);
+          },
+        }
+      );
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: "ai",
-          text: "Hiện tại không thể kết nối AI cố vấn. Vui lòng thử lại sau.",
-          time: "Vừa xong",
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === aiMsgId && !msg.text
+            ? { ...msg, text: "Hiện tại không thể kết nối AI cố vấn. Vui lòng thử lại sau." }
+            : msg
+        )
+      );
     } finally {
       setIsExecuting(false);
+      setStreamingStatus(null);
     }
   };
 
-  const handlePromptClick = (text: string) => {
-    setInputMessage(text);
+  const processSelectedImage = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Vui lòng chỉ chọn tệp hình ảnh (PNG, JPG, JPEG, WEBP)");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Kích thước hình ảnh tối đa là 5MB");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSelectedImage(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    processSelectedImage(file);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+
+    const files = e.dataTransfer.files;
+    if (files && files.length > 0) {
+      processSelectedImage(files[0]);
+    }
+  };
+
+  const removeSelectedImage = () => {
+    setSelectedImage(null);
+  };
+
+  const toggleVoiceInput = () => {
+    if (isListening) {
+      stopVoiceInput();
+      return;
+    }
+
+    const windowWithSpeech = window as unknown as {
+      SpeechRecognition?: any;
+      webkitSpeechRecognition?: any;
+    };
+    const SpeechRecognitionClass =
+      windowWithSpeech.SpeechRecognition || windowWithSpeech.webkitSpeechRecognition;
+
+    if (!SpeechRecognitionClass) {
+      toast.error("Trình duyệt không hỗ trợ nhận diện giọng nói (Speech Recognition)");
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognitionClass();
+      recognition.lang = "vi-VN";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        let transcript = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+        }
+        if (transcript.trim()) {
+          setInputMessage((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        }
+      };
+
+      recognition.onerror = () => {
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      speechRecognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      toast.error("Không thể kích hoạt nhận diện giọng nói");
+    }
+  };
+
+  const stopVoiceInput = () => {
+    if (speechRecognitionRef.current) {
+      try {
+        speechRecognitionRef.current.stop();
+      } catch {
+      }
+      speechRecognitionRef.current = null;
+    }
+    setIsListening(false);
   };
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 flex flex-col rounded-none border border-slate-200 bg-white shadow-none overflow-hidden h-[760px]">
-          <div className="py-3 px-4 border-b border-slate-100 flex items-center justify-between bg-white">
+    <div className="w-full h-[calc(100vh-64px)] px-2 sm:px-4 lg:px-6 py-2 flex flex-col overflow-hidden">
+      {/* Mobile Tab Switcher: Hiển thị khi ở màn hình nhỏ (< lg) để không bị mất panel nào */}
+      <div className="flex lg:hidden items-center justify-center p-1 bg-slate-100 rounded-lg mb-2 shrink-0 border border-slate-200">
+        <button
+          type="button"
+          onClick={() => setMobileTab("chat")}
+          className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            mobileTab === "chat"
+              ? "bg-white text-[#0A3268] shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          <Bot className="w-3.5 h-3.5" />
+          <span>AI Cố vấn Học tập</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab("learning")}
+          className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            mobileTab === "learning"
+              ? "bg-white text-[#0A3268] shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          <Compass className="w-3.5 h-3.5" />
+          <span>Lộ trình & Năng lực</span>
+        </button>
+      </div>
+
+      <div className="flex flex-col lg:flex-row gap-4 items-stretch flex-1 min-h-0 overflow-hidden">
+        {chatbotCollapsed ? (
+          <div className="hidden lg:flex flex-col items-center py-4 px-2 bg-white border border-slate-200 shrink-0 w-12 justify-between">
+            <button
+              type="button"
+              onClick={() => setChatbotCollapsed(false)}
+              className="p-2 text-slate-600 hover:text-[#0A3268] hover:bg-slate-100 rounded transition-colors cursor-pointer"
+              title="Mở rộng AI Cố vấn"
+            >
+              <PanelLeftOpen className="h-5 w-5" />
+            </button>
+            <div
+              onClick={() => setChatbotCollapsed(false)}
+              className="[writing-mode:vertical-rl] rotate-180 text-xs font-bold text-slate-600 tracking-wider cursor-pointer hover:text-[#0A3268] flex items-center gap-2 select-none"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
+              <span>AI CỐ VẤN HỌC TẬP</span>
+            </div>
+            <div className="h-5 w-5" />
+          </div>
+        ) : (
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`${
+              mobileTab === "chat" ? "flex" : "hidden"
+            } lg:flex w-full lg:w-[460px] xl:w-[480px] shrink-0 flex-col rounded-none border bg-white shadow-none overflow-hidden h-full relative transition-all ${
+              isDragging ? "border-blue-500 ring-2 ring-blue-500/30" : "border-slate-200"
+            }`}
+          >
+          {isDragging && (
+            <div className="absolute inset-0 z-50 bg-white/95 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+              <p className="text-sm font-bold text-slate-800">Thả hình ảnh vào đây</p>
+              <p className="text-xs text-slate-500 mt-1">Ảnh ca bệnh sẽ được thêm vào tin nhắn</p>
+            </div>
+          )}
+          <div className="py-3 px-4 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-none bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200">
+              <div className="h-9 w-9 rounded-full bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200 overflow-hidden">
                 <Image
                   src="/chatbot-v2.png"
                   alt="AI Clinical Tutor"
-                  width={24}
-                  height={24}
+                  width={28}
+                  height={28}
                   className="object-contain"
                 />
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h3 className="text-sm font-bold text-slate-900">AI Cố vấn Lâm sàng</h3>
+                  <h3 className="text-sm font-bold text-slate-900">AI Cố vấn Học tập</h3>
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Hướng dẫn ca bệnh & Giải đáp chuyên môn
+                  Giải đáp tri thức y khoa &amp; Hướng dẫn học tập
                 </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleResetConversation}
-              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-              title="Làm mới cuộc trò chuyện"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowSessionDropdown((prev) => !prev)}
+                  className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer rounded flex items-center gap-1"
+                  title="Lịch sử các phiên tư vấn"
+                >
+                  <History className="h-4 w-4" />
+                  <ChevronDown className="h-3 w-3 text-slate-400" />
+                </button>
+
+                {showSessionDropdown && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowSessionDropdown(false)}
+                    />
+                    <div className="absolute right-0 top-full mt-2 w-96 sm:w-[420px] bg-white border border-slate-200 shadow-2xl z-50 max-h-[460px] overflow-y-auto rounded-xl">
+                      <div className="p-3.5 border-b border-slate-100 bg-slate-50/80 text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-xs z-10">
+                        <span>Phiên tư vấn gần đây</span>
+                        <span className="text-[11px] text-slate-400 font-normal lowercase">{sessionList.length} phiên</span>
+                      </div>
+                      {sessionList.length === 0 ? (
+                        <div className="p-6 text-sm text-slate-400 text-center">Chưa có phiên lưu trữ</div>
+                      ) : (
+                        sessionList.map((s) => (
+                          <div
+                            key={s.id}
+                            onClick={() => handleSelectSession(s.id)}
+                            className={`group w-full text-left px-4 py-3.5 text-sm border-b border-slate-100/70 hover:bg-slate-50/90 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                              s.id === sessionId ? "bg-blue-50/90 text-blue-900 font-semibold" : "text-slate-700"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <MessageSquare className="h-4.5 w-4.5 shrink-0 text-slate-400" />
+                              <div className="min-w-0 flex-1">
+                                {editingSessionId === s.id ? (
+                                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                    <input
+                                      type="text"
+                                      value={editingTitle}
+                                      onChange={(e) => setEditingTitle(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") handleSaveRename(e as any, s.id);
+                                        if (e.key === "Escape") setEditingSessionId(null);
+                                      }}
+                                      autoFocus
+                                      className="w-full text-sm px-2.5 py-1.5 border border-blue-400 rounded-lg bg-white text-slate-900 focus:outline-hidden"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleSaveRename(e, s.id)}
+                                      className="p-1.5 hover:text-emerald-600 cursor-pointer rounded hover:bg-slate-100"
+                                      title="Lưu tên"
+                                    >
+                                      <Check className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingSessionId(null);
+                                      }}
+                                      className="p-1.5 hover:text-rose-600 cursor-pointer rounded hover:bg-slate-100"
+                                      title="Hủy"
+                                    >
+                                      <X className="h-4 w-4" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <p className="truncate text-[14px] font-medium leading-snug">{s.title || "Tư vấn lâm sàng"}</p>
+                                    <span className="text-[12px] text-slate-400 block mt-1">
+                                      {new Date(s.updated_at || s.created_at).toLocaleDateString("vi-VN")}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            {editingSessionId !== s.id && (
+                              <div className="flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleStartRename(e, s)}
+                                  className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors cursor-pointer rounded-md hover:bg-slate-200"
+                                  title="Đổi tên phiên"
+                                >
+                                  <Edit2 className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleOpenDeleteDialog(e, s.id)}
+                                  className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer rounded-md hover:bg-slate-200"
+                                  title="Xóa phiên"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleResetConversation}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer rounded"
+                title="Tạo cuộc trò chuyện mới"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setChatbotCollapsed(true)}
+                className="p-1.5 text-slate-400 hover:text-[#0A3268] hover:bg-slate-100 transition-colors cursor-pointer rounded hidden lg:inline-flex"
+                title="Thu gọn khung chat"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 p-3.5 sm:p-4 overflow-y-auto space-y-4 bg-slate-50/50">
@@ -359,209 +929,334 @@ export function AdvisorView() {
                 </div>
               </div>
             ) : (
-              messages.map((m, idx) => (
-              <div key={idx} className="space-y-1">
-                {m.time && (
-                  <div className="text-center text-[11px] text-slate-400 font-medium py-0.5">
-                    {m.time}
-                  </div>
-                )}
-                <div
-                  className={`flex items-start gap-2.5 ${
-                    m.sender === "user" ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  {m.sender === "ai" && (
-                    <div className="h-7 w-7 rounded-none bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200 mt-0.5">
-                      <Image
-                        src="/chatbot-v2.png"
-                        alt="AI"
-                        width={20}
-                        height={20}
-                        className="object-contain"
-                      />
-                    </div>
-                  )}
-
-                  <div
-                    className={`p-3.5 rounded-none max-w-[88%] text-xs sm:text-sm leading-relaxed ${
-                      m.sender === "user"
-                        ? "bg-[#0A3268] text-white font-normal"
-                        : "bg-white text-slate-800 border border-slate-200"
-                    }`}
-                  >
-                    {m.sender === "ai" ? (
-                      renderFormattedMessage(m.text)
-                    ) : (
-                      <p className="whitespace-pre-wrap">{m.text}</p>
+              messages.map((m, idx) => {
+                return (
+                  <div key={m.id || idx} className="space-y-1">
+                    {m.time && (
+                      <div className="text-center text-[11px] text-slate-400 font-medium py-0.5">
+                        {m.time}
+                      </div>
                     )}
-                  </div>
-                </div>
-              </div>
-            )))}
+                    <div
+                      className={`flex items-start gap-2.5 ${
+                        m.sender === "user" ? "justify-end" : "justify-start"
+                      }`}
+                    >
+                      {m.sender === "ai" && (
+                        <div className="h-7 w-7 rounded-full bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200 mt-0.5 overflow-hidden">
+                          <Image
+                            src="/chatbot-v2.png"
+                            alt="AI"
+                            width={20}
+                            height={20}
+                            className="object-contain"
+                          />
+                        </div>
+                      )}
 
-            {isExecuting && (
-              <div className="flex items-start gap-2.5 justify-start">
-                <div className="h-7 w-7 rounded-none bg-slate-100 p-1 flex items-center justify-center shrink-0 border border-slate-200 mt-0.5">
-                  <Image
-                    src="/chatbot-v2.png"
-                    alt="AI"
-                    width={20}
-                    height={20}
-                    className="object-contain"
-                  />
-                </div>
-                <div className="p-3 rounded-none max-w-[85%] bg-white border border-slate-200">
-                  <div className="flex items-center gap-1.5 py-1 px-1">
-                    <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
-                    <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
-                    <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                      <div
+                        className={`p-3.5 max-w-[85%] text-sm leading-relaxed space-y-2 shadow-xs ${
+                          m.sender === "user"
+                            ? "bg-[#0A3268] text-white font-normal rounded-2xl rounded-tr-xs"
+                            : "bg-white text-slate-800 border border-slate-200/90 rounded-2xl rounded-tl-xs"
+                        }`}
+                      >
+                        {m.imageUrl && (
+                          <div className="overflow-hidden border border-white/20 bg-black/10 max-w-[240px]">
+                            <img
+                              src={m.imageUrl}
+                              alt="Đính kèm ca bệnh"
+                              className="w-full h-auto max-h-[200px] object-cover"
+                            />
+                          </div>
+                        )}
+                        {m.sender === "ai" ? (
+                          m.text ? (
+                            renderFormattedMessage(m.text)
+                          ) : (
+                            <div className="flex items-center gap-1.5 py-1 px-1">
+                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
+                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
+                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                            </div>
+                          )
+                        ) : (
+                          <p className="whitespace-pre-wrap">{m.text}</p>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
+                );
+              })
             )}
 
             <div ref={chatEndRef} />
           </div>
 
-          <div className="p-2.5 border-t border-slate-100 bg-white flex flex-wrap gap-1.5">
-            {[
-              "Giải phẫu khớp gối và dây chằng chéo trước",
-              "Khí máu động mạch (ABG) toan chuyển hoá",
-              "Phác đồ xử trí sốc phản vệ Adrenaline",
-              "Gãy xương vùng cẳng tay kiểu Monteggia",
-            ].map((prompt, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => handlePromptClick(prompt)}
-                className="text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-none text-left leading-snug transition-colors cursor-pointer"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
+          <div className="p-3 bg-white border-t border-slate-100">
+            {selectedImage && (
+              <div className="relative inline-block border border-slate-200 bg-slate-50 p-1 mb-2 rounded-lg">
+                <img
+                  src={selectedImage}
+                  alt="Ảnh ca bệnh"
+                  className="h-14 w-14 object-cover rounded-md"
+                />
+                <button
+                  type="button"
+                  onClick={removeSelectedImage}
+                  className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-slate-800 text-white flex items-center justify-center hover:bg-red-600 transition-colors cursor-pointer"
+                  title="Xoá ảnh"
+                >
+                  <X className="h-2.5 w-2.5" />
+                </button>
+              </div>
+            )}
 
-          <div className="p-3 border-t border-slate-100 bg-white space-y-1.5">
-            <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleImageSelect}
+              accept="image/*"
+              className="hidden"
+            />
+
+            <form
+              onSubmit={handleSendMessage}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-full border bg-slate-50/70 transition-all ${
+                isListening
+                  ? "border-red-400 bg-red-50/30 ring-2 ring-red-400/20"
+                  : "border-slate-200 focus-within:border-slate-400 focus-within:bg-white focus-within:shadow-sm"
+              }`}
+            >
               <input
                 type="text"
                 value={inputMessage}
                 disabled={isExecuting}
                 onChange={(e) => setInputMessage(e.target.value)}
-                placeholder="Nhập thắc mắc lâm sàng, triệu chứng, giải phẫu ca bệnh..."
-                className="flex-1 h-10 px-3.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-none focus:outline-none focus:border-blue-600 focus:bg-white transition-all disabled:bg-slate-100"
+                placeholder={
+                  selectedImage
+                    ? "Nhập câu hỏi hoặc mô tả cho hình ảnh..."
+                    : "Hỏi AI Cố vấn học tập..."
+                }
+                className="flex-1 bg-transparent text-xs sm:text-sm text-slate-800 placeholder:text-xs sm:placeholder:text-sm placeholder-slate-400 focus:outline-none disabled:text-slate-400"
               />
+
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowModeDropdown((prev) => !prev)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer border ${
+                    advisorMode === "reasoning"
+                      ? "bg-blue-50/80 border-blue-200 text-blue-700"
+                      : "bg-white border-slate-200/90 text-slate-600 hover:bg-slate-100/70"
+                  }`}
+                >
+                  {advisorMode === "reasoning" ? (
+                    <>
+                      <Brain className="h-3.5 w-3.5 text-blue-600" />
+                      <span>Suy luận</span>
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                      <span>Nhanh</span>
+                    </>
+                  )}
+                  <ChevronDown className="h-3 w-3 text-slate-400" />
+                </button>
+
+                {showModeDropdown && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowModeDropdown(false)}
+                    />
+                    <div className="absolute right-0 bottom-full mb-2 w-60 bg-white rounded-xl shadow-lg border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdvisorMode("fast");
+                          setShowModeDropdown(false);
+                        }}
+                        className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 hover:bg-slate-50 transition-colors cursor-pointer ${
+                          advisorMode === "fast" ? "bg-slate-50/80" : ""
+                        }`}
+                      >
+                        <Zap className="h-4 w-4 text-amber-500 fill-amber-500 mt-0.5 shrink-0" />
+                        <div>
+                          <div className="text-xs font-semibold text-slate-800">Nhanh</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">Giải đáp ngay thắc mắc thường gặp</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdvisorMode("reasoning");
+                          setShowModeDropdown(false);
+                        }}
+                        className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 hover:bg-slate-50 transition-colors cursor-pointer ${
+                          advisorMode === "reasoning" ? "bg-slate-50/80" : ""
+                        }`}
+                      >
+                        <Brain className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
+                        <div>
+                          <div className="text-xs font-semibold text-slate-800">Suy luận</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">Phân tích kỹ lưỡng, suy nghĩ từng bước</div>
+                        </div>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+
               <button
                 type="button"
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-none hover:bg-slate-100 cursor-pointer"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isExecuting}
+                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-full transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+                title="Tải ảnh lâm sàng (X-quang, CT, giải phẫu...)"
               >
-                <Mic className="h-4 w-4" />
+                <ImageIcon className="h-4.5 w-4.5" />
               </button>
+
+              <button
+                type="button"
+                onClick={toggleVoiceInput}
+                disabled={isExecuting}
+                className={`p-1.5 rounded-full transition-colors cursor-pointer shrink-0 disabled:opacity-40 ${
+                  isListening
+                    ? "bg-red-100 text-red-600 animate-pulse hover:bg-red-200"
+                    : "text-slate-500 hover:text-slate-800 hover:bg-slate-200/60"
+                }`}
+                title={isListening ? "Đang ghi âm (nhấn để dừng)" : "Nói để nhập"}
+              >
+                {isListening ? <MicOff className="h-4.5 w-4.5" /> : <Mic className="h-4.5 w-4.5" />}
+              </button>
+
               <button
                 type="submit"
-                disabled={!inputMessage.trim() || isExecuting}
-                className="h-10 w-10 flex items-center justify-center rounded-none bg-[#0A3268] text-white hover:bg-blue-700 disabled:opacity-40 transition-colors cursor-pointer shrink-0"
+                disabled={(!inputMessage.trim() && !selectedImage) || isExecuting}
+                className="h-8 w-8 flex items-center justify-center rounded-full bg-[#0A3268] text-white hover:bg-blue-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shrink-0 shadow-xs"
+                title="Gửi câu hỏi"
               >
-                {isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               </button>
             </form>
-            <div className="flex items-center justify-end text-[11px] text-slate-400 px-1">
-              <span>Phím tắt Enter để gửi câu hỏi</span>
-            </div>
-          </div>
-        </div>
 
-        <div className="lg:col-span-7 space-y-4">
-          <div className="p-5 rounded-none border border-slate-200 bg-white shadow-none space-y-5">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
-              <div className="space-y-0.5">
-                <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                  Ma trận năng lực hiện tại
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-500">
-                  Tổng hợp điểm số định lượng qua 18 trạm mô phỏng chuẩn hóa
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-none border border-slate-200">
-                Kỳ thi: Tháng 10/2026
+            <div className="mt-2 flex items-center justify-center gap-1.5 text-[10px] text-slate-400">
+              <AlertTriangle className="h-3 w-3 text-amber-500 shrink-0" />
+              <span>
+                vMedTAS AI đóng vai trò cố vấn hỗ trợ học tập, không thay thế cho quyết định chẩn đoán lâm sàng thực tế.
               </span>
             </div>
+          </div>
+        </div>
+      )}
 
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <div className="flex items-center gap-2 font-bold text-slate-800">
-                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                    <span>KIẾN THỨC NỀN TẢNG</span>
-                  </div>
-                  <span className="font-bold text-slate-900 text-sm sm:text-base">85%</span>
-                </div>
-                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
-                  <div className="h-full bg-emerald-600 rounded-none" style={{ width: "85%" }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                  <span className="text-slate-400">Mức chuẩn khảo thí: 70%</span>
-                  <span className="font-medium text-emerald-600">Vượt ngưỡng an toàn (+15%)</span>
-                </div>
-              </div>
+      <div className={`${
+        mobileTab === "learning" ? "flex" : "hidden"
+      } lg:flex flex-1 flex-col h-full border border-slate-200 bg-white overflow-hidden min-w-0`}>
+          {nameError && <p role="alert" className="text-xs text-amber-700 p-2 shrink-0">{nameError}</p>}
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <div className="flex items-center gap-2 font-bold text-slate-800">
-                    <span className="h-2 w-2 rounded-full bg-blue-600" />
-                    <span>KỸ NĂNG LÂM SÀNG</span>
-                  </div>
-                  <span className="font-bold text-slate-900 text-sm sm:text-base">62%</span>
-                </div>
-                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
-                  <div className="h-full bg-blue-600 rounded-none" style={{ width: "62%" }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                  <span className="text-slate-400">Mức chuẩn khảo thí: 65%</span>
-                  <span className="font-medium text-slate-600">Tiệm cận ngưỡng chuẩn (-3%)</span>
-                </div>
-              </div>
+          <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setRightPanelTab("competency")}
+              className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                rightPanelTab === "competency"
+                  ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
+                  : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
+              }`}
+            >
+              <Layers className="w-4 h-4 text-[#0A3268]" />
+              <span>Ma trận năng lực</span>
+            </button>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <div className="flex items-center gap-2 font-bold text-slate-800">
-                    <span className="h-2 w-2 rounded-full bg-red-600" />
-                    <span>TƯ DUY CHẨN ĐOÁN</span>
-                  </div>
-                  <span className="font-bold text-red-600 text-sm sm:text-base">45%</span>
-                </div>
-                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
-                  <div className="h-full bg-red-600 rounded-none" style={{ width: "45%" }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                  <span className="text-slate-400">Mức chuẩn khảo thí: 60%</span>
-                  <span className="font-semibold text-red-600">Cảnh báo: Cần can thiệp lộ trình</span>
-                </div>
-              </div>
+            <button
+              type="button"
+              onClick={() => setRightPanelTab("learning_path")}
+              className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                rightPanelTab === "learning_path"
+                  ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
+                  : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
+              }`}
+            >
+              <Compass className="w-4 h-4 text-[#0A3268]" />
+              <span>Lộ trình học tập</span>
+              {paths.length > 0 && (
+                <span className="px-1.5 py-0.2 text-[11px] font-mono bg-blue-100 text-[#0A3268] font-bold rounded-xs">
+                  {paths.length}
+                </span>
+              )}
+            </button>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <div className="flex items-center gap-2 font-bold text-slate-800">
-                    <span className="h-2 w-2 rounded-full bg-slate-800" />
-                    <span>GIAO TIẾP BỆNH NHÂN (CALGARY–CAMBRIDGE)</span>
-                  </div>
-                  <span className="font-bold text-slate-900 text-sm sm:text-base">78%</span>
-                </div>
-                <div className="h-2 w-full bg-slate-100 rounded-none overflow-hidden">
-                  <div className="h-full bg-slate-900 rounded-none" style={{ width: "78%" }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                  <span className="text-slate-400">Mức chuẩn khảo thí: 65%</span>
-                  <span className="font-medium text-slate-700">Đạt tiêu chuẩn vững vàng</span>
-                </div>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => setRightPanelTab("curriculum_map")}
+              className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                rightPanelTab === "curriculum_map"
+                  ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
+                  : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
+              }`}
+            >
+              <MapIcon className="w-4 h-4 text-[#0A3268]" />
+              <span>Lộ trình tổng quan</span>
+            </button>
           </div>
 
-          <AdvisorLearningPathCard />
+          <div className="flex-1 overflow-y-auto">
+            {rightPanelTab === "competency" ? (
+              <AdvisorCompetencyProfile
+                profile={profile}
+                loading={loadingProfile}
+                error={profileError}
+                borderless
+              />
+            ) : rightPanelTab === "learning_path" ? (
+              <AdvisorLearningPathCard
+                steps={paths}
+                loading={loadingPaths}
+                error={pathError}
+                borderless
+              />
+            ) : (
+              <CurriculumVisualMap
+                roadmap={curriculumRoadmap}
+                loading={loadingCurriculum}
+                onGoToLearningPath={() => setRightPanelTab("learning_path")}
+              />
+            )}
+          </div>
         </div>
       </div>
+
+      <AlertDialog
+        open={Boolean(deletingSessionId)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingSessionId(null);
+        }}
+      >
+        <AlertDialogContent className="max-w-md bg-white border border-slate-200">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold text-slate-900">
+              Xóa phiên tư vấn
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-500">
+              Hành động này sẽ xóa vĩnh viễn phiên tư vấn này và toàn bộ lịch sử tin nhắn liên quan. Bạn có chắc chắn muốn tiếp tục?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel className="text-xs">Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteSession}
+              className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+            >
+              Xác nhận xóa
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

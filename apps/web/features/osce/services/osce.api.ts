@@ -90,6 +90,8 @@ export async function fetchCurrentStation(sessionId: string): Promise<CurrentSta
     total_stations: data.total || 1,
     title: st.title || "Trạm thi OSCE",
     time_limit_seconds: st.time_limit || 300,
+    timer_started: data.timer_started,
+    deadline_at: data.deadline_at ?? null,
     instruction: st.instruction || "",
     video_url: st.video_url || "/osce_demo.mp4",
     checkpoints: (st.checkpoints || []).map((cp: any) => ({
@@ -109,12 +111,36 @@ export async function fetchCurrentStation(sessionId: string): Promise<CurrentSta
       explanation: q.explanation,
       media_url: q.media_url,
     })),
+    clinical_3d: data.station_type === "CLINICAL_3D" ? st : undefined,
   };
+}
+
+export async function startStationTimer(
+  sessionId: string,
+  attemptId?: string
+): Promise<{
+  attempt_id: string;
+  timer_started: boolean;
+  deadline_at: string | null;
+  time_limit: number;
+}> {
+  const res = await fetch(`${OSCE_BASE_URL}/sessions/${sessionId}/current-station/start-timer`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(attemptId ? { attempt_id: attemptId } : {}),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Không thể bắt đầu tính giờ trạm thi");
+  }
+  return await res.json();
 }
 
 export async function submitStation(sessionId: string, payload: {
   attempt_id: string;
   answers: Array<{ question_id: string; answer_text: string }>;
+  telemetry?: any;
 }): Promise<{ is_finished: boolean; status?: string }> {
   const res = await fetch(`${OSCE_BASE_URL}/sessions/${sessionId}/current-station/submit?sync_eval=true`, {
     method: "POST",
@@ -125,7 +151,7 @@ export async function submitStation(sessionId: string, payload: {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    if (err.detail === "Session already submitted" || res.status === 400) {
+    if (err.detail === "Session already submitted") {
       return { is_finished: true, status: "COMPLETED" };
     }
     throw new Error(err.detail || `Không thể nộp bài trạm thi (${res.status})`);
@@ -169,14 +195,17 @@ export async function fetchOsceResult(sessionId: string): Promise<OsceEvaluation
   const list = await res.json();
   const stationResults = Array.isArray(list) ? list : [list];
 
+  const round2 = (val: number) => Math.round(val * 100) / 100;
+
   let totalScore = 0;
   let maxScore = 0;
 
   const formattedStations = stationResults.map((sr: any) => {
-    const stationScore = sr.total_score !== undefined ? sr.total_score : (sr.awarded_score !== undefined ? sr.awarded_score : 0);
-    const stationMax = sr.max_score || 10;
-    totalScore += stationScore;
-    maxScore += stationMax;
+    const rawStationScore = sr.total_score !== undefined ? sr.total_score : (sr.awarded_score !== undefined ? sr.awarded_score : 0);
+    const stationScore = round2(Number(rawStationScore) || 0);
+    const stationMax = round2(Number(sr.max_score || 10));
+    totalScore = round2(totalScore + stationScore);
+    maxScore = round2(maxScore + stationMax);
 
     return {
       station_index: sr.index || 1,
@@ -186,18 +215,12 @@ export async function fetchOsceResult(sessionId: string): Promise<OsceEvaluation
       max_score: stationMax,
       feedback: sr.feedback || "",
       checkpoints: (sr.items || []).map((it: any) => {
-        let userAns = "Chưa trả lời";
-        if (Array.isArray(it.selected_options) && it.selected_options.length > 0) {
-          userAns = it.selected_options.join(", ");
-        } else if (it.answer_text) {
-          userAns = it.answer_text;
-        }
-
+        const userAns = it.answer_text || "Chưa trả lời";
         let correctAns = "";
-        if (Array.isArray(it.correct_options) && it.correct_options.length > 0) {
-          correctAns = it.correct_options.join(", ");
-        } else if (Array.isArray(it.accepted_answers) && it.accepted_answers.length > 0) {
+        if (Array.isArray(it.accepted_answers) && it.accepted_answers.length > 0) {
           correctAns = it.accepted_answers.join(" / ");
+        } else if (it.accepted_answers) {
+          correctAns = String(it.accepted_answers);
         }
 
         return {

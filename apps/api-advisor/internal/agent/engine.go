@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -13,8 +14,8 @@ import (
 )
 
 type ReasoningRequest struct {
-	Prompt  string                 `json:"prompt"`
-	Context map[string]interface{} `json:"context"`
+	Prompt  string                 `json:"prompt" example:"Chẩn đoán phân biệt hội chứng suy hô hấp cấp"`
+	Context map[string]interface{} `json:"context,omitempty"`
 }
 
 type ReasoningResponse struct {
@@ -43,21 +44,35 @@ func (e *Engine) RunClinicalReasoning(req *ReasoningRequest) (*ReasoningResponse
 	evidenceList, _ := e.retriever.Search(req.Prompt, 3)
 
 	var evidenceContext strings.Builder
+	var imageURLs []string
 	if len(evidenceList) > 0 {
 		evidenceContext.WriteString("\n\n[TÀI LIỆU Y VĂN / PHÁC ĐỒ THAM CHIẾU]:\n")
 		for i, ev := range evidenceList {
 			evidenceContext.WriteString(fmt.Sprintf("%d. Nguồn: %s (Mục: %s, Trang: %d)\nNội dung: %s\n",
 				i+1, ev.DocumentTitle, ev.SectionTitle, ev.PageNumber, ev.Content))
+			for _, img := range ev.Images {
+				if img.URL != "" {
+					imageURLs = append(imageURLs, img.URL)
+				}
+			}
 		}
 	}
 
 	systemPrompt := `Bạn là Trợ lý Cố vấn Lâm sàng AI (Clinical Preceptor) của Đại học Y Hà Nội (HMU).
 Nhiệm vụ của bạn là hỗ trợ bác sĩ nội trú biện luận ca bệnh, chẩn đoán, giải phẫu và xử trí dựa trên Y học chứng cứ.
-Tuyệt đối không bịa đặt nguồn tham khảo. Chỉ trích dẫn nguồn khi trong ngữ cảnh cung cấp thực sự có tài liệu hoặc hệ thống tương ứng.`
+Nếu có hình ảnh y khoa đính kèm từ tài liệu, hãy quan sát và đưa ra nhận xét, liên hệ trực tiếp với tổn thương/đặc điểm lâm sàng trong ảnh.
+Quy tắc nguồn tham chiếu:
+Ở cuối phản hồi, luôn tạo một mục riêng theo định dạng Markdown để trích dẫn nguồn dựa trên ngữ cảnh đã cung cấp:
+---
+**Nguồn tham khảo:**
+- Nếu có tài liệu nội bộ: trích dẫn rõ ràng, ví dụ: Giáo trình/Tài liệu: [Tên tài liệu], Mục: [Tên mục], Trang [Trang].
+- Nếu có thông tin tham khảo ngoài: trích dẫn rõ ràng nguồn y văn/khuyến cáo (ví dụ: Khuyến cáo chuyên môn: Bộ Y Tế / PubMed / Hội Tim Mạch Học...).
+- Nếu có suy luận từ đồ thị tri thức: trích dẫn mối liên hệ bệnh học rõ ràng (ví dụ: Cơ chế liên quan: [Tên thực thể A] liên kết [Tên thực thể B]).
+Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cung cấp. Trả lời rõ ràng, logic, có căn cứ khoa học.`
 
 	userContent := req.Prompt + evidenceContext.String()
 
-	llmResponse, err := e.callLLM(systemPrompt, userContent)
+	llmResponse, err := e.callLLM(systemPrompt, userContent, imageURLs...)
 	if err != nil {
 		llmResponse = "Hệ thống ghi nhận ca bệnh và đối chiếu dữ kiện lâm sàng."
 	}
@@ -69,16 +84,34 @@ Tuyệt đối không bịa đặt nguồn tham khảo. Chỉ trích dẫn ngu�
 	}, nil
 }
 
-func (e *Engine) callLLM(systemPrompt, userPrompt string) (string, error) {
+func (e *Engine) callLLM(systemPrompt, userPrompt string, imageURLs ...string) (string, error) {
 	if e.openAIAPIKey == "" {
 		return "Chế độ phản hồi mô phỏng (Chưa cấu hình OPENAI_API_KEY).", nil
 	}
 
+	var userMessageContent interface{} = userPrompt
+	if len(imageURLs) > 0 {
+		parts := []map[string]interface{}{
+			{"type": "text", "text": userPrompt},
+		}
+		for _, imgURL := range imageURLs {
+			if strings.TrimSpace(imgURL) != "" {
+				parts = append(parts, map[string]interface{}{
+					"type": "image_url",
+					"image_url": map[string]string{
+						"url": imgURL,
+					},
+				})
+			}
+		}
+		userMessageContent = parts
+	}
+
 	payload := map[string]interface{}{
 		"model": e.modelName,
-		"messages": []map[string]string{
+		"messages": []map[string]interface{}{
 			{"role": "system", "content": systemPrompt},
-			{"role": "user", "content": userPrompt},
+			{"role": "user", "content": userMessageContent},
 		},
 		"temperature": 0.2,
 	}
@@ -125,4 +158,117 @@ func (e *Engine) callLLM(systemPrompt, userPrompt string) (string, error) {
 	}
 
 	return "", fmt.Errorf("empty completion response")
+}
+
+func (e *Engine) StreamLLM(systemPrompt, userPrompt string, onDelta func(string) error, imageURLs ...string) error {
+	if e.openAIAPIKey == "" {
+		mockText := "Hệ thống đang hoạt động ở chế độ mô phỏng. Đây là phản hồi lâm sàng dựa trên dữ liệu đối chiếu."
+		words := strings.Fields(mockText)
+		for _, w := range words {
+			if err := onDelta(w + " "); err != nil {
+				return err
+			}
+			time.Sleep(30 * time.Millisecond)
+		}
+		return nil
+	}
+
+	var userMessageContent interface{} = userPrompt
+	if len(imageURLs) > 0 {
+		parts := []map[string]interface{}{
+			{"type": "text", "text": userPrompt},
+		}
+		for _, imgURL := range imageURLs {
+			if strings.TrimSpace(imgURL) != "" {
+				parts = append(parts, map[string]interface{}{
+					"type": "image_url",
+					"image_url": map[string]string{
+						"url": imgURL,
+					},
+				})
+			}
+		}
+		userMessageContent = parts
+	}
+
+	payload := map[string]interface{}{
+		"model": e.modelName,
+		"messages": []map[string]interface{}{
+			{"role": "system", "content": systemPrompt},
+			{"role": "user", "content": userMessageContent},
+		},
+		"temperature": 0.2,
+		"stream":      true,
+	}
+
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+
+	req, err := http.NewRequest("POST", e.openAIBaseURL+"/chat/completions", bytes.NewBuffer(body))
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+e.openAIAPIKey)
+
+	client := &http.Client{Timeout: 60 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode != http.StatusOK {
+		resBody, _ := io.ReadAll(res.Body)
+		_ = onDelta("Đã có sự cố khi kết nối tới dịch vụ AI. Vui lòng thử lại sau.")
+		return fmt.Errorf("openai error status: %d, body: %s", res.StatusCode, string(resBody))
+	}
+
+	reader := bufio.NewReader(res.Body)
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			return err
+		}
+
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+
+		dataStr := strings.TrimPrefix(line, "data: ")
+		if dataStr == "[DONE]" {
+			break
+		}
+
+		var streamChunk struct {
+			Choices []struct {
+				Delta struct {
+					Content string `json:"content"`
+				} `json:"delta"`
+			} `json:"choices"`
+		}
+
+		if err := json.Unmarshal([]byte(dataStr), &streamChunk); err != nil {
+			continue
+		}
+
+		if len(streamChunk.Choices) > 0 && streamChunk.Choices[0].Delta.Content != "" {
+			if err := onDelta(streamChunk.Choices[0].Delta.Content); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }

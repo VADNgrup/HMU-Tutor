@@ -1,14 +1,13 @@
 from datetime import datetime, timezone
+from core.kafka import kafka_producer
 from beanie import PydanticObjectId
 from pymongo import ReturnDocument
 from core.objectid import parse_object_id
-from models.clinical.assessment_result import AssessmentRevision, AssessmentFeedback, ClinicalAssessmentResult, LearnerFeedback, LearnerSelfAssessment
+from models.clinical.assessment_result import AssessmentFeedback, ClinicalAssessmentResult, LearnerFeedback, LearnerSelfAssessment
 from models.clinical.assessment_session import ClinicalAssessmentSession
-from models.clinical.assessment_rubric import ClinicalAssessmentRubric
-from models.clinical.enums import CriterionLevelStatus, ResultStatus
+from models.clinical.enums import ResultStatus
 from schemas.clinical.assessment_result import LearnerSelfAssessmentRequest
 from services.clinical.errors import AssessmentResultNotFoundError, AssessmentValidationError, AssessmentVersionConflictError
-from services.clinical.evaluation_service import EvaluationResult
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -34,15 +33,10 @@ async def get_or_create_result(
         session_id=session.id,
         learner_id=session.learner_id,
         assessment_type=session.assessment_type,
-        medical_record_id=session.medical_record_id,
-        medical_record_version=session.medical_record_version,
         case_cbd_config_ref=(session.case_cbd_config_ref.model_copy(deep=True)
                              if session.case_cbd_config_ref else None),
         case_minicex_config_ref=(session.case_minicex_config_ref.model_copy(deep=True)
                                  if session.case_minicex_config_ref else None),
-        rubric_id=session.rubric_id,
-        rubric_version=session.rubric_version,
-        topic_codes=list(session.topic_codes),
         created_at=now,
         updated_at=now,
     )
@@ -176,23 +170,24 @@ async def _atomic_update(
     return ClinicalAssessmentResult.model_validate(updated)
 
 
-async def save_evaluation_result(*, result_id, expected_version, evaluation: EvaluationResult):
-    return await _atomic_update(
-        result_id=result_id, expected_version=expected_version,
-        required_statuses=[ResultStatus.DRAFT],
-        fields={"criterion_levels": [item.model_dump() for item in evaluation.criterion_levels],
-                "observation_scores": [item.model_dump() for item in evaluation.observation_scores]},
-    )
-
-
 async def finalize_action_plan(result):
     if result.status == ResultStatus.FINALIZED:
         return result
-    return await _atomic_update(
+    updated = await _atomic_update(
         result_id=result.id, expected_version=result.version,
         required_statuses=[ResultStatus.DRAFT],
         fields={"status": ResultStatus.FINALIZED.value, "finalized_at": utc_now()},
     )
+    if updated:
+        await kafka_producer.send_event(
+            "hmu.exam.osce.evaluated",
+            {
+                "result_id": str(updated.id),
+                "session_id": str(updated.session_id),
+                "status": "FINALIZED",
+            },
+        )
+    return updated
 
 
 async def save_learnerfeedback(result, request):
@@ -204,48 +199,3 @@ async def save_learnerfeedback(result, request):
         required_statuses=[ResultStatus.FINALIZED],
         fields={"learnerfeedback": LearnerFeedback(comment=comment, time=utc_now()).model_dump()},
     )
-
-
-async def reevaluation(result, request, reviewer_id):
-    rubric = await ClinicalAssessmentRubric.get(result.rubric_id)
-    if rubric is None or rubric.version != result.rubric_version:
-        raise AssessmentValidationError("Pinned rubric not found")
-    if result.case_minicex_config_ref:
-        from services.clinical.case_minicex_config_service import load_pinned
-        config = await load_pinned(result.case_minicex_config_ref)
-    elif result.case_cbd_config_ref:
-        from services.clinical.case_cbd_config_service import load_pinned
-        config = await load_pinned(result.case_cbd_config_ref)
-    else:
-        raise AssessmentValidationError("Assessment requires a pinned case config")
-    definitions = {item.criterion_code: item for item in config.criterias}
-    criteria = {item.criterion_code: item.model_copy(deep=True) for item in result.criterion_levels}
-    if len({item.criterion_code for item in request.criteria}) != len(request.criteria):
-        raise AssessmentValidationError("Duplicate criterion")
-    revisions = list(result.revisions)
-    for update in request.criteria:
-        criterion = criteria.get(update.criterion_code)
-        definition = definitions.get(update.criterion_code)
-        if (criterion is None or definition is None
-                or update.level not in {item.level for item in definition.levels}):
-            raise AssessmentValidationError("Invalid criterion or level")
-        detail = (update.detail or "").strip() or None
-        revisions.append(AssessmentRevision(
-            reviewer_id=reviewer_id, criterion_code=update.criterion_code,
-            previous_level=criterion.level, previous_comment=criterion.comment,
-            level=update.level, detail=detail,
-        ))
-        criterion.level = update.level
-        criterion.status = CriterionLevelStatus.ASSESSED
-        if detail is not None:
-            criterion.comment = detail
-    updated = await _atomic_update(
-        result_id=result.id, expected_version=request.expected_version,
-        required_statuses=[ResultStatus.FINALIZED],
-        fields={"criterion_levels": [item.model_dump() for item in criteria.values()],
-                "revisions": [item.model_dump() for item in revisions],
-                "learning_profile_updated_at": None},
-    )
-    from services.learning.evidence_sync_service import try_update
-    await try_update("clinical_assessment", updated)
-    return updated

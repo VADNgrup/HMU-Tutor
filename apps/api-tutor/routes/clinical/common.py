@@ -3,7 +3,6 @@ from models.user import User, UserRole
 from services.clinical.errors import (
     AssessmentNotFoundError,
     MedicalRecordNotFoundError,
-    AssessmentRubricNotFoundError,
     AssessmentPermissionError,
     AssessmentResultNotFoundError,
     AssessmentValidationError,
@@ -22,14 +21,14 @@ def actor_type(user: User, session=None) -> str:
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unsupported role")
 
 def clinical_http_error(error: ClinicalAssessmentError) -> HTTPException:
-    if isinstance(error, (AssessmentNotFoundError, AssessmentResultNotFoundError, MedicalRecordNotFoundError, AssessmentRubricNotFoundError)):
+    if isinstance(error, (AssessmentNotFoundError, AssessmentResultNotFoundError, MedicalRecordNotFoundError)):
         code = status.HTTP_404_NOT_FOUND
     elif isinstance(error, AssessmentPermissionError):
         code = status.HTTP_403_FORBIDDEN
     elif isinstance(error, (AssessmentVersionConflictError, InvalidAssessmentStateError)):
         code = status.HTTP_409_CONFLICT
     elif isinstance(error, AssessmentValidationError):
-        code = status.HTTP_422_UNPROCESSABLE_ENTITY
+        code = status.HTTP_422_UNPROCESSABLE_CONTENT
     else:
         code = status.HTTP_400_BAD_REQUEST
     return HTTPException(status_code=code, detail=str(error))

@@ -8,6 +8,7 @@ from schemas.theory_test.theory_test import (
     TestCreateRequest, TestReplaceRequest, TestSummaryResponse,
 )
 from services.theory_test.errors import TheoryError
+from services.learning.irt_config_service import apply_framework_model_version
 
 def require_object_id(value: str):
     object_id = parse_object_id(value)
@@ -54,7 +55,10 @@ async def _replace(model, document_id: str, expected_version: int, values: dict)
     return model.model_validate(updated)
 
 async def create_question(request: QuestionCreateRequest):
-    return await _insert(TheoryQuestion(**request.model_dump()))
+    values = request.model_dump()
+    irt = await apply_framework_model_version(request.irt, [key.competency_code for key in request.topic_competencies])
+    values["irt"] = irt.model_dump() if irt else None
+    return await _insert(TheoryQuestion(**values))
 
 async def bulk_create_questions(questions_data: list[dict]) -> dict:
     results = {"success": 0, "failed": 0, "errors": [], "created_question_ids": []}
@@ -75,6 +79,7 @@ async def bulk_create_questions(questions_data: list[dict]) -> dict:
     return results
 
 async def replace_question(question_id: str, request: QuestionReplaceRequest):
+    request.irt = await apply_framework_model_version(request.irt, [key.competency_code for key in request.topic_competencies])
     return await _replace(
         TheoryQuestion, question_id, request.expected_version,
         request.model_dump(exclude={"expected_version"}),
@@ -82,18 +87,18 @@ async def replace_question(question_id: str, request: QuestionReplaceRequest):
 
 async def _test_values(request: TestCreateRequest) -> dict:
     ids = [item.question_id for item in request.questions]
-    questions = await TheoryQuestion.find({"_id": {"$in": ids}, "is_active": True}).to_list()
+    questions = await TheoryQuestion.find({"_id": {"$in": ids}, "status": "PUBLISHED"}).to_list()
     by_id = {question.id: question for question in questions}
     if len(by_id) != len(ids):
-        raise TheoryError("All questions must exist and be active")
+        raise TheoryError("All questions must exist and be PUBLISHED")
     values = request.model_dump(exclude={"expected_version", "questions"})
     values["questions"] = [
         TestItem(
+            difficulty=by_id[item.question_id].difficulty,
             question_id=item.question_id,
             question_version=by_id[item.question_id].version,
             irt=by_id[item.question_id].irt,
-            topic_codes=list(by_id[item.question_id].topic_codes),
-            competency_refs=[ref.model_copy(deep=True) for ref in by_id[item.question_id].competency_refs],
+            topic_competencies=[key.model_copy(deep=True) for key in by_id[item.question_id].topic_competencies],
             question_snapshot=by_id[item.question_id].content.model_copy(deep=True),
             max_score=item.max_score,
         ).model_dump()
@@ -110,6 +115,20 @@ async def replace_test(test_id: str, request: TestReplaceRequest):
     )
 
 async def deactivate(model, document_id: str, expected_version: int):
+    document = await get_document(model, document_id)
+    if model is TheoryQuestion:
+        if document.status != "DRAFT":
+            raise TheoryError("Only DRAFT questions can be deleted", 409)
+        oid = require_object_id(document_id)
+        is_used = await TheoryTest.find({"questions.question_id": oid}).count() > 0
+        if not is_used:
+            deleted = await model.get_motor_collection().delete_one(
+                {"_id": oid, "version": expected_version, "status": "DRAFT"}
+            )
+            if deleted.deleted_count == 0:
+                raise TheoryError("Document changed; reload and retry", 409)
+            return
+        raise TheoryError("Question is referenced by a test; copy a new version", 409)
     await _replace(model, document_id, expected_version, {"is_active": False})
 
 def test_summary(document: TheoryTest) -> TestSummaryResponse:

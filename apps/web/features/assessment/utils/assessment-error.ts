@@ -1,0 +1,42 @@
+export function formatAssessmentError(message: string, isStaff: boolean = false): { title: string; description: string } {
+  if (message.includes("Mini-CEX requires a published case config") || message.includes("CBD requires a published config")) {
+    if (isStaff) {
+      return {
+        title: "Ca bệnh chưa ban hành",
+        description: "Ca bệnh đang ở trạng thái Bản nháp (DRAFT). Cần phê duyệt ban hành trước khi học viên có thể thi.",
+      };
+    }
+    return {
+      title: "Ca bệnh chưa mở",
+      description: "Ca bệnh này chưa được mở cho học viên. Bạn vui lòng quay lại sau hoặc chọn bài học khác.",
+    };
+  }
+
+  if (message.includes("A newer published config is available")) {
+    return {
+      title: "Đã có bản cập nhật mới",
+      description: "Ca bệnh vừa có phiên bản cập nhật mới. Bạn vui lòng tải lại trang (F5) để tiếp tục.",
+    };
+  }
+
+  if (
+    message.includes("Active medical record not found") ||
+    message.includes("Config requires the specified active")
+  ) {
+    if (isStaff) {
+      return {
+        title: "Dữ liệu liên kết bị lỗi",
+        description: "Bệnh án tham chiếu không tồn tại, đã bị khóa hoặc sai lệch phiên bản.",
+      };
+    }
+    return {
+      title: "Ca bệnh đang được bảo trì",
+      description: "Hệ thống đang đồng bộ dữ liệu cho ca bệnh này. Bạn vui lòng thử lại sau hoặc chọn ca khác nhé.",
+    };
+  }
+
+  return {
+    title: "Chưa thể bắt đầu ca thi",
+    description: "Hệ thống chưa thể khởi tạo phòng thi lúc này. Bạn vui lòng thử lại sau ít phút hoặc chọn ca bệnh khác.",
+  };
+}

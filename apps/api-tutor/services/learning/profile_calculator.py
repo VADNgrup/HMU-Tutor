@@ -13,20 +13,30 @@ def utc(value):
 
 
 def competency_key(ref):
-    return ref.framework_id, ref.framework_version, ref.competency_code
+    return ref if isinstance(ref, str) else ref.key.competency_code
+
+
+def select_evidence(values, policy):
+    eligible = [e for e in values if e.irt and e.irt.model_version == policy.model_version
+                and log_likelihood(e.irt, e.result, np.array([0.0])) is not None]
+    return sorted(eligible, key=lambda e: (utc(e.assessed_at), str(e.assessment_id), e.evidence_code),
+                  reverse=True)[:policy.k]
 
 
 def calculate_framework_progress(profile, evidence, graph, frameworks):
     unique = {(item.assessment_id, item.evidence_code): item for item in evidence}
     groups = defaultdict(lambda: defaultdict(list))
+    direct = defaultdict(list)
     for topic in graph.topics.values():
-        if topic.is_active and (not profile.specialty_code or topic.specialty_code == profile.specialty_code):
-            for ref in topic.competency_refs:
+        if topic.status == "PUBLISHED" and (not profile.specialty_code or topic.specialty_code == profile.specialty_code):
+            for ref in topic.competencies:
                 groups[competency_key(ref)][topic.code]
     for item in unique.values():
-        for key in {competency_key(ref) for ref in item.competency_refs}:
-            for code in set(item.topic_codes):
+        for key in {key.competency_code for key in item.topic_competencies}:
+            for code in {pair.topic_code for pair in item.topic_competencies if pair.competency_code == key}:
                 groups[key][code].append(item)
+        for code in set(item.competency_codes):
+            direct[code].append(item)
 
     order = {code: i for i, code in enumerate(graph.topological_order)}
     progress = []
@@ -37,23 +47,21 @@ def calculate_framework_progress(profile, evidence, graph, frameworks):
             output = DomainCompetencyProgress(domain_code=domain.code)
             root = Node(domain.irt, output)
             for competency in domain.competencies:
-                key = framework.id, framework.version, competency.code
-                competency_output = CompetencyProgress(competency_code=competency.code)
+                key = competency.code
+                competency_output = CompetencyProgress(competency_code=competency.code, evidence=direct[key])
                 parent = Node(competency.irt, competency_output)
+                if policy:
+                    parent.evidence = select_evidence(direct[key], policy)
                 for code, values in sorted(groups[key].items(), key=lambda pair: (order.get(pair[0], len(order)), pair[0])):
                     topic = graph.topics.get(code)
                     topic_output = CompetencyTopicProgress(topic_code=code, evidence=values)
                     competency_output.topic_progress.append(topic_output)
-                    if not topic or not topic.is_active:
+                    if not topic or topic.status != "PUBLISHED":
                         continue
-                    relation = next((ref for ref in topic.competency_refs if competency_key(ref) == key), None)
+                    relation = next((ref for ref in topic.competencies if competency_key(ref) == key), None)
                     if relation is None or not policy:
                         continue
-                    eligible = [e for e in values if e.irt
-                                and e.irt.model_version == policy.model_version
-                                and log_likelihood(e.irt, e.result, np.array([0.0])) is not None]
-                    selected = sorted(eligible, key=lambda e: (utc(e.assessed_at), str(e.assessment_id), e.evidence_code),
-                                      reverse=True)[:policy.k]
+                    selected = select_evidence(values, policy)
                     parent.children.append(Node(relation.irt, topic_output, selected))
                 root.children.append(parent)
                 output.competencies.append(competency_output)

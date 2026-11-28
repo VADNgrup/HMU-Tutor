@@ -2,7 +2,7 @@ import json
 from collections.abc import Sequence
 from core.context import UnifiedContext
 from core.stream_bus import StreamBus
-from models.clinical.assessment_result import CriterionLevel, LearnerSelfAssessment
+from models.clinical.assessment_result import CompetencyScore, LearnerSelfAssessment
 from pipelines import BasePipeline, PipelineResult, PipelineState, run_step
 from services.llm.client import LLMClient
 from services.llm.types import LLMMessage, LLMRequest, MessageRole
@@ -15,19 +15,17 @@ class FeedbackActionPlanPipeline(BasePipeline):
     def __init__(
         self,
         llm: LLMClient,
-        criterion_levels: Sequence[CriterionLevel],
+        competency_scores: Sequence[CompetencyScore],
         self_assessment: LearnerSelfAssessment,
         *, assessment_label: str = "Mini-CEX",
     ) -> None:
-        if not criterion_levels:
-            raise ValueError("Feedback requires at least one criterion score")
-        criterion_codes = [item.criterion_code for item in criterion_levels]
-        if len(criterion_codes) != len(set(criterion_codes)):
-            raise ValueError("Criterion scores contain duplicate criterion codes")
+        codes = [item.code for item in competency_scores]
+        if len(codes) != len(set(codes)):
+            raise ValueError("Competency scores contain duplicate codes")
 
         self._assessment_label = assessment_label
         self._llm = llm
-        self._criterion_levels = tuple(criterion_levels)
+        self._competency_scores = tuple(competency_scores)
         self._self_assessment = self_assessment
 
     async def run(self, context: UnifiedContext, stream: StreamBus) -> PipelineResult:
@@ -56,13 +54,13 @@ class FeedbackActionPlanPipeline(BasePipeline):
 
     def _request(self, context: UnifiedContext) -> LLMRequest:
         payload = {
-            "criterion_levels": [
+            "competency_scores": [
                 item.model_dump(
                     mode="json",
-                    exclude={"interaction_ids"},
+                    include={"competency_name", "topic_code", "status", "level", "comment"},
                     exclude_none=True,
                 )
-                for item in self._criterion_levels
+                for item in self._competency_scores
             ],
             "self_assessment": self._self_assessment.model_dump(
                 mode="json",
@@ -70,6 +68,7 @@ class FeedbackActionPlanPipeline(BasePipeline):
                 exclude_none=True,
             ),
         }
+        max_tokens = 256
         return LLMRequest(
             messages=[
                 LLMMessage(
@@ -78,12 +77,12 @@ class FeedbackActionPlanPipeline(BasePipeline):
                 ),
                 LLMMessage(
                     role=MessageRole.USER,
-                    content=json.dumps(payload, ensure_ascii=False),
+                    content=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
                 ),
             ],
             temperature=0.2,
-            max_input_tokens=4000,
-            max_tokens=256,
+            max_input_tokens=self._llm.context_window - max_tokens,
+            max_tokens=max_tokens,
             timeout_seconds=240,
             metadata={"session_id": context.session_id, "pipeline": self.name},
         )

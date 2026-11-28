@@ -12,7 +12,6 @@ from schemas.theory_test.theory_test import SaveAnswersRequest, SessionItemRespo
 from services.theory_test.bank_service import get_document, require_object_id
 from services.theory_test.errors import TheoryError
 from schemas.theory_test.sa_grading import SAGradingRequest
-from services.theory_test.sa_grading_service import grade_answer
 
 logger = logging.getLogger(__name__)
 
@@ -37,12 +36,17 @@ async def start(test_id: str, user_id: str) -> TheoryTestSession:
     existing = await TheoryTestSession.find_one(query)
     if existing is not None:
         return await finalize_if_expired(existing)
+
+    from services.web_setting_service import get_setting
+    exam_cfg = await get_setting("theory-exam-config")
+    time_limit = test.time_limit_seconds or exam_cfg.get("default_time_limit_seconds")
+
     now = utc_now()
     session = TheoryTestSession(
         user_id=owner_id, test_id=test.id, test_version=test.version,
         test_snapshot=TestSnapshot(
             title=test.title, topic_code=test.topic_code, topic_name=test.topic_name,
-            time_limit_seconds=test.time_limit_seconds,
+            time_limit_seconds=time_limit,
         ),
         items=[
             SessionItem(**item.model_dump(), item_id=uuid4().hex, question_seq=index)
@@ -52,7 +56,7 @@ async def start(test_id: str, user_id: str) -> TheoryTestSession:
             item.max_score for item in test.questions if item.question_snapshot.type == QuestionType.MCQ
         ),
         started_at=now,
-        expires_at=now + timedelta(seconds=test.time_limit_seconds) if test.time_limit_seconds else None,
+        expires_at=now + timedelta(seconds=time_limit) if time_limit else None,
         updated_at=now,
     )
     try:
@@ -95,6 +99,7 @@ async def grade(session: TheoryTestSession, now: datetime) -> None:
             content = item.question_snapshot.sa_content
             if content is not None and content.answer_points:
                 try:
+                    from services.theory_test.sa_grading_service import grade_answer
                     result = await grade_answer(SAGradingRequest(
                         answer_points=content.answer_points,
                         student_answer=item.user_answer.sa_text or "",
@@ -193,9 +198,9 @@ def public_session(session: TheoryTestSession) -> SessionResponse:
         **values,
         items=[
             SessionItemResponse(
+                difficulty=item.difficulty, selection_topic_code=item.selection_topic_code,
                 item_id=item.item_id, question_id=item.question_id, question_seq=item.question_seq,
-                topic_codes=list(item.topic_codes),
-                competency_refs=[ref.model_copy(deep=True) for ref in item.competency_refs],
+                topic_competencies=[key.model_copy(deep=True) for key in item.topic_competencies],
                 type=item.question_snapshot.type, stem=item.question_snapshot.stem,
                 image_url=item.question_snapshot.image_url,
                 options=item.question_snapshot.mcq_content.options if item.question_snapshot.mcq_content else None,

@@ -8,6 +8,7 @@ from models.theory_test.test import TestItem
 class SessionStatus(str, Enum):
     IN_PROGRESS = "IN_PROGRESS"
     SUBMITTED = "SUBMITTED"
+    CANCELLED = "CANCELLED"
 
 class GradingStatus(str, Enum):
     NOT_GRADED = "NOT_GRADED"
@@ -19,6 +20,7 @@ class UserAnswer(BaseModel):
     sa_text: str | None = Field(default=None, max_length=10000)
 
 class SessionItem(TestItem):
+    selection_topic_code: str | None = None
     item_id: str
     question_seq: int
     user_answer: UserAnswer = Field(default_factory=UserAnswer)

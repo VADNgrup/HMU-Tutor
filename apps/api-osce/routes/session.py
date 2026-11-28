@@ -16,7 +16,7 @@ from helpers import StationAttemptHelper, UserHelper
 from models.enums import UserRole
 from models.token import RefreshToken
 from models.user import User
-from schemas.session import StartSessionRequest, SubmitStationRequest
+from schemas.session import StartSessionRequest, StartTimerRequest, SubmitStationRequest
 from service.exam.evaluation_service import EvaluationService
 from service.exam.message_service import MessageService
 from service.exam.session_service import SessionService
@@ -67,6 +67,16 @@ async def current_station(session_id: PydanticObjectId, user: User = Depends(get
     return await service.current_station(session_id, _owner_filter(user))
 
 
+@router.post("/{session_id}/current-station/start-timer")
+async def start_station_timer(
+    session_id: PydanticObjectId,
+    payload: Optional[StartTimerRequest] = None,
+    user: User = Depends(get_current_user),
+):
+    attempt_id = payload.attempt_id if payload else None
+    return await service.start_station_timer(session_id, attempt_id, _owner_filter(user))
+
+
 @router.post("/{session_id}/current-station/submit")
 async def submit_station(
     session_id: PydanticObjectId,
@@ -75,8 +85,12 @@ async def submit_station(
     user: User = Depends(get_current_user),
 ):
     answers = {str(a.question_id): a.answer_text for a in payload.answers}
+    raw_payload: dict = dict(answers)
+    if payload.telemetry is not None:
+        raw_payload["telemetry"] = payload.telemetry
+        raw_payload["answers"] = answers
     return await service.submit_station(
-        session_id, payload.attempt_id, answers, _owner_filter(user), sync_eval=sync_eval
+        session_id, payload.attempt_id, raw_payload, _owner_filter(user), sync_eval=sync_eval
     )
 
 
@@ -103,7 +117,11 @@ async def auto_save(
     session_id: PydanticObjectId, payload: SubmitStationRequest, user: User = Depends(get_current_user)
 ):
     answers = {str(a.question_id): a.answer_text for a in payload.answers}
-    return await service.auto_save(session_id, payload.attempt_id, answers, _owner_filter(user))
+    raw_payload: dict = dict(answers)
+    if payload.telemetry is not None:
+        raw_payload["telemetry"] = payload.telemetry
+        raw_payload["answers"] = answers
+    return await service.auto_save(session_id, payload.attempt_id, raw_payload, _owner_filter(user))
 
 
 @router.get("/{session_id}/results")
@@ -236,6 +254,13 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
         await websocket.close(code=1008)
         return
 
+    try:
+        session_doc = await service.get_session(session_obj_id, _owner_filter(user))
+    except HTTPException as e:
+        await websocket.send_json({"event": "error", "detail": e.detail})
+        await websocket.close(code=1008)
+        return
+
     attempt_id_param = websocket.query_params.get("attempt_id")
     attempt = None
     if attempt_id_param:
@@ -249,7 +274,7 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
 
     if not attempt:
         try:
-            attempt = await message_service.get_active_interview_attempt(session_obj_id, user.id)
+            attempt = await message_service.get_active_interview_attempt(session_obj_id, session_doc.user_id)
         except HTTPException as e:
             await websocket.send_json({"event": "error", "detail": e.detail})
             await websocket.close(code=1008)
@@ -354,9 +379,6 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
                         await _stream_reply_to_client(websocket, attempt, student_message, reply_stream, enable_voice=active_voice)
                     except HTTPException as e:
                         await websocket.send_json({"event": "error", "detail": e.detail})
-                    except Exception as e:
-                        logger.error("Failed to process audio message: %s", e)
-                        await websocket.send_json({"event": "error", "detail": str(e)})
                     except Exception as e:
                         logger.error("Failed to process audio message: %s", e)
                         await websocket.send_json({"event": "error", "detail": str(e)})

@@ -1,0 +1,473 @@
+{
+  "scenario": 2,
+  "status": "passed",
+  "learner_id": "6af8413732d6ed1a7b8c78bc",
+  "topic": "TEST-RESP-T5",
+  "before": {
+    "MK1.level": 3,
+    "MK1.theta": 0.8992856558817418,
+    "MK1.sd": 0.46676911083881534,
+    "MK2.level": 3,
+    "MK2.theta": 0.7169362032629354,
+    "MK2.sd": 0.5447984688871854,
+    "MK1.T2.level": 4,
+    "MK1.T2.theta": 0.8741568966718618,
+    "MK1.T2.sd": 0.4091265515824168,
+    "MK2.T2.level": 3,
+    "MK2.T2.theta": 0.8817042349267714,
+    "MK2.T2.sd": 0.44137540536889264,
+    "MK1.T3.level": 3,
+    "MK1.T3.theta": 0.43508313309157276,
+    "MK1.T3.sd": 0.40117242961226757,
+    "MK2.T3.level": 2,
+    "MK2.T3.theta": 0.376965817358479,
+    "MK2.T3.sd": 0.42997690990178383,
+    "MK1.T5.level": null,
+    "MK1.T5.theta": 0.6744642419112878,
+    "MK1.T5.sd": 0.651961493566686,
+    "MK2.T5.level": null,
+    "MK2.T5.theta": 0.6093957727734917,
+    "MK2.T5.sd": 0.798086386962316
+  },
+  "session_ids": [
+    "6b0a9c7b0181297f73a04f12"
+  ],
+  "assessment_ids": [
+    "6b0a9c7b0181297f73a04f12"
+  ],
+  "topics": [
+    "TEST-RESP-T2",
+    "TEST-RESP-T3",
+    "TEST-RESP-T5"
+  ],
+  "session_id": "6b0a9c7b0181297f73a04f12",
+  "input": {
+    "topic_codes": [
+      "TEST-RESP-T2",
+      "TEST-RESP-T3",
+      "TEST-RESP-T5"
+    ],
+    "max_questions": 15,
+    "replace_active": false
+  },
+  "answers": [
+    {
+      "question_id": "02d79c626dcf798c4cd760ce",
+      "topic": "T5",
+      "difficulty": "MEDIUM",
+      "selected": "B",
+      "intended_correct": false
+    },
+    {
+      "question_id": "957882417098f4486a517071",
+      "topic": "T5",
+      "difficulty": "EASY",
+      "selected": "B",
+      "intended_correct": true
+    },
+    {
+      "question_id": "4e6002060be09ea8d9c0cb83",
+      "topic": "T5",
+      "difficulty": "EASY",
+      "selected": "D",
+      "intended_correct": true
+    },
+    {
+      "question_id": "810284a70fdfb2b25538c6d6",
+      "topic": "T5",
+      "difficulty": "MEDIUM",
+      "selected": "A",
+      "intended_correct": true
+    },
+    {
+      "question_id": "e58cf78f0a8e1911cbffec4b",
+      "topic": "T5",
+      "difficulty": "MEDIUM",
+      "selected": "B",
+      "intended_correct": true
+    },
+    {
+      "question_id": "780c416e21ece2f86a14d8ba",
+      "topic": "T2",
+      "difficulty": "MEDIUM",
+      "selected": "D",
+      "intended_correct": true
+    },
+    {
+      "question_id": "b7d089dde9cb9782a2c3d772",
+      "topic": "T3",
+      "difficulty": "MEDIUM",
+      "selected": "D",
+      "intended_correct": true
+    },
+    {
+      "question_id": "5023d29e83a74da1415b3459",
+      "topic": "T2",
+      "difficulty": "MEDIUM",
+      "selected": "B",
+      "intended_correct": true
+    },
+    {
+      "question_id": "40e6d21c41457cf979428120",
+      "topic": "T3",
+      "difficulty": "MEDIUM",
+      "selected": "A",
+      "intended_correct": true
+    },
+    {
+      "question_id": "7cf93b49137771ef311ee88e",
+      "topic": "T2",
+      "difficulty": "HARD",
+      "selected": "A",
+      "intended_correct": true
+    },
+    {
+      "question_id": "9a298f9d5f7851186ded540e",
+      "topic": "T3",
+      "difficulty": "HARD",
+      "selected": "A",
+      "intended_correct": false
+    },
+    {
+      "question_id": "7f8790bcea51dc530b571c46",
+      "topic": "T2",
+      "difficulty": "HARD",
+      "selected": "A",
+      "intended_correct": true
+    },
+    {
+      "question_id": "4741bbfb752142c29faafe4f",
+      "topic": "T3",
+      "difficulty": "MEDIUM",
+      "selected": "A",
+      "intended_correct": true
+    },
+    {
+      "question_id": "13e54e2883e1a5bd37003282",
+      "topic": "T2",
+      "difficulty": "HARD",
+      "selected": "B",
+      "intended_correct": true
+    },
+    {
+      "question_id": "0d682688e8e35b82b957c6a7",
+      "topic": "T3",
+      "difficulty": "MEDIUM",
+      "selected": "D",
+      "intended_correct": true
+    }
+  ],
+  "difficulty_paths": {
+    "T2": "M-M-H-H-H",
+    "T3": "M-M-H-M-M",
+    "T5": "M-E-E-M-M"
+  },
+  "answer_policy": {
+    "T2": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "T3": [
+      true,
+      true,
+      false,
+      true,
+      true
+    ],
+    "T5": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "expected": {
+    "questions": 15,
+    "T2.questions": 5,
+    "T2.path": "M-M-H-H-H",
+    "T3.questions": 5,
+    "T3.path": "M-M-H-M-M",
+    "T5.questions": 5,
+    "T5.path": "M-E-E-M-M",
+    "MK1.level": 4,
+    "MK1.theta_change": 0.3029133441182582,
+    "MK1.sd_change": -0.026131110838815363,
+    "MK2.level": 3,
+    "MK2.theta_change": 0.37334079673706455,
+    "MK2.sd_change": -0.04203846888718543,
+    "MK1.T2.level": 4,
+    "MK1.T2.theta_change": 0.3652791033281382,
+    "MK1.T2.sd_change": -0.0235925515824168,
+    "MK2.T2.level": 4,
+    "MK2.T2.theta_change": 0.41565976507322855,
+    "MK2.T2.sd_change": -0.027177405368892626,
+    "MK1.T3.level": 3,
+    "MK1.T3.theta_change": 0.2329678669084272,
+    "MK1.T3.sd_change": -0.03040242961226758,
+    "MK2.T3.level": 3,
+    "MK2.T3.theta_change": 0.27056118264152096,
+    "MK2.T3.sd_change": -0.03733790990178382,
+    "MK1.T5.level": 3,
+    "MK1.T5.theta_change": 0.2728127580887122,
+    "MK1.T5.sd_change": -0.09173149356668597,
+    "MK2.T5.level": 3,
+    "MK2.T5.theta_change": 0.3762992272265083,
+    "MK2.T5.sd_change": -0.1495793869623161
+  },
+  "actual": {
+    "questions": 15,
+    "T2.questions": 5,
+    "T2.path": "M-M-H-H-H",
+    "T3.questions": 5,
+    "T3.path": "M-M-H-M-M",
+    "T5.questions": 5,
+    "T5.path": "M-E-E-M-M",
+    "MK1.level": 4,
+    "MK1.theta_change": 0.30291337917102845,
+    "MK1.sd_change": -0.026131128860283737,
+    "MK2.level": 3,
+    "MK2.theta_change": 0.3733409077377252,
+    "MK2.sd_change": -0.042038816203723295,
+    "MK1.T2.level": 4,
+    "MK1.T2.theta_change": 0.36527947668499383,
+    "MK1.T2.sd_change": -0.023592838253684467,
+    "MK2.T2.level": 4,
+    "MK2.T2.theta_change": 0.41565999701266376,
+    "MK2.T2.sd_change": -0.027177462181877776,
+    "MK1.T3.level": 3,
+    "MK1.T3.theta_change": 0.2329682883390326,
+    "MK1.T3.sd_change": -0.03040228400185746,
+    "MK2.T3.level": 3,
+    "MK2.T3.theta_change": 0.27056088460905137,
+    "MK2.T3.sd_change": -0.037338079726908724,
+    "MK1.T5.level": 3,
+    "MK1.T5.theta_change": 0.2728130554498851,
+    "MK1.T5.sd_change": -0.09173160779165135,
+    "MK2.T5.level": 3,
+    "MK2.T5.theta_change": 0.3762990675154342,
+    "MK2.T5.sd_change": -0.14957947969255314
+  },
+  "comparison": [
+    {
+      "field": "questions",
+      "expected": 15,
+      "actual": 15,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "T2.questions",
+      "expected": 5,
+      "actual": 5,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "T2.path",
+      "expected": "M-M-H-H-H",
+      "actual": "M-M-H-H-H",
+      "delta": null,
+      "passed": true
+    },
+    {
+      "field": "T3.questions",
+      "expected": 5,
+      "actual": 5,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "T3.path",
+      "expected": "M-M-H-M-M",
+      "actual": "M-M-H-M-M",
+      "delta": null,
+      "passed": true
+    },
+    {
+      "field": "T5.questions",
+      "expected": 5,
+      "actual": 5,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "T5.path",
+      "expected": "M-E-E-M-M",
+      "actual": "M-E-E-M-M",
+      "delta": null,
+      "passed": true
+    },
+    {
+      "field": "MK1.level",
+      "expected": 4,
+      "actual": 4,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK1.theta_change",
+      "expected": 0.3029133441182582,
+      "actual": 0.30291337917102845,
+      "delta": 3.5052770241961184e-08,
+      "passed": true
+    },
+    {
+      "field": "MK1.sd_change",
+      "expected": -0.026131110838815363,
+      "actual": -0.026131128860283737,
+      "delta": -1.802146837315277e-08,
+      "passed": true
+    },
+    {
+      "field": "MK2.level",
+      "expected": 3,
+      "actual": 3,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK2.theta_change",
+      "expected": 0.37334079673706455,
+      "actual": 0.3733409077377252,
+      "delta": 1.1100066066305203e-07,
+      "passed": true
+    },
+    {
+      "field": "MK2.sd_change",
+      "expected": -0.04203846888718543,
+      "actual": -0.042038816203723295,
+      "delta": -3.4731653786312933e-07,
+      "passed": true
+    },
+    {
+      "field": "MK1.T2.level",
+      "expected": 4,
+      "actual": 4,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK1.T2.theta_change",
+      "expected": 0.3652791033281382,
+      "actual": 0.36527947668499383,
+      "delta": 3.733568556540945e-07,
+      "passed": true
+    },
+    {
+      "field": "MK1.T2.sd_change",
+      "expected": -0.0235925515824168,
+      "actual": -0.023592838253684467,
+      "delta": -2.866712676685701e-07,
+      "passed": true
+    },
+    {
+      "field": "MK2.T2.level",
+      "expected": 4,
+      "actual": 4,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK2.T2.theta_change",
+      "expected": 0.41565976507322855,
+      "actual": 0.41565999701266376,
+      "delta": 2.319394352134907e-07,
+      "passed": true
+    },
+    {
+      "field": "MK2.T2.sd_change",
+      "expected": -0.027177405368892626,
+      "actual": -0.027177462181877776,
+      "delta": -5.6812985149701234e-08,
+      "passed": true
+    },
+    {
+      "field": "MK1.T3.level",
+      "expected": 3,
+      "actual": 3,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK1.T3.theta_change",
+      "expected": 0.2329678669084272,
+      "actual": 0.2329682883390326,
+      "delta": 4.214306054128869e-07,
+      "passed": true
+    },
+    {
+      "field": "MK1.T3.sd_change",
+      "expected": -0.03040242961226758,
+      "actual": -0.03040228400185746,
+      "delta": 1.456104101182909e-07,
+      "passed": true
+    },
+    {
+      "field": "MK2.T3.level",
+      "expected": 3,
+      "actual": 3,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK2.T3.theta_change",
+      "expected": 0.27056118264152096,
+      "actual": 0.27056088460905137,
+      "delta": -2.980324695922576e-07,
+      "passed": true
+    },
+    {
+      "field": "MK2.T3.sd_change",
+      "expected": -0.03733790990178382,
+      "actual": -0.037338079726908724,
+      "delta": -1.6982512490715251e-07,
+      "passed": true
+    },
+    {
+      "field": "MK1.T5.level",
+      "expected": 3,
+      "actual": 3,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK1.T5.theta_change",
+      "expected": 0.2728127580887122,
+      "actual": 0.2728130554498851,
+      "delta": 2.973611729073511e-07,
+      "passed": true
+    },
+    {
+      "field": "MK1.T5.sd_change",
+      "expected": -0.09173149356668597,
+      "actual": -0.09173160779165135,
+      "delta": -1.142249653751648e-07,
+      "passed": true
+    },
+    {
+      "field": "MK2.T5.level",
+      "expected": 3,
+      "actual": 3,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "field": "MK2.T5.theta_change",
+      "expected": 0.3762992272265083,
+      "actual": 0.3762990675154342,
+      "delta": -1.5971107414358698e-07,
+      "passed": true
+    },
+    {
+      "field": "MK2.T5.sd_change",
+      "expected": -0.1495793869623161,
+      "actual": -0.14957947969255314,
+      "delta": -9.273023704459149e-08,
+      "passed": true
+    }
+  ]
+}

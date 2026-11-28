@@ -16,7 +16,7 @@ def read_evidence(profile: LearningProfile):
     for framework in profile.framework_progress:
         for domain in framework.domain_competencies:
             for competency in domain.competencies:
-                items = [item for topic in competency.topic_progress for item in topic.evidence]
+                items = competency.evidence + [item for topic in competency.topic_progress for item in topic.evidence]
                 for item in items:
                     item.assessed_at = utc(item.assessed_at)
                     evidence[(item.assessment_id, item.evidence_code)] = item
@@ -28,12 +28,12 @@ def _same_progress(stored, progress):
 
 class LearningProfileUpdater:
     async def frameworks(self, profile, evidence):
-        ids = list({ref.framework_id for item in evidence for ref in item.competency_refs})
-        active = {"is_active": True}
+        codes = list({code for item in evidence for code in [*item.competency_codes, *[key.competency_code for key in item.topic_competencies]]})
+        active = {"status": "PUBLISHED"}
         if profile.specialty_code:
             active["major_specialty"] = profile.specialty_code
         return await TrainingCompetencyFramework.find(
-            {"$or": [active, {"_id": {"$in": ids}}]}
+            {"$or": [active, {"domain_competencies.competencies.code": {"$in": codes}}]}
         ).sort([("code", 1), ("version", 1)]).to_list()
 
     async def update(self, user_id, batch=None, graph=None):
@@ -71,18 +71,17 @@ class LearningProfileUpdater:
 
             frameworks = await self.frameworks(profile, evidence)
             if batch is not None:
-                known = {(f.id, f.version, c.code) for f in frameworks for d in f.domain_competencies for c in d.competencies}
+                known = {c.code for f in frameworks for d in f.domain_competencies for c in d.competencies}
                 for item in batch.evidence:
-                    if any(competency_key(ref) not in known for ref in item.competency_refs):
+                    if any(competency_key(ref) not in known for ref in item.competency_codes):
                         raise HTTPException(status_code=422, detail="Unknown evidence competency or framework version")
-                    for code in item.topic_codes:
-                        topic = graph.topics.get(code)
-                        if topic is None:
-                            raise HTTPException(status_code=422, detail=f"Unknown evidence topic: {code}")
-                        allowed = {competency_key(ref) for ref in topic.competency_refs}
-                        if allowed and item.competency_refs and not any(competency_key(ref) in allowed for ref in item.competency_refs):
-                            raise HTTPException(status_code=422, detail=f"Competency is not linked to topic: {code}")
-                        
+                    for key in item.topic_competencies:
+                        topic = graph.topics.get(key.topic_code)
+                        if topic is None or key.competency_code not in known:
+                            raise HTTPException(422, "Unknown evidence topic or competency")
+                        if key not in [relation.key for relation in topic.competencies]:
+                            raise HTTPException(422, "Evidence key is not linked to the topic")
+
             # Recompute p(Theta | E_K) from the hierarchy prior and the new window,
             # never use the previous posterior as a prior for overlapping evidence.
             await attach_parameters(evidence)

@@ -28,8 +28,12 @@ import {
   fetchCBDConfigs,
 } from "@/features/minicex/services/mini-cex.api";
 import { CaseConfigItem } from "@/features/minicex/types/mini-cex.types";
+import { toast } from "sonner";
+import { formatAssessmentError } from "../utils/assessment-error";
+import { AdaptiveStartForm } from "./AdaptiveStartForm";
+import { fetchAdaptiveTopics } from "../services/adaptive.api";
 
-type AssessmentModalType = "MCQ" | "MINI_CEX" | "CBD" | null;
+type AssessmentModalType = "MCQ" | "ADAPTIVE" | "MINI_CEX" | "CBD" | null;
 
 export function AssessmentView() {
   const router = useRouter();
@@ -40,6 +44,7 @@ export function AssessmentView() {
   const [minicexConfigs, setMinicexConfigs] = useState<CaseConfigItem[]>([]);
   const [cbdConfigs, setCbdConfigs] = useState<CaseConfigItem[]>([]);
   const [loadingConfigs, setLoadingConfigs] = useState(false);
+  const [adaptiveTopicCount, setAdaptiveTopicCount] = useState<number | null>(null);
 
   const [activeModal, setActiveModal] = useState<AssessmentModalType>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
@@ -48,12 +53,14 @@ export function AssessmentView() {
     async function loadConfigs() {
       try {
         setLoadingConfigs(true);
-        const [miniRes, cbdRes] = await Promise.allSettled([
+        const [miniRes, cbdRes, topicsRes] = await Promise.allSettled([
           fetchMiniCexConfigs(50),
           fetchCBDConfigs(50),
+          fetchAdaptiveTopics(),
         ]);
         if (miniRes.status === "fulfilled") setMinicexConfigs(miniRes.value.items || []);
         if (cbdRes.status === "fulfilled") setCbdConfigs(cbdRes.value.items || []);
+        if (topicsRes.status === "fulfilled") setAdaptiveTopicCount(topicsRes.value.length);
       } catch {
         //
       } finally {
@@ -63,13 +70,17 @@ export function AssessmentView() {
     loadConfigs();
   }, []);
 
+  const isStaff = user?.role === "TEACHER" || user?.role === "SYSTEM_ADMIN";
+
   const handleStartMcq = async (testId: string) => {
     setStartingId(testId);
     try {
       const session = await startTheorySession(testId);
       router.push(`/danh-gia/${session.id}`);
-    } catch {
-      router.push(`/danh-gia/${testId}`);
+    } catch (err) {
+      toast.error("Không thể khởi tạo bài thi lý thuyết", {
+        description: err instanceof Error ? err.message : "Đã xảy ra lỗi khi tạo phiên thi.",
+      });
     } finally {
       setStartingId(null);
     }
@@ -86,7 +97,12 @@ export function AssessmentView() {
         case_minicex_config_id: configId,
       });
       router.push(`/danh-gia/minicex/${session.id}`);
-    } catch {
+    } catch (err) {
+      const info = formatAssessmentError(err instanceof Error ? err.message : String(err), isStaff);
+      toast.error(info.title, {
+        description: info.description,
+        duration: 7000,
+      });
     } finally {
       setStartingId(null);
     }
@@ -103,7 +119,12 @@ export function AssessmentView() {
         case_cbd_config_id: configId,
       });
       router.push(`/danh-gia/minicex/${session.id}`);
-    } catch {
+    } catch (err) {
+      const info = formatAssessmentError(err instanceof Error ? err.message : String(err), isStaff);
+      toast.error(info.title, {
+        description: info.description,
+        duration: 7000,
+      });
     } finally {
       setStartingId(null);
     }
@@ -123,8 +144,8 @@ export function AssessmentView() {
         </div>
       </div>
 
-      {/* 2. Hàng 3 Card Dạng Bài Thi Lâm Sàng */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+      {/* 2. Hàng Card Dạng Bài Thi Lâm Sàng & Thích Ứng */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch">
         {/* CARD 1: MCQ */}
         <div
           onClick={() => setActiveModal("MCQ")}
@@ -150,7 +171,7 @@ export function AssessmentView() {
                   <h3 className="text-base font-bold leading-tight text-white">
                     Trắc nghiệm lý thuyết
                   </h3>
-                  <p className="text-[11px] text-blue-200">Multiple Choice Questions (MCQ)</p>
+                  <p className="text-[11px] text-blue-200">Đánh giá kiến thức cơ sở (MCQ)</p>
                 </div>
               </div>
             </div>
@@ -189,6 +210,50 @@ export function AssessmentView() {
           </div>
         </div>
 
+        <div onClick={() => setActiveModal("ADAPTIVE")} className="border border-slate-200 bg-white hover:border-cyan-600 hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between overflow-hidden group">
+          <div>
+            <div className="relative h-28 bg-gradient-to-r from-[#0E4C5A] via-[#106072] to-[#16788F] p-4 flex flex-col justify-between text-white overflow-hidden">
+              <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:12px_12px]" />
+              <div className="flex items-center justify-between z-10">
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-white/20 backdrop-blur-xs px-2 py-0.5 border border-white/30 text-white">Luyện tập thích ứng</span>
+                <span className="text-xs font-mono font-semibold text-cyan-200">{adaptiveTopicCount ?? "—"} Chủ đề</span>
+              </div>
+              <div className="flex items-center gap-2.5 z-10">
+                <div className="w-9 h-9 rounded-none bg-white/10 backdrop-blur-xs border border-white/20 flex items-center justify-center text-white shrink-0">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold leading-tight text-white">Trắc nghiệm thích ứng</h3>
+                  <p className="text-[11px] text-cyan-200">Khảo sát năng lực thích ứng</p>
+                </div>
+              </div>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-slate-600 leading-relaxed min-h-[44px]">Chọn chủ đề, số câu và độ khó khởi tạo. Câu hỏi tiếp theo thích ứng với câu trả lời của bạn.</p>
+              <div className="space-y-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">Thời lượng làm bài:</span>
+                  <span className="font-semibold text-slate-800">-</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">Hình thức luyện tập:</span>
+                  <span className="font-semibold text-slate-800">Trả theo mức độ</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">Mục tiêu đo lường:</span>
+                  <span className="font-semibold text-[#0E4C5A]">Kiến thức củng cố</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="p-5 pt-0">
+            <button type="button" className="w-full py-2.5 bg-slate-50 group-hover:bg-[#0E4C5A] text-slate-800 group-hover:text-white border border-slate-200 group-hover:border-[#0E4C5A] text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+              <span>Bắt đầu luyện tập</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
         {/* CARD 2: Mini-CEX */}
         <div
           onClick={() => setActiveModal("MINI_CEX")}
@@ -214,7 +279,7 @@ export function AssessmentView() {
                   <h3 className="text-base font-bold leading-tight text-white">
                     Khám lâm sàng ảo (Mini-CEX)
                   </h3>
-                  <p className="text-[11px] text-teal-200">Mini Clinical Evaluation Exercise</p>
+                  <p className="text-[11px] text-teal-200">Đánh giá kỹ năng lâm sàng trực tiếp</p>
                 </div>
               </div>
             </div>
@@ -278,7 +343,7 @@ export function AssessmentView() {
                   <h3 className="text-base font-bold leading-tight text-white">
                     Biện luận ca bệnh (CBD)
                   </h3>
-                  <p className="text-[11px] text-indigo-200">Case-Based Discussion</p>
+                  <p className="text-[11px] text-indigo-200">Thảo luận lập luận dựa trên ca bệnh</p>
                 </div>
               </div>
             </div>
@@ -326,19 +391,22 @@ export function AssessmentView() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white border border-slate-300 w-full max-w-5xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+            className="bg-white rounded-2xl border border-slate-200/90 w-full max-w-4xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
           >
-            <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-white">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-white border border-slate-200 px-2 py-0.5">
-                    {activeModal === "MCQ" && "Hình thức: Trắc nghiệm lý thuyết"}
-                    {activeModal === "MINI_CEX" && "Hình thức: Khám lâm sàng ảo Mini-CEX"}
-                    {activeModal === "CBD" && "Hình thức: Thảo luận ca bệnh CBD"}
-                  </span>
-                </div>
+                {activeModal !== "ADAPTIVE" && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                      {activeModal === "MCQ" && "Hình thức: Trắc nghiệm lý thuyết"}
+                      {activeModal === "MINI_CEX" && "Hình thức: Khám lâm sàng ảo Mini-CEX"}
+                      {activeModal === "CBD" && "Hình thức: Thảo luận ca bệnh CBD"}
+                    </span>
+                  </div>
+                )}
                 <h3 className="text-base sm:text-lg font-bold text-slate-900">
                   {activeModal === "MCQ" && "Danh sách Đề thi Trắc nghiệm Lý thuyết (MCQ)"}
+                  {activeModal === "ADAPTIVE" && "Cấu hình bài trắc nghiệm thích ứng"}
                   {activeModal === "MINI_CEX" && "Danh sách Ca bệnh Khám lâm sàng ảo (Mini-CEX)"}
                   {activeModal === "CBD" && "Danh sách Bệnh án Biện luận Ca bệnh (CBD)"}
                 </h3>
@@ -346,13 +414,14 @@ export function AssessmentView() {
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto flex-1 space-y-3 bg-slate-50/30">
+            <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4 bg-slate-50/50">
+              {activeModal === "ADAPTIVE" && <AdaptiveStartForm />}
               {activeModal === "MCQ" && (
                 loadingTests ? (
                   <div className="py-16 flex items-center justify-center">
@@ -468,7 +537,7 @@ export function AssessmentView() {
                         <div className="space-y-1.5 min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-semibold text-indigo-800 bg-indigo-50 px-2 py-0.5 border border-indigo-200">
-                              CBD Basic Mode
+                              {cfg.mode === "advance" ? "CBD Advance Mode" : "CBD Basic Mode"}
                             </span>
                             <span className="text-[11px] font-mono text-slate-400">{cfg.code}</span>
                           </div>

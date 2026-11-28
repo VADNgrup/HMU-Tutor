@@ -18,6 +18,7 @@ class WorkflowReservation:
     transition: TransitionSpec
     reserved_version: int
     learner_interaction_id: str | None = None
+    timed_out: bool = False
 
 @dataclass(frozen=True)
 class WorkflowInput:
@@ -93,7 +94,7 @@ class AssessmentWorkflowService(ABC, Generic[ActionT]):
             presentation_values=prepared.presentation_values,
         )
         reservation = WorkflowReservation(
-            session=reserved, transition=transition, reserved_version=reserved.version,
+            session=reserved, transition=transition, reserved_version=reserved.version, timed_out=timed_out,
         )
         try:
             interaction = await self._record_input(
@@ -111,6 +112,7 @@ class AssessmentWorkflowService(ABC, Generic[ActionT]):
             target_phase=reservation.transition.target.phase, target_step=reservation.transition.target.step,
             target_status=reservation.transition.target.status,
             mark_started=reservation.transition.action == self.start_action,
+            timed_out=reservation.timed_out,
         )
 
     async def fail(self, reservation: WorkflowReservation) -> None:
@@ -134,14 +136,14 @@ class AssessmentWorkflowService(ABC, Generic[ActionT]):
         return WorkflowReservation(session=session, transition=transition, reserved_version=reserved_version)
 
     async def complete_reserved(
-        self, *, session_id: str, action: ActionT, reserved_version: int,
+        self, *, session_id: str, action: ActionT, reserved_version: int, timed_out: bool = False,
     ) -> ClinicalAssessmentSession:
         reservation = await self._load_reservation(
             session_id=session_id, action=action, reserved_version=reserved_version,
         )
         if reservation is None:
             raise InvalidAssessmentStateError("Reserved assessment transition not found")
-        return await self.complete(reservation)
+        return await self.complete(replace(reservation, timed_out=timed_out))
 
     async def fail_reserved(self, *, session_id: str, action: ActionT, reserved_version: int) -> None:
         reservation = await self._load_reservation(

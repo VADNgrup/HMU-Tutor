@@ -1,4 +1,5 @@
 export type QuestionType = "MCQ" | "SA";
+export type QuestionDifficulty = "EASY" | "MEDIUM" | "HARD";
 
 export interface MCQOption {
   key: string;
@@ -8,6 +9,20 @@ export interface MCQOption {
 export interface QuestionContent {
   type: QuestionType;
   stem: string;
+  image_url?: string | null;
+  explanation?: string | null;
+  mcq_content?: {
+    options: MCQOption[];
+    correct_key: string;
+  } | null;
+  sa_content?: {
+    reference_answer?: string | null;
+    answer_points?: Array<{
+      description: string;
+      accepted_answer: string[];
+      weight: number;
+    }>;
+  } | null;
   options?: MCQOption[] | null;
   correct_key?: string | null;
   rubric_guide?: string | null;
@@ -19,11 +34,25 @@ export interface QuestionContent {
   }> | null;
 }
 
+export type CompetencyCode = string;
+
+export interface QuestionIRT {
+  model: "2pl" | "gpcm";
+  a: number;
+  b: number;
+  eta: number;
+  tau: number[];
+  score_values: number[];
+}
+
 export interface AdminQuestionItem {
   id: string;
   code: string;
+  difficulty: QuestionDifficulty;
+  topic_competencies: TopicCompetencyKey[];
+  irt?: QuestionIRT | null;
   content: QuestionContent;
-  is_active: boolean;
+  status: ContentStatus;
   version: number;
   created_at: string;
   updated_at: string;
@@ -39,6 +68,9 @@ export interface AdminQuestionListResponse {
 export interface AdminTestQuestionItem {
   question_id: string;
   max_score: number;
+  question_version?: number;
+  question_snapshot?: QuestionContent;
+  topic_competencies: TopicCompetencyKey[];
 }
 
 export interface AdminTestItem {
@@ -97,51 +129,37 @@ export interface AdminClassListResponse {
 
 export type ClinicalCaseConfigStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 
+export interface CaseObservation {
+  code: string; description: string; weight: number; required_in_presentation: boolean;
+  topic_competencies: TopicCompetencyKey[]; irt: QuestionIRT | null;
+}
 export interface CaseMiniCEXConfigItem {
-  id: string;
-  code: string;
-  title: string;
-  version: number;
-  status: ClinicalCaseConfigStatus;
-  difficulty_level: string;
-  topic_codes: string[];
-  medical_record_id: string;
-  medical_record_version: string;
-  rubric_id: string;
-  rubric_version: string;
-  is_used: boolean;
-  observations: Array<{
-    code: string;
-    description: string;
-    topic_codes: string[];
-  }>;
-  created_at: string;
-  updated_at?: string | null;
+  timing: { clinical_encounter_seconds: number; case_presentation_seconds: number; self_assessment_seconds: number };
+  actions: CaseAction[];
+  grading_reference: { key_findings: string[]; differential_diagnoses: string[]; red_flags: string[]; management_principles: string[] };
+  skills: Record<string, QuestionIRT | null>;
+  observations: CaseObservation[];
+  id: string; code: string; title: string; version: number; status: ClinicalCaseConfigStatus;
+  difficulty_level: string; medical_record_id: string; medical_record_version: number; is_used: boolean;
+  created_at: string; updated_at?: string | null;
 }
 
-export interface CaseCBDConfigItem {
-  id: string;
-  code: string;
-  title: string;
-  version: number;
-  status: ClinicalCaseConfigStatus;
-  mode: "basic" | "advance";
-  topic_codes: string[];
-  medical_record_id: string;
-  medical_record_version: string;
-  rubric_id: string;
-  rubric_version: string;
-  is_used: boolean;
-  questions: Array<{
-    code: string;
-    prompt: string;
-    difficulty_level: string;
-    criterion_code: string;
-    reference_answer?: string;
-  }>;
-  created_at: string;
-  updated_at?: string | null;
+export interface TopicCompetencyKey { topic_code: string; competency_code: string }
+export interface CBDQuestion {
+  code: string; prompt: string; difficulty_level: string; reference_answer: string;
+  answer_points: Array<{ description: string; accepted_answer: string[]; weight: number }>;
+  topic_competency: TopicCompetencyKey[];
+  irt: QuestionIRT | null;
 }
+export interface CaseCBDConfigItem {
+  id: string; code: string; title: string; version: number; status: ClinicalCaseConfigStatus;
+  mode: "basic" | "advance"; max_generate_question: number; medical_record_id: string; medical_record_version: number; is_used: boolean;
+  skills: Record<string, QuestionIRT | null>; questions: CBDQuestion[];
+  timing: { case_discussion_seconds: number; self_assessment_seconds: number };
+  created_at: string; updated_at?: string | null;
+}
+
+export type CBDConfigPayload = Pick<CaseCBDConfigItem, "code" | "version" | "title" | "mode" | "max_generate_question" | "medical_record_id" | "medical_record_version" | "skills" | "questions" | "timing">;
 
 export interface CaseConfigListResponse<T> {
   items: T[];
@@ -149,6 +167,64 @@ export interface CaseConfigListResponse<T> {
   offset: number;
   limit: number;
 }
+
+export interface MedicalInvestigation {
+  action_code?: string | null;
+  qualifiers: Record<string, string>;
+  name: string;
+  image_url?: string | null;
+  result: string;
+  interpretation?: string | null;
+  available_on_request: boolean;
+}
+
+export interface MedicalRecordContent {
+  title: string;
+  specialty: string;
+  is_active: boolean;
+  patient_info: { display_name: string; age: number; sex: string; occupation?: string | null; general_description?: string | null; time_admission?: string | null };
+  hpi: { chief_complaint: string; present_illness: string; past_medical_history?: string | null; medication_history?: string | null; allergy_history?: string | null; family_history?: string | null; social_history?: string | null; concerns: string[]; expectations: string[] };
+  clinical_examination: {
+    subjective_symptoms: string[];
+    constitutional_symptoms: string[];
+    objective_finding: {
+      vital_signs: { measurements: Array<{ action_code: string; name: string; value: number | string; unit?: string | null; context?: string | null; qualifiers: Record<string, string>; critical: boolean }> } | null;
+      physical_examination: Array<{ action_code?: string | null; qualifiers: Record<string, string>; system: string; examination: string; finding: string; critical: boolean }>;
+      investigations: MedicalInvestigation[];
+    };
+  };
+  diagnosis: string[];
+  prognosis?: string | null;
+  clinical_course: Array<{ timestamp: string; clinical_finding: string; investigations: MedicalInvestigation[]; treatment?: string | null; outcome?: string | null }>;
+  case_summary: { summary_text: string; syndromes: Array<{ name: string; symptoms: string[] }> } | null;
+}
+
+export interface MedicalRecordSummary {
+  id: string;
+  code: string;
+  version: number;
+  title: string;
+  specialty: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at?: string | null;
+}
+
+export interface MedicalRecordItem extends MedicalRecordContent, MedicalRecordSummary {}
+export type MedicalRecordPayload = MedicalRecordContent & { code: string; version: number };
+
+export interface CaseAction {
+  action_code: string;
+  type: "PHYSICAL_EXAM" | "VITAL_SIGN" | "INVESTIGATION";
+  name: string;
+  aliases: string[];
+  description: string;
+  applicability: string | null;
+  qualifiers: Record<string, string[]>;
+}
+export type CaseConfigPayload = Pick<CaseMiniCEXConfigItem,
+  "code" | "version" | "title" | "medical_record_id" | "medical_record_version" |
+  "skills" | "observations" | "difficulty_level" | "timing" | "actions" | "grading_reference">;
 
 export interface ClassPathAggregateResponse {
   class_id: string;
@@ -202,14 +278,17 @@ export interface IRTNodeConfig {
 }
 
 export interface IRTPolicyConfig {
-  model_version: string;
   k?: number;
   min_evidence?: number;
+  min_children?: number;
   q?: number;
   max_sd?: number;
 }
 
+export type CompetencyType = "SKILL" | "KNOWLEDGE";
+
 export interface TrainingTreeNode {
+  competency_type?: CompetencyType;
   kind: "framework" | "domain" | "competency" | "topic";
   document_id: string;
   code: string;
@@ -219,11 +298,7 @@ export interface TrainingTreeNode {
   status?: ContentStatus;
   irt?: IRTNodeConfig | IRTPolicyConfig | null;
   children?: TrainingTreeNode[];
-  competency_ref?: {
-    framework_id: string;
-    framework_version: number;
-    competency_code: string;
-  };
+  competency_code?: string;
 }
 
 export interface CompetencyFrameworkSummary {
@@ -232,16 +307,11 @@ export interface CompetencyFrameworkSummary {
   name: string;
   version: number;
   major_specialty: string;
-  status?: ContentStatus;
-  is_active: boolean;
+  status: ContentStatus;
 }
 
 export interface UpdateIRTConfigRequest {
   node_code?: string | null;
   irt: IRTNodeConfig | IRTPolicyConfig | null;
-  competency_ref?: {
-    framework_id: string;
-    framework_version: number;
-    competency_code: string;
-  } | null;
+  competency_code?: string | null;
 }

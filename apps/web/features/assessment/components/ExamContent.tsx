@@ -1,5 +1,7 @@
 "use client";
 
+import { ClinicalImages } from "@/features/minicex/components/ClinicalImages";
+
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -101,6 +103,12 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
 
     return () => clearInterval(timer);
   }, [timeLeftSeconds, session?.status]);
+
+  useEffect(() => {
+    if (timeLeftSeconds === 0 && session && session.status !== "SUBMITTED" && !submitting) {
+      void handleConfirmSubmit();
+    }
+  }, [timeLeftSeconds, session, submitting]);
 
   const handleSelectMCQ = async (itemId: string, optionKey: string) => {
     if (!session || session.status === "SUBMITTED") return;
@@ -268,7 +276,7 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
               </SheetContent>
             </Sheet>
 
-            <span className="text-xl font-bold tracking-tight hidden sm:inline">OSCE</span>
+            <span className="text-xl font-bold tracking-tight hidden sm:inline">Lượng giá Lý thuyết</span>
             <span className="text-xs text-blue-200 border-l border-blue-800/80 pl-2.5 font-normal hidden md:inline">
               Khảo thí trắc nghiệm & Tự luận Y khoa
             </span>
@@ -384,6 +392,7 @@ export function ExamContent({ sessionId }: { sessionId: string }) {
                     <p className="text-base font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap">
                       {item.stem}
                     </p>
+                    {item.image_url && <ClinicalImages urls={[item.image_url]} alt="Hình ảnh câu hỏi" />}
 
                     {isMCQ && (
                       <div className="space-y-2.5 pt-2">

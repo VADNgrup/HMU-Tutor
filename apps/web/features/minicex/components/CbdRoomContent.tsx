@@ -1,5 +1,7 @@
 "use client";
 
+import { ClinicalImages } from "./ClinicalImages";
+
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import {
@@ -92,6 +94,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
   const [feedbackSuccess, setFeedbackSuccess] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"discussion" | "case_detail" | "evaluation">("discussion");
+  const isStartingCbdRef = useRef(false);
   const draftRevisionRef = useRef<number>(0);
   const cleanupStreamRef = useRef<(() => void) | null>(null);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
@@ -102,21 +105,22 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
   const loadData = async () => {
     try {
-      let currentSession = await fetchSessionDetail(sessionId);
+      const currentSession = await fetchSessionDetail(sessionId);
 
-      if (currentSession.status === "DRAFT" || (currentSession.phase === "PREPARATION" && currentSession.step === "READY")) {
+      if (
+        (currentSession.status === "DRAFT" ||
+          (currentSession.phase === "PREPARATION" && currentSession.step === "READY")) &&
+        !isStartingCbdRef.current
+      ) {
+        isStartingCbdRef.current = true;
         try {
           const clientReqId = `start_cbd_${Date.now()}`;
           const exec = await startCBDSession(sessionId, currentSession.version, clientReqId);
-          subscribeToExecution(exec.execution_id).catch(() => {});
-          
-          for (let i = 0; i < 15; i++) {
-            await new Promise((r) => setTimeout(r, 600));
-            currentSession = await fetchSessionDetail(sessionId);
-            if (currentSession.status !== "DRAFT") break;
-          }
+          await subscribeToExecution(exec.execution_id);
         } catch {
           //
+        } finally {
+          isStartingCbdRef.current = false;
         }
       }
 
@@ -126,7 +130,9 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
       const [interRes, resData] = await Promise.allSettled([
         fetchSessionInteractions(sessionId),
-        fetchSessionResult(sessionId),
+        state.session.phase !== "PREPARATION" && state.session.phase !== "CASE_DISCUSSION"
+          ? fetchSessionResult(sessionId)
+          : Promise.reject(new Error("Not ready")),
       ]);
 
       if (interRes.status === "fulfilled") setInteractions(interRes.value.items || []);
@@ -162,17 +168,20 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
     setTimeLeftSeconds(calcRemaining());
 
+    let refreshing = false;
+    let lastRefresh = 0;
     const timer = setInterval(() => {
       const rem = calcRemaining();
       setTimeLeftSeconds(rem);
-      if (rem <= 0) {
-        clearInterval(timer);
-        loadData();
+      if (rem <= 0 && !refreshing && Date.now() - lastRefresh >= 2000) {
+        refreshing = true;
+        lastRefresh = Date.now();
+        void loadData().finally(() => { refreshing = false; });
       }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [caseState?.session?.phase_expires_at, caseState?.session?.phase]);
+  }, [caseState?.session?.phase_expires_at]);
 
   const formatTimer = (seconds: number | null) => {
     if (seconds === null) return null;
@@ -207,10 +216,9 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
           setExecutingStep(null);
           setStreamingContent("");
           try {
-            const [st, inter, res] = await Promise.allSettled([
+            const [st, inter] = await Promise.allSettled([
               fetchCBDCaseState(sessionId),
               fetchSessionInteractions(sessionId),
-              fetchSessionResult(sessionId),
             ]);
             if (st.status === "fulfilled") {
               setCaseState(st.value);
@@ -221,10 +229,12 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                 st.value.session.phase === "COMPLETED"
               ) {
                 setActiveTab("evaluation");
+                fetchSessionResult(sessionId)
+                  .then((res) => setResult(res))
+                  .catch(() => {});
               }
             }
             if (inter.status === "fulfilled") setInteractions(inter.value.items || []);
-            if (res.status === "fulfilled") setResult(res.value);
           } catch {
             //
           }
@@ -387,10 +397,10 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
           </div>
 
           <div className="flex items-center gap-3">
-            {timeLeftSeconds !== null && timeLeftSeconds > 0 && (
+            {timeLeftSeconds !== null && (
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white border border-white/20 text-xs font-mono font-medium">
                 <Clock className="h-3.5 w-3.5 text-blue-200" />
-                <span>{formatTimer(timeLeftSeconds)}</span>
+                <span>{timeLeftSeconds === 0 ? "Hết giờ — đang xử lý…" : formatTimer(timeLeftSeconds)}</span>
               </div>
             )}
 
@@ -476,7 +486,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                 <h4 className="font-bold text-slate-900 text-sm sm:text-base">Tiến trình CBD</h4>
                 {question ? (
                   <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs px-2.5 py-0.5 font-bold">
-                    Câu hỏi {question.index + 1} / {question.total}
+                    Câu hỏi {question.index + 1}{question.total !== null && ` / ${question.total}`}
                   </Badge>
                 ) : (
                   <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs px-2.5 py-0.5 font-bold">
@@ -525,6 +535,23 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                 <FileText className="h-4 w-4" />
                 Hồ sơ lâm sàng chi tiết
               </button>
+
+              {(session.phase === "SELF_ASSESSMENT" ||
+                session.phase === "FEEDBACK" ||
+                session.phase === "ACTION_PLAN" ||
+                session.phase === "COMPLETED") && (
+                <button
+                  onClick={() => setActiveTab("evaluation")}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    activeTab === "evaluation"
+                      ? "bg-[#0A3268] text-white"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  <Award className="h-4 w-4" />
+                  Đánh giá & Phản hồi
+                </button>
+              )}
             </div>
 
             {/* TAB 1: DISCUSSION */}
@@ -536,7 +563,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                     <div className="p-4 rounded-xl bg-blue-50/80 border border-blue-200/90 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold uppercase tracking-wider text-blue-900">
-                          Câu hỏi thảo luận #{question.index + 1}
+                          {question.total === null ? "Câu hỏi hiện tại" : "Câu hỏi thảo luận"} #{question.index + 1}
                         </span>
                         <span className="text-xs font-semibold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-md">
                           Độ khó: {question.difficulty_level}
@@ -551,7 +578,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                       <CheckCircle2 className="h-6 w-6 text-emerald-600 mx-auto" />
                       <h4 className="text-sm font-bold text-slate-900">Đã trả lời hết tất cả câu hỏi thảo luận</h4>
                       <p className="text-xs text-slate-600">
-                        Nhấn nút bên dưới để chuyển sang phần Lượng giá Rubric và nhận phản hồi của giảng viên.
+                        Nhấn nút bên dưới để xem kết quả đánh giá năng lực và nhận phản hồi của giảng viên.
                       </p>
                       <div className="pt-1">
                         <Button
@@ -768,6 +795,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                               {inv.result}
                             </div>
 
+                            <ClinicalImages urls={inv.image_url ? [inv.image_url] : []} />
                             {inv.interpretation && (
                               <div className="p-2.5 bg-blue-50/60 rounded-lg border border-blue-100 text-[11px] text-blue-900 leading-relaxed">
                                 <strong className="font-semibold text-blue-950 block mb-0.5">Biện luận gợi ý:</strong>
@@ -783,7 +811,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
               );
             })()}
 
-            {/* TAB 3: EVALUATION & RUBRIC LEVEL */}
+            {/* TAB 3: EVALUATION */}
             {activeTab === "evaluation" && (
               <div className="space-y-6">
                 {!result?.feedback && !isSelfPhase && !isFeedbackPhase && !isActionPlanPhase && !isCompleted && (
@@ -794,7 +822,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                       </div>
                       <div>
                         <h4 className="text-base font-bold text-slate-900">
-                          Thang Lượng giá & Tiêu chuẩn Rubric Năng lực (CBD Level 1 – 4)
+                          Form kết quả CBD
                         </h4>
                         <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                           Phương pháp Case-Based Discussion (CBD) đánh giá khả năng biện luận lâm sàng, lập luận chẩn đoán, lựa chọn thăm dò và thái độ chuyên nghiệp theo 4 mức độ năng lực chuẩn Bộ Y tế &amp; HMU.
@@ -805,7 +833,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="p-3.5 rounded-xl border border-rose-100 bg-rose-50/50 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-rose-600 text-white text-[11px] px-2 py-0.2">Level 1</Badge>
+                          <Badge className="bg-rose-600 text-white text-[11px] px-2 py-0.2">Cấp độ 1</Badge>
                           <span className="text-xs font-bold text-slate-800">Chưa đạt chuẩn (Dưới kỳ vọng)</span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-relaxed">
@@ -815,7 +843,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
                       <div className="p-3.5 rounded-xl border border-amber-100 bg-amber-50/50 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-amber-600 text-white text-[11px] px-2 py-0.2">Level 2</Badge>
+                          <Badge className="bg-amber-600 text-white text-[11px] px-2 py-0.2">Cấp độ 2</Badge>
                           <span className="text-xs font-bold text-slate-800">Cần giám sát chặt chẽ</span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-relaxed">
@@ -825,7 +853,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
                       <div className="p-3.5 rounded-xl border border-blue-100 bg-blue-50/50 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-blue-600 text-white text-[11px] px-2 py-0.2">Level 3</Badge>
+                          <Badge className="bg-blue-600 text-white text-[11px] px-2 py-0.2">Cấp độ 3</Badge>
                           <span className="text-xs font-bold text-slate-800">Đạt chuẩn độc lập (Kỳ vọng BSNT)</span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-relaxed">
@@ -835,7 +863,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
                       <div className="p-3.5 rounded-xl border border-emerald-100 bg-emerald-50/50 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-emerald-600 text-white text-[11px] px-2 py-0.2">Level 4</Badge>
+                          <Badge className="bg-emerald-600 text-white text-[11px] px-2 py-0.2">Cấp độ 4</Badge>
                           <span className="text-xs font-bold text-slate-800">Vượt chuẩn / Thành thạo xuất sắc</span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-relaxed">
@@ -859,7 +887,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                         </div>
                         <div className="p-2.5 rounded-lg bg-white border border-slate-200">
                           <span className="font-bold text-slate-700 block mb-0.5">Bước 3: Nhận phản hồi</span>
-                          <span className="text-slate-600 text-[11px]">Giảng viên / AI chấm Rubric Level 1 - 4</span>
+                          <span className="text-slate-600 text-[11px]">Form biểu đạt kết quả đánh giá năng lực</span>
                         </div>
                         <div className="p-2.5 rounded-lg bg-white border border-slate-200">
                           <span className="font-bold text-slate-700 block mb-0.5">Bước 4: Action Plan</span>
@@ -870,7 +898,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
                     <div className="flex items-center justify-between pt-2">
                       <p className="text-xs text-slate-500 italic">
-                        Bảng điểm rubric chi tiết và nhận xét của giảng viên sẽ hiển thị tại đây sau khi hoàn tất các câu hỏi thảo luận.
+                        Form CBD và nhận xét của giảng viên sẽ hiển thị tại đây sau khi hoàn tất các câu hỏi thảo luận.
                       </p>
                       <Button
                         onClick={() => setActiveTab("discussion")}
@@ -967,30 +995,30 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                   </div>
                 )}
 
-                {/* 3. Rubric Criterion Levels (Level 1-4) */}
-                {result && result.criterion_levels && result.criterion_levels.length > 0 && (
+                {/* 3. CBD output form */}
+                {result?.cbd_form && result.cbd_form.sections.length > 0 && (
                   <div className="p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <h4 className="text-sm font-bold text-slate-900">
-                        Bảng tiêu chí Rubric theo Level (Năng lực lâm sàng)
+                        Form kết quả CBD
                       </h4>
                       <span className="text-xs text-slate-400">
-                        {result.criterion_levels.length} tiêu chí
+                        {result.cbd_form.sections.length} mục
                       </span>
                     </div>
 
                     <div className="space-y-3">
-                      {result.criterion_levels.map((c) => (
+                      {result.cbd_form.sections.map((c) => (
                         <div
-                          key={c.criterion_code}
+                          key={c.code}
                           className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-800">{c.criterion_name}</span>
+                            <span className="text-xs font-bold text-slate-800">{c.label}</span>
                             <div className="flex items-center gap-2">
                               {c.level ? (
                                 <Badge className="bg-blue-600 text-white font-bold text-xs px-2.5 py-0.5">
-                                  Level {c.level} / 4
+                                  {result.cbd_form?.ratings.find(r => r.level === c.level)?.label || `Level ${c.level}`}
                                 </Badge>
                               ) : (
                                 <Badge variant="outline" className="text-slate-400 text-xs">

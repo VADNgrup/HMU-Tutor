@@ -1,31 +1,53 @@
 package retrieval
 
 import (
-	"context"
+	"fmt"
+	"net/http"
+	"os"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo/options"
-
+	"hmu/api-advisor/internal/graph"
 	"hmu/api-advisor/internal/storage"
 )
 
+type DocumentImage struct {
+	URL      string `json:"url"`
+	Filename string `json:"filename"`
+	Caption  string `json:"caption"`
+}
+
 type SearchResult struct {
-	ChunkID       string  `json:"chunk_id"`
-	DocumentID    string  `json:"document_id"`
-	DocumentTitle string  `json:"document_title"`
-	Content       string  `json:"content"`
-	SectionTitle  string  `json:"section_title"`
-	PageNumber    int     `json:"page_number"`
-	Score         float64 `json:"score"`
+	ChunkID       string          `json:"chunk_id"`
+	DocumentID    string          `json:"document_id"`
+	DocumentTitle string          `json:"document_title"`
+	Content       string          `json:"content"`
+	SectionTitle  string          `json:"section_title"`
+	PageNumber    int             `json:"page_number"`
+	Images        []DocumentImage `json:"images"`
+	Score         float64         `json:"score"`
 }
 
 type Retriever struct {
-	mongo *storage.MongoDB
+	mongo    *storage.MongoDB
+	kgAgent  *graph.KnowledgeGraphAgent
+	tutorURL string
+	client   *http.Client
 }
 
 func NewRetriever(m *storage.MongoDB) *Retriever {
-	return &Retriever{mongo: m}
+	baseURL := os.Getenv("TUTOR_API_URL")
+	if baseURL == "" {
+		baseURL = "http://localhost:8000"
+	}
+	return &Retriever{
+		mongo:    m,
+		tutorURL: baseURL,
+		client:   &http.Client{Timeout: 5 * time.Second},
+	}
+}
+
+func (r *Retriever) SetKnowledgeGraphAgent(kg *graph.KnowledgeGraphAgent) {
+	r.kgAgent = kg
 }
 
 func (r *Retriever) Search(query string, limit int) ([]SearchResult, error) {
@@ -33,53 +55,30 @@ func (r *Retriever) Search(query string, limit int) ([]SearchResult, error) {
 		limit = 5
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	filter := bson.M{
-		"$text": bson.M{"$search": query},
+	if r.kgAgent == nil {
+		return []SearchResult{}, nil
 	}
 
-	opts := options.Find().
-		SetLimit(int64(limit)).
-		SetProjection(bson.M{
-			"score": bson.M{"$meta": "textScore"},
-		}).
-		SetSort(bson.D{{Key: "score", Value: bson.M{"$meta": "textScore"}}})
-
-	cursor, err := r.mongo.Chunks.Find(ctx, filter, opts)
-	if err != nil {
-		optsFallback := options.Find().SetLimit(int64(limit))
-		regexFilter := bson.M{
-			"content": bson.M{"$regex": query, "$options": "i"},
-		}
-		cursor, err = r.mongo.Chunks.Find(ctx, regexFilter, optsFallback)
-		if err != nil {
-			return []SearchResult{}, nil
-		}
+	wikis, err := r.kgAgent.SearchWikipages(query, limit)
+	if err != nil || len(wikis) == 0 {
+		return []SearchResult{}, nil
 	}
-	defer cursor.Close(ctx)
 
-	var results []SearchResult
-	for cursor.Next(ctx) {
-		var chunk storage.KnowledgeChunk
-		if err := cursor.Decode(&chunk); err != nil {
-			continue
+	results := make([]SearchResult, 0, len(wikis))
+	for idx, w := range wikis {
+		content := w.Summary
+		if content == "" {
+			content = w.ContentMarkdown
 		}
-
-		var doc storage.KnowledgeDocument
-		_ = r.mongo.Documents.FindOne(ctx, bson.M{"_id": chunk.DocumentID}).Decode(&doc)
-
 		results = append(results, SearchResult{
-			ChunkID:       chunk.ID,
-			DocumentID:    chunk.DocumentID,
-			DocumentTitle: doc.Title,
-			Content:       chunk.Content,
-			SectionTitle:  chunk.SectionTitle,
-			PageNumber:    chunk.PageNumber,
-			Score:         1.0,
+			ChunkID:       fmt.Sprintf("wiki_%s", w.ID),
+			DocumentID:    w.TopicID,
+			DocumentTitle: fmt.Sprintf("Bách khoa Y học (Wiki): %s", w.Title),
+			Content:       content,
+			SectionTitle:  w.WhyReason,
+			PageNumber:    1,
+			Score:         1.0 - float64(idx)*0.05,
 		})
 	}
-
 	return results, nil
 }

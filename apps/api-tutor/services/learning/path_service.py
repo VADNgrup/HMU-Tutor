@@ -1,11 +1,30 @@
 from core.objectid import parse_object_id
 from models.user import User
 from models import LearningProfile, LearningPathStep
-from schemas.tutor.learning_profile import LearningProfileResponse, UserInfo
+from schemas.tutor.learning_profile import (
+    LearningProfileResponse,
+    UserInfo,
+    LongTermCurriculumPathResponse,
+    CourseInCurriculum,
+    TopicInCurriculum,
+    AICurriculumAdvice,
+)
+from pydantic import BaseModel
+from services.llm.dependencies import get_llm_client
+from services.llm.types import LLMRequest, LLMMessage, MessageRole
+
+class NextMilestoneAIAnalysis(BaseModel):
+    rationale: str
+    key_learning_points: list[str]
+    upcoming_activities: list[str]
 from services.learning.profile_service import get_profiles_by_class_id
+from models.training.curriculum import TrainingCurriculum
+from models.training.knowledge_topic import TrainingKnowledgeTopic
 from models.theory_test.test import TheoryTest
 from models.clinical.case_minicex_config import ClinicalCaseMiniCEXConfig
 from models.clinical.case_cbd_config import ClinicalCaseCBDConfig
+from models.training.competency_framework import TrainingCompetencyFramework
+from models.knowledge_document import KnowledgeDocument
 
 LEARNING_PATH_N = 1
 LEARNING_PATH_LEVEL_THRESHOLD = 3
@@ -28,7 +47,7 @@ async def generate_learning_path(profile, graph):
             for competency in domain.competencies:
                 topics = [topic for topic in competency.topic_progress
                           if topic.topic_code in graph.topics
-                          and graph.topics[topic.topic_code].is_active
+                          and graph.topics[topic.topic_code].status == "PUBLISHED"
                           and assessed_level(topic) is not None
                           and assessed_level(topic) < LEARNING_PATH_LEVEL_THRESHOLD
                           and (not profile.specialty_code
@@ -43,9 +62,6 @@ async def generate_learning_path(profile, graph):
 
     paths = []
     for framework, competency, weak_topic in candidates[:LEARNING_PATH_N]:
-        ref = {"framework_id": framework.framework_id,
-               "framework_version": framework.framework_version,
-               "competency_code": competency.competency_code}
         codes = {weak_topic.topic_code, *graph.similars[weak_topic.topic_code]}
         pending = [weak_topic.topic_code]
         prerequisites = set()
@@ -59,27 +75,237 @@ async def generate_learning_path(profile, graph):
         topic_codes = [code for code in graph.topological_order
                        if code in codes and levels.get(code) is not None
                        and levels[code] < LEARNING_PATH_LEVEL_THRESHOLD]
-        match = {"topic_codes": {"$in": topic_codes},
-                 "competency_refs": {"$elemMatch": ref}}
+        pair_match = {"$elemMatch": {"topic_code": {"$in": topic_codes}, "competency_code": competency.competency_code}}
         tests = await TheoryTest.find({
-            "is_active": True, "questions": {"$elemMatch": match},
+            "is_active": True, "questions.topic_competencies": pair_match,
         }).sort("code").to_list()
-        criterion_match = {**match, "is_global": False}
-        minicex = await ClinicalCaseMiniCEXConfig.find({
-            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
-        }).sort([("code", 1), ("version", 1)]).to_list()
-        cbd = await ClinicalCaseCBDConfig.find({
-            "status": "PUBLISHED", "criterias": {"$elemMatch": criterion_match},
-        }).sort([("code", 1), ("version", 1)]).to_list()
+        raw_minicex = await ClinicalCaseMiniCEXConfig.find({
+            "status": "PUBLISHED", "observations.topic_competencies": pair_match,
+        }).sort([("code", 1), ("version", -1)]).to_list()
+        minicex_dict = {}
+        for m in raw_minicex:
+            if m.code not in minicex_dict:
+                minicex_dict[m.code] = m
+        minicex = list(minicex_dict.values())
+
+        raw_cbd = await ClinicalCaseCBDConfig.find({
+            "status": "PUBLISHED", "questions.topic_competency": {"$elemMatch": {
+                "topic_code": {"$in": topic_codes}, "competency_code": competency.competency_code}},
+        }).sort([("code", 1), ("version", -1)]).to_list()
+        cbd_dict = {}
+        for c in raw_cbd:
+            if c.code not in cbd_dict:
+                cbd_dict[c.code] = c
+        cbd = list(cbd_dict.values())
+
+        topic_obj = graph.topics.get(weak_topic.topic_code)
+        topic_name = topic_obj.name if topic_obj else weak_topic.topic_code
+        competency_name = None
+        fw_doc = await TrainingCompetencyFramework.get(framework.framework_id)
+        if fw_doc:
+            for d in fw_doc.domain_competencies:
+                for c in d.competencies:
+                    if c.code == competency.competency_code:
+                        competency_name = c.name
+                        break
+                if competency_name:
+                    break
+
+        wikipage_info = None
+        try:
+            from routes.kg_api import get_neo4j_driver
+            driver = get_neo4j_driver()
+            with driver.session() as session:
+                kg_res = session.run("""
+                    MATCH (t:Topic {id: $topic_code})-[:HAS_WIKIPAGE]->(w:Wikipage)
+                    OPTIONAL MATCH (w)-[:CITES]->(d:Document)
+                    OPTIONAL MATCH (w)-[:EMBEDS]->(img:Image)
+                    RETURN w.id AS wiki_id, w.title AS title, w.summary AS summary,
+                           w.why_reason AS why_reason, w.prerequisites AS prerequisites,
+                           w.minio_url AS minio_url, w.content_markdown AS content,
+                           d.id AS doc_id, d.title AS doc_title, d.src AS doc_src,
+                           collect(DISTINCT {id: img.id, url: img.url, caption: img.caption}) AS images
+                """, topic_code=weak_topic.topic_code).single()
+                if kg_res:
+                    wikipage_info = dict(kg_res)
+        except Exception:
+            wikipage_info = None
+
+        reading_materials = []
+        if wikipage_info:
+            reading_materials.append({
+                "id": str(wikipage_info.get("wiki_id") or "wiki"),
+                "title": f"Bài giảng tổng quan (Wiki): {wikipage_info.get('title') or topic_name}",
+                "category": "WIKIPAGE",
+                "publisher": "Kho tri thức ĐH Y Hà Nội",
+                "raw_file_name": wikipage_info.get("minio_url", ""),
+                "summary": wikipage_info.get("summary", ""),
+                "content_markdown": wikipage_info.get("content", ""),
+                "images": wikipage_info.get("images", [])
+            })
+            if wikipage_info.get("doc_title"):
+                reading_materials.append({
+                    "id": str(wikipage_info.get("doc_id") or "doc"),
+                    "title": str(wikipage_info.get("doc_title")),
+                    "category": "GIAO_TRINH",
+                    "publisher": "Bộ môn",
+                    "raw_file_name": str(wikipage_info.get("doc_src") or "")
+                })
+        else:
+            docs = await KnowledgeDocument.find().limit(3).to_list()
+            for d in docs:
+                reading_materials.append({
+                    "id": str(d.id),
+                    "title": d.title,
+                    "category": d.category.value if hasattr(d.category, "value") else str(d.category),
+                    "publisher": d.publisher or "Bộ môn",
+                    "raw_file_name": d.raw_file_name
+                })
+
+        prereq_names = [graph.topics[c].name for c in prerequisites if c in graph.topics]
+        if wikipage_info and wikipage_info.get("prerequisites"):
+            for p_code in wikipage_info["prerequisites"]:
+                if p_code in graph.topics:
+                    prereq_names.append(graph.topics[p_code].name)
+                elif p_code not in prereq_names:
+                    prereq_names.append(p_code)
+
+        current_lvl = competency.level if competency.level is not None else 0
+
+        if wikipage_info and wikipage_info.get("why_reason"):
+            why_reason = f"Đánh giá năng lực tiêu chí '{competency_name or competency.competency_code}' (Mức {current_lvl}/5): {wikipage_info['why_reason']}"
+        else:
+            why_reason = (
+                f"Dựa trên đánh giá năng lực hiện tại, bạn đang ở Mức {current_lvl}/5 đối với tiêu chí '{competency_name or competency.competency_code}'. "
+                f"Hệ thống phát hiện lỗ hổng kiến thức ở chủ đề '{topic_name}'"
+            )
+            if prereq_names:
+                why_reason += f", bao gồm các kiến thức nền tảng: {', '.join(prereq_names[:2])}."
+            else:
+                why_reason += ", cần được củng cố ngay."
+
+        target_lvl = min(current_lvl + 1, 5)
+        next_step_action = (
+            f"Sau khi hoàn thành bước học này và đạt điểm chuẩn trong các ca thực hành/bài kiểm tra, "
+            f"bạn sẽ nâng năng lực lên Mức {target_lvl} và mở khóa các chuyên đề kế tiếp trong chương trình học."
+        )
+
+        unlocked_topics = []
+        next_milestone = None
+        try:
+            curric_query = {}
+            if getattr(profile, "specialty_code", None):
+                curric_query["specialty_code"] = profile.specialty_code
+            curriculum = await TrainingCurriculum.find_one(curric_query)
+            if curriculum and curriculum.courses:
+                weak_code = weak_topic.topic_code
+                courses = curriculum.courses
+                next_code_items = []
+                for i, c in enumerate(courses):
+                    tcs = c.topic_codes or []
+                    if weak_code in tcs:
+                        idx = tcs.index(weak_code)
+                        for tc in tcs[idx + 1:]:
+                            next_code_items.append({"topic_code": tc, "course_name": c.name, "course_code": c.code})
+                        if i + 1 < len(courses):
+                            next_c = courses[i + 1]
+                            for tc in (next_c.topic_codes or []):
+                                next_code_items.append({"topic_code": tc, "course_name": next_c.name, "course_code": next_c.code})
+                        break
+
+                if not next_code_items:
+                    for c in courses[:2]:
+                        for tc in (c.topic_codes or []):
+                            if tc != weak_code:
+                                next_code_items.append({"topic_code": tc, "course_name": c.name, "course_code": c.code})
+
+                for item in next_code_items[:4]:
+                    top_obj = graph.topics.get(item["topic_code"])
+                    top_name = top_obj.name if top_obj else item["topic_code"]
+                    unlocked_topics.append({
+                        "topic_code": item["topic_code"],
+                        "topic_name": top_name,
+                        "course_name": item["course_name"],
+                        "course_code": item["course_code"],
+                        "target_level": target_lvl,
+                        "status": "LOCKED",
+                    })
+
+                if unlocked_topics:
+                    primary_next = unlocked_topics[0]
+                    ai_analysis = None
+                    try:
+                        llm = get_llm_client()
+                        ai_prompt = f"""Bạn là Cố vấn Y khoa AI của ĐH Y Hà Nội.
+Học viên đang hoàn thành lộ trình củng cố chuyên đề: '{topic_name}' (Mã: {weak_topic.topic_code}).
+Chuyên đề kế tiếp theo khung chương trình là: '{primary_next['topic_name']}' (Mã: {primary_next['topic_code']}, Học phần: {primary_next['course_name']}).
+Hãy phân tích:
+1. 'rationale': Giải thích ngắn gọn (khoảng 2 câu) vì sao chuyên đề này là bước tiếp theo logic và liên kết thế nào với chuyên đề vừa học.
+2. 'key_learning_points': 2-3 điểm kiến thức/kỹ năng lâm sàng trọng tâm của chuyên đề này.
+3. 'upcoming_activities': 2 hoạt động thực hành/kiểm tra đang chờ đón (ví dụ: ca Mini-CEX, trắc nghiệm tình huống, bài thảo luận CBD).
+"""
+                        req = LLMRequest(
+                            messages=[
+                                LLMMessage(role=MessageRole.SYSTEM, content="Bạn là cố vấn đào tạo y khoa chuyên sâu."),
+                                LLMMessage(role=MessageRole.USER, content=ai_prompt),
+                            ],
+                            temperature=0.3,
+                        )
+                        res = await llm.generate_structured(req, NextMilestoneAIAnalysis)
+                        ai_analysis = res.value.model_dump()
+                    except Exception:
+                        ai_analysis = {
+                            "rationale": f"Chuyên đề {primary_next['topic_name']} là bước phát triển năng lực tiếp theo trong học phần {primary_next['course_name']}, giúp liên kết và chẩn đoán phân biệt chặt chẽ với {topic_name}.",
+                            "key_learning_points": [
+                                f"Nguyên lý bệnh sinh và tiêu chuẩn chẩn đoán {primary_next['topic_name']}",
+                                "Phân tầng nguy cơ và phác đồ xử trí can thiệp lâm sàng",
+                            ],
+                            "upcoming_activities": [
+                                f"Bài kiểm tra trắc nghiệm tình huống chẩn đoán {primary_next['topic_name']}",
+                                "Ca mô phỏng lâm sàng xử trí tình huống khẩn cấp",
+                            ],
+                        }
+
+                    next_milestone = {
+                        "topic_code": primary_next["topic_code"],
+                        "topic_name": primary_next["topic_name"],
+                        "course_name": primary_next["course_name"],
+                        "course_code": primary_next["course_code"],
+                        "target_level": target_lvl,
+                        "status": "LOCKED",
+                        "rationale": ai_analysis.get("rationale", ""),
+                        "key_learning_points": ai_analysis.get("key_learning_points", []),
+                        "upcoming_activities": ai_analysis.get("upcoming_activities", []),
+                    }
+        except Exception:
+            unlocked_topics = []
+            next_milestone = None
 
         def summary(document, kind):
             return {"id": str(document.id), "code": document.code, "title": document.title,
                     "version": document.version, "type": kind}
 
         paths.append({
-            "weak_competency": {**ref, "framework_id": str(framework.framework_id), "level": competency.level},
-            "weak_topic": {"topic_code": weak_topic.topic_code, "level": weak_topic.level},
+            "title": f"Củng cố năng lực: {competency_name or competency.competency_code}",
+            "topic": topic_name,
+            "description": why_reason,
+            "weak_competency": {
+                "competency_code": competency.competency_code,
+                "competency_name": competency_name,
+                "level": competency.level
+            },
+            "weak_topic": {
+                "topic_code": weak_topic.topic_code,
+                "topic_name": topic_name,
+                "level": weak_topic.level
+            },
             "topic_codes": topic_codes,
+            "prerequisites": prereq_names,
+            "why_reason": why_reason,
+            "next_step": next_step_action,
+            "next_milestone": next_milestone,
+            "unlocked_topics": unlocked_topics,
+            "reading_materials": reading_materials,
             "theory_tests": [summary(test, "theory_test") for test in tests],
             "assessments": [summary(config, kind) for kind, configs in
                             (("mini_cex", minicex), ("cbd", cbd)) for config in configs],
@@ -122,3 +348,202 @@ async def get_class_path_aggregate(class_id: str, db):
             })
 
     return aggregate_data
+
+
+async def get_long_term_curriculum_path(
+    user_id: str, specialty_code: str | None = None, with_ai: bool = False
+) -> LongTermCurriculumPathResponse | None:
+    user_oid = parse_object_id(user_id)
+    if user_oid is None:
+        return None
+
+    profile = await LearningProfile.find_one({"user_id": user_oid})
+    target_specialty = specialty_code or (profile.specialty_code if profile else None) or "RESP"
+
+    curriculum = await TrainingCurriculum.find_one(
+        {"specialty_code": target_specialty, "is_active": True}
+    )
+    if not curriculum:
+        curriculum = await TrainingCurriculum.find_one({"specialty_code": target_specialty})
+    if not curriculum:
+        curriculum = await TrainingCurriculum.find_one({"is_active": True})
+    if not curriculum:
+        return None
+
+    all_topic_codes = [code for c in curriculum.courses for code in c.topic_codes]
+    topics_list = await TrainingKnowledgeTopic.find(
+        {"code": {"$in": all_topic_codes}}
+    ).to_list()
+    topics_map = {t.code: t for t in topics_list}
+
+    # Lấy thông tin mapping tên năng lực từ khung năng lực
+    competency_names_map: dict[str, str] = {}
+    frameworks_list = await TrainingCompetencyFramework.find().to_list()
+    for fw in frameworks_list:
+        for domain in fw.domain_competencies:
+            for comp in domain.competencies:
+                if comp.code:
+                    competency_names_map[comp.code] = comp.name
+
+    user_topic_levels: dict[str, int | None] = {}
+    if profile and profile.framework_progress:
+        for fw in profile.framework_progress:
+            for domain in fw.domain_competencies:
+                for comp in domain.competencies:
+                    for tp in comp.topic_progress:
+                        if tp.topic_code not in user_topic_levels or (
+                            tp.level is not None
+                            and (user_topic_levels[tp.topic_code] is None or tp.level > user_topic_levels[tp.topic_code])
+                        ):
+                            user_topic_levels[tp.topic_code] = tp.level
+
+    courses_resp: list[CourseInCurriculum] = []
+    total_curriculum_topics = 0
+    total_completed_topics = 0
+
+    for course in curriculum.courses:
+        course_topics: list[TopicInCurriculum] = []
+        course_completed = 0
+        for code in course.topic_codes:
+            topic_obj = topics_map.get(code)
+            lvl = user_topic_levels.get(code)
+            is_mastered = lvl is not None and lvl >= 3
+            is_in_progress = lvl is not None and lvl > 0 and lvl < 3
+
+            if is_mastered:
+                course_completed += 1
+                total_completed_topics += 1
+
+            comp_codes = []
+            comp_details = []
+            if topic_obj and topic_obj.competencies:
+                for tc in topic_obj.competencies:
+                    c_code = tc.key.competency_code
+                    comp_codes.append(c_code)
+                    c_name = competency_names_map.get(c_code, "")
+                    comp_details.append({"code": c_code, "name": c_name})
+
+            course_topics.append(
+                TopicInCurriculum(
+                    code=code,
+                    name=topic_obj.name if topic_obj else code,
+                    description=topic_obj.description if topic_obj else "",
+                    status=topic_obj.status if topic_obj else "DRAFT",
+                    competency_codes=comp_codes,
+                    competencies=comp_details,
+                    current_level=lvl,
+                    is_mastered=is_mastered,
+                    is_in_progress=is_in_progress,
+                )
+            )
+
+        c_total = len(course_topics)
+        total_curriculum_topics += c_total
+        progress_pct = round((course_completed / c_total * 100), 1) if c_total > 0 else 0.0
+
+        courses_resp.append(
+            CourseInCurriculum(
+                code=course.code,
+                name=course.name,
+                round=course.round,
+                topics=course_topics,
+                completed_topics=course_completed,
+                total_topics=c_total,
+                progress_percentage=progress_pct,
+            )
+        )
+
+    overall_pct = (
+        round((total_completed_topics / total_curriculum_topics * 100), 1)
+        if total_curriculum_topics > 0
+        else 0.0
+    )
+
+    ai_advice: AICurriculumAdvice | None = None
+    if with_ai:
+        ai_advice = await generate_ai_curriculum_advice(
+            curriculum_name=curriculum.name,
+            specialty_code=curriculum.specialty_code,
+            courses=courses_resp,
+            overall_pct=overall_pct,
+        )
+
+    return LongTermCurriculumPathResponse(
+        curriculum_id=str(curriculum.id),
+        curriculum_code=curriculum.code,
+        curriculum_name=curriculum.name,
+        specialty_code=curriculum.specialty_code,
+        version=curriculum.version,
+        total_courses=len(courses_resp),
+        total_topics=total_curriculum_topics,
+        completed_topics=total_completed_topics,
+        overall_progress_percentage=overall_pct,
+        courses=courses_resp,
+        ai_advice=ai_advice,
+    )
+
+
+async def generate_ai_curriculum_advice(
+    curriculum_name: str,
+    specialty_code: str,
+    courses: list[CourseInCurriculum],
+    overall_pct: float,
+) -> AICurriculumAdvice | None:
+    try:
+        llm = get_llm_client()
+        courses_summary = []
+        weak_topics = []
+        for c in courses:
+            c_weak = [t.name for t in c.topics if t.is_in_progress or not t.is_mastered]
+            if c_weak:
+                weak_topics.extend(c_weak[:2])
+            courses_summary.append({
+                "code": c.code,
+                "name": c.name,
+                "round": c.round,
+                "completed": f"{c.completed_topics}/{c.total_topics}",
+                "progress_percentage": f"{c.progress_percentage}%",
+                "sample_topics": [t.name for t in c.topics[:4]],
+            })
+
+        prompt = f"""Bạn là Cố vấn Đào tạo Y khoa AI (Medical Education Advisor) tại Đại học Y Hà Nội.
+Hãy phân tích khung chương trình đào tạo Bác sĩ Nội trú:
+- Chương trình: {curriculum_name} (Chuyên khoa: {specialty_code})
+- Tiến độ tổng thể hiện tại của học viên: {overall_pct}%
+- Chi tiết các học phần:
+{courses_summary}
+
+Hãy đóng vai trò chuyên gia đào tạo lâm sàng, đề xuất lộ trình dài hạn cá nhân hóa theo định dạng JSON với các trường:
+1. `priority_order`: Danh sách mã (hoặc tên ngắn) các học phần/chuyên đề học viên nên ưu tiên hoàn thành trước (dựa trên tính nền tảng và tiến độ hiện tại).
+2. `analysis_summary`: Nhận xét tổng quan mang tính động viên và định hướng học tập lâm sàng (khoảng 2-3 câu).
+3. `semester_recommendations`: Danh sách các giai đoạn (ví dụ: Giai đoạn 1 - Kiến thức cơ sở & Kỹ năng thăm khám; Giai đoạn 2 - Bệnh học chuyên sâu & Ca lâm sàng; Giai đoạn 3 - Cấp cứu & Năng lực ra quyết định phức tạp), mỗi mục có 'stage_name', 'target_courses', 'advice'.
+4. `weak_areas_highlight`: Danh sách 2-4 mảng kỹ năng/kiến thức trọng tâm cần chú ý rèn luyện liên tục.
+"""
+        req = LLMRequest(
+            messages=[
+                LLMMessage(role=MessageRole.SYSTEM, content="Bạn là cố vấn học tập y khoa chuyên nghiệp của ĐH Y Hà Nội."),
+                LLMMessage(role=MessageRole.USER, content=prompt),
+            ],
+            temperature=0.3,
+        )
+        res = await llm.generate_structured(req, AICurriculumAdvice)
+        return res.value
+    except Exception:
+        return AICurriculumAdvice(
+            priority_order=[c.code for c in courses if c.progress_percentage < 100][:3],
+            analysis_summary=f"Học viên hiện đã hoàn thành {overall_pct}% khung chương trình. Cần tập trung củng cố các chuyên đề lâm sàng cốt lõi trong học phần hiện tại.",
+            semester_recommendations=[
+                {
+                    "stage_name": "Giai đoạn 1 (Năm 1)",
+                    "target_courses": [c.name for c in courses if c.round == 1][:2],
+                    "advice": "Tập trung hoàn thiện kỹ năng khám và tiếp cận chẩn đoán cơ bản.",
+                },
+                {
+                    "stage_name": "Giai đoạn 2 (Năm 2 - Năm 3)",
+                    "target_courses": [c.name for c in courses if c.round > 1][:2],
+                    "advice": "Rèn luyện xử trí ca bệnh lâm sàng phức tạp và cấp cứu chuyên khoa.",
+                },
+            ],
+            weak_areas_highlight=weak_topics[:3] or ["Kỹ năng lâm sàng cơ bản", "Chẩn đoán và điều trị bệnh học"],
+        )
+

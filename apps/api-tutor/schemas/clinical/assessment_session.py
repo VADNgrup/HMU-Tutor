@@ -1,21 +1,10 @@
 from datetime import datetime, timezone
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from core.objectid import validate_object_id
-from models.clinical.enums import AssessmentPhase, AssessmentType, SessionStatus
+from models.clinical.enums import AssessmentType, AssessmentPhase, SessionStatus, PhaseOutcome
 from models.clinical.assessment_session import AssessmentDrafts
 from models.clinical.case_cbd_config import CaseCBDConfigRef, CBDTimingPolicy
 from models.clinical.case_minicex_config import CaseMiniCEXConfigRef, MiniCEXTimingPolicy
-
-# ---------------------------------------------------------------------
-# Embedded payloads
-# ---------------------------------------------------------------------
-
-class CAContextPayload(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    clinical_setting: str | None = None
-    rotation_name: str | None = None
-    focus_areas: list[str] = Field(default_factory=list)
-    expected_duration_minutes: int | None = Field(default=None, ge=1)
 
 # ---------------------------------------------------------------------
 # Requests
@@ -26,16 +15,13 @@ class CASessionCreateRequest(BaseModel):
     learner_id: str
     class_id: str | None = None
     medical_record_id: str | None = None
-    rubric_id: str | None = None
     case_minicex_config_id: str | None = None
     case_cbd_config_id: str | None = None
-    assessment_context: CAContextPayload | None = None
 
     @field_validator(
         "learner_id",
         "class_id",
         "medical_record_id",
-        "rubric_id",
         "case_minicex_config_id",
         "case_cbd_config_id",
     )
@@ -53,8 +39,8 @@ class CASessionCreateRequest(BaseModel):
         elif self.assessment_type == AssessmentType.CBD:
             if self.case_cbd_config_id is None:
                 raise ValueError("CBD requires case_cbd_config_id")
-        elif self.medical_record_id is None or self.rubric_id is None:
-            raise ValueError("Medical record and rubric IDs are required")
+        else:
+            raise ValueError("Only CBD and Mini-CEX sessions are supported")
         if self.case_cbd_config_id and self.assessment_type != AssessmentType.CBD:
             raise ValueError("CBD config requires a CBD session")
         if self.case_minicex_config_id and self.assessment_type != AssessmentType.MINI_CEX:
@@ -103,22 +89,15 @@ class CASessionDetailResponse(CASessionSummaryResponse):
     phase_expires_at: datetime | None = None
     drafts: AssessmentDrafts = Field(default_factory=AssessmentDrafts)
     draft_revision: int = 0
-    presentation_timed_out: bool = False
+    phase_outcomes: dict[AssessmentPhase, PhaseOutcome] = Field(default_factory=dict)
     medical_record_id: str
-    medical_record_version: str
-    topic_codes: list[str] = Field(default_factory=list)
-    rubric_id: str
-    rubric_version: str
-    assessment_context: CAContextPayload | None = None
-    cancelled_at: datetime | None = None
-    cancellation_reason: str | None = None
+    medical_record_version: int
     created_by: str
     updated_at: datetime
     version: int
 
     @field_validator(
         "medical_record_id",
-        "rubric_id",
         "created_by",
         mode="before",
     )

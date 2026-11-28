@@ -6,8 +6,6 @@ from schemas.clinical.case_cbd_config import (
     CaseCBDConfigResponse, CaseCBDConfigListResponse, ConfigStatus,
 )
 from services.clinical import case_cbd_config_service as service
-from schemas.tutor.learning_irt import IRTItemConfigRequest
-from services.learning import irt_config_service
 from services.clinical.errors import ClinicalAssessmentError
 from .common import clinical_http_error
 
@@ -24,11 +22,13 @@ async def create(request: CaseCBDConfigCreateRequest, user: User = Depends(admin
 
 
 @router.get("", response_model=CaseCBDConfigListResponse)
-async def list(q: str | None = None, medical_record_id: str | None = None, status: ConfigStatus | None = None,
+async def list(latest_only: bool = False, q: str | None = None, medical_record_id: str | None = None, status: ConfigStatus | None = None,
                offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
                user: User = Depends(get_current_user)):
     try:
-        items, total = await service.list(q=q, medical_record_id=medical_record_id, status=status, offset=offset, limit=limit)
+        items, total = await service.list(q=q, medical_record_id=medical_record_id, status=status, offset=offset, limit=limit,
+            latest_only=latest_only or user.role in {UserRole.STUDENT, UserRole.RESIDENT},
+            specialty_code=(user.specialty_code or "") if latest_only or user.role in {UserRole.STUDENT, UserRole.RESIDENT} else None)
         return {"items": items, "total": total, "offset": offset, "limit": limit}
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
@@ -50,15 +50,10 @@ async def replace(config_id: str, request: CaseCBDConfigReplaceRequest, user: Us
         raise clinical_http_error(error) from error
 
 
-@router.patch("/{config_id}/criterias/{criterion_code}/irt")
-async def configure_criterion_irt(config_id: str, criterion_code: str, request: IRTItemConfigRequest, user: User = Depends(admin)):
-    return await irt_config_service.configure("cbd_criterion", config_id, request, node_code=criterion_code)
-
-
 @router.patch("/{config_id}/status", response_model=CaseCBDConfigResponse)
 async def set_status(config_id: str, request: CaseCBDConfigStatusRequest, user: User = Depends(admin)):
     try:
-        return await service.set_status(config_id, request.status, str(user.id))
+        return await service.set_status(config_id, request.status)
     except ClinicalAssessmentError as error:
         raise clinical_http_error(error) from error
 
