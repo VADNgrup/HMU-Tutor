@@ -1,4 +1,3 @@
-"""Restore only the test learner's profile; keep submitted sessions and reports."""
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,7 +23,7 @@ def main():
     baseline = json_util.loads(BASELINE.read_text(encoding="utf-8"),
                                json_options=json_util.JSONOptions(tz_aware=True))
     allowed = set()
-    for path in REPORTS.glob("scenario[12]/report.json"):
+    for path in REPORTS.glob("scenario[1234]/report.json"):
         report = json_util.loads(path.read_text(encoding="utf-8"))
         allowed.update([report.get("session_id"), *report.get("previous_session_ids", []),
                         *report.get("assessment_ids", [])])
@@ -47,13 +46,30 @@ def main():
             session = db.theory_test_sessions.find_one({"_id": ObjectId(sid), "user_id": user["_id"]})
             if session:
                 assert db.theory_tests.find_one({"_id": session["test_id"], "code": "TST-RESP-TH-COPD"})
-            else:
-                session = db.theory_test_adaptive_session.find_one({"_id": ObjectId(sid), "user_id": user["_id"]})
+            elif session := db.theory_test_adaptive_session.find_one({"_id": ObjectId(sid), "user_id": user["_id"]}):
                 assert session and session["adaptive"]["topic_codes"] in (
                     ["TEST-RESP-T5"], ["TEST-RESP-T2", "TEST-RESP-T3", "TEST-RESP-T5"])
+            else:
+                result = db.clinical_assessment_results.find_one({"_id": ObjectId(sid), "learner_id": user["_id"]})
+                assert result and result.get("learning_profile_updated_at")
+                if result["assessment_type"] == "CBD":
+                    ref = result["case_cbd_config_ref"]
+                    assert db.clinical_case_cbd_config.find_one({"_id": ref["config_id"], "version": ref["version"],
+                                                               "code": "TST-RESP-CBD-CO2"})
+                else:
+                    assert result["assessment_type"] == "MINI_CEX"
+                    ref = result["case_minicex_config_ref"]
+                    assert db.clinical_case_minicex_config.find_one({"_id": ref["config_id"], "version": ref["version"],
+                                                                   "code": "TST-RESP-MX-COPD"})
+                session = db.clinical_assessment_sessions.find_one({"_id": result["session_id"],
+                    "learner_id": user["_id"], "status": "COMPLETED"})
+                assert session, "Clinical session is not completed"
+                continue
             assert session.get("learning_profile_updated_at"), "Session still pending sync"
         for collection in (db.theory_test_sessions, db.theory_test_adaptive_session):
             assert not collection.find_one({"user_id": user["_id"], "status": "IN_PROGRESS"}), "Active exam"
+        assert not db.clinical_assessment_sessions.find_one({"learner_id": user["_id"],
+            "status": {"$in": ["DRAFT", "IN_PROGRESS", "PAUSED"]}}), "Active clinical exam"
         now = datetime.now(timezone.utc)
         backup = REPORTS / "profile-before-restore.private.json"
         backup.write_text(json_util.dumps(current, indent=2), encoding="utf-8")

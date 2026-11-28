@@ -23,13 +23,23 @@ from models import (User, RefreshToken, LearningProfile, TheoryQuestion, TheoryT
                     ClinicalCaseMiniCEXConfig, ClinicalCaseCBDConfig, KnowledgeDocument,
                     TrainingCurriculum, WebSetting)
 from models.theory_test.adaptive_session import AdaptiveSession
+from models.clinical.medical_record import ClinicalMedicalRecord
+from models.clinical.assessment_session import ClinicalAssessmentSession
+from models.clinical.assessment_result import ClinicalAssessmentResult
+from models.clinical.assessment_interaction import ClinicalAssessmentInteraction
 from routes.theory_test.test_api import router as theory_router
 from routes.learning.profile_api import router as profile_router
 from routes.theory_test.adaptive_api import router as adaptive_router
+from routes.clinical.assessment_session_api import router as clinical_router
+from routes.clinical.cbd_api import router as cbd_router
+from routes.clinical.mini_cex_api import router as minicex_router
+from routes.clinical.execution_api import router as execution_router
+from runtime import dependencies as clinical_runtime
+from services.llm.dependencies import close_llm_client
 
 
 def pytest_addoption(parser):
-    for number in (1, 2):
+    for number in (1, 2, 3, 4):
         parser.addoption(f"--run-resp-scenario{number}", action="store_true", default=False,
                          help=f"Run RESP scenario {number} against the real DB and keep its result.")
 
@@ -55,14 +65,15 @@ async def api_client():
             await init_beanie(database=db, document_models=[User, RefreshToken, LearningProfile,
                 TheoryQuestion, TheoryTest, TheoryTestSession, TrainingCompetencyFramework,
                 TrainingKnowledgeTopic, ClinicalCaseMiniCEXConfig, ClinicalCaseCBDConfig, KnowledgeDocument,
-                AdaptiveSession, TrainingCurriculum, WebSetting])
+                AdaptiveSession, TrainingCurriculum, WebSetting, ClinicalMedicalRecord,
+                ClinicalAssessmentSession, ClinicalAssessmentResult, ClinicalAssessmentInteraction])
         user = await User.find_one({"email": "dangng235711@gmail.com"})
         assert user and user.is_active and user.specialty_code == "RESP"
         token = RefreshToken(token=secrets.token_urlsafe(32), user_id=user.id,
                              expires_at=datetime.now(timezone.utc) + timedelta(minutes=30))
         await token.insert()
         app = FastAPI()
-        for router in (theory_router, profile_router, adaptive_router):
+        for router in (theory_router, profile_router, adaptive_router, clinical_router, cbd_router, minicex_router, execution_router):
             app.include_router(router)
         with patch.object(database, "database", db):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
@@ -70,7 +81,12 @@ async def api_client():
                 yield api, db
     finally:
         try:
-            if token is not None and token.id is not None:
-                await RefreshToken.get_motor_collection().delete_one({"_id": token.id})
+            await clinical_runtime.shutdown_execution_runtime()
+            await close_llm_client()
+            clinical_runtime._orchestrator = None
         finally:
-            mongo.close()
+            try:
+                if token is not None and token.id is not None:
+                    await RefreshToken.get_motor_collection().delete_one({"_id": token.id})
+            finally:
+                mongo.close()

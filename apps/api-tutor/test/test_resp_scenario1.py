@@ -1,7 +1,6 @@
-"""Theory COPD: baseline -> 16/20 correct -> compare the profile API."""
 import asyncio
 
-from resp_test_helpers import PROFILE_API, begin, call, check, profile_values, save_report
+from test_helpers import PROFILE_API, begin, call, check, profile_values, save_report
 
 EXPECTED = {"score": 16, "MK1.level": 4, "MK1.theta": 1.166512, "MK1.sd": 0.423947,
             "MK1.COPD.level": 4, "MK2.level": 3, "MK2.theta": 1.045221,

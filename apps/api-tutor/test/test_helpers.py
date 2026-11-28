@@ -1,6 +1,7 @@
-"""Small shared API/report helpers; all expected levels stay in the scenario files."""
+import asyncio
 import json
 from pathlib import Path
+from uuid import uuid4
 
 TEST = Path(__file__).resolve().parent
 BASELINE = TEST / "data/profile-baseline-level3.private.json"
@@ -10,8 +11,26 @@ PROFILE_API = "/api/v1/learning-profiles/me"
 
 async def call(api, method, path, **kwargs):
     response = await api.request(method, path, **kwargs)
-    assert response.status_code in (200, 201), f"{method} {path}: {response.status_code} {response.text[:300]}"
+    assert response.status_code in (200, 201, 202), f"{method} {path}: {response.status_code} {response.text[:300]}"
     return response.json()
+
+
+async def clinical_action(api, session_id, action, **data):
+    """Gửi action với version hiện tại, chờ xử lý xong rồi đọc lại session."""
+    path = f"/api/v1/clinical-assessment-sessions/{session_id}"
+    session = await call(api, "GET", path)
+    print(f"Clinical: {action}", flush=True)
+    result = await call(api, "POST", f"{path}/{action}", json={
+        "expected_version": session["version"],
+        "client_request_id": uuid4().hex, **data
+    })
+    if "execution_id" in result:
+        async with asyncio.timeout(3000):
+            while result["status"] in ("PENDING", "RUNNING"):
+                await asyncio.sleep(1)
+                result = await call(api, "GET", f"/api/v1/executions/{result['execution_id']}")
+        assert result["status"] == "SUCCEEDED", f"{action}: {result}"
+    return await call(api, "GET", path)
 
 
 def profile_values(profile, topic="TEST-RESP-T5", *, topics=None):
@@ -55,14 +74,35 @@ async def begin(api, number, topic="TEST-RESP-T5", *, topics=None):
     return report
 
 
-def check(number, report, expected, actual):
+def check(number, report, expected, actual, *, tolerance=1e-4):
+    def matches(value, observed):
+        if isinstance(value, dict):
+            if set(value) == {"min", "max"}:
+                return isinstance(observed, (int, float)) and value["min"] <= observed <= value["max"]
+            return isinstance(observed, dict) and value.keys() == observed.keys() and all(
+                matches(v, observed[k]) for k, v in value.items())
+        if isinstance(value, list):
+            return isinstance(observed, list) and len(value) == len(observed) and all(
+                matches(v, o) for v, o in zip(value, observed))
+        if isinstance(value, float) and isinstance(observed, (int, float)):
+            return abs(observed - value) <= tolerance
+        return observed == value
+
     comparison = []
     for field, value in expected.items():
         observed = actual[field]
         delta = observed - value if isinstance(observed, (int, float)) and isinstance(value, (int, float)) else None
-        passed = abs(delta) <= 1e-4 if isinstance(value, float) and delta is not None else observed == value
+        if isinstance(value, dict) and set(value) == {"min", "max"} and isinstance(observed, (int, float)):
+            # delta = 0 trong khoảng; âm nếu dưới min, dương nếu trên max.
+            delta = observed - min(max(observed, value["min"]), value["max"])
+        passed = matches(value, observed)
         comparison.append(dict(field=field, expected=value, actual=observed, delta=delta, passed=passed))
+        if number in (3, 4) and field in report["before"]:
+            before = report["before"][field]
+            comparison[-1].update(before=before, change=observed - before
+                if isinstance(observed, (int, float)) and isinstance(before, (int, float)) else None)
     passed = all(row["passed"] for row in comparison)
     report.update(status="passed" if passed else "failed", expected=expected, actual=actual, comparison=comparison)
     path = save_report(number, report)
-    assert passed, f"Profile differs from expected; see {path}"
+    failed = [row["field"] for row in comparison if not row["passed"]]
+    assert passed, f"Expected mismatch: {', '.join(failed)}; see {path}"

@@ -2,7 +2,7 @@ import asyncio
 from collections import Counter
 
 from bson import ObjectId
-from resp_test_helpers import PROFILE_API, begin, call, check, profile_values, save_report
+from test_helpers import PROFILE_API, begin, call, check, profile_values, save_report
 
 TOPICS = ["TEST-RESP-T2", "TEST-RESP-T3", "TEST-RESP-T5"]
 PATHS = {"T2": "M-M-H-H-H", "T3": "M-M-H-M-M", "T5": "M-E-E-M-M"}
