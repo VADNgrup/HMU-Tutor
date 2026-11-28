@@ -376,6 +376,15 @@ async def get_long_term_curriculum_path(
     ).to_list()
     topics_map = {t.code: t for t in topics_list}
 
+    # Lấy thông tin mapping tên năng lực từ khung năng lực
+    competency_names_map: dict[str, str] = {}
+    frameworks_list = await TrainingCompetencyFramework.find().to_list()
+    for fw in frameworks_list:
+        for domain in fw.domain_competencies:
+            for comp in domain.competencies:
+                if comp.code:
+                    competency_names_map[comp.code] = comp.name
+
     user_topic_levels: dict[str, int | None] = {}
     if profile and profile.framework_progress:
         for fw in profile.framework_progress:
@@ -406,8 +415,13 @@ async def get_long_term_curriculum_path(
                 total_completed_topics += 1
 
             comp_codes = []
+            comp_details = []
             if topic_obj and topic_obj.competencies:
-                comp_codes = [tc.key.competency_code for tc in topic_obj.competencies]
+                for tc in topic_obj.competencies:
+                    c_code = tc.key.competency_code
+                    comp_codes.append(c_code)
+                    c_name = competency_names_map.get(c_code, "")
+                    comp_details.append({"code": c_code, "name": c_name})
 
             course_topics.append(
                 TopicInCurriculum(
@@ -416,6 +430,7 @@ async def get_long_term_curriculum_path(
                     description=topic_obj.description if topic_obj else "",
                     status=topic_obj.status if topic_obj else "DRAFT",
                     competency_codes=comp_codes,
+                    competencies=comp_details,
                     current_level=lvl,
                     is_mastered=is_mastered,
                     is_in_progress=is_in_progress,

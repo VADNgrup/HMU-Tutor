@@ -76,12 +76,18 @@ export interface LearningPathActivity {
   type: "theory_test" | "mini_cex" | "cbd";
 }
 
+export interface TopicCompetencyDetail {
+  code: string;
+  name: string;
+}
+
 export interface TopicInCurriculum {
   code: string;
   name: string;
   description: string;
   status: string;
   competency_codes: string[];
+  competencies?: TopicCompetencyDetail[];
   current_level: number | null;
   is_mastered: boolean;
   is_in_progress: boolean;

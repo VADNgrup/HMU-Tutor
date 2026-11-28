@@ -389,59 +389,31 @@ export function AdvisorLearningPathCard({
                     mounted ? "opacity-100 translate-x-0" : "opacity-0 translate-x-4"
                   }`}
                 >
-                  {/* Mốc Bước N trên trục dọc (Badge to, rõ nét, hiệu ứng 3D đổ bóng) */}
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSelectedActionId((prev) => (prev === item.id ? null : item.id))
-                          }
-                          className={`absolute -left-18 sm:-left-20 top-2.5 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex flex-col items-center justify-center shadow-lg border-2 border-white z-10 cursor-pointer transition-all duration-300 ${
-                            theme.nodeBg
-                          } ${
-                            isSelected
-                              ? "ring-4 ring-[#0A3268]/40 scale-110 shadow-xl"
-                              : "hover:scale-108 hover:shadow-xl ring-2 ring-slate-200"
-                          }`}
-                        >
-                          <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider opacity-90 leading-none">
-                            Bước
-                          </span>
-                          <span className="text-lg sm:text-2xl font-black leading-none mt-1">
-                            {stepNum}
-                          </span>
-                        </button>
-                      }
-                    />
-                    <TooltipContent
-                      side="right"
-                      sideOffset={14}
-                      className="max-w-sm bg-white/98 backdrop-blur-md text-slate-800 p-3.5 rounded-xl shadow-2xl border border-slate-200/90 space-y-1.5 z-50 animate-in fade-in zoom-in-95 duration-150"
-                    >
-                      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
-                        <span className="text-[11px] font-bold text-[#0A3268] uppercase tracking-wider">
-                          Bước {stepNum} • {item.phaseLabel}
-                        </span>
-                        {item.code && (
-                          <span className="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                            {item.code}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs font-bold text-slate-900 leading-snug break-words">
-                        {item.title}
-                      </p>
-                      <p className="text-[11px] text-slate-600 leading-relaxed break-words">
-                        {item.subtitle}
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
+                  {/* Mốc Bước N trên trục dọc (Badge sắc nét, bo tròn mượt, không che chữ) */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedActionId((prev) => (prev === item.id ? null : item.id))
+                    }
+                    className={`absolute -left-16 sm:-left-20 top-2.5 w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex flex-col items-center justify-center shadow-md border-2 border-white z-10 cursor-pointer transition-all duration-300 ${
+                      theme.nodeBg
+                    } ${
+                      isSelected
+                        ? "ring-4 ring-[#0A3268]/40 scale-105 sm:scale-110 shadow-lg"
+                        : "hover:scale-105 hover:shadow-lg ring-1 sm:ring-2 ring-slate-200"
+                    }`}
+                  >
+                    <span className="text-[9px] sm:text-[11px] font-extrabold uppercase tracking-wider opacity-90 leading-none">
+                      Bước
+                    </span>
+                    <span className="text-base sm:text-2xl font-black leading-none mt-0.5 sm:mt-1">
+                      {stepNum}
+                    </span>
+                  </button>
 
                   {/* Đường nối ngang từ mốc bước vào thẻ Card */}
                   <div
-                    className={`absolute -left-4 sm:-left-5 top-9 sm:top-10 w-4 sm:w-5 h-0.5 transition-colors ${
+                    className={`absolute -left-4 sm:-left-5 top-8 sm:top-10 w-4 sm:w-5 h-0.5 transition-colors ${
                       isSelected ? "bg-[#0A3268]" : "bg-slate-300"
                     }`}
                   />
@@ -588,33 +560,18 @@ export function AdvisorLearningPathCard({
                   mounted ? "opacity-100 translate-x-0" : "opacity-0 translate-x-4"
                 }`}
               >
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedActionId((prev) => (prev === "goal-node" ? null : "goal-node"))
-                        }
-                        className="absolute -left-18 sm:-left-20 top-2 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-lg border-2 border-white ring-2 ring-emerald-200 z-10 cursor-pointer hover:scale-108 transition-all"
-                      >
-                        <Flag className="w-6 h-6" />
-                      </button>
-                    }
-                  />
-                  <TooltipContent
-                    side="right"
-                    sideOffset={14}
-                    className="max-w-sm bg-white/98 backdrop-blur-md text-slate-800 p-3.5 rounded-xl shadow-2xl border border-slate-200/90 space-y-1.5 z-50"
-                  >
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block border-b border-slate-100 pb-1">
-                      Mục tiêu đạt được sau lộ trình
-                    </span>
-                    <p className="text-xs text-slate-700 leading-relaxed break-words">{nextStep}</p>
-                  </TooltipContent>
-                </Tooltip>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedActionId((prev) => (prev === "goal-node" ? null : "goal-node"))
+                  }
+                  className="absolute -left-16 sm:-left-20 top-2 w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-md border-2 border-white ring-2 ring-emerald-200 z-10 cursor-pointer hover:scale-105 active:scale-95 transition-all"
+                  aria-label="Đích đến"
+                >
+                  <Flag className="w-5 h-5 sm:w-6 sm:h-6" />
+                </button>
 
-                <div className="absolute -left-4 sm:-left-5 top-9 sm:top-10 w-4 sm:w-5 h-0.5 bg-emerald-400" />
+                <div className="absolute -left-4 sm:-left-5 top-8 sm:top-10 w-4 sm:w-5 h-0.5 bg-emerald-400" />
 
                 <div
                   onClick={() =>

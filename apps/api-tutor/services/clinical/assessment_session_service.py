@@ -74,6 +74,23 @@ async def create_session(
         await validate_config(config)
     from models.clinical.case_cbd_config import CaseCBDConfigRef
     from models.clinical.case_minicex_config import CaseMiniCEXConfigRef
+    from services.web_setting_service import get_setting
+
+    timing_policy = config.timing.model_copy(deep=True) if config else None
+    if timing_policy is not None:
+        if request.assessment_type == AssessmentType.MINI_CEX:
+            minicex_cfg = await get_setting("minicex-default-config")
+            if minicex_cfg.get("time_limit_seconds"):
+                timing_policy.time_limit_seconds = minicex_cfg["time_limit_seconds"]
+            if minicex_cfg.get("warning_seconds"):
+                timing_policy.warning_seconds = minicex_cfg["warning_seconds"]
+        elif request.assessment_type == AssessmentType.CBD:
+            cbd_cfg = await get_setting("cbd-default-config")
+            if cbd_cfg.get("total_time_limit_seconds"):
+                timing_policy.total_time_limit_seconds = cbd_cfg["total_time_limit_seconds"]
+            if cbd_cfg.get("warning_seconds"):
+                timing_policy.warning_seconds = cbd_cfg["warning_seconds"]
+
     session = ClinicalAssessmentSession(
         code=(
             f"{request.assessment_type.value}-"
@@ -84,7 +101,7 @@ async def create_session(
         class_id=class_id,
         medical_record_id=medical_record.id,
         medical_record_version=medical_record.version,
-        timing_policy=config.timing.model_copy(deep=True) if config else None,
+        timing_policy=timing_policy,
         case_minicex_config_ref=(CaseMiniCEXConfigRef(config_id=config.id, version=config.version)
                                  if config and request.assessment_type == AssessmentType.MINI_CEX else None),
         case_cbd_config_ref=(CaseCBDConfigRef(config_id=config.id, version=config.version)

@@ -265,7 +265,7 @@ export const SandboxedSimulationHost = forwardRef<
       <div className="absolute top-3 right-3 flex items-center gap-2 pointer-events-auto">
         <div className="flex items-center gap-1.5 rounded-lg bg-slate-900/80 px-2.5 py-1 text-[11px] font-mono text-slate-400 backdrop-blur-xs border border-slate-800">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-          <span>Sandbox Mode</span>
+          <span>Môi trường cô lập</span>
         </div>
         <Button
           variant="outline"

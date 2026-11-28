@@ -36,12 +36,17 @@ async def start(test_id: str, user_id: str) -> TheoryTestSession:
     existing = await TheoryTestSession.find_one(query)
     if existing is not None:
         return await finalize_if_expired(existing)
+
+    from services.web_setting_service import get_setting
+    exam_cfg = await get_setting("theory-exam-config")
+    time_limit = test.time_limit_seconds or exam_cfg.get("default_time_limit_seconds")
+
     now = utc_now()
     session = TheoryTestSession(
         user_id=owner_id, test_id=test.id, test_version=test.version,
         test_snapshot=TestSnapshot(
             title=test.title, topic_code=test.topic_code, topic_name=test.topic_name,
-            time_limit_seconds=test.time_limit_seconds,
+            time_limit_seconds=time_limit,
         ),
         items=[
             SessionItem(**item.model_dump(), item_id=uuid4().hex, question_seq=index)
@@ -51,7 +56,7 @@ async def start(test_id: str, user_id: str) -> TheoryTestSession:
             item.max_score for item in test.questions if item.question_snapshot.type == QuestionType.MCQ
         ),
         started_at=now,
-        expires_at=now + timedelta(seconds=test.time_limit_seconds) if test.time_limit_seconds else None,
+        expires_at=now + timedelta(seconds=time_limit) if time_limit else None,
         updated_at=now,
     )
     try:

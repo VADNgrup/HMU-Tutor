@@ -171,7 +171,7 @@ export function AssessmentView() {
                   <h3 className="text-base font-bold leading-tight text-white">
                     Trắc nghiệm lý thuyết
                   </h3>
-                  <p className="text-[11px] text-blue-200">Multiple Choice Questions (MCQ)</p>
+                  <p className="text-[11px] text-blue-200">Đánh giá kiến thức cơ sở (MCQ)</p>
                 </div>
               </div>
             </div>
@@ -224,7 +224,7 @@ export function AssessmentView() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold leading-tight text-white">Trắc nghiệm thích ứng</h3>
-                  <p className="text-[11px] text-cyan-200">Adaptive MCQ</p>
+                  <p className="text-[11px] text-cyan-200">Khảo sát năng lực thích ứng</p>
                 </div>
               </div>
             </div>
@@ -279,7 +279,7 @@ export function AssessmentView() {
                   <h3 className="text-base font-bold leading-tight text-white">
                     Khám lâm sàng ảo (Mini-CEX)
                   </h3>
-                  <p className="text-[11px] text-teal-200">Mini Clinical Evaluation Exercise</p>
+                  <p className="text-[11px] text-teal-200">Đánh giá kỹ năng lâm sàng trực tiếp</p>
                 </div>
               </div>
             </div>
@@ -343,7 +343,7 @@ export function AssessmentView() {
                   <h3 className="text-base font-bold leading-tight text-white">
                     Biện luận ca bệnh (CBD)
                   </h3>
-                  <p className="text-[11px] text-indigo-200">Case-Based Discussion</p>
+                  <p className="text-[11px] text-indigo-200">Thảo luận lập luận dựa trên ca bệnh</p>
                 </div>
               </div>
             </div>
@@ -391,18 +391,19 @@ export function AssessmentView() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white border border-slate-300 w-full max-w-5xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+            className="bg-white rounded-2xl border border-slate-200/90 w-full max-w-4xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
           >
-            <div className={`${activeModal === "ADAPTIVE" ? "p-3" : "p-4 sm:p-5"} border-b border-slate-200 flex items-center justify-between bg-slate-50/70`}>
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-white">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-white border border-slate-200 px-2 py-0.5">
-                    {activeModal === "MCQ" && "Hình thức: Trắc nghiệm lý thuyết"}
-                    {activeModal === "ADAPTIVE" && "Hình thức: Trắc nghiệm thích ứng"}
-                    {activeModal === "MINI_CEX" && "Hình thức: Khám lâm sàng ảo Mini-CEX"}
-                    {activeModal === "CBD" && "Hình thức: Thảo luận ca bệnh CBD"}
-                  </span>
-                </div>
+                {activeModal !== "ADAPTIVE" && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                      {activeModal === "MCQ" && "Hình thức: Trắc nghiệm lý thuyết"}
+                      {activeModal === "MINI_CEX" && "Hình thức: Khám lâm sàng ảo Mini-CEX"}
+                      {activeModal === "CBD" && "Hình thức: Thảo luận ca bệnh CBD"}
+                    </span>
+                  </div>
+                )}
                 <h3 className="text-base sm:text-lg font-bold text-slate-900">
                   {activeModal === "MCQ" && "Danh sách Đề thi Trắc nghiệm Lý thuyết (MCQ)"}
                   {activeModal === "ADAPTIVE" && "Cấu hình bài trắc nghiệm thích ứng"}
@@ -413,13 +414,13 @@ export function AssessmentView() {
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className={`${activeModal === "ADAPTIVE" ? "p-3" : "p-5"} overflow-y-auto flex-1 space-y-3 bg-slate-50/30`}>
+            <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4 bg-slate-50/50">
               {activeModal === "ADAPTIVE" && <AdaptiveStartForm />}
               {activeModal === "MCQ" && (
                 loadingTests ? (

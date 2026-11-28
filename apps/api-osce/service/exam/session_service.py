@@ -90,8 +90,22 @@ class SessionService:
         )
 
         attempts = []
+        # Kiểm tra cấu hình thời gian trạm từ web_setting nếu có
+        osce_time_limit = None
+        try:
+            from core.database import get_database
+            db_conn = get_database()
+            if db_conn is not None:
+                doc = await db_conn["web_setting"].find_one({"name": "osce-exam-config"})
+                if doc and isinstance(doc.get("config"), dict):
+                    osce_time_limit = doc["config"].get("station_time_limit_seconds")
+        except Exception as e:
+            logger.warning(f"Failed to fetch osce-exam-config: {e}")
+
         for index, s in enumerate(stations, start=1):
             snapshot = handler.attempt_snapshot(s)
+            if osce_time_limit and isinstance(osce_time_limit, (int, float)) and osce_time_limit > 0:
+                snapshot["time_limit"] = int(osce_time_limit)
             attempts.append(StationAttempt(
                 session_id=session.id, station_id=s.id, station_type=station_type, index=index,
                 status=AttemptStatus.NOT_STARTED, **snapshot,

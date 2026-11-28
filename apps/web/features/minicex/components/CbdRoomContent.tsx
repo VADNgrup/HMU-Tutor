@@ -833,7 +833,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="p-3.5 rounded-xl border border-rose-100 bg-rose-50/50 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-rose-600 text-white text-[11px] px-2 py-0.2">Level 1</Badge>
+                          <Badge className="bg-rose-600 text-white text-[11px] px-2 py-0.2">Cấp độ 1</Badge>
                           <span className="text-xs font-bold text-slate-800">Chưa đạt chuẩn (Dưới kỳ vọng)</span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-relaxed">
@@ -843,7 +843,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
                       <div className="p-3.5 rounded-xl border border-amber-100 bg-amber-50/50 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-amber-600 text-white text-[11px] px-2 py-0.2">Level 2</Badge>
+                          <Badge className="bg-amber-600 text-white text-[11px] px-2 py-0.2">Cấp độ 2</Badge>
                           <span className="text-xs font-bold text-slate-800">Cần giám sát chặt chẽ</span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-relaxed">
@@ -853,7 +853,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
                       <div className="p-3.5 rounded-xl border border-blue-100 bg-blue-50/50 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-blue-600 text-white text-[11px] px-2 py-0.2">Level 3</Badge>
+                          <Badge className="bg-blue-600 text-white text-[11px] px-2 py-0.2">Cấp độ 3</Badge>
                           <span className="text-xs font-bold text-slate-800">Đạt chuẩn độc lập (Kỳ vọng BSNT)</span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-relaxed">
@@ -863,7 +863,7 @@ export function CbdRoomContent({ sessionId }: { sessionId: string }) {
 
                       <div className="p-3.5 rounded-xl border border-emerald-100 bg-emerald-50/50 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-emerald-600 text-white text-[11px] px-2 py-0.2">Level 4</Badge>
+                          <Badge className="bg-emerald-600 text-white text-[11px] px-2 py-0.2">Cấp độ 4</Badge>
                           <span className="text-xs font-bold text-slate-800">Vượt chuẩn / Thành thạo xuất sắc</span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-relaxed">

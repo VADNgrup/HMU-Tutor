@@ -483,3 +483,32 @@ export async function deleteTrainingContent(kind: "framework" | "topic", documen
   const resource = kind === "framework" ? "competency-frameworks" : "knowledge-topics";
   return fetchApi<void>(`/api/v1/training/${resource}/${documentId}`, { method: "DELETE" });
 }
+
+export interface AdminWebSetting {
+  name: string;
+  config: Record<string, any>;
+  schema?: Record<string, any>;
+  updated_at?: string;
+  updated_by?: string;
+}
+
+export async function fetchAdminWebSettings(): Promise<AdminWebSetting[]> {
+  return await fetchApi<AdminWebSetting[]>("/api/v1/admin/webcfg/settings");
+}
+
+export async function upsertAdminWebSetting(payload: {
+  name: string;
+  config: Record<string, any>;
+  schema?: Record<string, any>;
+}): Promise<AdminWebSetting> {
+  return await fetchApi<AdminWebSetting>("/api/v1/admin/webcfg/settings", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteAdminWebSetting(name: string): Promise<void> {
+  return await fetchApi<void>(`/api/v1/admin/webcfg/settings/${name}`, {
+    method: "DELETE",
+  });
+}
