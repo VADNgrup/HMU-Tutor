@@ -20,6 +20,12 @@ import (
 	"hmu/api-advisor/internal/storage"
 )
 
+// @title HMU Advisor API
+// @version 1.0
+// @description API co van hoc tap va hoi dap lam sang
+// @host localhost:8002
+// @BasePath /api/v1
+
 func main() {
 	cfg := config.LoadConfig()
 

@@ -1,0 +1,322 @@
+basePath: /api/v1
+definitions:
+  agent.GuardrailResult:
+    properties:
+      allowed:
+        type: boolean
+      reason:
+        type: string
+    type: object
+  agent.MultiAgentConsultationRequest:
+    properties:
+      mode:
+        type: string
+      question:
+        example: Bệnh nhân nam 65 tuổi khó thở, rale ẩm hai đáy phổi. Cần xử trí và
+          chẩn đoán phân biệt gì?
+        type: string
+      session_id:
+        example: sess_123
+        type: string
+      stream:
+        example: false
+        type: boolean
+      user_id:
+        example: user_hmu_01
+        type: string
+    required:
+    - question
+    - user_id
+    type: object
+  agent.MultiAgentConsultationResponse:
+    properties:
+      advisor_analysis:
+        type: string
+      database_chunks:
+        items:
+          $ref: '#/definitions/retrieval.SearchResult'
+        type: array
+      graph_relations:
+        items:
+          $ref: '#/definitions/graph.GraphRelation'
+        type: array
+      mcp:
+        $ref: '#/definitions/mcp.JSONRPCResponse'
+      moderation:
+        $ref: '#/definitions/agent.GuardrailResult'
+      question:
+        type: string
+      route:
+        $ref: '#/definitions/agent.RouterDecision'
+      session_id:
+        type: string
+      timestamp:
+        type: string
+      web_sources:
+        items:
+          $ref: '#/definitions/agent.WebSearchResult'
+        type: array
+    type: object
+  agent.RouteIntent:
+    enum:
+    - KNOWLEDGE
+    - LEARNING_PATH
+    type: string
+    x-enum-varnames:
+    - IntentKnowledge
+    - IntentLearningPath
+  agent.RouterDecision:
+    properties:
+      confidence:
+        type: number
+      entities:
+        items:
+          type: string
+        type: array
+      intent:
+        $ref: '#/definitions/agent.RouteIntent'
+      needs_web_search:
+        type: boolean
+      reasoning:
+        type: string
+    type: object
+  agent.WebSearchResult:
+    properties:
+      snippet:
+        type: string
+      source:
+        type: string
+      title:
+        type: string
+      url:
+        type: string
+    type: object
+  api.CreateSessionRequest:
+    properties:
+      title:
+        example: Tư vấn lâm sàng hô hấp
+        type: string
+      user_id:
+        example: user_hmu_01
+        type: string
+    required:
+    - user_id
+    type: object
+  api.UpdateSessionRequest:
+    properties:
+      title:
+        example: Ca bệnh COPD nặng - Hồi sức
+        type: string
+    required:
+    - title
+    type: object
+  graph.GraphRelation:
+    properties:
+      relation:
+        type: string
+      source:
+        type: string
+      target:
+        type: string
+    type: object
+  mcp.JSONRPCError:
+    properties:
+      code:
+        type: integer
+      message:
+        type: string
+    type: object
+  mcp.JSONRPCResponse:
+    properties:
+      error:
+        $ref: '#/definitions/mcp.JSONRPCError'
+      id:
+        type: integer
+      jsonrpc:
+        type: string
+      result:
+        additionalProperties: true
+        type: object
+    type: object
+  retrieval.DocumentImage:
+    properties:
+      caption:
+        type: string
+      filename:
+        type: string
+      url:
+        type: string
+    type: object
+  retrieval.SearchResult:
+    properties:
+      chunk_id:
+        type: string
+      content:
+        type: string
+      document_id:
+        type: string
+      document_title:
+        type: string
+      images:
+        items:
+          $ref: '#/definitions/retrieval.DocumentImage'
+        type: array
+      page_number:
+        type: integer
+      score:
+        type: number
+      section_title:
+        type: string
+    type: object
+  storage.ChatSession:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        type: string
+    type: object
+host: localhost:8002
+info:
+  contact: {}
+  description: API co van hoc tap va hoi dap lam sang
+  title: HMU Advisor API
+  version: "1.0"
+paths:
+  /orchestrator/consult:
+    post:
+      consumes:
+      - application/json
+      description: Gui cau hoi va nhan cau tra loi tu co van AI. Tu dong tao session
+        neu khong truyen session_id.
+      parameters:
+      - description: Thong tin cau hoi
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/agent.MultiAgentConsultationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/agent.MultiAgentConsultationResponse'
+      summary: Hoi dap co van lam sang (API chinh tich hop LMS)
+      tags:
+      - LMS Integration
+  /sessions:
+    post:
+      consumes:
+      - application/json
+      description: Tao mot phien hoi dap moi cho user
+      parameters:
+      - description: Thong tin phien moi
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.CreateSessionRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/storage.ChatSession'
+      summary: Tao phien chat moi
+      tags:
+      - Chat Sessions
+  /sessions/{session_id}:
+    delete:
+      description: Xoa mot phien hoi dap va toan bo tin nhan ben trong
+      parameters:
+      - description: Ma phien chat can xoa
+        in: path
+        name: session_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Xoa phien chat
+      tags:
+      - Chat Sessions
+    patch:
+      consumes:
+      - application/json
+      description: Cap nhat tieu de cho mot phien hoi dap
+      parameters:
+      - description: Ma phien chat
+        in: path
+        name: session_id
+        required: true
+        type: string
+      - description: Tieu de moi
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.UpdateSessionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Doi ten phien chat
+      tags:
+      - Chat Sessions
+  /sessions/{session_id}/messages:
+    get:
+      description: Lay toan bo tin nhan trong mot phien hoi dap
+      parameters:
+      - description: Ma phien chat
+        in: path
+        name: session_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Lich su tin nhan cua phien
+      tags:
+      - Chat Sessions
+  /sessions/list:
+    get:
+      description: Lay danh sach cac phien hoi dap cua user
+      parameters:
+      - description: Ma nguoi dung
+        in: query
+        name: user_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Danh sach phien chat
+      tags:
+      - Chat Sessions
+swagger: "2.0"

@@ -215,7 +215,7 @@ export async function streamAdvisorConsult(
   payload: MultiAgentConsultRequest,
   callbacks: AdvisorStreamCallbacks
 ): Promise<void> {
-  const res = await fetch(`${ADVISOR_BASE_URL}/api/v1/orchestrator/consult/stream`, {
+  const res = await fetch(`${ADVISOR_BASE_URL}/api/v1/orchestrator/consult`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

@@ -14,8 +14,8 @@ import (
 )
 
 type ReasoningRequest struct {
-	Prompt  string                 `json:"prompt"`
-	Context map[string]interface{} `json:"context"`
+	Prompt  string                 `json:"prompt" example:"Chẩn đoán phân biệt hội chứng suy hô hấp cấp"`
+	Context map[string]interface{} `json:"context,omitempty"`
 }
 
 type ReasoningResponse struct {

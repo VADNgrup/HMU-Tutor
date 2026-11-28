@@ -7,7 +7,11 @@ import (
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 	"go.mongodb.org/mongo-driver/bson"
+
+	_ "hmu/api-advisor/docs"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 
@@ -58,12 +62,17 @@ func (r *Router) setupRoutes() {
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "service": "api-advisor"})
 	})
 
+	// Swagger UI docs
+	r.engine.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	r.engine.GET("/docs", func(c *gin.Context) {
+		c.Redirect(http.StatusMovedPermanently, "/swagger/index.html")
+	})
+
 	apiV1 := r.engine.Group("/api/v1")
 	{
 		apiV1.POST("/search", r.handleSearch)
 		apiV1.POST("/agent/run", r.handleAgentRun)
 		apiV1.POST("/orchestrator/consult", r.handleOrchestratorConsult)
-		apiV1.POST("/orchestrator/consult/stream", r.handleOrchestratorConsultStream)
 		apiV1.GET("/documents", r.handleListDocuments)
 		apiV1.GET("/sessions", r.handleGetOrCreateSession)
 		apiV1.GET("/sessions/list", r.handleListSessions)
@@ -75,11 +84,7 @@ func (r *Router) setupRoutes() {
 }
 
 func (r *Router) handleSearch(c *gin.Context) {
-	var req struct {
-		Query string `json:"query" binding:"required"`
-		Limit int    `json:"limit"`
-	}
-
+	var req SearchRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -114,6 +119,14 @@ func (r *Router) handleAgentRun(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// @Summary Hoi dap co van lam sang (API chinh tich hop LMS)
+// @Description Gui cau hoi va nhan cau tra loi tu co van AI. Tu dong tao session neu khong truyen session_id.
+// @Tags LMS Integration
+// @Accept json
+// @Produce json
+// @Param request body agent.MultiAgentConsultationRequest true "Thong tin cau hoi"
+// @Success 200 {object} agent.MultiAgentConsultationResponse
+// @Router /orchestrator/consult [post]
 func (r *Router) handleOrchestratorConsult(c *gin.Context) {
 	var req agent.MultiAgentConsultationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -193,15 +206,6 @@ func (r *Router) handleOrchestratorConsult(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, res)
-}
-
-func (r *Router) handleOrchestratorConsultStream(c *gin.Context) {
-	var req agent.MultiAgentConsultationRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	r.streamConsult(c, &req)
 }
 
 func (r *Router) streamConsult(c *gin.Context, req *agent.MultiAgentConsultationRequest) {
@@ -318,6 +322,13 @@ func (r *Router) handleGetOrCreateSession(c *gin.Context) {
 	c.JSON(http.StatusOK, session)
 }
 
+// @Summary Danh sach phien chat
+// @Description Lay danh sach cac phien hoi dap cua user
+// @Tags Chat Sessions
+// @Produce json
+// @Param user_id query string false "Ma nguoi dung"
+// @Success 200 {object} map[string]interface{}
+// @Router /sessions/list [get]
 func (r *Router) handleListSessions(c *gin.Context) {
 	ctx := c.Request.Context()
 	userID := c.Query("user_id")
@@ -349,12 +360,17 @@ func (r *Router) handleListSessions(c *gin.Context) {
 	})
 }
 
+// @Summary Tao phien chat moi
+// @Description Tao mot phien hoi dap moi cho user
+// @Tags Chat Sessions
+// @Accept json
+// @Produce json
+// @Param request body CreateSessionRequest true "Thong tin phien moi"
+// @Success 201 {object} storage.ChatSession
+// @Router /sessions [post]
 func (r *Router) handleCreateSession(c *gin.Context) {
 	ctx := c.Request.Context()
-	var req struct {
-		UserID string `json:"user_id"`
-		Title  string `json:"title"`
-	}
+	var req CreateSessionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -384,6 +400,13 @@ func (r *Router) handleCreateSession(c *gin.Context) {
 	c.JSON(http.StatusCreated, newSession)
 }
 
+// @Summary Lich su tin nhan cua phien
+// @Description Lay toan bo tin nhan trong mot phien hoi dap
+// @Tags Chat Sessions
+// @Produce json
+// @Param session_id path string true "Ma phien chat"
+// @Success 200 {object} map[string]interface{}
+// @Router /sessions/{session_id}/messages [get]
 func (r *Router) handleListSessionMessages(c *gin.Context) {
 	ctx := c.Request.Context()
 	sessID := c.Param("session_id")
@@ -413,6 +436,15 @@ func (r *Router) handleListSessionMessages(c *gin.Context) {
 	})
 }
 
+// @Summary Doi ten phien chat
+// @Description Cap nhat tieu de cho mot phien hoi dap
+// @Tags Chat Sessions
+// @Accept json
+// @Produce json
+// @Param session_id path string true "Ma phien chat"
+// @Param request body UpdateSessionRequest true "Tieu de moi"
+// @Success 200 {object} map[string]interface{}
+// @Router /sessions/{session_id} [patch]
 func (r *Router) handleUpdateSession(c *gin.Context) {
 	ctx := c.Request.Context()
 	sessID := c.Param("session_id")
@@ -421,9 +453,7 @@ func (r *Router) handleUpdateSession(c *gin.Context) {
 		return
 	}
 
-	var req struct {
-		Title string `json:"title" binding:"required"`
-	}
+	var req UpdateSessionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -448,6 +478,13 @@ func (r *Router) handleUpdateSession(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "session_id": sessID, "title": req.Title})
 }
 
+// @Summary Xoa phien chat
+// @Description Xoa mot phien hoi dap va toan bo tin nhan ben trong
+// @Tags Chat Sessions
+// @Produce json
+// @Param session_id path string true "Ma phien chat can xoa"
+// @Success 200 {object} map[string]interface{}
+// @Router /sessions/{session_id} [delete]
 func (r *Router) handleDeleteSession(c *gin.Context) {
 	ctx := c.Request.Context()
 	sessID := c.Param("session_id")
