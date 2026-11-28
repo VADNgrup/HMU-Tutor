@@ -79,6 +79,7 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
   const [policyForm, setPolicyForm] = useState<IRTPolicyConfig>({
     k: 30,
     min_evidence: 5,
+    min_children: 2,
     q: 0.8,
     max_sd: 1.0,
   });
@@ -94,11 +95,12 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
     setSelectedNode(node);
     setSelectedNodeKey(key);
 
-    if (node.kind === "framework" && node.irt) {
-      const pol = node.irt as IRTPolicyConfig;
+    if (node.kind === "framework") {
+      const pol = (node.irt ?? {}) as IRTPolicyConfig;
       setPolicyForm({
         k: pol.k ?? 30,
         min_evidence: pol.min_evidence ?? 5,
+        min_children: pol.min_children ?? 2,
         q: pol.q ?? 0.8,
         max_sd: pol.max_sd ?? 1.0,
       });
@@ -482,6 +484,20 @@ export function TrainingTreeManagement({ specialty, specialtyName }: { specialty
                     onChange={(e) => setPolicyForm({ ...policyForm, min_evidence: Number(e.target.value) })}
                     className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
                   />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label htmlFor="irt-min-children" className="text-xs font-bold text-slate-800">Số node con có level tối thiểu (min_children)</label>
+                  <input
+                    id="irt-min-children"
+                    type="number"
+                    min={1}
+                    step={1}
+                    placeholder="Gợi ý: 2"
+                    value={policyForm.min_children}
+                    onChange={(e) => setPolicyForm({ ...policyForm, min_children: Number(e.target.value) })}
+                    className="w-full h-10 px-3 border border-slate-300 text-sm rounded-none bg-white font-mono"
+                  />
+                  <p className="text-xs text-slate-500">Gợi ý: 2. Nếu node cha có ít node con hơn, cần tất cả node con có level.</p>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-800">Ngưỡng xác suất q (0.5 - 1.0)</label>

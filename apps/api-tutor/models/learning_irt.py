@@ -24,7 +24,8 @@ class IRTPolicy(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
     model_version: str = Field(default="v1", min_length=1)
     k: int = Field(default=30, ge=1)  # K evidence hợp lệ gần nhất cho mỗi cặp topic–competency.
-    min_evidence: int = Field(default=5, ge=1)  # N_min: chỉ chặn phân loại level ở tầng topic.
+    min_evidence: int = Field(default=5, ge=1)  # Số evidence tối thiểu cho node lá (topic/skill).
+    min_children: int = Field(default=2, ge=1)  # Số node con có level tối thiểu cho node cha.
     q: float = Field(default=0.8, gt=0.5, lt=1)  # Yêu cầu P(theta >= c_l | evidence) >= q.
     max_sd: float = Field(default=1.0, gt=0)  # SD posterior tối đa để kết luận level.
 

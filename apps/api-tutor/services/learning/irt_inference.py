@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
 import numpy as np
 from models.learning_irt import IRTItem, IRTNode, IRTPolicy, IRTEstimate
-from models.tutor.learning_profile import CompetencyTopicProgress
 
 
 def log_likelihood(item: IRTItem, result: dict, grid):
@@ -62,10 +61,16 @@ def infer(root: Node, policy: IRTPolicy, points=161):
         sd = float(np.sqrt(posterior @ (grid - theta) ** 2))
         cdf = np.cumsum(posterior) - posterior / 2
         probabilities = [float(1 - np.interp(c, grid, cdf, left=0, right=1)) for c in node.config.cutpoints]
+        for i, (child, transition, _) in enumerate(state["children"]):
+            cavity = outside + state["local"] + sum(
+                (message for j, (_, _, message) in enumerate(state["children"]) if i != j), np.zeros(points),
+            )
+            downward(child, np.logaddexp.reduce(cavity[:, None] + transition, axis=0))
         status = "estimated"
-        # A prior alone cannot assign a level; N_min only gates topic nodes.
         if state["count"] == 0 or (
-                isinstance(node.output, CompetencyTopicProgress) and state["count"] < policy.min_evidence):
+                not node.children and state["count"] < policy.min_evidence) or (
+                node.children and sum(child["node"].output.level is not None for child, _, _ in state["children"])
+                < min(policy.min_children, len(node.children))):
             status = "insufficient_evidence"
         elif not probabilities:
             status = "uncalibrated"
@@ -78,11 +83,6 @@ def infer(root: Node, policy: IRTPolicy, points=161):
             else:
                 status = "below_first_milestone" if probabilities[0] <= 1 - policy.q else "insufficient_precision"
         node.output.estimate = IRTEstimate(theta=theta, sd=sd, evidence_count=state["count"], milestone_probabilities=probabilities, status=status)
-        for i, (child, transition, _) in enumerate(state["children"]):
-            cavity = outside + state["local"] + sum(
-                (message for j, (_, _, message) in enumerate(state["children"]) if i != j), np.zeros(points),
-            )
-            downward(child, np.logaddexp.reduce(cavity[:, None] + transition, axis=0))
 
     if root.config is not None:
         state = upward(root, root.config.mean, root.config.sd)

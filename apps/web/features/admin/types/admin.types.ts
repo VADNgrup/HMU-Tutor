@@ -280,6 +280,7 @@ export interface IRTNodeConfig {
 export interface IRTPolicyConfig {
   k?: number;
   min_evidence?: number;
+  min_children?: number;
   q?: number;
   max_sd?: number;
 }

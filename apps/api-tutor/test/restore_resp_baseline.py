@@ -1,0 +1,70 @@
+"""Restore only the test learner's profile; keep submitted sessions and reports."""
+from datetime import datetime, timezone
+from pathlib import Path
+
+from bson import ObjectId, json_util
+from dotenv import dotenv_values
+from pymongo import MongoClient
+
+APP = Path(__file__).resolve().parents[1]
+TEST = APP / "test"
+BASELINE = TEST / "data/profile-baseline-level3.private.json"
+REPORTS = TEST / "results"
+FIELDS = ("framework_progress", "path_steps", "assessment_versions")
+
+
+def evidence(profile):
+    return {(str(e["assessment_id"]), e["evidence_code"]): e
+            for f in profile["framework_progress"] for d in f["domain_competencies"]
+            for c in d["competencies"] for e in c.get("evidence", []) + [
+                e for t in c.get("topic_progress", []) for e in t.get("evidence", [])]}
+
+
+def main():
+    baseline = json_util.loads(BASELINE.read_text(encoding="utf-8"),
+                               json_options=json_util.JSONOptions(tz_aware=True))
+    allowed = set()
+    for path in REPORTS.glob("scenario[12]/report.json"):
+        report = json_util.loads(path.read_text(encoding="utf-8"))
+        allowed.update([report.get("session_id"), *report.get("previous_session_ids", []),
+                        *report.get("assessment_ids", [])])
+    cfg = dotenv_values(APP / ".env")
+    with MongoClient(cfg["DATABASE_URL"], tz_aware=True, serverSelectionTimeoutMS=7000) as client:
+        db = client[cfg["DATABASE_NAME"]]
+        user = db.users.find_one({"email": "dangng235711@gmail.com"})
+        assert user and user["_id"] == baseline["user_id"] and user["specialty_code"] == "RESP"
+        profiles = db.tutor_learning_profiles
+        current = profiles.find_one({"_id": baseline["_id"], "user_id": user["_id"]})
+        assert current and current["specialty_code"] == baseline["specialty_code"] == "RESP"
+        if all(current.get(k) == baseline.get(k) for k in FIELDS):
+            print("Already at baseline; no changes.")
+            return
+        old, new = evidence(baseline), evidence(current)
+        assert len(old) == 60 and all(new.get(k) == v for k, v in old.items()), "Baseline evidence changed"
+        extras = set(new) - set(old)
+        assert extras and {k[0] for k in extras} <= allowed, "Unexpected assessment; refusing restore"
+        for sid in {k[0] for k in extras}:
+            session = db.theory_test_sessions.find_one({"_id": ObjectId(sid), "user_id": user["_id"]})
+            if session:
+                assert db.theory_tests.find_one({"_id": session["test_id"], "code": "TST-RESP-TH-COPD"})
+            else:
+                session = db.theory_test_adaptive_session.find_one({"_id": ObjectId(sid), "user_id": user["_id"]})
+                assert session and session["adaptive"]["topic_codes"] in (
+                    ["TEST-RESP-T5"], ["TEST-RESP-T2", "TEST-RESP-T3", "TEST-RESP-T5"])
+            assert session.get("learning_profile_updated_at"), "Session still pending sync"
+        for collection in (db.theory_test_sessions, db.theory_test_adaptive_session):
+            assert not collection.find_one({"user_id": user["_id"], "status": "IN_PROGRESS"}), "Active exam"
+        now = datetime.now(timezone.utc)
+        backup = REPORTS / "profile-before-restore.private.json"
+        backup.write_text(json_util.dumps(current, indent=2), encoding="utf-8")
+        result = profiles.update_one({"_id": current["_id"], **{k: current[k] for k in FIELDS}},
+            {"$set": {**{k: baseline[k] for k in FIELDS}, "updated_at": now}})
+        assert result.matched_count == 1, "Profile changed concurrently; no restore applied"
+        restored = profiles.find_one({"_id": current["_id"]})
+        assert all(restored[k] == baseline[k] for k in FIELDS)
+        print("Restored: 60 evidence; MK1=3, MK2=3; COPD unassessed; baseline path restored.")
+        print(f"Backup: {backup}")
+
+
+if __name__ == "__main__":
+    main()
