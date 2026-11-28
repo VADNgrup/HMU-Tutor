@@ -9,6 +9,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo/options"
 
 	"hmu/api-advisor/internal/graph"
 	"hmu/api-advisor/internal/mcp"
@@ -17,12 +18,12 @@ import (
 )
 
 type MultiAgentConsultationRequest struct {
-	SessionID string                 `json:"session_id"`
-	UserID    string                 `json:"user_id"`
-	Question  string                 `json:"question"`
-	Context   map[string]interface{} `json:"context"`
+	SessionID string                 `json:"session_id,omitempty" example:"sess_123"`
+	UserID    string                 `json:"user_id" binding:"required" example:"user_hmu_01"`
+	Question  string                 `json:"question" binding:"required" example:"Bệnh nhân nam 65 tuổi khó thở, rale ẩm hai đáy phổi. Cần xử trí và chẩn đoán phân biệt gì?"`
+	Context   map[string]interface{} `json:"-" swaggerignore:"true"`
 	Mode      string                 `json:"mode,omitempty"`
-	Stream    bool                   `json:"stream,omitempty"`
+	Stream    bool                   `json:"stream,omitempty" example:"false"`
 }
 
 type MultiAgentConsultationResponse struct {
@@ -108,6 +109,48 @@ func (o *OrchestratorAgent) buildSynthesisContext(
 	if mcpRes != nil && mcpRes.Result != nil {
 		systemName, _ := mcpRes.Result["system"].(string)
 		sb.WriteString(fmt.Sprintf("\n[DỮ LIỆU BỔ TRỢ TỪ %s]: %v\n", systemName, mcpRes.Result["findings"]))
+	}
+
+	return sb.String()
+}
+
+func (o *OrchestratorAgent) fetchRecentChatHistory(sessionID string) string {
+	if o.mongo == nil || o.mongo.Messages == nil || strings.TrimSpace(sessionID) == "" {
+		return ""
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}).SetLimit(6)
+	cursor, err := o.mongo.Messages.Find(ctx, bson.M{"session_id": sessionID}, opts)
+	if err != nil {
+		return ""
+	}
+	defer cursor.Close(ctx)
+
+	var msgs []storage.ChatMessage
+	if err := cursor.All(ctx, &msgs); err != nil || len(msgs) == 0 {
+		return ""
+	}
+
+	// Đảo lại thứ tự thời gian từ cũ đến mới
+	for i, j := 0, len(msgs)-1; i < j; i, j = i+1, j-1 {
+		msgs[i], msgs[j] = msgs[j], msgs[i]
+	}
+
+	var sb strings.Builder
+	sb.WriteString("\n[LỊCH SỬ TRAO ĐỔI TRONG PHIÊN HIỆN TẠI]:\n")
+	for _, m := range msgs {
+		role := "Bác sĩ / Học viên"
+		if m.Sender == "ai" {
+			role = "Cố vấn AI"
+		}
+		text := strings.TrimSpace(m.Text)
+		if len(text) > 400 {
+			text = text[:400] + "..."
+		}
+		sb.WriteString(fmt.Sprintf("- %s: %s\n", role, text))
 	}
 
 	return sb.String()
@@ -296,6 +339,8 @@ Dựa trên thông tin hồ sơ được cung cấp, đưa ra lời khuyên y kh
 		}, nil
 	}
 
+	chatHistory := o.fetchRecentChatHistory(req.SessionID)
+
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))
 	if mode == "reasoning" {
 		graphRels, dbChunks, webResults, mcpRes := o.fetchDeepResources(req.Question, routeDecision.NeedsWebSearch)
@@ -314,7 +359,11 @@ Quy tắc nguồn tham chiếu:
 - Nếu có thông tin tham khảo ngoài: trích dẫn rõ ràng nguồn y văn/khuyến cáo (ví dụ: Khuyến cáo chuyên môn: Bộ Y Tế / PubMed / Hội Tim Mạch Học...).
 - Nếu có suy luận từ đồ thị tri thức: trích dẫn mối liên hệ bệnh học rõ ràng (ví dụ: Cơ chế liên quan: [Tên thực thể A] liên kết [Tên thực thể B]).
 Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cung cấp. Trả lời rõ ràng, logic, có căn cứ khoa học.`
-		userContent := req.Question + "\n" + synthesisContext
+		userContent := req.Question
+		if chatHistory != "" {
+			userContent = chatHistory + "\n[CÂU HỎI MỚI NHẤT HIỆN TẠI]:\n" + req.Question
+		}
+		userContent = userContent + "\n" + synthesisContext
 		analysisText, err := o.advisor.callLLM(reasoningSystem, userContent)
 		if err != nil || analysisText == "" {
 			analysisText = "Tác tử Cố vấn đã tiếp nhận đầy đủ dữ liệu từ các nguồn để sẵn sàng phản hồi học viên."
@@ -349,7 +398,11 @@ Quy tắc nguồn tham chiếu:
 - Nếu có thông tin tham khảo ngoài: trích dẫn rõ ràng nguồn y văn/khuyến cáo (ví dụ: Khuyến cáo chuyên môn: Bộ Y Tế / PubMed / Hội Tim Mạch Học...).
 - Nếu có suy luận từ đồ thị tri thức: trích dẫn mối liên hệ bệnh học rõ ràng (ví dụ: Cơ chế liên quan: [Tên thực thể A] liên kết [Tên thực thể B]).
 Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cung cấp. Trả lời rõ ràng, mạch lạc, đúng trọng tâm câu hỏi.`
-	userContent := req.Question + "\n" + synthesisContext
+	userContent := req.Question
+	if chatHistory != "" {
+		userContent = chatHistory + "\n[CÂU HỎI MỚI NHẤT HIỆN TẠI]:\n" + req.Question
+	}
+	userContent = userContent + "\n" + synthesisContext
 
 	analysisText, err := o.advisor.callLLM(systemPrompt, userContent)
 	if err != nil || analysisText == "" {
@@ -368,6 +421,8 @@ Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cun
 }
 
 func (o *OrchestratorAgent) ConsultStream(req *MultiAgentConsultationRequest, emit StreamCallback) (*MultiAgentConsultationResponse, error) {
+	chatHistory := o.fetchRecentChatHistory(req.SessionID)
+
 	_ = emit("status", "Đang phân tích yêu cầu lâm sàng...")
 
 	modResult := o.moderator.Moderate(req.Question)
@@ -464,7 +519,11 @@ Quy tắc nguồn tham chiếu:
 - Nếu có thông tin tham khảo ngoài: trích dẫn rõ ràng nguồn y văn/khuyến cáo (ví dụ: Khuyến cáo chuyên môn: Bộ Y Tế / PubMed / Hội Tim Mạch Học...).
 - Nếu có suy luận từ đồ thị tri thức: trích dẫn mối liên hệ bệnh học rõ ràng (ví dụ: Cơ chế liên quan: [Tên thực thể A] liên kết [Tên thực thể B]).
 Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cung cấp. Trả lời rõ ràng, logic, có căn cứ khoa học.`
-		userContent := req.Question + "\n" + synthesisContext
+		userContent := req.Question
+		if chatHistory != "" {
+			userContent = chatHistory + "\n[CÂU HỎI MỚI NHẤT HIỆN TẠI]:\n" + req.Question
+		}
+		userContent = userContent + "\n" + synthesisContext
 
 		var fullAnalysis strings.Builder
 		err := o.advisor.StreamLLM(reasoningSystem, userContent, func(delta string) error {
@@ -526,7 +585,11 @@ Quy tắc nguồn tham chiếu:
 - Nếu có thông tin tham khảo ngoài: trích dẫn rõ ràng nguồn y văn/khuyến cáo (ví dụ: Khuyến cáo chuyên môn: Bộ Y Tế / PubMed / Hội Tim Mạch Học...).
 - Nếu có suy luận từ đồ thị tri thức: trích dẫn mối liên hệ bệnh học rõ ràng (ví dụ: Cơ chế liên quan: [Tên thực thể A] liên kết [Tên thực thể B]).
 Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cung cấp. Trả lời rõ ràng, mạch lạc, đúng trọng tâm câu hỏi.`
-	userContent := req.Question + "\n" + synthesisContext
+	userContent := req.Question
+	if chatHistory != "" {
+		userContent = chatHistory + "\n[CÂU HỎI MỚI NHẤT HIỆN TẠI]:\n" + req.Question
+	}
+	userContent = userContent + "\n" + synthesisContext
 
 	var fullAnalysis strings.Builder
 	err := o.advisor.StreamLLM(systemPrompt, userContent, func(delta string) error {
