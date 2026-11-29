@@ -273,7 +273,7 @@ export async function toggleClassActive(classId: string): Promise<AdminClassItem
 }
 
 export async function fetchAdminUsers(): Promise<AdminUserItem[]> {
-  return await fetchApi<AdminUserItem[]>("/api/v1/users/");
+  return await fetchApi<AdminUserItem[]>("/api/v1/users");
 }
 
 export async function updateAdminUser(userId: string, payload: Partial<AdminUserItem>): Promise<AdminUserItem> {
