@@ -1,0 +1,46 @@
+{
+  "input": {
+    "framework_code": "CF-I-v4",
+    "framework_version": 4,
+    "clinical_code": "TST-RESP-MX-COPD",
+    "clinical_version": 2,
+    "clinical_repeats": 5,
+    "clinical_levels": {"MK1": 2, "MK2": 5, "PC1": 5, "PC2": 5},
+    "mcq_correct": {
+      "TEST-RESP-T1": 14,
+      "TEST-RESP-T2": 14,
+      "TEST-RESP-T3": 14,
+      "TEST-RESP-T4": 14,
+      "TEST-RESP-T5": 6,
+      "TEST-RESP-T6": 14,
+      "TEST-RESP-T7": 14
+    }
+  },
+  "expected": {
+    "levels": {
+      "MK1.level": 3,
+      "MK2.level": 3,
+      "MK1.COPD.level": 1,
+      "MK2.COPD.level": 4,
+      "PC1.level": 5,
+      "PC2.level": 5
+    },
+    "reinforcement_count": 1,
+    "unassessed_count": 0,
+    "competency": "CF-I-v4-MK1",
+    "topic": "TEST-RESP-T5",
+    "topic_codes": ["TEST-RESP-T1", "TEST-RESP-T2", "TEST-RESP-T3", "TEST-RESP-T4", "TEST-RESP-T5"],
+    "theory_tests": [
+      "TST-RESP-TH-COPD",
+      "TST-RESP-TH-T1",
+      "TST-RESP-TH-T2",
+      "TST-RESP-TH-T3",
+      "TST-RESP-TH-T4"
+    ],
+    "assessments": [
+      {"code": "TST-RESP-CBD-AC", "version": 1, "type": "cbd"},
+      {"code": "TST-RESP-MX-COPD", "version": 2, "type": "mini_cex"}
+    ],
+    "profile_unchanged": true
+  }
+}

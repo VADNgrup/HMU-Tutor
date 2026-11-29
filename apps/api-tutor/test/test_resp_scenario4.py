@@ -83,3 +83,7 @@ async def scenario(resp_api):
                 report.update(status="failed", error=str(error))
                 save_report(4, report)
             raise
+
+
+# .\.venv\Scripts\python.exe test/restore_resp_baseline.py
+# .\.venv\Scripts\python.exe -m pytest test/test_resp_scenario4.py --run-resp-scenario4 -q -s

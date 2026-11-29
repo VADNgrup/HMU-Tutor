@@ -7,8 +7,7 @@
   },
   "specialty_code": "RESP",
   "assessment_versions": {
-    "740bd25ac5717dea114b0e3c": 2,
-    "6b0ae4fc5ce62afd2936c39c": 5
+    "740bd25ac5717dea114b0e3c": 2
   },
   "framework_progress": [
     {
@@ -20,15 +19,15 @@
       "domain_competencies": [
         {
           "estimate": {
-            "theta": 1.0024550992607808,
-            "sd": 0.5870925301019078,
-            "evidence_count": 104,
+            "theta": 0.8035758500416516,
+            "sd": 0.6098960491380966,
+            "evidence_count": 100,
             "milestone_probabilities": [
-              0.9999898504062337,
-              0.9985186156376595,
-              0.9558586912684569,
-              0.6652958748419884,
-              0.19887830975978615
+              0.9999196747137792,
+              0.994385235213727,
+              0.905739948764178,
+              0.5346312790337799,
+              0.12730641419527666
             ],
             "status": "estimated"
           },
@@ -38,32 +37,32 @@
             {
               "evidence": [],
               "estimate": {
-                "theta": 1.0327798451613042,
-                "sd": 0.4377281356170594,
-                "evidence_count": 62,
+                "theta": 0.8992856558817418,
+                "sd": 0.46676911083881534,
+                "evidence_count": 60,
                 "milestone_probabilities": [
-                  0.9999999998210065,
-                  0.9999972029075332,
-                  0.9975662413029203,
-                  0.8638428830775264,
-                  0.2709664588827436
+                  0.9999999878351816,
+                  0.9999629270739357,
+                  0.9906301040570553,
+                  0.7715433224151937,
+                  0.19597262355534173
                 ],
                 "status": "estimated"
               },
               "competency_code": "CF-I-v4-MK1",
-              "level": 4,
+              "level": 3,
               "topic_progress": [
                 {
                   "estimate": {
-                    "theta": 1.1588590174626314,
-                    "sd": 0.42084428332334123,
+                    "theta": 1.109624387104412,
+                    "sd": 0.42298181262912404,
                     "evidence_count": 20,
                     "milestone_probabilities": [
-                      0.999999999999949,
-                      0.999999988376918,
-                      0.99989710308344,
-                      0.965725106093748,
-                      0.502224982777294
+                      0.9999999999998026,
+                      0.9999999706789081,
+                      0.9998181441566663,
+                      0.9545796118795947,
+                      0.45599665404661105
                     ],
                     "status": "estimated"
                   },
@@ -794,15 +793,15 @@
                 },
                 {
                   "estimate": {
-                    "theta": 0.9206824185569071,
-                    "sd": 0.40663609870423467,
+                    "theta": 0.8741568966718618,
+                    "sd": 0.4091265515824168,
                     "evidence_count": 20,
                     "milestone_probabilities": [
-                      0.9999999999938298,
-                      0.9999995931369434,
-                      0.9988230680358237,
-                      0.876507982535124,
-                      0.245631486113561
+                      0.9999999999794967,
+                      0.9999991061720972,
+                      0.9981519535294536,
+                      0.8496277047166648,
+                      0.21322096161036952
                     ],
                     "status": "estimated"
                   },
@@ -1613,15 +1612,15 @@
                 },
                 {
                   "estimate": {
-                    "theta": 0.4800924837437701,
-                    "sd": 0.3981320231115829,
+                    "theta": 0.43508313309157276,
+                    "sd": 0.40117242961226757,
                     "evidence_count": 20,
                     "milestone_probabilities": [
-                      0.9999999736219637,
-                      0.9998321502224429,
-                      0.9559248055420784,
-                      0.42840045496743206,
-                      0.021786470981681738
+                      0.999999934656239,
+                      0.9997118306587838,
+                      0.9428341910520639,
+                      0.38582769523385807,
+                      0.017343953045251714
                     ],
                     "status": "estimated"
                   },
@@ -2432,15 +2431,15 @@
                 },
                 {
                   "estimate": {
-                    "theta": 0.774584883870972,
-                    "sd": 0.640529726398249,
+                    "theta": 0.6744642419112878,
+                    "sd": 0.651961493566686,
                     "evidence_count": 0,
                     "milestone_probabilities": [
-                      0.9999428437949205,
-                      0.996369859493941,
-                      0.9353554703692426,
-                      0.6365548331000674,
-                      0.20687657303456575
+                      0.9998618013120781,
+                      0.9935109818352735,
+                      0.9094189078270498,
+                      0.5753737224103467,
+                      0.1695399855621642
                     ],
                     "status": "insufficient_evidence"
                   },
@@ -2450,131 +2449,33 @@
                 },
                 {
                   "estimate": {
-                    "theta": 0.9132903100082518,
-                    "sd": 0.5072122419169013,
-                    "evidence_count": 2,
+                    "theta": 0.6744642419112878,
+                    "sd": 0.651961493566686,
+                    "evidence_count": 0,
                     "milestone_probabilities": [
-                      0.999999849732846,
-                      0.9998633640004194,
-                      0.9828737453922382,
-                      0.7289897578869977,
-                      0.1943411020962551
+                      0.9998111180133069,
+                      0.992031439229274,
+                      0.8962240796403054,
+                      0.5451787578950823,
+                      0.150791342988008
                     ],
-                    "status": "estimated"
+                    "status": "insufficient_evidence"
                   },
                   "topic_code": "TEST-RESP-T5",
-                  "level": 3,
-                  "evidence": [
-                    {
-                      "irt": {
-                        "model_version": "CF-I-v4-test4",
-                        "model": "gpcm",
-                        "a": 1.0,
-                        "b": 0.0,
-                        "eta": 0.0,
-                        "tau": [
-                          -1.5,
-                          -0.5,
-                          0.5,
-                          1.5
-                        ],
-                        "score_values": [
-                          1,
-                          2,
-                          3,
-                          4,
-                          5
-                        ]
-                      },
-                      "evidence_code": "mini_cex:8d67e684306cea4249952529:observation:TST-RESP-MX-COPD-O01:TEST-RESP-T5:CF-I-v4-MK1",
-                      "assessed_at": {
-                        "$date": "2026-11-28T14:28:12.139Z"
-                      },
-                      "assessment_id": {
-                        "$oid": "6b0ae4fc5ce62afd2936c39c"
-                      },
-                      "source_type": "mini_cex",
-                      "source_version": 5,
-                      "competency_codes": [],
-                      "topic_competencies": [
-                        {
-                          "topic_code": "TEST-RESP-T5",
-                          "competency_code": "CF-I-v4-MK1"
-                        }
-                      ],
-                      "result": {
-                        "case_version": 1,
-                        "question_code": null,
-                        "observation_code": "TST-RESP-MX-COPD-O01",
-                        "level": 4,
-                        "comment": "Ng\u01b0\u1eddi h\u1ecdc khai th\u00e1c c\u00f3 h\u1ec7 th\u1ed1ng th\u1eddi \u0111i\u1ec3m ch\u1ea9n \u0111o\u00e1n COPD, s\u1ed1 l\u1ea7n v\u00e0 th\u1eddi \u0111i\u1ec3m \u0111\u1ee3t c\u1ea5p ph\u1ea3i nh\u1eadp vi\u1ec7n, nhu c\u1ea7u oxy t\u1ea1i nh\u00e0, \u0111i\u1ec1u tr\u1ecb h\u00edt v\u00e0 t\u00e1i kh\u00e1m, m\u1ee9c \u0111\u1ed9 ph\u01a1i nhi\u1ec5m thu\u1ed1c l\u00e1, b\u1ec7nh tim \u0111\u1ed3ng m\u1eafc v\u00e0 d\u1ecb \u1ee9ng. Khi tr\u00ecnh b\u00e0y, ng\u01b0\u1eddi h\u1ecdc t\u00edch h\u1ee3p c\u00e1c d\u1eef ki\u1ec7n n\u00e0y v\u00e0o \u0111\u00e1nh gi\u00e1 nguy c\u01a1 \u0111\u1ee3t c\u1ea5p trong b\u1ed1i c\u1ea3nh \u0111a b\u1ec7nh l\u00fd, \u0111\u1ed3ng th\u1eddi nh\u1eadn \u0111\u1ecbnh \u0111\u00fang gi\u1edbi h\u1ea1n khi ch\u01b0a c\u00f3 FEV1 sau gi\u00e3n ph\u1ebf qu\u1ea3n n\u00ean kh\u00f4ng k\u1ebft lu\u1eadn GOLD 4. B\u1eb1ng ch\u1ee9ng ph\u00f9 h\u1ee3p m\u1ee9c 4; ch\u01b0a \u0111\u1ee7 \u0111\u1ec3 ch\u1ee9ng minh n\u0103ng l\u1ef1c h\u1ec7 th\u1ed1ng h\u00f3a v\u00e0 truy\u1ec1n \u0111\u1ea1t \u1edf m\u1ee9c 5.",
-                        "interaction_ids": [
-                          "6b0ae4b25ce62afd2936c393",
-                          "6b0ae4c85ce62afd2936c39b"
-                        ]
-                      }
-                    },
-                    {
-                      "irt": {
-                        "model_version": "CF-I-v4-test4",
-                        "model": "gpcm",
-                        "a": 1.0,
-                        "b": 0.0,
-                        "eta": 0.0,
-                        "tau": [
-                          -1.5,
-                          -0.5,
-                          0.5,
-                          1.5
-                        ],
-                        "score_values": [
-                          1,
-                          2,
-                          3,
-                          4,
-                          5
-                        ]
-                      },
-                      "evidence_code": "mini_cex:8d67e684306cea4249952529:observation:TST-RESP-MX-COPD-O02:TEST-RESP-T5:CF-I-v4-MK1",
-                      "assessed_at": {
-                        "$date": "2026-11-28T14:28:12.139Z"
-                      },
-                      "assessment_id": {
-                        "$oid": "6b0ae4fc5ce62afd2936c39c"
-                      },
-                      "source_type": "mini_cex",
-                      "source_version": 5,
-                      "competency_codes": [],
-                      "topic_competencies": [
-                        {
-                          "topic_code": "TEST-RESP-T5",
-                          "competency_code": "CF-I-v4-MK1"
-                        }
-                      ],
-                      "result": {
-                        "case_version": 1,
-                        "question_code": null,
-                        "observation_code": "TST-RESP-MX-COPD-O02",
-                        "level": 4,
-                        "comment": "Ng\u01b0\u1eddi h\u1ecdc t\u00edch h\u1ee3p kh\u00ed m\u00e1u, X-quang v\u00e0 c\u00f4ng th\u1ee9c m\u00e1u v\u1edbi b\u1ec7nh c\u1ea3nh COPD, vi\u00eam ph\u1ed5i v\u00e0 suy h\u00f4 h\u1ea5p t\u0103ng CO2 \u0111\u1ec3 \u0111\u01b0a ra ch\u1ea9n \u0111o\u00e1n ph\u00f9 h\u1ee3p trong b\u1ed1i c\u1ea3nh c\u00f3 b\u1ec7nh tim k\u00e8m theo. Ph\u1ea7n tr\u00ecnh b\u00e0y bi\u1ec7n lu\u1eadn \u0111\u01b0\u1ee3c c\u00e1c ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t g\u1ed3m suy tim, thuy\u00ean t\u1eafc ph\u1ed5i v\u00e0 h\u1ed9i ch\u1ee9ng v\u00e0nh c\u1ea5p; \u0111\u1ed3ng th\u1eddi nh\u1eadn \u0111\u1ecbnh \u0111\u00fang c\u00e1c gi\u1edbi h\u1ea1n d\u1eef li\u1ec7u: kh\u00f4ng d\u00f9ng PaO2 \u0111\u1ec3 suy lu\u1eadn oxy h\u00f3a khi thi\u1ebfu FiO2 v\u00e0 th\u1eddi \u0111i\u1ec3m l\u1ea5y m\u1eabu, v\u00e0 kh\u00f4ng k\u1ebft lu\u1eadn m\u1ee9c GOLD khi ch\u01b0a c\u00f3 FEV1 sau gi\u00e3n ph\u1ebf qu\u1ea3n. Ch\u01b0a \u0111\u1ee7 b\u1eb1ng ch\u1ee9ng v\u1ec1 hi\u1ec3u bi\u1ebft tinh t\u1ebf \u0111\u1ed1i v\u1edbi x\u00e9t nghi\u1ec7m m\u1edbi ho\u1eb7c kh\u1ea3 n\u0103ng h\u1ec7 th\u1ed1ng h\u00f3a \u0111\u1ec3 truy\u1ec1n \u0111\u1ea1t \u1edf m\u1ee9c 5.",
-                        "interaction_ids": [
-                          "6b0ae4c85ce62afd2936c39b"
-                        ]
-                      }
-                    }
-                  ]
+                  "level": null,
+                  "evidence": []
                 },
                 {
                   "estimate": {
-                    "theta": 0.774584883870972,
-                    "sd": 0.640529726398249,
+                    "theta": 0.6744642419112878,
+                    "sd": 0.651961493566686,
                     "evidence_count": 0,
                     "milestone_probabilities": [
-                      0.9998944302720223,
-                      0.994267238827552,
-                      0.9134260224470812,
-                      0.5767049672659403,
-                      0.16523015056194756
+                      0.9997550962716596,
+                      0.990115696271533,
+                      0.881996021025806,
+                      0.5147984808187449,
+                      0.13367188299153843
                     ],
                     "status": "insufficient_evidence"
                   },
@@ -2584,15 +2485,15 @@
                 },
                 {
                   "estimate": {
-                    "theta": 0.774584883870972,
-                    "sd": 0.640529726398249,
+                    "theta": 0.6744642419112878,
+                    "sd": 0.651961493566686,
                     "evidence_count": 0,
                     "milestone_probabilities": [
-                      0.9998522043697596,
-                      0.9929754044933187,
-                      0.9001689264178505,
-                      0.5460707069205459,
-                      0.14673029240051239
+                      0.9996658124925629,
+                      0.9880665810545992,
+                      0.8658658698123848,
+                      0.4842748974728335,
+                      0.1179676678544812
                     ],
                     "status": "insufficient_evidence"
                   },
@@ -2605,15 +2506,15 @@
             {
               "evidence": [],
               "estimate": {
-                "theta": 1.0041437455164033,
-                "sd": 0.49031252573642886,
-                "evidence_count": 42,
+                "theta": 0.7169362032629354,
+                "sd": 0.5447984688871854,
+                "evidence_count": 40,
                 "milestone_probabilities": [
-                  0.9999988082445257,
-                  0.9992443882655471,
-                  0.9489255963234561,
-                  0.542491957708249,
-                  0.07963140573301764
+                  0.999890399289657,
+                  0.9897876138764464,
+                  0.8273665266703565,
+                  0.33474790813426714,
+                  0.03656003943716635
                 ],
                 "status": "estimated"
               },
@@ -2622,15 +2523,15 @@
               "topic_progress": [
                 {
                   "estimate": {
-                    "theta": 0.9760251867297853,
-                    "sd": 0.43821990993693183,
+                    "theta": 0.8817042349267714,
+                    "sd": 0.44137540536889264,
                     "evidence_count": 20,
                     "milestone_probabilities": [
-                      0.9999999836396706,
-                      0.9999243891485351,
-                      0.9785232968473616,
-                      0.6071860599932923,
-                      0.0813419270550304
+                      0.9999999181395778,
+                      0.9997901021730514,
+                      0.962956013539874,
+                      0.5230748358106738,
+                      0.05596787272180037
                     ],
                     "status": "estimated"
                   },
@@ -3441,15 +3342,15 @@
                 },
                 {
                   "estimate": {
-                    "theta": 0.46701998721731824,
-                    "sd": 0.42508668115458986,
+                    "theta": 0.376965817358479,
+                    "sd": 0.42997690990178383,
                     "evidence_count": 20,
                     "milestone_probabilities": [
-                      0.9999813884700777,
-                      0.9916965864954439,
-                      0.7320739245509974,
-                      0.13104526872143307,
-                      0.002552522544151725
+                      0.9999422457183013,
+                      0.9843665431769999,
+                      0.6568121302035537,
+                      0.09460252815326364,
+                      0.0014877048151354932
                     ],
                     "status": "estimated"
                   },
@@ -4260,15 +4161,15 @@
                 },
                 {
                   "estimate": {
-                    "theta": 0.85352218368894,
-                    "sd": 0.772135742221492,
+                    "theta": 0.6093957727734917,
+                    "sd": 0.798086386962316,
                     "evidence_count": 0,
                     "milestone_probabilities": [
-                      0.9972838483657864,
-                      0.9651732555525546,
-                      0.8004763623685118,
-                      0.45031082848767034,
-                      0.13731676179227092
+                      0.9914409857334144,
+                      0.9264115404127873,
+                      0.6953573745725825,
+                      0.33532192249447523,
+                      0.08660753625786477
                     ],
                     "status": "insufficient_evidence"
                   },
@@ -4278,130 +4179,33 @@
                 },
                 {
                   "estimate": {
-                    "theta": 1.2964118608194728,
-                    "sd": 0.5303436564566311,
-                    "evidence_count": 2,
+                    "theta": 0.6093957727734917,
+                    "sd": 0.798086386962316,
+                    "evidence_count": 0,
                     "milestone_probabilities": [
-                      0.9999998025676421,
-                      0.9997991720961364,
-                      0.9785470487513316,
-                      0.706819245942486,
-                      0.19490318271787865
+                      0.9899351662330779,
+                      0.9169261077094945,
+                      0.6731530047585861,
+                      0.31255899605208015,
+                      0.07730856629247751
                     ],
-                    "status": "estimated"
+                    "status": "insufficient_evidence"
                   },
                   "topic_code": "TEST-RESP-T5",
-                  "level": 3,
-                  "evidence": [
-                    {
-                      "irt": {
-                        "model_version": "CF-I-v4-test4",
-                        "model": "gpcm",
-                        "a": 1.4,
-                        "b": 0.0,
-                        "eta": 0.0,
-                        "tau": [
-                          -1.5,
-                          -0.5,
-                          0.5,
-                          1.5
-                        ],
-                        "score_values": [
-                          1,
-                          2,
-                          3,
-                          4,
-                          5
-                        ]
-                      },
-                      "evidence_code": "mini_cex:8d67e684306cea4249952529:observation:TST-RESP-MX-COPD-O03:TEST-RESP-T5:CF-I-v4-MK2",
-                      "assessed_at": {
-                        "$date": "2026-11-28T14:28:12.139Z"
-                      },
-                      "assessment_id": {
-                        "$oid": "6b0ae4fc5ce62afd2936c39c"
-                      },
-                      "source_type": "mini_cex",
-                      "source_version": 5,
-                      "competency_codes": [],
-                      "topic_competencies": [
-                        {
-                          "topic_code": "TEST-RESP-T5",
-                          "competency_code": "CF-I-v4-MK2"
-                        }
-                      ],
-                      "result": {
-                        "case_version": 1,
-                        "question_code": null,
-                        "observation_code": "TST-RESP-MX-COPD-O03",
-                        "level": 5,
-                        "comment": "Ng\u01b0\u1eddi h\u1ecdc t\u00edch h\u1ee3p ph\u00f9 h\u1ee3p c\u00e1c l\u1ef1a ch\u1ecdn \u0111i\u1ec1u tr\u1ecb trong t\u00ecnh hu\u1ed1ng ph\u1ee9c t\u1ea1p g\u1ed3m \u0111\u1ee3t c\u1ea5p COPD, vi\u00eam ph\u1ed5i c\u1ed9ng \u0111\u1ed3ng, suy h\u00f4 h\u1ea5p t\u0103ng CO2 c\u1ea5p tr\u00ean n\u1ec1n m\u1ea1n v\u00e0 ti\u1ec1n s\u1eed nh\u1ed3i m\u00e1u c\u01a1 tim. K\u1ebf ho\u1ea1ch n\u00eau r\u00f5 oxy c\u00f3 ki\u1ec3m so\u00e1t v\u1edbi m\u1ee5c ti\u00eau SpO2 88\u201392%, gi\u00e3n ph\u1ebf qu\u1ea3n, corticosteroid, kh\u00e1ng sinh theo m\u1ee9c \u0111\u1ed9 n\u1eb7ng v\u00e0 y\u1ebfu t\u1ed1 ng\u01b0\u1eddi b\u1ec7nh; \u0111\u1ed3ng th\u1eddi x\u00e1c \u0111\u1ecbnh \u0111i\u1ec1u ki\u1ec7n c\u00e2n nh\u1eafc NIV, d\u1ea5u hi\u1ec7u th\u1ea5t b\u1ea1i c\u1ea7n \u0111\u1eb7t n\u1ed9i kh\u00ed qu\u1ea3n, theo d\u00f5i kh\u00ed m\u00e1u s\u1edbm v\u00e0 n\u00e2ng m\u1ee9c h\u1ed7 tr\u1ee3. Ng\u01b0\u1eddi h\u1ecdc c\u0169ng x\u1eed l\u00fd th\u1eadn tr\u1ecdng gi\u1edbi h\u1ea1n d\u1eef li\u1ec7u kh\u00ed m\u00e1u/FiO2 v\u00e0 h\u00f4 h\u1ea5p k\u00fd, c\u00e2n nh\u1eafc ch\u1ea9n \u0111o\u00e1n ch\u01b0a ch\u1eafc ch\u1eafn, c\u00f9ng k\u1ebf ho\u1ea1ch d\u1ef1 ph\u00f2ng t\u00e1i ph\u00e1t ph\u00f9 h\u1ee3p ho\u00e0n c\u1ea3nh h\u00fat thu\u1ed1c v\u00e0 tu\u00e2n th\u1ee7 k\u00e9m.",
-                        "interaction_ids": [
-                          "6b0ae4c85ce62afd2936c39b"
-                        ]
-                      }
-                    },
-                    {
-                      "irt": {
-                        "model_version": "CF-I-v4-test4",
-                        "model": "gpcm",
-                        "a": 1.4,
-                        "b": 0.0,
-                        "eta": 0.0,
-                        "tau": [
-                          -1.5,
-                          -0.5,
-                          0.5,
-                          1.5
-                        ],
-                        "score_values": [
-                          1,
-                          2,
-                          3,
-                          4,
-                          5
-                        ]
-                      },
-                      "evidence_code": "mini_cex:8d67e684306cea4249952529:observation:TST-RESP-MX-COPD-O04:TEST-RESP-T5:CF-I-v4-MK2",
-                      "assessed_at": {
-                        "$date": "2026-11-28T14:28:12.139Z"
-                      },
-                      "assessment_id": {
-                        "$oid": "6b0ae4fc5ce62afd2936c39c"
-                      },
-                      "source_type": "mini_cex",
-                      "source_version": 5,
-                      "competency_codes": [],
-                      "topic_competencies": [
-                        {
-                          "topic_code": "TEST-RESP-T5",
-                          "competency_code": "CF-I-v4-MK2"
-                        }
-                      ],
-                      "result": {
-                        "case_version": 1,
-                        "question_code": null,
-                        "observation_code": "TST-RESP-MX-COPD-O04",
-                        "level": 4,
-                        "comment": "Ng\u01b0\u1eddi h\u1ecdc tr\u00ecnh b\u00e0y k\u1ebf ho\u1ea1ch theo d\u00f5i \u0111\u00e1p \u1ee9ng r\u00f5 r\u00e0ng g\u1ed3m SpO\u2082, nh\u1ecbp th\u1edf, c\u00f4ng th\u1edf, tri gi\u00e1c, huy\u1ebft \u0111\u1ed9ng v\u00e0 ki\u1ec3m tra l\u1ea1i kh\u00ed m\u00e1u s\u1edbm \u0111\u1ec3 quy\u1ebft \u0111\u1ecbnh n\u00e2ng m\u1ee9c h\u1ed7 tr\u1ee3. K\u1ebf ho\u1ea1ch sau \u1ed5n \u0111\u1ecbnh bao g\u1ed3m r\u00e0 so\u00e1t \u0111i\u1ec1u tr\u1ecb h\u00edt, k\u1ef9 thu\u1eadt v\u00e0 tu\u00e2n th\u1ee7, cai thu\u1ed1c l\u00e1, ph\u1ee5c h\u1ed3i ch\u1ee9c n\u0103ng, ti\u00eam ch\u1ee7ng, h\u00f4 h\u1ea5p k\u00fd, t\u00e1i kh\u00e1m s\u1edbm v\u00e0 d\u1ea5u hi\u1ec7u c\u1ea7n tr\u1edf l\u1ea1i vi\u1ec7n. N\u1ed9i dung t\u00edch h\u1ee3p nguy c\u01a1 \u0111\u1ee3t c\u1ea5p cao, b\u1ec7nh tim k\u00e8m theo, vi\u1ec7c v\u1eabn h\u00fat thu\u1ed1c v\u00e0 ch\u01b0a t\u00e1i kh\u00e1m \u0111\u1ec3 x\u00e2y d\u1ef1ng k\u1ebf ho\u1ea1ch ph\u00f9 h\u1ee3p; tuy nhi\u00ean ch\u01b0a th\u1ec3 hi\u1ec7n m\u1ee9c \u0111\u1ed9 tinh t\u1ebf c\u1ee7a c\u00e1c l\u1ef1a ch\u1ecdn c\u1eadp nh\u1eadt trong t\u00ecnh hu\u1ed1ng ph\u1ee9c t\u1ea1p \u0111\u1ec3 \u0111\u1ea1t m\u1ee9c 5.",
-                        "interaction_ids": [
-                          "6b0ae4c85ce62afd2936c39b"
-                        ]
-                      }
-                    }
-                  ]
+                  "level": null,
+                  "evidence": []
                 },
                 {
                   "estimate": {
-                    "theta": 0.85352218368894,
-                    "sd": 0.772135742221492,
+                    "theta": 0.6093957727734917,
+                    "sd": 0.798086386962316,
                     "evidence_count": 0,
                     "milestone_probabilities": [
-                      0.995998214475093,
-                      0.9540759816310721,
-                      0.7623206838941609,
-                      0.3998192690482322,
-                      0.11079463083943164
+                      0.9880897469047247,
+                      0.9074406750062016,
+                      0.6502452405533858,
+                      0.2911346822855916,
+                      0.06840112417390054
                     ],
                     "status": "insufficient_evidence"
                   },
@@ -4411,15 +4215,15 @@
                 },
                 {
                   "estimate": {
-                    "theta": 0.85352218368894,
-                    "sd": 0.772135742221492,
+                    "theta": 0.6093957727734917,
+                    "sd": 0.798086386962316,
                     "evidence_count": 0,
                     "milestone_probabilities": [
-                      0.9951667811766721,
-                      0.9470874408204324,
-                      0.7421501083239503,
-                      0.3749790442792357,
-                      0.09945004187990902
+                      0.9860126057829494,
+                      0.8961406843435396,
+                      0.6270097050830679,
+                      0.2698975879135781,
+                      0.060832194950288465
                     ],
                     "status": "insufficient_evidence"
                   },
@@ -4433,159 +4237,57 @@
         },
         {
           "estimate": {
-            "theta": 0.7666213392158711,
-            "sd": 0.7463390411035046,
-            "evidence_count": 2,
+            "theta": 1.9634764123150945e-17,
+            "sd": 1.0999999999999712,
+            "evidence_count": 0,
             "milestone_probabilities": [
-              0.9989220327828219,
-              0.9796873992587027,
-              0.8480803526998402,
-              0.5057356772952495,
-              0.16321463699988703
+              0.9132305183103708,
+              0.7519861366823916,
+              0.49999999999999956,
+              0.24801386331760822,
+              0.08676948168962872
             ],
-            "status": "estimated"
+            "status": "insufficient_evidence"
           },
           "domain_code": "CF-I-v4-PC",
-          "level": 3,
+          "level": null,
           "competencies": [
             {
-              "evidence": [
-                {
-                  "irt": {
-                    "model_version": "CF-I-v4-test4",
-                    "model": "gpcm",
-                    "a": 1.4,
-                    "b": 0.0,
-                    "eta": 0.0,
-                    "tau": [
-                      -1.5,
-                      -0.5,
-                      0.5,
-                      1.5
-                    ],
-                    "score_values": [
-                      1,
-                      2,
-                      3,
-                      4,
-                      5
-                    ]
-                  },
-                  "evidence_code": "mini_cex:8d67e684306cea4249952529:skill:CF-I-v4-PC1",
-                  "assessed_at": {
-                    "$date": "2026-11-28T14:28:12.139Z"
-                  },
-                  "assessment_id": {
-                    "$oid": "6b0ae4fc5ce62afd2936c39c"
-                  },
-                  "source_type": "mini_cex",
-                  "source_version": 5,
-                  "competency_codes": [
-                    "CF-I-v4-PC1"
-                  ],
-                  "topic_competencies": [],
-                  "result": {
-                    "case_version": 1,
-                    "question_code": null,
-                    "observation_code": null,
-                    "level": 4,
-                    "comment": "Ng\u01b0\u1eddi h\u1ecdc thu th\u1eadp v\u00e0 t\u1ed5ng h\u1ee3p ch\u00ednh x\u00e1c, \u0111\u1ea7y \u0111\u1ee7, to\u00e0n di\u1ec7n b\u1ec7nh s\u1eed \u0111\u1ee3t hi\u1ec7n t\u1ea1i, ti\u1ec1n s\u1eed COPD v\u00e0 c\u00e1c \u0111\u1ee3t c\u1ea5p, h\u00fat thu\u1ed1c, \u0111i\u1ec1u tr\u1ecb, b\u1ec7nh tim \u0111\u1ed3ng m\u1eafc, d\u1ecb \u1ee9ng, ho\u00e0n c\u1ea3nh theo d\u00f5i v\u00e0 m\u1ed1i lo c\u1ee7a ng\u01b0\u1eddi b\u1ec7nh. Th\u0103m kh\u00e1m t\u1eadp trung ph\u00f9 h\u1ee3p, nh\u1eadn di\u1ec7n gi\u1ea3m oxy m\u00e1u, t\u0103ng c\u00f4ng th\u1edf, h\u1ed9i ch\u1ee9ng t\u1eafc ngh\u1ebdn v\u00e0 d\u1ea5u khu tr\u00fa ph\u1ed5i. Ph\u1ea7n tr\u00ecnh b\u00e0y t\u00edch h\u1ee3p t\u1ed1t d\u1eef ki\u1ec7n l\u00e2m s\u00e0ng v\u00e0 c\u1eadn l\u00e2m s\u00e0ng \u0111\u1ec3 x\u00e1c \u0111\u1ecbnh vi\u00eam ph\u1ed5i c\u1ed9ng \u0111\u1ed3ng tr\u00ean n\u1ec1n \u0111\u1ee3t c\u1ea5p COPD v\u1edbi suy h\u00f4 h\u1ea5p t\u0103ng CO2 c\u1ea5p tr\u00ean n\u1ec1n m\u1ea1n; \u0111\u1ed3ng th\u1eddi n\u00eau ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t, gi\u1edbi h\u1ea1n d\u1eef li\u1ec7u khi thi\u1ebfu FEV1 v\u00e0 khi ch\u01b0a r\u00f5 FiO2, c\u0169ng nh\u01b0 c\u00e1c nguy c\u01a1 \u0111e d\u1ecda t\u00ednh m\u1ea1ng v\u00e0 ti\u00eau ch\u00ed n\u00e2ng m\u1ee9c h\u1ed7 tr\u1ee3 h\u00f4 h\u1ea5p. N\u0103ng l\u1ef1c ph\u00f9 h\u1ee3p m\u1ee9c 4 trong b\u1ed1i c\u1ea3nh nhi\u1ec1u b\u1ec7nh n\u1ed9i khoa ph\u1ee9c t\u1ea1p.",
-                    "interaction_ids": [
-                      "6b0ae4ac5ce62afd2936c391",
-                      "6b0ae4b25ce62afd2936c393",
-                      "6b0ae4b75ce62afd2936c395",
-                      "6b0ae4bd5ce62afd2936c397",
-                      "6b0ae4c35ce62afd2936c399",
-                      "6b0ae4c85ce62afd2936c39b"
-                    ]
-                  }
-                }
-              ],
+              "evidence": [],
               "estimate": {
-                "theta": 0.7696047905266974,
-                "sd": 0.6552422305885901,
-                "evidence_count": 1,
+                "theta": 1.918657977914897e-17,
+                "sd": 1.0650821564555133,
+                "evidence_count": 0,
                 "milestone_probabilities": [
-                  0.9998840892082109,
-                  0.9941475466148386,
-                  0.909980419101184,
-                  0.567190878674164,
-                  0.16682224100435705
+                  0.9332991545861923,
+                  0.787367661521065,
+                  0.5373630720904706,
+                  0.27110154027851563,
+                  0.09466583946466245
                 ],
-                "status": "estimated"
+                "status": "insufficient_evidence"
               },
               "competency_code": "CF-I-v4-PC1",
-              "level": 3,
+              "level": null,
               "topic_progress": []
             },
             {
-              "evidence": [
-                {
-                  "irt": {
-                    "model_version": "CF-I-v4-test4",
-                    "model": "gpcm",
-                    "a": 1.0,
-                    "b": 0.0,
-                    "eta": 0.0,
-                    "tau": [
-                      -1.5,
-                      -0.5,
-                      0.5,
-                      1.5
-                    ],
-                    "score_values": [
-                      1,
-                      2,
-                      3,
-                      4,
-                      5
-                    ]
-                  },
-                  "evidence_code": "mini_cex:8d67e684306cea4249952529:skill:CF-I-v4-PC2",
-                  "assessed_at": {
-                    "$date": "2026-11-28T14:28:12.139Z"
-                  },
-                  "assessment_id": {
-                    "$oid": "6b0ae4fc5ce62afd2936c39c"
-                  },
-                  "source_type": "mini_cex",
-                  "source_version": 5,
-                  "competency_codes": [
-                    "CF-I-v4-PC2"
-                  ],
-                  "topic_competencies": [],
-                  "result": {
-                    "case_version": 1,
-                    "question_code": null,
-                    "observation_code": null,
-                    "level": 4,
-                    "comment": "Ng\u01b0\u1eddi h\u1ecdc l\u1eadp k\u1ebf ho\u1ea1ch ch\u1ea9n \u0111o\u00e1n v\u00e0 \u0111i\u1ec1u tr\u1ecb ph\u00f9 h\u1ee3p, kh\u00e1 \u0111\u1ea7y \u0111\u1ee7 v\u00e0 \u0111\u1ed9c l\u1eadp cho ca n\u1ed9i khoa ph\u1ee9c t\u1ea1p: khai th\u00e1c c\u00e1c y\u1ebfu t\u1ed1 nguy c\u01a1 v\u00e0 b\u1ec7nh \u0111\u1ed3ng m\u1eafc; nh\u1eadn \u0111\u1ecbnh \u0111\u1ee3t c\u1ea5p COPD k\u00e8m vi\u00eam ph\u1ed5i c\u1ed9ng \u0111\u1ed3ng v\u00e0 suy h\u00f4 h\u1ea5p t\u0103ng CO2 c\u1ea5p tr\u00ean n\u1ec1n m\u1ea1n; n\u00eau ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t, gi\u1edbi h\u1ea1n c\u1ee7a PaO2 khi thi\u1ebfu FiO2/th\u1eddi \u0111i\u1ec3m l\u1ea5y m\u1eabu v\u00e0 kh\u00f4ng k\u1ebft lu\u1eadn GOLD 4 khi thi\u1ebfu FEV1. K\u1ebf ho\u1ea1ch x\u1eed tr\u00ed c\u00f3 \u01b0u ti\u00ean ABC, oxy ki\u1ec3m so\u00e1t v\u1edbi m\u1ee5c ti\u00eau SpO2, gi\u00e3n ph\u1ebf qu\u1ea3n, corticosteroid, kh\u00e1ng sinh, ti\u00eau ch\u00ed c\u00e2n nh\u1eafc NIV v\u00e0 n\u00e2ng m\u1ee9c l\u00ean \u0111\u1eb7t n\u1ed9i kh\u00ed qu\u1ea3n. \u0110\u1ed3ng th\u1eddi c\u00f3 k\u1ebf ho\u1ea1ch theo d\u00f5i l\u00e2m s\u00e0ng, ki\u1ec3m tra l\u1ea1i kh\u00ed m\u00e1u, \u0111i\u1ec1u ch\u1ec9nh m\u1ee9c h\u1ed7 tr\u1ee3, \u0111i\u1ec1u tr\u1ecb duy tr\u00ec, cai thu\u1ed1c l\u00e1, ph\u1ee5c h\u1ed3i ch\u1ee9c n\u0103ng, ti\u00eam ch\u1ee7ng v\u00e0 t\u00e1i kh\u00e1m. Ch\u01b0a c\u00f3 b\u1eb1ng ch\u1ee9ng v\u1ec1 n\u0103ng l\u1ef1c h\u01b0\u1edbng d\u1eabn ng\u01b0\u1eddi h\u1ecdc c\u1ea5p d\u01b0\u1edbi n\u00ean kh\u00f4ng \u0111\u1ea1t m\u1ee9c 5.",
-                    "interaction_ids": [
-                      "6b0ae4ac5ce62afd2936c391",
-                      "6b0ae4b25ce62afd2936c393",
-                      "6b0ae4b75ce62afd2936c395",
-                      "6b0ae4bd5ce62afd2936c397",
-                      "6b0ae4c35ce62afd2936c399",
-                      "6b0ae4c85ce62afd2936c39b"
-                    ]
-                  }
-                }
-              ],
+              "evidence": [],
               "estimate": {
-                "theta": 0.8457905666057687,
-                "sd": 0.7755785397571282,
-                "evidence_count": 1,
+                "theta": 1.5296441781450584e-17,
+                "sd": 1.2124768039017921,
+                "evidence_count": 0,
                 "milestone_probabilities": [
-                  0.998413498346951,
-                  0.9751408479228204,
-                  0.8325486474390211,
-                  0.4908153051316172,
-                  0.16445777255186667
+                  0.8753954470787466,
+                  0.7036826923193522,
+                  0.4671789668339551,
+                  0.24183155893768482,
+                  0.09383736615431426
                 ],
-                "status": "estimated"
+                "status": "insufficient_evidence"
               },
               "competency_code": "CF-I-v4-PC2",
-              "level": 3,
+              "level": null,
               "topic_progress": []
             }
           ]
@@ -4593,107 +4295,184 @@
       ]
     }
   ],
-  "path_steps": [
-    {
-      "id": "6b0ae5327c6410a5b97a3767",
-      "step_order": 1,
-      "reason": null,
-      "content": {
-        "title": "C\u1ee7ng c\u1ed1 n\u0103ng l\u1ef1c: Ki\u1ebfn th\u1ee9c \u0111i\u1ec1u tr\u1ecb v\u00e0 theo d\u00f5i h\u00f4 h\u1ea5p",
-        "topic": "[TEST] Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p",
-        "description": "D\u1ef1a tr\u00ean \u0111\u00e1nh gi\u00e1 n\u0103ng l\u1ef1c hi\u1ec7n t\u1ea1i, b\u1ea1n \u0111ang \u1edf M\u1ee9c 3/5 \u0111\u1ed1i v\u1edbi ti\u00eau ch\u00ed 'Ki\u1ebfn th\u1ee9c \u0111i\u1ec1u tr\u1ecb v\u00e0 theo d\u00f5i h\u00f4 h\u1ea5p'. H\u1ec7 th\u1ed1ng ph\u00e1t hi\u1ec7n l\u1ed7 h\u1ed5ng ki\u1ebfn th\u1ee9c \u1edf ch\u1ee7 \u0111\u1ec1 '[TEST] Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p', bao g\u1ed3m c\u00e1c ki\u1ebfn th\u1ee9c n\u1ec1n t\u1ea3ng: [TEST] R\u1ed1i lo\u1ea1n th\u00f4ng kh\u00ed, [TEST] Sinh l\u00fd h\u00f4 h\u1ea5p.",
-        "weak_competency": {
-          "competency_code": "CF-I-v4-MK2",
-          "competency_name": "Ki\u1ebfn th\u1ee9c \u0111i\u1ec1u tr\u1ecb v\u00e0 theo d\u00f5i h\u00f4 h\u1ea5p",
-          "level": 3
-        },
-        "weak_topic": {
-          "topic_code": "TEST-RESP-T3",
-          "topic_name": "[TEST] Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p",
-          "level": 2
-        },
-        "topic_codes": [
-          "TEST-RESP-T3"
-        ],
-        "prerequisites": [
-          "[TEST] R\u1ed1i lo\u1ea1n th\u00f4ng kh\u00ed",
-          "[TEST] Sinh l\u00fd h\u00f4 h\u1ea5p"
-        ],
-        "why_reason": "D\u1ef1a tr\u00ean \u0111\u00e1nh gi\u00e1 n\u0103ng l\u1ef1c hi\u1ec7n t\u1ea1i, b\u1ea1n \u0111ang \u1edf M\u1ee9c 3/5 \u0111\u1ed1i v\u1edbi ti\u00eau ch\u00ed 'Ki\u1ebfn th\u1ee9c \u0111i\u1ec1u tr\u1ecb v\u00e0 theo d\u00f5i h\u00f4 h\u1ea5p'. H\u1ec7 th\u1ed1ng ph\u00e1t hi\u1ec7n l\u1ed7 h\u1ed5ng ki\u1ebfn th\u1ee9c \u1edf ch\u1ee7 \u0111\u1ec1 '[TEST] Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p', bao g\u1ed3m c\u00e1c ki\u1ebfn th\u1ee9c n\u1ec1n t\u1ea3ng: [TEST] R\u1ed1i lo\u1ea1n th\u00f4ng kh\u00ed, [TEST] Sinh l\u00fd h\u00f4 h\u1ea5p.",
-        "next_step": "Sau khi ho\u00e0n th\u00e0nh b\u01b0\u1edbc h\u1ecdc n\u00e0y v\u00e0 \u0111\u1ea1t \u0111i\u1ec3m chu\u1ea9n trong c\u00e1c ca th\u1ef1c h\u00e0nh/b\u00e0i ki\u1ec3m tra, b\u1ea1n s\u1ebd n\u00e2ng n\u0103ng l\u1ef1c l\u00ean M\u1ee9c 4 v\u00e0 m\u1edf kh\u00f3a c\u00e1c chuy\u00ean \u0111\u1ec1 k\u1ebf ti\u1ebfp trong ch\u01b0\u01a1ng tr\u00ecnh h\u1ecdc.",
-        "next_milestone": {
-          "topic_code": "RESP-T0001",
-          "topic_name": "\u0110\u1ea1o \u0111\u1ee9c v\u00e0 t\u00ednh chuy\u00ean nghi\u1ec7p trong th\u1ef1c h\u00e0nh N\u1ed9i \u2013 H\u00f4 h\u1ea5p",
-          "course_name": "T\u00ednh chuy\u00ean nghi\u1ec7p v\u00e0 H\u1ecdc t\u1eeb th\u1ef1c t\u1ebf v\u00e0 ph\u00e1t tri\u1ec3n b\u1ea3n th\u00e2n trong trong th\u1ef1c h\u00e0nh y khoa",
-          "course_code": "CS032",
-          "target_level": 4,
-          "status": "LOCKED",
-          "rationale": "Sau khi bi\u1ebft ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p, h\u1ecdc vi\u00ean c\u1ea7n v\u1eadn d\u1ee5ng k\u1ebft qu\u1ea3 \u0111\u00f3 m\u1ed9t c\u00e1ch c\u00f3 tr\u00e1ch nhi\u1ec7m trong t\u01b0 v\u1ea5n, ra quy\u1ebft \u0111\u1ecbnh v\u00e0 giao ti\u1ebfp v\u1edbi ng\u01b0\u1eddi b\u1ec7nh. Chuy\u00ean \u0111\u1ec1 n\u00e0y gi\u00fap b\u1ea3o \u0111\u1ea3m th\u1ef1c h\u00e0nh N\u1ed9i \u2013 H\u00f4 h\u1ea5p tu\u00e2n th\u1ee7 \u0111\u1ea1o \u0111\u1ee9c, t\u00f4n tr\u1ecdng quy\u1ec1n ng\u01b0\u1eddi b\u1ec7nh, b\u1ea3o m\u1eadt th\u00f4ng tin v\u00e0 duy tr\u00ec t\u00ednh chuy\u00ean nghi\u1ec7p.",
-          "key_learning_points": [
-            "Th\u1ef1c hi\u1ec7n \u0111\u1ed3ng thu\u1eadn c\u00f3 hi\u1ec3u bi\u1ebft, b\u1ea3o m\u1eadt th\u00f4ng tin v\u00e0 t\u00f4n tr\u1ecdng quy\u1ec1n t\u1ef1 quy\u1ebft c\u1ee7a ng\u01b0\u1eddi b\u1ec7nh khi ch\u1ec9 \u0111\u1ecbnh, th\u1ef1c hi\u1ec7n v\u00e0 gi\u1ea3i th\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p.",
-            "Giao ti\u1ebfp trung th\u1ef1c, d\u1ec5 hi\u1ec3u v\u00e0 kh\u00f4ng k\u1ef3 th\u1ecb khi trao \u0111\u1ed5i k\u1ebft qu\u1ea3, ti\u00ean l\u01b0\u1ee3ng v\u00e0 k\u1ebf ho\u1ea1ch \u0111i\u1ec1u tr\u1ecb v\u1edbi ng\u01b0\u1eddi b\u1ec7nh, gia \u0111\u00ecnh v\u00e0 \u0111\u1ed3ng nghi\u1ec7p.",
-            "Nh\u1eadn di\u1ec7n gi\u1edbi h\u1ea1n n\u0103ng l\u1ef1c, x\u1eed tr\u00ed xung \u0111\u1ed9t l\u1ee3i \u00edch ho\u1eb7c sai s\u00f3t chuy\u00ean m\u00f4n, \u0111\u1ed3ng th\u1eddi ph\u1ea3n t\u01b0 v\u00e0 ch\u1ee7 \u0111\u1ed9ng x\u00e2y d\u1ef1ng k\u1ebf ho\u1ea1ch ph\u00e1t tri\u1ec3n b\u1ea3n th\u00e2n."
+  "path_steps": {
+    "reinforcement": [
+      {
+        "id": "6b0ba2e9a57337e258b7ab68",
+        "step_order": 1,
+        "section": "reinforcement",
+        "reason": null,
+        "content": {
+          "title": "C\u1ee7ng c\u1ed1 n\u0103ng l\u1ef1c: Ki\u1ebfn th\u1ee9c \u0111i\u1ec1u tr\u1ecb v\u00e0 theo d\u00f5i h\u00f4 h\u1ea5p",
+          "topic": "[TEST] Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p",
+          "description": "D\u1ef1a tr\u00ean \u0111\u00e1nh gi\u00e1 n\u0103ng l\u1ef1c hi\u1ec7n t\u1ea1i, b\u1ea1n \u0111ang \u1edf M\u1ee9c 3/5 \u0111\u1ed1i v\u1edbi ti\u00eau ch\u00ed 'Ki\u1ebfn th\u1ee9c \u0111i\u1ec1u tr\u1ecb v\u00e0 theo d\u00f5i h\u00f4 h\u1ea5p'. H\u1ec7 th\u1ed1ng ph\u00e1t hi\u1ec7n l\u1ed7 h\u1ed5ng ki\u1ebfn th\u1ee9c \u1edf ch\u1ee7 \u0111\u1ec1 '[TEST] Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p', bao g\u1ed3m c\u00e1c ki\u1ebfn th\u1ee9c n\u1ec1n t\u1ea3ng: [TEST] R\u1ed1i lo\u1ea1n th\u00f4ng kh\u00ed, [TEST] Sinh l\u00fd h\u00f4 h\u1ea5p.",
+          "weak_competency": {
+            "competency_code": "CF-I-v4-MK2",
+            "competency_name": "Ki\u1ebfn th\u1ee9c \u0111i\u1ec1u tr\u1ecb v\u00e0 theo d\u00f5i h\u00f4 h\u1ea5p",
+            "level": 3
+          },
+          "weak_topic": {
+            "topic_code": "TEST-RESP-T3",
+            "topic_name": "[TEST] Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p",
+            "level": 2
+          },
+          "topic_codes": [
+            "TEST-RESP-T2",
+            "TEST-RESP-T3"
           ],
-          "upcoming_activities": [
-            "Mini-CEX: t\u01b0 v\u1ea5n v\u00e0 gi\u1ea3i th\u00edch k\u1ebft qu\u1ea3 h\u00f4 h\u1ea5p k\u00fd cho ng\u01b0\u1eddi b\u1ec7nh, bao g\u1ed3m ki\u1ec3m tra m\u1ee9c \u0111\u1ed9 hi\u1ec3u v\u00e0 c\u00f9ng ra quy\u1ebft \u0111\u1ecbnh.",
-            "Th\u1ea3o lu\u1eadn ca b\u1ec7nh CBD: ph\u00e2n t\u00edch t\u00ecnh hu\u1ed1ng \u0111\u1ea1o \u0111\u1ee9c li\u00ean quan \u0111\u1ebfn b\u1ea3o m\u1eadt, \u0111\u1ed3ng thu\u1eadn ho\u1eb7c c\u00f4ng b\u1ed1 sai s\u00f3t trong th\u1ef1c h\u00e0nh N\u1ed9i \u2013 H\u00f4 h\u1ea5p."
-          ]
-        },
-        "unlocked_topics": [
-          {
+          "prerequisites": [
+            "[TEST] R\u1ed1i lo\u1ea1n th\u00f4ng kh\u00ed",
+            "[TEST] Sinh l\u00fd h\u00f4 h\u1ea5p"
+          ],
+          "why_reason": "D\u1ef1a tr\u00ean \u0111\u00e1nh gi\u00e1 n\u0103ng l\u1ef1c hi\u1ec7n t\u1ea1i, b\u1ea1n \u0111ang \u1edf M\u1ee9c 3/5 \u0111\u1ed1i v\u1edbi ti\u00eau ch\u00ed 'Ki\u1ebfn th\u1ee9c \u0111i\u1ec1u tr\u1ecb v\u00e0 theo d\u00f5i h\u00f4 h\u1ea5p'. H\u1ec7 th\u1ed1ng ph\u00e1t hi\u1ec7n l\u1ed7 h\u1ed5ng ki\u1ebfn th\u1ee9c \u1edf ch\u1ee7 \u0111\u1ec1 '[TEST] Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p', bao g\u1ed3m c\u00e1c ki\u1ebfn th\u1ee9c n\u1ec1n t\u1ea3ng: [TEST] R\u1ed1i lo\u1ea1n th\u00f4ng kh\u00ed, [TEST] Sinh l\u00fd h\u00f4 h\u1ea5p.",
+          "next_step": "Sau khi ho\u00e0n th\u00e0nh b\u01b0\u1edbc h\u1ecdc n\u00e0y v\u00e0 \u0111\u1ea1t \u0111i\u1ec3m chu\u1ea9n trong c\u00e1c ca th\u1ef1c h\u00e0nh/b\u00e0i ki\u1ec3m tra, b\u1ea1n s\u1ebd n\u00e2ng n\u0103ng l\u1ef1c l\u00ean M\u1ee9c 4 v\u00e0 m\u1edf kh\u00f3a c\u00e1c chuy\u00ean \u0111\u1ec1 k\u1ebf ti\u1ebfp trong ch\u01b0\u01a1ng tr\u00ecnh h\u1ecdc.",
+          "next_milestone": {
             "topic_code": "RESP-T0001",
             "topic_name": "\u0110\u1ea1o \u0111\u1ee9c v\u00e0 t\u00ednh chuy\u00ean nghi\u1ec7p trong th\u1ef1c h\u00e0nh N\u1ed9i \u2013 H\u00f4 h\u1ea5p",
             "course_name": "T\u00ednh chuy\u00ean nghi\u1ec7p v\u00e0 H\u1ecdc t\u1eeb th\u1ef1c t\u1ebf v\u00e0 ph\u00e1t tri\u1ec3n b\u1ea3n th\u00e2n trong trong th\u1ef1c h\u00e0nh y khoa",
             "course_code": "CS032",
             "target_level": 4,
-            "status": "LOCKED"
+            "status": "LOCKED",
+            "rationale": "Chuy\u00ean \u0111\u1ec1 \u0110\u1ea1o \u0111\u1ee9c v\u00e0 t\u00ednh chuy\u00ean nghi\u1ec7p trong th\u1ef1c h\u00e0nh N\u1ed9i \u2013 H\u00f4 h\u1ea5p l\u00e0 b\u01b0\u1edbc ph\u00e1t tri\u1ec3n n\u0103ng l\u1ef1c ti\u1ebfp theo trong h\u1ecdc ph\u1ea7n T\u00ednh chuy\u00ean nghi\u1ec7p v\u00e0 H\u1ecdc t\u1eeb th\u1ef1c t\u1ebf v\u00e0 ph\u00e1t tri\u1ec3n b\u1ea3n th\u00e2n trong trong th\u1ef1c h\u00e0nh y khoa, gi\u00fap li\u00ean k\u1ebft v\u00e0 ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t ch\u1eb7t ch\u1ebd v\u1edbi [TEST] Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p.",
+            "key_learning_points": [
+              "Nguy\u00ean l\u00fd b\u1ec7nh sinh v\u00e0 ti\u00eau chu\u1ea9n ch\u1ea9n \u0111o\u00e1n \u0110\u1ea1o \u0111\u1ee9c v\u00e0 t\u00ednh chuy\u00ean nghi\u1ec7p trong th\u1ef1c h\u00e0nh N\u1ed9i \u2013 H\u00f4 h\u1ea5p",
+              "Ph\u00e2n t\u1ea7ng nguy c\u01a1 v\u00e0 ph\u00e1c \u0111\u1ed3 x\u1eed tr\u00ed can thi\u1ec7p l\u00e2m s\u00e0ng"
+            ],
+            "upcoming_activities": [
+              "B\u00e0i ki\u1ec3m tra tr\u1eafc nghi\u1ec7m t\u00ecnh hu\u1ed1ng ch\u1ea9n \u0111o\u00e1n \u0110\u1ea1o \u0111\u1ee9c v\u00e0 t\u00ednh chuy\u00ean nghi\u1ec7p trong th\u1ef1c h\u00e0nh N\u1ed9i \u2013 H\u00f4 h\u1ea5p",
+              "Ca m\u00f4 ph\u1ecfng l\u00e2m s\u00e0ng x\u1eed tr\u00ed t\u00ecnh hu\u1ed1ng kh\u1ea9n c\u1ea5p"
+            ]
           },
-          {
-            "topic_code": "RESP-T0002",
-            "topic_name": "Ph\u1ea3n t\u01b0 l\u00e2m s\u00e0ng, h\u1ecdc t\u1eadp li\u00ean t\u1ee5c v\u00e0 th\u1ef1c h\u00e0nh d\u1ef1a tr\u00ean b\u1eb1ng ch\u1ee9ng",
-            "course_name": "T\u00ednh chuy\u00ean nghi\u1ec7p v\u00e0 H\u1ecdc t\u1eeb th\u1ef1c t\u1ebf v\u00e0 ph\u00e1t tri\u1ec3n b\u1ea3n th\u00e2n trong trong th\u1ef1c h\u00e0nh y khoa",
-            "course_code": "CS032",
-            "target_level": 4,
-            "status": "LOCKED"
-          },
-          {
-            "topic_code": "RESP-T0003",
-            "topic_name": "Giao ti\u1ebfp v\u00e0 ra quy\u1ebft \u0111\u1ecbnh chung v\u1edbi ng\u01b0\u1eddi b\u1ec7nh h\u00f4 h\u1ea5p",
-            "course_name": "Th\u1ef1c h\u00e0nh d\u1ef1a tr\u00ean h\u1ec7 th\u1ed1ng + K\u1ef9 n\u0103ng giao ti\u1ebfp v\u00e0 ph\u1ed1i h\u1ee3p trong th\u1ef1c h\u00e0nh y khoa",
-            "course_code": "CS033",
-            "target_level": 4,
-            "status": "LOCKED"
-          },
-          {
-            "topic_code": "RESP-T0005",
-            "topic_name": "An to\u00e0n ng\u01b0\u1eddi b\u1ec7nh, ki\u1ec3m so\u00e1t nhi\u1ec5m khu\u1ea9n v\u00e0 qu\u1ea3n l\u00fd kh\u00e1ng sinh trong H\u00f4 h\u1ea5p",
-            "course_name": "Th\u1ef1c h\u00e0nh d\u1ef1a tr\u00ean h\u1ec7 th\u1ed1ng + K\u1ef9 n\u0103ng giao ti\u1ebfp v\u00e0 ph\u1ed1i h\u1ee3p trong th\u1ef1c h\u00e0nh y khoa",
-            "course_code": "CS033",
-            "target_level": 4,
-            "status": "LOCKED"
-          }
-        ],
-        "reading_materials": [
-          {
-            "id": "e16533d7e167458db3cee65d57a5b35e",
-            "title": "To\u0301m ta\u0306\u0301t gia\u0309i pha\u0302\u0303u",
-            "category": "GIAO_TRINH",
-            "publisher": "B\u1ed9 m\u00f4n",
-            "raw_file_name": "To\u0301m ta\u0306\u0301t gia\u0309i pha\u0302\u0303u (text).pdf"
-          }
-        ],
-        "theory_tests": [],
-        "assessments": []
-      },
-      "created_at": {
-        "$date": "2026-11-28T14:29:06.441Z"
+          "unlocked_topics": [
+            {
+              "topic_code": "RESP-T0001",
+              "topic_name": "\u0110\u1ea1o \u0111\u1ee9c v\u00e0 t\u00ednh chuy\u00ean nghi\u1ec7p trong th\u1ef1c h\u00e0nh N\u1ed9i \u2013 H\u00f4 h\u1ea5p",
+              "course_name": "T\u00ednh chuy\u00ean nghi\u1ec7p v\u00e0 H\u1ecdc t\u1eeb th\u1ef1c t\u1ebf v\u00e0 ph\u00e1t tri\u1ec3n b\u1ea3n th\u00e2n trong trong th\u1ef1c h\u00e0nh y khoa",
+              "course_code": "CS032",
+              "target_level": 4,
+              "status": "LOCKED"
+            },
+            {
+              "topic_code": "RESP-T0002",
+              "topic_name": "Ph\u1ea3n t\u01b0 l\u00e2m s\u00e0ng, h\u1ecdc t\u1eadp li\u00ean t\u1ee5c v\u00e0 th\u1ef1c h\u00e0nh d\u1ef1a tr\u00ean b\u1eb1ng ch\u1ee9ng",
+              "course_name": "T\u00ednh chuy\u00ean nghi\u1ec7p v\u00e0 H\u1ecdc t\u1eeb th\u1ef1c t\u1ebf v\u00e0 ph\u00e1t tri\u1ec3n b\u1ea3n th\u00e2n trong trong th\u1ef1c h\u00e0nh y khoa",
+              "course_code": "CS032",
+              "target_level": 4,
+              "status": "LOCKED"
+            },
+            {
+              "topic_code": "RESP-T0003",
+              "topic_name": "Giao ti\u1ebfp v\u00e0 ra quy\u1ebft \u0111\u1ecbnh chung v\u1edbi ng\u01b0\u1eddi b\u1ec7nh h\u00f4 h\u1ea5p",
+              "course_name": "Th\u1ef1c h\u00e0nh d\u1ef1a tr\u00ean h\u1ec7 th\u1ed1ng + K\u1ef9 n\u0103ng giao ti\u1ebfp v\u00e0 ph\u1ed1i h\u1ee3p trong th\u1ef1c h\u00e0nh y khoa",
+              "course_code": "CS033",
+              "target_level": 4,
+              "status": "LOCKED"
+            },
+            {
+              "topic_code": "RESP-T0005",
+              "topic_name": "An to\u00e0n ng\u01b0\u1eddi b\u1ec7nh, ki\u1ec3m so\u00e1t nhi\u1ec5m khu\u1ea9n v\u00e0 qu\u1ea3n l\u00fd kh\u00e1ng sinh trong H\u00f4 h\u1ea5p",
+              "course_name": "Th\u1ef1c h\u00e0nh d\u1ef1a tr\u00ean h\u1ec7 th\u1ed1ng + K\u1ef9 n\u0103ng giao ti\u1ebfp v\u00e0 ph\u1ed1i h\u1ee3p trong th\u1ef1c h\u00e0nh y khoa",
+              "course_code": "CS033",
+              "target_level": 4,
+              "status": "LOCKED"
+            }
+          ],
+          "reading_materials": [
+            {
+              "id": "e16533d7e167458db3cee65d57a5b35e",
+              "title": "To\u0301m ta\u0306\u0301t gia\u0309i pha\u0302\u0303u",
+              "category": "GIAO_TRINH",
+              "publisher": "B\u1ed9 m\u00f4n",
+              "raw_file_name": "To\u0301m ta\u0306\u0301t gia\u0309i pha\u0302\u0303u (text).pdf"
+            }
+          ],
+          "theory_tests": [
+            {
+              "id": "143275b9e40f4972f6fa5710",
+              "code": "TST-RESP-TH-MIXED",
+              "title": "[TEST] MIXED",
+              "version": 1,
+              "type": "theory_test"
+            },
+            {
+              "id": "6b0b96fec3c39a509f80bbea",
+              "code": "TST-RESP-TH-T2",
+              "title": "[TEST] T2 - R\u1ed1i lo\u1ea1n th\u00f4ng kh\u00ed",
+              "version": 1,
+              "type": "theory_test"
+            },
+            {
+              "id": "6b0b96fec3c39a509f80bbeb",
+              "code": "TST-RESP-TH-T3",
+              "title": "[TEST] T3 - Ph\u00e2n t\u00edch k\u1ebft qu\u1ea3 th\u0103m d\u00f2 ch\u1ee9c n\u0103ng h\u00f4 h\u1ea5p",
+              "version": 1,
+              "type": "theory_test"
+            }
+          ],
+          "assessments": []
+        },
+        "created_at": {
+          "$date": "2026-11-29T03:58:33.746Z"
+        }
       }
-    }
-  ],
+    ],
+    "unassessed": [
+      {
+        "id": "6b0ba2e9a57337e258b7ab69",
+        "step_order": 2,
+        "section": "unassessed",
+        "reason": null,
+        "content": {
+          "title": "\u0110\u00e1nh gi\u00e1 n\u0103ng l\u1ef1c: Thu th\u1eadp v\u00e0 t\u1ed5ng h\u1ee3p th\u00f4ng tin ng\u01b0\u1eddi b\u1ec7nh",
+          "topic": "Thu th\u1eadp v\u00e0 t\u1ed5ng h\u1ee3p th\u00f4ng tin ng\u01b0\u1eddi b\u1ec7nh",
+          "description": "Ch\u01b0a x\u00e1c \u0111\u1ecbnh m\u1ee9c k\u1ef9 n\u0103ng 'Thu th\u1eadp v\u00e0 t\u1ed5ng h\u1ee3p th\u00f4ng tin ng\u01b0\u1eddi b\u1ec7nh'; c\u1ea7n th\u00eam \u0111\u00e1nh gi\u00e1.",
+          "why_reason": "Ch\u01b0a x\u00e1c \u0111\u1ecbnh m\u1ee9c k\u1ef9 n\u0103ng 'Thu th\u1eadp v\u00e0 t\u1ed5ng h\u1ee3p th\u00f4ng tin ng\u01b0\u1eddi b\u1ec7nh'; c\u1ea7n th\u00eam \u0111\u00e1nh gi\u00e1.",
+          "weak_competency": {
+            "competency_code": "CF-I-v4-PC1",
+            "competency_name": "Thu th\u1eadp v\u00e0 t\u1ed5ng h\u1ee3p th\u00f4ng tin ng\u01b0\u1eddi b\u1ec7nh",
+            "level": null
+          },
+          "topic_codes": [],
+          "prerequisites": [],
+          "reading_materials": [],
+          "next_step": "Th\u1ef1c hi\u1ec7n c\u00e1c b\u00e0i Mini-CEX v\u00e0 CBD g\u1eafn v\u1edbi k\u1ef9 n\u0103ng n\u00e0y.",
+          "next_milestone": null,
+          "unlocked_topics": [],
+          "theory_tests": [],
+          "assessments": [
+            {
+              "id": "6b0b8cdd6039661191483af7",
+              "code": "TST-RESP-MX-COPD",
+              "title": "[TEST] Mini-CEX COPD - 2",
+              "version": 2,
+              "type": "mini_cex"
+            },
+            {
+              "id": "9a4453e2a3fa91a8ee90bd88",
+              "code": "TST-RESP-CBD-AC",
+              "title": "[TEST] CBD Hen",
+              "version": 1,
+              "type": "cbd"
+            },
+            {
+              "id": "efa31a3919fe4982c582aee1",
+              "code": "TST-RESP-CBD-CO2",
+              "title": "[TEST] CBD Suy h\u00f4 h\u1ea5p t\u0103ng CO\u2082",
+              "version": 1,
+              "type": "cbd"
+            }
+          ]
+        },
+        "created_at": {
+          "$date": "2026-11-29T03:58:33.746Z"
+        }
+      }
+    ]
+  },
   "created_at": {
     "$date": "2026-11-27T13:16:59.415Z"
   },
   "updated_at": {
-    "$date": "2026-11-28T14:29:06.462Z"
+    "$date": "2026-11-29T03:58:34.627Z"
   }
 }

@@ -33,3 +33,8 @@ async def scenario(resp_api):
         result = await call(api, "POST", path + "/submit", json={"expected_version": saved["version"], "answers": []})
         actual = {"score": result["mcq_score"], **profile_values(await call(api, "GET", PROFILE_API))}
         check(1, report, EXPECTED, actual)
+
+
+# .\.venv\Scripts\python.exe test/restore_resp_baseline.py
+# .\.venv\Scripts\python.exe -m pytest test/test_resp_scenario1.py --run-resp-scenario1 -q
+
