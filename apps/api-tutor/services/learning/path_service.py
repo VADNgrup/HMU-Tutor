@@ -1,6 +1,7 @@
 from core.objectid import parse_object_id
 from models.user import User
-from models import LearningProfile, LearningPathStep
+from models import LearningProfile
+from models.tutor.learning_profile import LearningPath
 from schemas.tutor.learning_profile import (
     LearningProfileResponse,
     UserInfo,
@@ -27,41 +28,96 @@ from models.training.competency_framework import TrainingCompetencyFramework
 from models.knowledge_document import KnowledgeDocument
 
 LEARNING_PATH_N = 1
-LEARNING_PATH_LEVEL_THRESHOLD = 3
 
 def assessed_level(node):
     if node.estimate.status == "below_first_milestone":
         return 0
     return node.level
 
-async def generate_learning_path(profile, graph):
-    if not any(assessed_level(competency) is not None
-               for framework in profile.framework_progress
-               for domain in framework.domain_competencies
-               for competency in domain.competencies):
-        return []
+def summary(document, kind):
+    return {"id": str(document.id), "code": document.code, "title": document.title,
+            "version": document.version, "type": kind}
 
-    candidates = []
+async def related_assessments(competency_code, topic_codes=None):
+    assessments = []
+    for model, kind, field in (
+        (ClinicalCaseMiniCEXConfig, "mini_cex", "observations.topic_competencies"),
+        (ClinicalCaseCBDConfig, "cbd", "questions.topic_competency"),
+    ):
+        match = ({f"skills.{competency_code}": {"$exists": True}} if topic_codes is None else {
+            field: {"$elemMatch": {"topic_code": {"$in": topic_codes}, "competency_code": competency_code}}})
+        configs = await model.find({"status": "PUBLISHED", **match}).sort([("code", 1), ("version", -1)]).to_list()
+        latest = {}
+        for config in configs:
+            latest.setdefault(config.code, config)
+        assessments.extend(summary(config, kind) for config in latest.values())
+    return assessments
+
+async def generate_learning_path(profile, graph):
+    candidates = {"reinforcement": [], "unassessed": []}
+    topic_order = {code: index for index, code in enumerate(graph.topological_order)}
     for framework in profile.framework_progress:
+        fw_doc = await TrainingCompetencyFramework.get(framework.framework_id)
+        if fw_doc is None:
+            continue
+        definitions = {c.code: c for d in fw_doc.domain_competencies for c in d.competencies}
         for domain in framework.domain_competencies:
             for competency in domain.competencies:
+                definition = definitions.get(competency.competency_code)
+                level = assessed_level(competency)
+                if definition is None:
+                    continue
+                if definition.type == "SKILL":
+                    section = "unassessed" if level is None else "reinforcement"
+                    candidates[section].append((framework, competency, None, definition))
+                    continue
                 topics = [topic for topic in competency.topic_progress
                           if topic.topic_code in graph.topics
                           and graph.topics[topic.topic_code].status == "PUBLISHED"
-                          and assessed_level(topic) is not None
-                          and assessed_level(topic) < LEARNING_PATH_LEVEL_THRESHOLD
                           and (not profile.specialty_code
                                or graph.topics[topic.topic_code].specialty_code == profile.specialty_code)]
-                if topics:
-                    weakest = min(topics, key=lambda topic: (assessed_level(topic), topic.topic_code))
-                    candidates.append((framework, competency, weakest))
-    candidates.sort(key=lambda item: (
-        item[1].level or 0, item[2].level or 0,
-        str(item[0].framework_id), item[0].framework_version, item[1].competency_code,
-    ))
+                for section in candidates:
+                    eligible = [topic for topic in topics if
+                                (level is None or assessed_level(topic) is None) == (section == "unassessed")]
+                    if eligible:
+                        weakest = min(eligible, key=lambda topic: (
+                            assessed_level(topic) is not None, assessed_level(topic) or 0,
+                            topic_order[topic.topic_code], topic.topic_code))
+                        candidates[section].append((framework, competency, weakest, definition))
+    for items in candidates.values():
+        items.sort(key=lambda item: (
+            assessed_level(item[1]) is not None, assessed_level(item[1]) or 0,
+            assessed_level(item[2]) if item[2] is not None and assessed_level(item[2]) is not None else 0,
+            str(item[0].framework_id), item[0].framework_version, item[1].competency_code,
+        ))
 
-    paths = []
-    for framework, competency, weak_topic in candidates[:LEARNING_PATH_N]:
+    paths = {section: [] for section in candidates}
+    selected = [(section, item) for section, items in candidates.items() for item in items[:LEARNING_PATH_N]]
+    for section, (framework, competency, weak_topic, definition) in selected:
+        competency_name = definition.name
+        if definition.type == "SKILL":
+            unassessed = section == "unassessed"
+            reason = (f"Chưa xác định mức kỹ năng '{competency_name}'; cần thêm đánh giá." if unassessed else
+                      f"Cần củng cố kỹ năng '{competency_name}' (Mức {assessed_level(competency)}/5).")
+            paths[section].append({
+                "title": f"{'Đánh giá' if unassessed else 'Củng cố'} năng lực: {competency_name}", "topic": competency_name,
+                "description": reason, 
+                "why_reason": reason,
+                "weak_competency": {
+                    "competency_code": competency.competency_code,
+                    "competency_name": competency_name, 
+                    "level": assessed_level(competency)
+                },
+                "topic_codes": [], 
+                "prerequisites": [], 
+                "reading_materials": [],
+                "next_step": "Thực hiện các bài Mini-CEX và CBD gắn với kỹ năng này.",
+                "next_milestone": None, 
+                "unlocked_topics": [], 
+                "theory_tests": [],
+                "assessments": await related_assessments(competency.competency_code),
+            })
+            continue
         codes = {weak_topic.topic_code, *graph.similars[weak_topic.topic_code]}
         pending = [weak_topic.topic_code]
         prerequisites = set()
@@ -73,44 +129,42 @@ async def generate_learning_path(profile, graph):
         codes.update(prerequisites)
         levels = {topic.topic_code: assessed_level(topic) for topic in competency.topic_progress}
         topic_codes = [code for code in graph.topological_order
-                       if code in codes and levels.get(code) is not None
-                       and levels[code] < LEARNING_PATH_LEVEL_THRESHOLD]
+                       if code in codes and code in levels and
+                       ((levels[code] is None) == (section == "unassessed") or code == weak_topic.topic_code)]
         pair_match = {"$elemMatch": {"topic_code": {"$in": topic_codes}, "competency_code": competency.competency_code}}
         tests = await TheoryTest.find({
             "is_active": True, "questions.topic_competencies": pair_match,
         }).sort("code").to_list()
-        raw_minicex = await ClinicalCaseMiniCEXConfig.find({
-            "status": "PUBLISHED", "observations.topic_competencies": pair_match,
-        }).sort([("code", 1), ("version", -1)]).to_list()
-        minicex_dict = {}
-        for m in raw_minicex:
-            if m.code not in minicex_dict:
-                minicex_dict[m.code] = m
-        minicex = list(minicex_dict.values())
-
-        raw_cbd = await ClinicalCaseCBDConfig.find({
-            "status": "PUBLISHED", "questions.topic_competency": {"$elemMatch": {
-                "topic_code": {"$in": topic_codes}, "competency_code": competency.competency_code}},
-        }).sort([("code", 1), ("version", -1)]).to_list()
-        cbd_dict = {}
-        for c in raw_cbd:
-            if c.code not in cbd_dict:
-                cbd_dict[c.code] = c
-        cbd = list(cbd_dict.values())
+        assessments = await related_assessments(competency.competency_code, topic_codes)
 
         topic_obj = graph.topics.get(weak_topic.topic_code)
         topic_name = topic_obj.name if topic_obj else weak_topic.topic_code
-        competency_name = None
-        fw_doc = await TrainingCompetencyFramework.get(framework.framework_id)
-        if fw_doc:
-            for d in fw_doc.domain_competencies:
-                for c in d.competencies:
-                    if c.code == competency.competency_code:
-                        competency_name = c.name
-                        break
-                if competency_name:
-                    break
-
+        if section == "unassessed":
+            reason = f"Cần thêm đánh giá cho '{competency_name}' ở chủ đề '{topic_name}'."
+            paths[section].append({
+                "title": f"Đánh giá năng lực: {competency_name}", "topic": topic_name,
+                "description": reason, 
+                "why_reason": reason,
+                "weak_competency": {
+                    "competency_code": competency.competency_code,
+                    "competency_name": competency_name, 
+                    "level": assessed_level(competency)
+                },
+                "weak_topic": {
+                    "topic_code": weak_topic.topic_code, 
+                    "topic_name": topic_name,
+                    "level": assessed_level(weak_topic)
+                },
+                "topic_codes": topic_codes, 
+                "prerequisites": [], 
+                "reading_materials": [],
+                "next_step": "Thực hiện bài đánh giá để xác định năng lực ở chủ đề này.",
+                "next_milestone": None, 
+                "unlocked_topics": [],
+                "theory_tests": [summary(test, "theory_test") for test in tests], 
+                "assessments": assessments,
+            })
+            continue
         wikipage_info = None
         try:
             from routes.kg_api import get_neo4j_driver
@@ -281,23 +335,19 @@ Hãy phân tích:
             unlocked_topics = []
             next_milestone = None
 
-        def summary(document, kind):
-            return {"id": str(document.id), "code": document.code, "title": document.title,
-                    "version": document.version, "type": kind}
-
-        paths.append({
+        paths[section].append({
             "title": f"Củng cố năng lực: {competency_name or competency.competency_code}",
             "topic": topic_name,
             "description": why_reason,
             "weak_competency": {
                 "competency_code": competency.competency_code,
                 "competency_name": competency_name,
-                "level": competency.level
+                "level": assessed_level(competency)
             },
             "weak_topic": {
                 "topic_code": weak_topic.topic_code,
                 "topic_name": topic_name,
-                "level": weak_topic.level
+                "level": assessed_level(weak_topic)
             },
             "topic_codes": topic_codes,
             "prerequisites": prereq_names,
@@ -307,8 +357,7 @@ Hãy phân tích:
             "unlocked_topics": unlocked_topics,
             "reading_materials": reading_materials,
             "theory_tests": [summary(test, "theory_test") for test in tests],
-            "assessments": [summary(config, kind) for kind, configs in
-                            (("mini_cex", minicex), ("cbd", cbd)) for config in configs],
+            "assessments": assessments,
         })
     return paths
 
@@ -321,8 +370,7 @@ async def get_individual_path(profile_id: str, db):
     if not profile:
         return []
 
-    return sorted([LearningPathStep.model_validate(step) for step in profile.get("path_steps", [])],
-                  key=lambda step: step.step_order)
+    return LearningPath.model_validate(profile.get("path_steps", {})).all_steps()
 
 
 async def get_class_path_aggregate(class_id: str, db):
@@ -344,7 +392,7 @@ async def get_class_path_aggregate(class_id: str, db):
             )
             aggregate_data.append({
                 "profile": profile_resp,
-                "current_path": sorted(profile.path_steps, key=lambda step: step.step_order),
+                "current_path": profile.path_steps.all_steps(),
             })
 
     return aggregate_data

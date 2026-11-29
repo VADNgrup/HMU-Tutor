@@ -1,16 +1,26 @@
 from models.training.knowledge_topic import TopicCompetencyKey
 from models.learning_irt import IRTItem, IRTEstimate
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import BaseModel, Field
 
 class LearningPathStep(BaseModel):
     id: PydanticObjectId
     step_order: int
+    section: Literal["reinforcement", "unassessed"] = "reinforcement"
     reason: str | None = None
     content: dict | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class LearningPath(BaseModel):
+    reinforcement: list[LearningPathStep] = Field(default_factory=list)
+    unassessed: list[LearningPathStep] = Field(default_factory=list)
+
+    def all_steps(self):
+        return [step.model_copy(update={"section": section})
+                for section in ("reinforcement", "unassessed")
+                for step in sorted(getattr(self, section), key=lambda step: step.step_order)]
 
 class LearningEvidence(BaseModel):
     irt: IRTItem | None = None
@@ -53,7 +63,7 @@ class LearningProfile(Document):
     specialty_code: str | None = None
     assessment_versions: dict[str, int] = Field(default_factory=dict)
     framework_progress: list[FrameworkProgress] = Field(default_factory=list)
-    path_steps: list[LearningPathStep] = Field(default_factory=list)
+    path_steps: LearningPath = Field(default_factory=LearningPath)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime | None = None
 
