@@ -59,7 +59,6 @@ class PatientAgent:
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": True,
-            "chat_template_kwargs": {"enable_thinking": False},
         }
 
         async with httpx.AsyncClient(timeout=timeout) as client:
