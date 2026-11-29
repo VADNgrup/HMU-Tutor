@@ -19,7 +19,7 @@ import (
 
 type MultiAgentConsultationRequest struct {
 	SessionID string                 `json:"session_id,omitempty" example:"sess_123"`
-	UserID    string                 `json:"user_id" binding:"required" example:"user_hmu_01"`
+	UserID    string                 `json:"user_id" example:"user_hmu_01"`
 	Question  string                 `json:"question" binding:"required" example:"Bệnh nhân nam 65 tuổi khó thở, rale ẩm hai đáy phổi. Cần xử trí và chẩn đoán phân biệt gì?"`
 	Context   map[string]interface{} `json:"-" swaggerignore:"true"`
 	Mode      string                 `json:"mode,omitempty"`
@@ -114,7 +114,7 @@ func (o *OrchestratorAgent) buildSynthesisContext(
 	return sb.String()
 }
 
-func (o *OrchestratorAgent) fetchRecentChatHistory(sessionID string) string {
+func (o *OrchestratorAgent) fetchRecentChatHistory(sessionID, userID string) string {
 	if o.mongo == nil || o.mongo.Messages == nil || strings.TrimSpace(sessionID) == "" {
 		return ""
 	}
@@ -123,7 +123,7 @@ func (o *OrchestratorAgent) fetchRecentChatHistory(sessionID string) string {
 	defer cancel()
 
 	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}).SetLimit(6)
-	cursor, err := o.mongo.Messages.Find(ctx, bson.M{"session_id": sessionID}, opts)
+	cursor, err := o.mongo.Messages.Find(ctx, bson.M{"session_id": sessionID, "user_id": userID}, opts)
 	if err != nil {
 		return ""
 	}
@@ -177,9 +177,6 @@ func (o *OrchestratorAgent) fetchLearningProfileContext(userID string) string {
 		err = o.mongo.Database.Collection("tutor_learning_profiles").FindOne(ctx, filter).Decode(&profileDoc)
 	}
 	if err != nil || len(profileDoc) == 0 {
-		_ = o.mongo.Database.Collection("tutor_learning_profiles").FindOne(ctx, bson.M{}).Decode(&profileDoc)
-	}
-	if len(profileDoc) == 0 {
 		return ""
 	}
 
@@ -339,7 +336,7 @@ Dựa trên thông tin hồ sơ được cung cấp, đưa ra lời khuyên y kh
 		}, nil
 	}
 
-	chatHistory := o.fetchRecentChatHistory(req.SessionID)
+	chatHistory := o.fetchRecentChatHistory(req.SessionID, req.UserID)
 
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))
 	if mode == "reasoning" {
@@ -421,7 +418,7 @@ Tuyệt đối không tự bịa đặt nguồn ngoài ngữ cảnh được cun
 }
 
 func (o *OrchestratorAgent) ConsultStream(req *MultiAgentConsultationRequest, emit StreamCallback) (*MultiAgentConsultationResponse, error) {
-	chatHistory := o.fetchRecentChatHistory(req.SessionID)
+	chatHistory := o.fetchRecentChatHistory(req.SessionID, req.UserID)
 
 	_ = emit("status", "Đang phân tích yêu cầu lâm sàng...")
 

@@ -8,7 +8,7 @@ type SearchRequest struct {
 
 // CreateSessionRequest đại diện cho body tạo phiên tư vấn mới
 type CreateSessionRequest struct {
-	UserID string `json:"user_id" binding:"required" example:"user_hmu_01"`
+	UserID string `json:"user_id" example:"user_hmu_01"`
 	Title  string `json:"title,omitempty" example:"Tư vấn lâm sàng hô hấp"`
 }
 

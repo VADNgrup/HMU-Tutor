@@ -11,9 +11,9 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 	"go.mongodb.org/mongo-driver/bson"
 
-	_ "hmu/api-advisor/docs"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	_ "hmu/api-advisor/docs"
 
 	"hmu/api-advisor/internal/agent"
 	"hmu/api-advisor/internal/kafka"
@@ -68,7 +68,7 @@ func (r *Router) setupRoutes() {
 		c.Redirect(http.StatusMovedPermanently, "/swagger/index.html")
 	})
 
-	apiV1 := r.engine.Group("/api/v1")
+	apiV1 := r.engine.Group("/api/v1", r.authenticate)
 	{
 		apiV1.POST("/search", r.handleSearch)
 		apiV1.POST("/agent/run", r.handleAgentRun)
@@ -134,6 +134,23 @@ func (r *Router) handleOrchestratorConsult(c *gin.Context) {
 		return
 	}
 
+	req.UserID = c.GetString("user_id")
+	if req.SessionID != "" {
+		if !r.ownsSession(c, req.SessionID) {
+			return
+		}
+	} else {
+		now := time.Now()
+		req.SessionID = fmt.Sprintf("sess_%d", now.UnixNano())
+		_, err := r.mongo.Sessions.InsertOne(c.Request.Context(), storage.ChatSession{
+			ID: req.SessionID, UserID: req.UserID, Title: req.Question, CreatedAt: now, UpdatedAt: now,
+		})
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Session creation failed"})
+			return
+		}
+	}
+
 	if req.Stream {
 		r.streamConsult(c, &req)
 		return
@@ -178,21 +195,9 @@ func (r *Router) handleOrchestratorConsult(c *gin.Context) {
 	_, _ = r.mongo.Messages.InsertOne(ctx, aiMsg)
 
 	now := time.Now()
-	opts := options.Update().SetUpsert(true)
-	_, _ = r.mongo.Sessions.UpdateOne(
-		ctx,
-		bson.M{"_id": sessID},
-		bson.M{
-			"$set": bson.M{
-				"user_id":    req.UserID,
-				"updated_at": now,
-			},
-			"$setOnInsert": bson.M{
-				"title":      req.Question,
-				"created_at": now,
-			},
-		},
-		opts,
+	_, _ = r.mongo.Sessions.UpdateOne(ctx,
+		bson.M{"_id": sessID, "user_id": req.UserID},
+		bson.M{"$set": bson.M{"updated_at": now}},
 	)
 
 	if r.kafkaProd != nil {
@@ -260,21 +265,9 @@ func (r *Router) streamConsult(c *gin.Context, req *agent.MultiAgentConsultation
 	_, _ = r.mongo.Messages.InsertOne(ctx, aiMsg)
 
 	now := time.Now()
-	opts := options.Update().SetUpsert(true)
-	_, _ = r.mongo.Sessions.UpdateOne(
-		ctx,
-		bson.M{"_id": sessID},
-		bson.M{
-			"$set": bson.M{
-				"user_id":    req.UserID,
-				"updated_at": now,
-			},
-			"$setOnInsert": bson.M{
-				"title":      req.Question,
-				"created_at": now,
-			},
-		},
-		opts,
+	_, _ = r.mongo.Sessions.UpdateOne(ctx,
+		bson.M{"_id": sessID, "user_id": req.UserID},
+		bson.M{"$set": bson.M{"updated_at": now}},
 	)
 
 	if r.kafkaProd != nil {
@@ -290,10 +283,7 @@ func (r *Router) streamConsult(c *gin.Context, req *agent.MultiAgentConsultation
 
 func (r *Router) handleGetOrCreateSession(c *gin.Context) {
 	ctx := c.Request.Context()
-	userID := c.Query("user_id")
-	if userID == "" {
-		userID = "guest_learner"
-	}
+	userID := c.GetString("user_id")
 
 	opts := options.FindOne().SetSort(bson.D{{Key: "updated_at", Value: -1}})
 	var session storage.ChatSession
@@ -331,10 +321,7 @@ func (r *Router) handleGetOrCreateSession(c *gin.Context) {
 // @Router /sessions/list [get]
 func (r *Router) handleListSessions(c *gin.Context) {
 	ctx := c.Request.Context()
-	userID := c.Query("user_id")
-	if userID == "" {
-		userID = "guest_learner"
-	}
+	userID := c.GetString("user_id")
 
 	opts := options.Find().SetSort(bson.D{{Key: "updated_at", Value: -1}}).SetLimit(30)
 	cursor, err := r.mongo.Sessions.Find(ctx, bson.M{"user_id": userID}, opts)
@@ -376,9 +363,7 @@ func (r *Router) handleCreateSession(c *gin.Context) {
 		return
 	}
 
-	if req.UserID == "" {
-		req.UserID = "guest_learner"
-	}
+	req.UserID = c.GetString("user_id")
 	if req.Title == "" {
 		req.Title = "Tư vấn lâm sàng mới"
 	}
@@ -410,9 +395,12 @@ func (r *Router) handleCreateSession(c *gin.Context) {
 func (r *Router) handleListSessionMessages(c *gin.Context) {
 	ctx := c.Request.Context()
 	sessID := c.Param("session_id")
+	if !r.ownsSession(c, sessID) {
+		return
+	}
 
 	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}})
-	cursor, err := r.mongo.Messages.Find(ctx, bson.M{"session_id": sessID}, opts)
+	cursor, err := r.mongo.Messages.Find(ctx, bson.M{"session_id": sessID, "user_id": c.GetString("user_id")}, opts)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -465,7 +453,7 @@ func (r *Router) handleUpdateSession(c *gin.Context) {
 			"updated_at": time.Now(),
 		},
 	}
-	res, err := r.mongo.Sessions.UpdateOne(ctx, bson.M{"_id": sessID}, update)
+	res, err := r.mongo.Sessions.UpdateOne(ctx, bson.M{"_id": sessID, "user_id": c.GetString("user_id")}, update)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -493,13 +481,21 @@ func (r *Router) handleDeleteSession(c *gin.Context) {
 		return
 	}
 
-	_, err := r.mongo.Sessions.DeleteOne(ctx, bson.M{"_id": sessID})
+	result, err := r.mongo.Sessions.DeleteOne(ctx, bson.M{"_id": sessID, "user_id": c.GetString("user_id")})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	_, _ = r.mongo.Messages.DeleteMany(ctx, bson.M{"session_id": sessID})
+	if result.DeletedCount == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Session not found"})
+		return
+	}
+	_, err = r.mongo.Messages.DeleteMany(ctx, bson.M{"session_id": sessID, "user_id": c.GetString("user_id")})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Message deletion failed"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"status": "deleted", "session_id": sessID})
 }

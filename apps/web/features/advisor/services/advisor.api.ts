@@ -18,7 +18,15 @@ export interface SessionListResponse {
 }
 
 const ADVISOR_BASE_URL =
-  process.env.NEXT_PUBLIC_ADVISOR_API_URL || "http://localhost:8002";
+  `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/v1/advisor`;
+
+async function fetchAdvisor(url: string, options: RequestInit = {}) {
+  const response = await fetch(url, { ...options, credentials: "include" });
+  if (response.status === 401 && typeof window !== "undefined") {
+    window.location.href = "/";
+  }
+  return response;
+}
 
 export async function fetchMyLearningProfile(): Promise<LearningProfileResponse> {
   return await fetchApi<LearningProfileResponse>("/api/v1/learning-profiles/me");
@@ -101,8 +109,8 @@ export async function fetchMyTheorySessions(): Promise<SessionListResponse> {
 export async function getOrCreateAdvisorSession(
   userId: string
 ): Promise<ChatSessionResponse> {
-  const res = await fetch(
-    `${ADVISOR_BASE_URL}/api/v1/sessions?user_id=${encodeURIComponent(userId)}`
+  const res = await fetchAdvisor(
+    `${ADVISOR_BASE_URL}/sessions?user_id=${encodeURIComponent(userId)}`
   );
   if (!res.ok) {
     throw new Error(`Failed to get session: ${res.status}`);
@@ -113,8 +121,8 @@ export async function getOrCreateAdvisorSession(
 export async function listUserAdvisorSessions(
   userId: string
 ): Promise<{ sessions: ChatSessionResponse[]; count: number }> {
-  const res = await fetch(
-    `${ADVISOR_BASE_URL}/api/v1/sessions/list?user_id=${encodeURIComponent(userId)}`
+  const res = await fetchAdvisor(
+    `${ADVISOR_BASE_URL}/sessions/list?user_id=${encodeURIComponent(userId)}`
   );
   if (!res.ok) {
     return { sessions: [], count: 0 };
@@ -126,7 +134,7 @@ export async function createNewAdvisorSession(
   userId: string,
   title?: string
 ): Promise<ChatSessionResponse> {
-  const res = await fetch(`${ADVISOR_BASE_URL}/api/v1/sessions`, {
+  const res = await fetchAdvisor(`${ADVISOR_BASE_URL}/sessions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -144,7 +152,7 @@ export async function renameAdvisorSession(
   sessionId: string,
   title: string
 ): Promise<{ status: string; session_id: string; title: string }> {
-  const res = await fetch(`${ADVISOR_BASE_URL}/api/v1/sessions/${sessionId}`, {
+  const res = await fetchAdvisor(`${ADVISOR_BASE_URL}/sessions/${sessionId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ title }),
@@ -158,7 +166,7 @@ export async function renameAdvisorSession(
 export async function deleteAdvisorSession(
   sessionId: string
 ): Promise<{ status: string; session_id: string }> {
-  const res = await fetch(`${ADVISOR_BASE_URL}/api/v1/sessions/${sessionId}`, {
+  const res = await fetchAdvisor(`${ADVISOR_BASE_URL}/sessions/${sessionId}`, {
     method: "DELETE",
   });
   if (!res.ok) {
@@ -170,8 +178,8 @@ export async function deleteAdvisorSession(
 export async function listAdvisorSessionMessages(
   sessionId: string
 ): Promise<SessionMessageListResponse> {
-  const res = await fetch(
-    `${ADVISOR_BASE_URL}/api/v1/sessions/${sessionId}/messages`
+  const res = await fetchAdvisor(
+    `${ADVISOR_BASE_URL}/sessions/${sessionId}/messages`
   );
   if (!res.ok) {
     throw new Error(`Failed to fetch messages: ${res.status}`);
@@ -182,7 +190,7 @@ export async function listAdvisorSessionMessages(
 export async function consultAdvisorAgent(
   payload: MultiAgentConsultRequest
 ): Promise<MultiAgentConsultResponse> {
-  const res = await fetch(`${ADVISOR_BASE_URL}/api/v1/orchestrator/consult`, {
+  const res = await fetchAdvisor(`${ADVISOR_BASE_URL}/orchestrator/consult`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -215,7 +223,7 @@ export async function streamAdvisorConsult(
   payload: MultiAgentConsultRequest,
   callbacks: AdvisorStreamCallbacks
 ): Promise<void> {
-  const res = await fetch(`${ADVISOR_BASE_URL}/api/v1/orchestrator/consult`, {
+  const res = await fetchAdvisor(`${ADVISOR_BASE_URL}/orchestrator/consult`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

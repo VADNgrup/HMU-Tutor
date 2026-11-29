@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: str = "http://localhost:3000"
 
     KAFKA_BOOTSTRAP_SERVERS: str = "localhost:8003"
+    ADVISOR_API_URL: str = "http://localhost:8002"
 
     DEBUG: bool = True
 
