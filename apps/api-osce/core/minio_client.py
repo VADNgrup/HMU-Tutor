@@ -1,5 +1,6 @@
 from datetime import timedelta
 from typing import BinaryIO, Iterator
+from urllib.parse import urlsplit
 
 from minio import Minio
 from minio.datatypes import Bucket, Object
@@ -23,6 +24,8 @@ class MinioClient:
         *,
         bucket_name: str | None = None,
         secure: bool = False,
+        public_url: str | None = None,
+        region: str = "us-east-1",
     ):
 
         self._endpoint = endpoint
@@ -35,6 +38,18 @@ class MinioClient:
             secret_key=self._secret_key,
             secure=secure,
         )
+        self._public_client = self._client
+        if public_url:
+            public = urlsplit(public_url)
+            if public.scheme not in {"http", "https"} or not public.netloc or public.path not in {"", "/"} or public.query or public.fragment:
+                raise ValueError("MINIO_PUBLIC_URL must be an http(s) origin without a path")
+            self._public_client = Minio(
+                public.netloc,
+                access_key=self._access_key,
+                secret_key=self._secret_key,
+                secure=public.scheme == "https",
+                region=region,
+            )
 
     @property
     def client(self) -> Minio:
@@ -81,7 +96,7 @@ class MinioClient:
         bucket_name = bucket_name or self.bucket_name
         if not nullable:
             self.file_exists(filename, bucket_name=bucket_name, nullable=False)
-        return self.client.presigned_get_object(
+        return self._public_client.presigned_get_object(
             bucket_name=bucket_name,
             object_name=filename,
             expires=expires,
@@ -140,7 +155,7 @@ class MinioClient:
 
             upload_part_map = upload_part.model_dump()
 
-        return self.client.get_presigned_url(
+        return self._public_client.get_presigned_url(
             "PUT",
             bucket_name,
             filename,

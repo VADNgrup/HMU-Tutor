@@ -29,6 +29,8 @@ class MediaAssetService:
         settings = Settings()
         self.minio_client = MinioClient(
             endpoint=settings.MINIO_ENDPOINT,
+            public_url=settings.MINIO_PUBLIC_URL,
+            region=settings.MINIO_REGION,
             access_key=settings.MINIO_ROOT_USER,
             secret_key=settings.MINIO_ROOT_PASSWORD,
             bucket_name=settings.MINIO_BUCKET,

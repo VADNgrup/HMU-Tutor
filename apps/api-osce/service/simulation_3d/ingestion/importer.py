@@ -67,6 +67,8 @@ class StationIngestionImporter:
             bucket = settings.MINIO_BUCKET or "osce-media"
             self.minio_client = MinioClient(
                 endpoint=endpoint,
+                public_url=settings.MINIO_PUBLIC_URL,
+                region=settings.MINIO_REGION,
                 access_key=root_user,
                 secret_key=root_pwd,
                 bucket_name=bucket,

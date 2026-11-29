@@ -72,6 +72,8 @@ def build_osce_minio_client() -> MinioClient:
     settings = Settings()
     return MinioClient(
         endpoint=settings.MINIO_ENDPOINT or "localhost:33041",
+        public_url=settings.MINIO_PUBLIC_URL,
+        region=settings.MINIO_REGION,
         access_key=settings.MINIO_ROOT_USER or "admin",
         secret_key=settings.MINIO_ROOT_PASSWORD or "httt@2026",
         bucket_name=settings.MINIO_BUCKET or "osce-media",

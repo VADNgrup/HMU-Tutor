@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5175"
 
     MINIO_ENDPOINT: Optional[str] = None
+    MINIO_PUBLIC_URL: Optional[str] = None
+    MINIO_REGION: str = "us-east-1"
     MINIO_ROOT_USER: Optional[str] = None
     MINIO_ROOT_PASSWORD: Optional[str] = None
     MINIO_BUCKET: Optional[str] = None
