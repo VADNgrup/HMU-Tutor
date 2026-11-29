@@ -70,7 +70,7 @@ async def scenario(resp_api):
         evidence.sort(key=lambda e: (e.assessed_at, e.evidence_code))
         profile.framework_progress = calculate_framework_progress(profile, evidence, graph, [framework])
         profile.path_steps = LearningPath()
-        versions = {str(e.assessment_id): 1 for e in evidence}
+        versions = {**original.get("assessment_versions", {}), **{str(e.assessment_id): 1 for e in evidence}}
         fields = ("framework_progress", 
                   "path_steps", 
                   "assessment_versions", 

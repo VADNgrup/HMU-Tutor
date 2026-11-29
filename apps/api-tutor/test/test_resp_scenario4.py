@@ -24,8 +24,8 @@ async def scenario(resp_api):
             fields = [f"{node}.{field}" for node in data["compare"]["nodes"] for field in data["compare"]["fields"]]
             report["before"] = {key: report["before"][key] for key in fields}
             baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
-            framework = await db.training_competency_frameworks.find_one({"code": data["framework_code"]})
-            config = await db.clinical_case_minicex_config.find_one({"code": data["config_code"], "status": "PUBLISHED"})
+            framework = await db.training_competency_frameworks.find_one({"code": data["framework_code"], "version": data["framework_version"]})
+            config = await db.clinical_case_minicex_config.find_one({"code": data["config_code"], "version": data["config_version"], "status": "PUBLISHED"})
             assert config and [o["code"] for o in config["observations"]] == data["observation_codes"]
             assert len(config["observations"]) == data["expected"]["observations"]
 
