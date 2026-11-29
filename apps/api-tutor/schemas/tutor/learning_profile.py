@@ -1,5 +1,5 @@
 from pydantic import BaseModel, field_validator
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Literal
 from datetime import datetime
 from beanie import PydanticObjectId
 from models.tutor.learning_profile import FrameworkProgress
@@ -40,6 +40,7 @@ class LearningProfileResponse(BaseModel):
 class LearningPathStepResponse(BaseModel):
     id: str
     step_order: int
+    section: Literal["reinforcement", "unassessed"] = "reinforcement"
     reason: Optional[str] = None
     content: Optional[dict[str, Any]] = None
     created_at: datetime

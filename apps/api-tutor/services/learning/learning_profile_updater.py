@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError
 from bson import BSON
 from models.user import User
-from models.tutor.learning_profile import LearningProfile, LearningPathStep
+from models.tutor.learning_profile import LearningProfile, LearningPath, LearningPathStep
 from beanie import PydanticObjectId
 from beanie.odm.utils.encoder import Encoder
 from models.training.competency_framework import TrainingCompetencyFramework
@@ -88,14 +88,20 @@ class LearningProfileUpdater:
             progress = calculate_framework_progress(profile, evidence, graph, frameworks)
             profile.framework_progress = progress
             paths = await generate_learning_path(profile, graph)
-            same_path = [step.content for step in profile.path_steps] == paths
+            same_path = {section: [step.content for step in getattr(profile.path_steps, section)]
+                         for section in paths} == paths
             if (_same_progress(raw.get("framework_progress", []), progress) and same_path
                     and raw.get("assessment_versions", {}) == profile.assessment_versions):
                 return profile
             if not same_path:
-                profile.path_steps = [LearningPathStep(
-                    id=PydanticObjectId(), step_order=index, content=path,
-                ) for index, path in enumerate(paths, start=1)]
+                sections, order = {}, 0
+                for section, items in paths.items():
+                    sections[section] = []
+                    for path in items:
+                        order += 1
+                        sections[section].append(LearningPathStep(
+                            id=PydanticObjectId(), step_order=order, section=section, content=path))
+                profile.path_steps = LearningPath(**sections)
             
             guard = {key: raw[key] if key in raw else {"$exists": False}
                      for key in ("framework_progress", "specialty_code", "path_steps", "assessment_versions")}
@@ -103,7 +109,7 @@ class LearningProfileUpdater:
                 {"_id": profile.id, **guard},
                 {"$set": {"framework_progress": Encoder().encode(progress),
                           "assessment_versions": profile.assessment_versions,
-                          "path_steps": [step.model_dump() for step in profile.path_steps],
+                          "path_steps": profile.path_steps.model_dump(),
                           "updated_at": datetime.now(timezone.utc)}},
             )
             if result.matched_count:
