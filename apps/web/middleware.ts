@@ -18,6 +18,14 @@ export function middleware(request: NextRequest) {
   );
 
   if (isProtected) {
+    const apiUrl = new URL(
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000",
+      request.url
+    );
+    if (apiUrl.hostname !== request.nextUrl.hostname) {
+      return NextResponse.next();
+    }
+
     const sessionCookie = request.cookies.get("session_id")?.value;
     if (!sessionCookie) {
       const loginUrl = new URL("/", request.url);
