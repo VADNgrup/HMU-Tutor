@@ -1159,7 +1159,7 @@ export function AdvisorView() {
       } lg:flex flex-1 flex-col h-full border border-slate-200 bg-white overflow-hidden min-w-0`}>
           {nameError && <p role="alert" className="text-xs text-amber-700 p-2 shrink-0">{nameError}</p>}
 
-          <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0 overflow-x-auto">
+          <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0">
             <button
               type="button"
               onClick={() => setRightPanelTab("competency")}
@@ -1205,7 +1205,7 @@ export function AdvisorView() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto min-h-0 [scrollbar-width:thin] [scrollbar-color:#CBD5E1_transparent]">
             {rightPanelTab === "competency" ? (
               <AdvisorCompetencyProfile
                 profile={profile}

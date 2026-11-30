@@ -244,6 +244,30 @@ def _clean_speech_text(text: Optional[str], is_first_scene: bool, action_idx: in
     return cleaned
 
 
+def _get_lecture_llm_config() -> tuple[str, str, str]:
+    """Lấy config LLM ưu tiên từ MongoDB web_setting 'llm-provider-config'."""
+    api_key = settings.LLM_API_KEY
+    model = settings.LLM_MODEL
+    base_url = settings.LLM_BASE_URL
+    try:
+        import pymongo
+        m_client = pymongo.MongoClient(settings.DATABASE_URL, serverSelectionTimeoutMS=1500)
+        db = m_client[settings.DATABASE_NAME]
+        doc = db["web_setting"].find_one({"name": "llm-provider-config"})
+        m_client.close()
+        if doc and isinstance(doc.get("config"), dict):
+            cfg = doc["config"].get("default", {})
+            if cfg.get("api_key"):
+                api_key = cfg["api_key"]
+            if cfg.get("model_name"):
+                model = cfg["model_name"]
+            if cfg.get("base_url"):
+                base_url = cfg["base_url"]
+    except Exception:
+        pass
+    return api_key, model, base_url
+
+
 async def _call_llm(
     client: httpx.AsyncClient,
     system_prompt: str,
@@ -251,12 +275,13 @@ async def _call_llm(
     json_mode: bool = True,
     temperature: float = 0.3,
 ) -> str:
+    api_key, model, base_url = _get_lecture_llm_config()
     headers = {
-        "Authorization": f"Bearer {settings.LLM_API_KEY}",
+        "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
     payload: Dict[str, Any] = {
-        "model": settings.LLM_MODEL,
+        "model": model,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -266,7 +291,7 @@ async def _call_llm(
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 
-    url = settings.LLM_BASE_URL.rstrip("/") + "/chat/completions"
+    url = base_url.rstrip("/") + "/chat/completions"
     resp = await client.post(url, headers=headers, json=payload)
     resp.raise_for_status()
     data = resp.json()

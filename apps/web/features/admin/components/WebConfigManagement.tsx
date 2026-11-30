@@ -19,8 +19,13 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { SchemaFieldRenderer, SchemaFieldDef } from "./SchemaFieldRenderer";
+import { LLMConfigEditor } from "./LLMConfigEditor";
 
 const CONFIG_TITLES: Record<string, { title: string; desc: string }> = {
+  "llm-provider-config": {
+    title: "Cấu hình AI & Mô hình LLM",
+    desc: "Định tuyến model, API Key, Base URL riêng biệt cho từng chức năng (Advisor, Mini-CEX, CbD...)",
+  },
   "adapt-practice-config": {
     title: "Khảo thí Thích ứng (IRT CAT)",
     desc: "Quy chuẩn số câu hỏi min/max, ngưỡng hội tụ sai số SE và thời gian làm bài thích ứng",
@@ -150,24 +155,21 @@ export function WebConfigManagement() {
   const currentMeta = selectedName ? CONFIG_TITLES[selectedName] : null;
 
   return (
-    <div className="space-y-6">
-      {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+    <div className="flex flex-col h-[calc(100vh-2rem)] lg:h-[calc(100vh-3.5rem)] space-y-4 overflow-hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 shrink-0">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             <Sliders className="h-5 w-5 text-slate-700" />
             <span>Cấu hình Hệ thống</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Thiết lập trực quan các quy chuẩn khảo thí thích ứng, kỳ thi lý thuyết và đánh giá lâm sàng
           </p>
         </div>
       </div>
 
-      {/* Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left Column: Config List */}
-        <div className="lg:col-span-4 flex flex-col space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch flex-1 min-h-0 overflow-hidden">
+        <div className="lg:col-span-4 flex flex-col space-y-3 h-full min-h-0 overflow-hidden">
           <div className="relative shrink-0">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <Input
@@ -178,9 +180,9 @@ export function WebConfigManagement() {
             />
           </div>
 
-          <div className="bg-white rounded-none border border-slate-200 shadow-xs flex flex-col h-[700px] max-h-[700px] overflow-hidden">
-            <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+          <div className="bg-white rounded-none border border-slate-200 shadow-xs flex flex-col flex-1 min-h-0 overflow-hidden">
+            <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+              <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-800">
                 Quy chuẩn thi ({filteredConfigs.length})
               </span>
             </div>
@@ -203,7 +205,7 @@ export function WebConfigManagement() {
                     <div
                       key={c.name}
                       onClick={() => handleSelect(c)}
-                      className={`p-4 cursor-pointer transition-all ${
+                      className={`p-3.5 cursor-pointer transition-all ${
                         isSelected
                           ? "bg-blue-50/70 border-l-4 border-l-[#0A3268]"
                           : "hover:bg-slate-50 border-l-4 border-l-transparent"
@@ -211,17 +213,17 @@ export function WebConfigManagement() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-xs font-bold text-slate-900 truncate">
+                          <h4 className="text-sm font-extrabold text-slate-900 truncate">
                             {meta?.title || c.name}
                           </h4>
-                          <span className="font-mono text-[11px] text-slate-400 block truncate mt-0.5">
+                          <span className="font-mono text-xs text-slate-500 block truncate mt-1">
                             {c.name}
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 mt-2.5 text-[11px] text-slate-400">
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                      <div className="flex items-center gap-1.5 mt-2.5 text-xs text-slate-400">
+                        <Clock className="w-4 h-4 shrink-0" />
                         <span>{formatDate(c.updated_at)}</span>
                       </div>
                     </div>
@@ -232,21 +234,19 @@ export function WebConfigManagement() {
           </div>
         </div>
 
-        {/* Right Column: Editor Workspace */}
-        <div className="lg:col-span-8 flex flex-col">
-          <div className="bg-white rounded-none border border-slate-200 shadow-xs flex flex-col h-[700px] max-h-[700px] overflow-hidden">
-            {/* Card Top Header */}
+        <div className="lg:col-span-8 flex flex-col h-full min-h-0 overflow-hidden">
+          <div className="bg-white rounded-none border border-slate-200 shadow-xs flex flex-col h-full min-h-0 overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70 shrink-0">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#0A3268] bg-blue-50 px-2 py-0.5 rounded-none border border-blue-200">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#0A3268] bg-blue-50 px-2.5 py-1 rounded-none border border-blue-200">
                     Quy chuẩn bài thi
                   </span>
-                  <span className="text-xs font-bold text-slate-800">
+                  <span className="text-sm sm:text-base font-extrabold text-slate-900">
                     {currentMeta?.title || selectedName}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
                   {currentMeta?.desc || "Cấu hình được tải trực tiếp theo thời gian thực tới toàn bộ học viên"}
                 </p>
               </div>
@@ -273,42 +273,47 @@ export function WebConfigManagement() {
               </div>
             </div>
 
-            {/* Scrollable Form Body */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 min-h-0 flex flex-col">
-              <div className="space-y-4 flex-1">
-                <div className="space-y-3">
-                  {schemaKeys.map((key) => (
-                    <SchemaFieldRenderer
-                      key={key}
-                      name={key}
-                      fieldDef={formSchema[key]}
-                      value={formConfig[key]}
-                      onChange={(val) => handleFieldValueChange(key, val)}
-                    />
-                  ))}
+              {selectedName === "llm-provider-config" ? (
+                <LLMConfigEditor
+                  config={formConfig as any}
+                  onChange={(newCfg) => setFormConfig(newCfg)}
+                />
+              ) : (
+                <div className="space-y-4 flex-1">
+                  <div className="space-y-3">
+                    {schemaKeys.map((key) => (
+                      <SchemaFieldRenderer
+                        key={key}
+                        name={key}
+                        fieldDef={formSchema[key]}
+                        value={formConfig[key]}
+                        onChange={(val) => handleFieldValueChange(key, val)}
+                      />
+                    ))}
 
-                  {/* Các trường tự do ngoài schema (nếu có) */}
-                  {extraKeys.length > 0 && (
-                    <div className="pt-3 border-t border-slate-200 space-y-3">
-                      <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                        Trường mở rộng
+                    {extraKeys.length > 0 && (
+                      <div className="pt-3 border-t border-slate-200 space-y-3">
+                        <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                          Trường mở rộng
+                        </div>
+                        {extraKeys.map((key) => (
+                          <SchemaFieldRenderer
+                            key={key}
+                            name={key}
+                            fieldDef={{
+                              type: typeof formConfig[key] === "boolean" ? "bool" : typeof formConfig[key] === "number" ? "number" : "string",
+                              label: key,
+                            }}
+                            value={formConfig[key]}
+                            onChange={(val) => handleFieldValueChange(key, val)}
+                          />
+                        ))}
                       </div>
-                      {extraKeys.map((key) => (
-                        <SchemaFieldRenderer
-                          key={key}
-                          name={key}
-                          fieldDef={{
-                            type: typeof formConfig[key] === "boolean" ? "bool" : typeof formConfig[key] === "number" ? "number" : "string",
-                            label: key,
-                          }}
-                          value={formConfig[key]}
-                          onChange={(val) => handleFieldValueChange(key, val)}
-                        />
-                      ))}
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {jsonError && (
                 <div className="p-3 rounded-none bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2 shrink-0">
@@ -318,7 +323,6 @@ export function WebConfigManagement() {
               )}
             </div>
 
-            {/* Action Bar Footer */}
             <div className="p-4 border-t border-slate-200 flex items-center justify-between gap-3 text-xs text-slate-400 bg-slate-50/50 shrink-0">
               <div>
                 {selectedConfig && (

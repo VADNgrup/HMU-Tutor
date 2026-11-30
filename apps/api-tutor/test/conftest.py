@@ -88,8 +88,11 @@ def resp_api(request, monkeypatch):
     from services.llm.structured_output import StructuredOutputParser
     from runtime.execution_manager import ExecutionManager
     provider = ScenarioLLMProvider()
-    mock_client = LLMClient(provider, get_llm_config(), StructuredOutputParser())
-    monkeypatch.setattr(llm_dependencies, "_llm_client", mock_client)
+    mock_clients = {
+        name: LLMClient(provider, get_llm_config(), StructuredOutputParser())
+        for name in ("default", "advisor_chat", "minicex_patient", "cbd_exam", "learning_path")
+    }
+    monkeypatch.setattr(llm_dependencies, "_llm_clients", mock_clients)
     monkeypatch.setattr(clinical_runtime, "_manager", ExecutionManager())
     monkeypatch.setattr(clinical_runtime, "_orchestrator", None)
     install_sa_mock(monkeypatch)

@@ -16,6 +16,7 @@ export interface AdaptiveSession {
 
 export interface AdaptivePracticeConfig {
   min_questions?: number;
+  min_questions_per_topic?: number;
   max_questions?: number;
   default_questions?: number;
   allow_student_select_count?: boolean;

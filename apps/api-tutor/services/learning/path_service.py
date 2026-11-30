@@ -8,7 +8,9 @@ from schemas.tutor.learning_profile import (
     LongTermCurriculumPathResponse,
     CourseInCurriculum,
     TopicInCurriculum,
+    TopicActivityItem,
     AICurriculumAdvice,
+    CompetencyTreeNode,
 )
 from pydantic import BaseModel
 from services.llm.dependencies import get_llm_client
@@ -289,7 +291,7 @@ async def generate_learning_path(profile, graph):
                     primary_next = unlocked_topics[0]
                     ai_analysis = None
                     try:
-                        llm = get_llm_client()
+                        llm = get_llm_client("learning_path")
                         ai_prompt = f"""Bạn là Cố vấn Y khoa AI của ĐH Y Hà Nội.
 Học viên đang hoàn thành lộ trình củng cố chuyên đề: '{topic_name}' (Mã: {weak_topic.topic_code}).
 Chuyên đề kế tiếp theo khung chương trình là: '{primary_next['topic_name']}' (Mã: {primary_next['topic_code']}, Học phần: {primary_next['course_name']}).
@@ -433,6 +435,50 @@ async def get_long_term_curriculum_path(
                 if comp.code:
                     competency_names_map[comp.code] = comp.name
 
+    # Lấy danh sách bài thi lý thuyết, Mini-CEX và CBD liên quan tới từng topic
+    active_tests = await TheoryTest.find({"is_active": True, "topic_code": {"$in": all_topic_codes}}).to_list()
+    topic_tests_map: dict[str, list[dict[str, str]]] = {}
+    for t in active_tests:
+        if t.topic_code:
+            topic_tests_map.setdefault(t.topic_code, []).append({
+                "id": str(t.id), "code": t.code or str(t.id), "title": t.title, "type": "theory_test"
+            })
+
+    published_minicex = await ClinicalCaseMiniCEXConfig.find({"status": "PUBLISHED"}).sort([("code", 1), ("version", -1)]).to_list()
+    topic_minicex_map: dict[str, list[dict[str, str]]] = {}
+    seen_mc = set()
+    for mc in published_minicex:
+        if mc.code in seen_mc:
+            continue
+        seen_mc.add(mc.code)
+        for obs in getattr(mc, "observations", []):
+            for tc in getattr(obs, "topic_competencies", []):
+                t_code = tc.topic_code if hasattr(tc, "topic_code") else tc.get("topic_code") if isinstance(tc, dict) else None
+                if t_code and t_code in all_topic_codes:
+                    if not any(item["id"] == str(mc.id) for item in topic_minicex_map.get(t_code, [])):
+                        topic_minicex_map.setdefault(t_code, []).append({
+                            "id": str(mc.id), "code": mc.code, "title": mc.title, "type": "mini_cex"
+                        })
+
+    published_cbd = await ClinicalCaseCBDConfig.find({"status": "PUBLISHED"}).sort([("code", 1), ("version", -1)]).to_list()
+    topic_cbd_map: dict[str, list[dict[str, str]]] = {}
+    seen_cbd = set()
+    for cbd in published_cbd:
+        if cbd.code in seen_cbd:
+            continue
+        seen_cbd.add(cbd.code)
+        for q in getattr(cbd, "questions", []):
+            tc_list = getattr(q, "topic_competency", [])
+            if not isinstance(tc_list, list):
+                tc_list = [tc_list] if tc_list else []
+            for tc in tc_list:
+                t_code = tc.topic_code if hasattr(tc, "topic_code") else tc.get("topic_code") if isinstance(tc, dict) else None
+                if t_code and t_code in all_topic_codes:
+                    if not any(item["id"] == str(cbd.id) for item in topic_cbd_map.get(t_code, [])):
+                        topic_cbd_map.setdefault(t_code, []).append({
+                            "id": str(cbd.id), "code": cbd.code, "title": cbd.title, "type": "cbd"
+                        })
+
     user_topic_levels: dict[str, int | None] = {}
     if profile and profile.framework_progress:
         for fw in profile.framework_progress:
@@ -452,15 +498,35 @@ async def get_long_term_curriculum_path(
     for course in curriculum.courses:
         course_topics: list[TopicInCurriculum] = []
         course_completed = 0
+        prev_topic_mastered = True  # Chủ đề đầu tiên luôn được mở; các chủ đề sau phụ thuộc vào chủ đề trước
+        prev_topic_code: str | None = None
+        prev_topic_name: str | None = None
+
         for code in course.topic_codes:
             topic_obj = topics_map.get(code)
             lvl = user_topic_levels.get(code)
             is_mastered = lvl is not None and lvl >= 3
             is_in_progress = lvl is not None and lvl > 0 and lvl < 3
 
+            # Logic Tiền đề (Prerequisites) theo chuỗi học phần
+            # Node bị khóa nếu chủ đề tiền đề trước đó chưa đạt chuẩn làm chủ (is_mastered)
+            is_locked = not prev_topic_mastered
+            prereq_codes = [prev_topic_code] if prev_topic_code else []
+            prereq_names = [prev_topic_name] if prev_topic_name else []
+
             if is_mastered:
                 course_completed += 1
                 total_completed_topics += 1
+                prev_topic_mastered = True
+            elif is_in_progress:
+                # Đang học dở thì node sau sẽ bị khóa
+                prev_topic_mastered = False
+            else:
+                # Chưa học thì node sau cũng bị khóa
+                prev_topic_mastered = False
+
+            prev_topic_code = code
+            prev_topic_name = topic_obj.name if topic_obj else code
 
             comp_codes = []
             comp_details = []
@@ -470,6 +536,11 @@ async def get_long_term_curriculum_path(
                     comp_codes.append(c_code)
                     c_name = competency_names_map.get(c_code, "")
                     comp_details.append({"code": c_code, "name": c_name})
+
+            # Lấy các bài thi lý thuyết, Mini-CEX và CBD liên kết
+            t_tests = [TopicActivityItem(**item) for item in topic_tests_map.get(code, [])]
+            m_cases = [TopicActivityItem(**item) for item in topic_minicex_map.get(code, [])]
+            c_cases = [TopicActivityItem(**item) for item in topic_cbd_map.get(code, [])]
 
             course_topics.append(
                 TopicInCurriculum(
@@ -482,6 +553,12 @@ async def get_long_term_curriculum_path(
                     current_level=lvl,
                     is_mastered=is_mastered,
                     is_in_progress=is_in_progress,
+                    is_locked=is_locked,
+                    prerequisite_codes=prereq_codes,
+                    prerequisite_names=prereq_names,
+                    theory_tests=t_tests,
+                    minicex_cases=m_cases,
+                    cbd_cases=c_cases,
                 )
             )
 
@@ -507,6 +584,83 @@ async def get_long_term_curriculum_path(
         else 0.0
     )
 
+    # Xây dựng cấu trúc Cây Năng lực (Competency Tree Hierarchy) theo Khung năng lực thực tế
+    competency_tree_node: CompetencyTreeNode | None = None
+    target_fw_id = None
+    if profile and profile.framework_progress:
+        target_fw_id = profile.framework_progress[0].framework_id
+
+    fw_target = await TrainingCompetencyFramework.get(target_fw_id) if target_fw_id else None
+    if not fw_target and frameworks_list:
+        fw_target = frameworks_list[0]
+
+    if fw_target:
+        f_progress = profile.framework_progress[0] if (profile and profile.framework_progress) else None
+        domains_tree = []
+        for d in fw_target.domain_competencies:
+            comp_nodes = []
+            for c in d.competencies:
+                c_lvl = None
+                if f_progress:
+                    for ud in f_progress.domain_competencies:
+                        for uc in ud.competencies:
+                            if uc.competency_code == c.code:
+                                c_lvl = uc.level
+                                break
+
+                # Tìm các chuyên đề thuộc năng lực này
+                matched_topics = [t for t in topics_list if any(tc.key.competency_code == c.code for tc in getattr(t, "competencies", []))]
+                topic_nodes = []
+                for mt in matched_topics:
+                    mt_lvl = user_topic_levels.get(mt.code)
+                    t_tests_c = len(topic_tests_map.get(mt.code, []))
+                    m_cases_c = len(topic_minicex_map.get(mt.code, []))
+                    c_cases_c = len(topic_cbd_map.get(mt.code, []))
+                    topic_nodes.append(
+                        CompetencyTreeNode(
+                            id=mt.code,
+                            code=mt.code,
+                            name=mt.name,
+                            type="topic",
+                            level=mt_lvl,
+                            theory_tests_count=t_tests_c,
+                            minicex_count=m_cases_c,
+                            cbd_count=c_cases_c,
+                            children=[],
+                        )
+                    )
+
+                comp_nodes.append(
+                    CompetencyTreeNode(
+                        id=c.code,
+                        code=c.code,
+                        name=c.name,
+                        type="competency",
+                        competency_type=c.type,
+                        level=c_lvl,
+                        topics_count=len(matched_topics),
+                        children=topic_nodes,
+                    )
+                )
+
+            domains_tree.append(
+                CompetencyTreeNode(
+                    id=f"{fw_target.code}-{d.code}",
+                    code=d.code,
+                    name=d.name,
+                    type="domain",
+                    children=comp_nodes,
+                )
+            )
+
+        competency_tree_node = CompetencyTreeNode(
+            id=str(fw_target.id),
+            code=fw_target.code,
+            name=fw_target.name,
+            type="framework",
+            children=domains_tree,
+        )
+
     ai_advice: AICurriculumAdvice | None = None
     if with_ai:
         ai_advice = await generate_ai_curriculum_advice(
@@ -528,6 +682,7 @@ async def get_long_term_curriculum_path(
         overall_progress_percentage=overall_pct,
         courses=courses_resp,
         ai_advice=ai_advice,
+        competency_tree=competency_tree_node,
     )
 
 
@@ -538,7 +693,7 @@ async def generate_ai_curriculum_advice(
     overall_pct: float,
 ) -> AICurriculumAdvice | None:
     try:
-        llm = get_llm_client()
+        llm = get_llm_client("learning_path")
         courses_summary = []
         weak_topics = []
         for c in courses:
