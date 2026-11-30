@@ -176,8 +176,18 @@ export function Header() {
               sideOffset={8}
               className="w-56 rounded-none border border-slate-200 bg-white p-1.5 shadow-lg ring-0 divide-y divide-slate-100"
             >
+              <div className="pb-1.5">
+                <DropdownMenuItem
+                  onClick={() => router.push("/ho-so")}
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-none text-sm font-semibold text-slate-700 hover:text-blue-900 hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  <UserIcon className="h-5 w-5 text-slate-600 shrink-0" />
+                  <span>Hồ sơ cá nhân</span>
+                </DropdownMenuItem>
+              </div>
+
               {(user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER") && (
-                <div className="pb-1.5">
+                <div className="py-1.5">
                   <DropdownMenuItem
                     onClick={() => router.push("/quan-tri")}
                     className="flex items-center gap-3 px-3.5 py-2.5 rounded-none text-sm font-semibold text-slate-700 hover:text-blue-900 hover:bg-slate-50 transition-colors cursor-pointer"
@@ -188,7 +198,7 @@ export function Header() {
                 </div>
               )}
 
-              <div className={user?.role === "SYSTEM_ADMIN" || user?.role === "TEACHER" ? "pt-1.5" : ""}>
+              <div className="pt-1.5">
                 <DropdownMenuItem
                   onClick={logout}
                   className="flex items-center gap-3 px-3.5 py-2.5 rounded-none text-sm font-semibold text-rose-700 hover:text-rose-900 hover:bg-rose-50 transition-colors cursor-pointer"

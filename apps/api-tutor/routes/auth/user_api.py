@@ -3,7 +3,7 @@ from core.database import get_db
 from core.dependencies import get_current_user, require_role
 from models import User, UserRole
 from services.auth.user_service import get_users, get_user, update_user, bulk_create_users
-from schemas.auth.user import UserResponse, UserUpdate
+from schemas.auth.user import UserResponse, UserUpdate, ProfileUpdateRequest
 from utils.excel_parser import ExcelParser
 
 router = APIRouter(prefix="/api/v1/users", tags=["User Management"])
@@ -11,6 +11,18 @@ router = APIRouter(prefix="/api/v1/users", tags=["User Management"])
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+@router.patch("/me", response_model=UserResponse)
+async def update_my_profile(
+    update_data: ProfileUpdateRequest,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    user_update = UserUpdate(**update_data.model_dump(exclude_unset=True))
+    user = await update_user(db, str(current_user.id), user_update)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
 
 @router.get("", response_model=list[UserResponse])
 async def list_users(

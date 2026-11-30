@@ -18,6 +18,28 @@ export async function logout(): Promise<{ message: string }> {
   });
 }
 
+export async function updateProfile(data: {
+  full_name?: string;
+  avatar_url?: string;
+  specialty_code?: string | null;
+}): Promise<User> {
+  return fetchApi<User>("/api/v1/users/me", {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export interface SpecialtyItem {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+}
+
+export async function getSpecialties(): Promise<SpecialtyItem[]> {
+  return fetchApi<SpecialtyItem[]>("/api/v1/specialties");
+}
+
 export function getGoogleOAuthUrl(): string {
   const clientId =
     process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||

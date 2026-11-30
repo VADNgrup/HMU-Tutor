@@ -77,6 +77,12 @@ class TopicCompetencyDetail(BaseModel):
     name: str = ""
 
 
+class TopicActivityItem(BaseModel):
+    id: str
+    code: str
+    title: str
+    type: str  # "theory_test" | "mini_cex" | "cbd"
+
 class TopicInCurriculum(BaseModel):
     code: str
     name: str
@@ -87,6 +93,12 @@ class TopicInCurriculum(BaseModel):
     current_level: Optional[int] = None
     is_mastered: bool = False
     is_in_progress: bool = False
+    is_locked: bool = False
+    prerequisite_codes: list[str] = Field(default_factory=list)
+    prerequisite_names: list[str] = Field(default_factory=list)
+    theory_tests: list[TopicActivityItem] = Field(default_factory=list)
+    minicex_cases: list[TopicActivityItem] = Field(default_factory=list)
+    cbd_cases: list[TopicActivityItem] = Field(default_factory=list)
 
 
 class CourseInCurriculum(BaseModel):
@@ -117,6 +129,20 @@ class AICurriculumAdvice(BaseModel):
     )
 
 
+class CompetencyTreeNode(BaseModel):
+    id: str
+    code: str
+    name: str
+    type: str  # "framework" | "domain" | "competency" | "topic"
+    competency_type: Optional[str] = None  # "KNOWLEDGE" | "SKILL"
+    level: Optional[int] = None
+    topics_count: int = 0
+    theory_tests_count: int = 0
+    minicex_count: int = 0
+    cbd_count: int = 0
+    children: list["CompetencyTreeNode"] = Field(default_factory=list)
+
+
 class LongTermCurriculumPathResponse(BaseModel):
     curriculum_id: str
     curriculum_code: str
@@ -129,5 +155,6 @@ class LongTermCurriculumPathResponse(BaseModel):
     overall_progress_percentage: float
     courses: list[CourseInCurriculum] = Field(default_factory=list)
     ai_advice: Optional[AICurriculumAdvice] = None
+    competency_tree: Optional[CompetencyTreeNode] = None
 
 

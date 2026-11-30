@@ -512,3 +512,27 @@ export async function deleteAdminWebSetting(name: string): Promise<void> {
     method: "DELETE",
   });
 }
+
+export interface LLMTestConnectionPayload {
+  provider: string;
+  model_name: string;
+  api_key: string;
+  base_url: string;
+  timeout_seconds?: number;
+}
+
+export interface LLMTestConnectionResult {
+  success: boolean;
+  latency_ms: number;
+  message: string;
+  response_sample?: string;
+}
+
+export async function testAdminLLMConnection(
+  payload: LLMTestConnectionPayload
+): Promise<LLMTestConnectionResult> {
+  return await fetchApi<LLMTestConnectionResult>("/api/v1/admin/webcfg/test-llm-connection", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

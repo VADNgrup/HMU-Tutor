@@ -81,6 +81,13 @@ export interface TopicCompetencyDetail {
   name: string;
 }
 
+export interface TopicActivityItem {
+  id: string;
+  code: string;
+  title: string;
+  type: "theory_test" | "mini_cex" | "cbd";
+}
+
 export interface TopicInCurriculum {
   code: string;
   name: string;
@@ -91,6 +98,12 @@ export interface TopicInCurriculum {
   current_level: number | null;
   is_mastered: boolean;
   is_in_progress: boolean;
+  is_locked?: boolean;
+  prerequisite_codes?: string[];
+  prerequisite_names?: string[];
+  theory_tests?: TopicActivityItem[];
+  minicex_cases?: TopicActivityItem[];
+  cbd_cases?: TopicActivityItem[];
 }
 
 export interface CourseInCurriculum {
@@ -114,6 +127,20 @@ export interface AICurriculumAdvice {
   weak_areas_highlight: string[];
 }
 
+export interface CompetencyTreeNode {
+  id: string;
+  code: string;
+  name: string;
+  type: "framework" | "domain" | "competency" | "topic";
+  competency_type?: "KNOWLEDGE" | "SKILL" | null;
+  level?: number | null;
+  topics_count?: number;
+  theory_tests_count?: number;
+  minicex_count?: number;
+  cbd_count?: number;
+  children: CompetencyTreeNode[];
+}
+
 export interface LongTermCurriculumPathResponse {
   curriculum_id: string;
   curriculum_code: string;
@@ -126,6 +153,7 @@ export interface LongTermCurriculumPathResponse {
   overall_progress_percentage: number;
   courses: CourseInCurriculum[];
   ai_advice?: AICurriculumAdvice | null;
+  competency_tree?: CompetencyTreeNode | null;
 }
 
 export interface GraphRelationItem {

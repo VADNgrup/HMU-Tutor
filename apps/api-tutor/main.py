@@ -43,8 +43,8 @@ from routes.web_setting_api import admin_router as webcfg_admin_router, public_r
 async def lifespan(app: FastAPI):
     await asyncio.to_thread(get_model)
     await init_db()
-    await kafka_producer.start()
-    await kafka_consumer.start()
+    asyncio.create_task(kafka_producer.start())
+    asyncio.create_task(kafka_consumer.start())
     theory_expiry_task = asyncio.create_task(run_expiry_loop())
     assessment_expiry_task = asyncio.create_task(run_assessment_expiry_loop())
     evidence_sync_task = asyncio.create_task(run_evidence_sync_loop())

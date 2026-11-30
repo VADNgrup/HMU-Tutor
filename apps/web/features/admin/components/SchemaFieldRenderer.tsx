@@ -142,16 +142,16 @@ export function SchemaFieldRenderer({
   };
 
   return (
-    <div className="p-3.5 bg-slate-50 border border-slate-200 space-y-1.5 transition-all hover:border-slate-300">
+    <div className="p-4 bg-slate-50 border border-slate-200 space-y-2 transition-all hover:border-slate-300">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <Label
             htmlFor={`field-${name}`}
-            className="text-xs font-bold text-slate-800 tracking-tight cursor-pointer"
+            className="text-xs sm:text-sm font-extrabold text-slate-900 tracking-tight cursor-pointer"
           >
             {labelText}
           </Label>
-          <span className="font-mono text-[11px] text-slate-400">{name}</span>
+          <span className="font-mono text-xs text-slate-400 font-semibold">{name}</span>
           {description && (
             <Tooltip>
               <TooltipTrigger
@@ -159,7 +159,7 @@ export function SchemaFieldRenderer({
                 tabIndex={-1}
                 className="text-slate-400 hover:text-slate-600 focus:outline-none cursor-help inline-flex items-center"
               >
-                <HelpCircle className="w-3.5 h-3.5" />
+                <HelpCircle className="w-4 h-4" />
               </TooltipTrigger>
               <TooltipContent
                 side="top"
@@ -170,16 +170,16 @@ export function SchemaFieldRenderer({
             </Tooltip>
           )}
         </div>
-        <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 bg-slate-200 text-slate-600 font-medium">
+        <span className="text-[11px] font-mono uppercase px-2 py-0.5 bg-slate-200 text-slate-700 font-bold">
           {type}
         </span>
       </div>
 
       {description && (
-        <p className="text-[11px] text-slate-500 leading-relaxed">{description}</p>
+        <p className="text-xs text-slate-500 leading-relaxed">{description}</p>
       )}
 
-      <div className="pt-0.5">{renderInput()}</div>
+      <div className="pt-1">{renderInput()}</div>
     </div>
   );
 }

@@ -20,7 +20,7 @@ echo "[1/4] Khoi dong api-tutor (Conda: hmu-tutor, Port: 8000)..."
 (
     cd "${ROOT_DIR}/apps/api-tutor"
     conda activate hmu-tutor
-    uvicorn main:app --port 8000 --reload
+    uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ) > "${LOG_DIR}/api-tutor.log" 2>&1 &
 PID_TUTOR=$!
 echo "  -> PID: $PID_TUTOR | Logs: .logs/api-tutor.log"
@@ -29,7 +29,7 @@ echo "[2/4] Khoi dong api-osce (Conda: hmu-osce, Port: 8001)..."
 (
     cd "${ROOT_DIR}/apps/api-osce"
     conda activate hmu-osce
-    uvicorn app:app --port 8001 --reload
+    uvicorn app:app --host 0.0.0.0 --port 8001 --reload
 ) > "${LOG_DIR}/api-osce.log" 2>&1 &
 PID_OSCE=$!
 echo "  -> PID: $PID_OSCE | Logs: .logs/api-osce.log"
@@ -46,7 +46,7 @@ echo "[4/5] Khoi dong api-lecture (Conda: hmu-tutor, Port: 8004)..."
 (
     cd "${ROOT_DIR}/apps/api-lecture"
     conda activate hmu-tutor
-    uvicorn main:app --port 8004 --reload
+    uvicorn main:app --host 0.0.0.0 --port 8004 --reload
 ) > "${LOG_DIR}/api-lecture.log" 2>&1 &
 PID_LECTURE=$!
 echo "  -> PID: $PID_LECTURE | Logs: .logs/api-lecture.log"
@@ -54,7 +54,7 @@ echo "  -> PID: $PID_LECTURE | Logs: .logs/api-lecture.log"
 echo "[5/5] Khoi dong Frontend Web (Next.js, Port: 3000)..."
 (
     cd "${ROOT_DIR}/apps/web"
-    npm run dev
+    npm run dev -- -H 0.0.0.0
 ) > "${LOG_DIR}/web.log" 2>&1 &
 PID_WEB=$!
 echo "  -> PID: $PID_WEB | Logs: .logs/web.log"

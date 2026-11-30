@@ -4,13 +4,13 @@ from models.web_setting import WebSetting
 
 DEFAULT_SCHEMAS: dict[str, dict[str, Any]] = {
     "adapt-practice-config": {
-        "min_questions": {
+        "min_questions_per_topic": {
             "type": "int",
-            "label": "Số câu hỏi tối thiểu",
-            "default": 5,
+            "label": "Số câu hỏi tối thiểu mỗi chủ đề (k)",
+            "default": 3,
             "min": 1,
-            "max": 50,
-            "description": "Số câu hỏi tối thiểu trước khi thuật toán dừng thi",
+            "max": 20,
+            "description": "Số lượng câu hỏi tối thiểu cần làm cho mỗi chủ đề (tổng số câu tối thiểu = số chủ đề chọn × k)",
         },
         "max_questions": {
             "type": "int",
@@ -24,7 +24,7 @@ DEFAULT_SCHEMAS: dict[str, dict[str, Any]] = {
             "type": "int",
             "label": "Số câu hỏi mặc định",
             "default": 10,
-            "min": 5,
+            "min": 3,
             "max": 50,
             "description": "Số câu hỏi khởi tạo mặc định khi sinh viên bắt đầu",
         },
@@ -204,7 +204,7 @@ DEFAULT_SCHEMAS: dict[str, dict[str, Any]] = {
 
 DEFAULT_CONFIGS: dict[str, dict[str, Any]] = {
     "adapt-practice-config": {
-        "min_questions": 5,
+        "min_questions_per_topic": 3,
         "max_questions": 30,
         "default_questions": 10,
         "allow_student_select_count": True,
