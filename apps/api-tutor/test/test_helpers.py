@@ -1,6 +1,7 @@
 import asyncio
 import os
 import json
+from math import isclose
 from pathlib import Path
 from uuid import uuid4
 
@@ -66,10 +67,24 @@ def save_report(number, report):
     return path
 
 
+def assert_baseline(actual, expected):
+    assert actual.keys() == expected.keys(), "Baseline fields changed; restore baseline first"
+    mismatches = {}
+    for key, value in expected.items():
+        observed = actual[key]
+        if key.endswith((".theta", ".sd")) and isinstance(value, float):
+            matches = isinstance(observed, float) and isclose(observed, value, rel_tol=0, abs_tol=1e-10)
+        else:
+            matches = observed == value
+        if not matches:
+            mismatches[key] = {"expected": value, "actual": observed}
+    assert not mismatches, f"Restore baseline first: {mismatches}"
+
+
 async def begin(api, number, topic="TEST-RESP-T5", *, topics=None):
     profile = await call(api, "GET", PROFILE_API)
     before = profile_values(profile, topic, topics=topics)
-    assert before == profile_values(json.loads(BASELINE.read_text(encoding="utf-8")), topic, topics=topics), "Restore baseline first"
+    assert_baseline(before, profile_values(json.loads(BASELINE.read_text(encoding="utf-8")), topic, topics=topics))
     report = {"scenario": number, "status": "started", "learner_id": profile["user_id"],
               "topic": topic, "before": before, "session_ids": [], "assessment_ids": []}
     if topics:

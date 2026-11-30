@@ -63,6 +63,14 @@ def pytest_addoption(parser):
                          help=f"Run RESP scenario {number} against the real DB and keep its result.")
 
 
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+    if report.when == "call":
+        item._resp_call_passed = report.passed
+
+
 @pytest.fixture
 def resp_api(request, monkeypatch):
     number = request.node.path.stem.rsplit("scenario", 1)[-1]
@@ -94,7 +102,7 @@ def resp_api(request, monkeypatch):
     yield api_client
     assert not blocked_requests, f"Unexpected external HTTP: {blocked_requests}"
     assert not provider.unexpected, f"Unconfigured LLM mocks: {provider.unexpected}"
-    if number in {"3", "4"}:
+    if number in {"3", "4"} and getattr(request.node, "_resp_call_passed", False):
         required = {"cbd_competency", "cbd_form"} if number == "3" else {"minicex_competency", "minicex_form", "patient_stream", "ParsedActions"}
         assert required <= set(provider.calls), "Clinical scenario did not exercise the model boundary"
 

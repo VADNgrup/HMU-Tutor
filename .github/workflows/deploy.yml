@@ -45,6 +45,10 @@ jobs:
             apps/api-tutor/test/requirements-ci.txt
       - name: Install scenario test dependencies
         run: python -m pip install -r test/requirements-ci.txt
+      - name: Check baseline comparison regressions
+        run: >-
+          python -m pytest test/test_baseline_comparison.py -q --tb=short
+          --junitxml=test/results/ci/baseline-junit.xml
       - name: Run all five RESP scenarios with isolated MongoDB and mock LLM
         run: >-
           python -m pytest test/test_resp_scenario[1-5].py
