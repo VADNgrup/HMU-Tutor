@@ -1,0 +1,4058 @@
+{
+  "_id": "000000000000000000000102",
+  "user_id": "000000000000000000000101",
+  "specialty_code": "RESP",
+  "assessment_versions": {
+    "740bd25ac5717dea114b0e3c": 2
+  },
+  "framework_progress": [
+    {
+      "model_version": "CF-I-v4-test4",
+      "framework_id": "11ec13c98d834e683e86af7a",
+      "framework_version": 4,
+      "domain_competencies": [
+        {
+          "estimate": {
+            "theta": 0.8035758500416516,
+            "sd": 0.6098960491380966,
+            "evidence_count": 100,
+            "milestone_probabilities": [
+              0.9999196747137792,
+              0.994385235213727,
+              0.905739948764178,
+              0.5346312790337799,
+              0.12730641419527666
+            ],
+            "status": "estimated"
+          },
+          "domain_code": "CF-I-v4-MK",
+          "level": 3,
+          "competencies": [
+            {
+              "evidence": [],
+              "estimate": {
+                "theta": 0.8992856558817418,
+                "sd": 0.46676911083881534,
+                "evidence_count": 60,
+                "milestone_probabilities": [
+                  0.9999999878351816,
+                  0.9999629270739357,
+                  0.9906301040570553,
+                  0.7715433224151937,
+                  0.19597262355534173
+                ],
+                "status": "estimated"
+              },
+              "competency_code": "CF-I-v4-MK1",
+              "level": 3,
+              "topic_progress": [
+                {
+                  "estimate": {
+                    "theta": 1.109624387104412,
+                    "sd": 0.42298181262912404,
+                    "evidence_count": 20,
+                    "milestone_probabilities": [
+                      0.9999999999998026,
+                      0.9999999706789081,
+                      0.9998181441566663,
+                      0.9545796118795947,
+                      0.45599665404661105
+                    ],
+                    "status": "estimated"
+                  },
+                  "topic_code": "TEST-RESP-T1",
+                  "level": 4,
+                  "evidence": [
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:191ac9f3d0b4068f033996dd",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:290fe2b3b60a3ce2e7d7045f",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:39f0d0603ce0cb8dbbeb19e1",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:3e45497ea801c099dfed294c",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:3fd7e575f81d548be7e20431",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:60c9df25ecd1cc3881ae6f9b",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:70c71a2373bafa6877e9c076",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:74421141846eec0714beb119",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:777290c6c82e46562105ea58",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:a22bdcc0f4805921939619eb",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:a2cc655209cb472c02063995",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:a6d805c291cf86d4a467e4e1",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:a80bbac55124cbf3e665c29a",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:bb7f41971d52655801ba29c4",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:c88c499ab343978806e1e399",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:ca9aa40ae9a6b2bdb5adea0f",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:dffd03fec5e8cf3471931abb",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:e4bdca273674dae6bf27f3d3",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:e5ecbaecbc7331064efc8e53",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:ebecca39db87ea296b1dc934",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T1",
+                          "competency_code": "CF-I-v4-MK1"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "estimate": {
+                    "theta": 0.8741568966718618,
+                    "sd": 0.4091265515824168,
+                    "evidence_count": 20,
+                    "milestone_probabilities": [
+                      0.9999999999794967,
+                      0.9999991061720972,
+                      0.9981519535294536,
+                      0.8496277047166648,
+                      0.21322096161036952
+                    ],
+                    "status": "estimated"
+                  },
+                  "topic_code": "TEST-RESP-T2",
+                  "level": 4,
+                  "evidence": [
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:134ebefa68225ef7d62fe1d2",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:13e54e2883e1a5bd37003282",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:1c9b2feb93824a52d94704be",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:1e0f02e80368e153c37b1719",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:302d7e03190dc0f71764c396",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:34c58ef8c19063860b01ec4f",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:4140cb7f81a7962574e49326",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:5023d29e83a74da1415b3459",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:514024ae5b4a919810639440",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:527125ad4005b25078f84fe5",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:588e9f5c9690cf4ae7689a82",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:6fdb9e683aee015a1c33198d",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:723a88c25831e1678852feaf",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:780c416e21ece2f86a14d8ba",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:7cf93b49137771ef311ee88e",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:7f8790bcea51dc530b571c46",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:9099f32b77df3a27d4ffd2d0",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:956526f3019eaa25eb9959f1",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:ae7eb4a3d91ca5840006542d",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:b4a2982a5c2ac3a594722a78",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "estimate": {
+                    "theta": 0.43508313309157276,
+                    "sd": 0.40117242961226757,
+                    "evidence_count": 20,
+                    "milestone_probabilities": [
+                      0.999999934656239,
+                      0.9997118306587838,
+                      0.9428341910520639,
+                      0.38582769523385807,
+                      0.017343953045251714
+                    ],
+                    "status": "estimated"
+                  },
+                  "topic_code": "TEST-RESP-T3",
+                  "level": 3,
+                  "evidence": [
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:0d682688e8e35b82b957c6a7",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:158f2a13b4b50be244372ac0",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:16ebe5511c12949427bf80ba",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:21d631b4e359b358ffd95803",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:240d44695c873917c6da05ed",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:26c64d6246df03829e91cae4",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:274d61d2e9a8a44e02fb505b",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:326421ba71fcb336af4b1953",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:40e6d21c41457cf979428120",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:4741bbfb752142c29faafe4f",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:593801ad5a31aa0a3fd17183",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:5d064cc8949d6c703ad900fc",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:82372c18a346d66b9d0eb645",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:960f7af12ea413432c7e5ae6",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:9a298f9d5f7851186ded540e",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:ad77562875cd556107c8df58",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:b7d089dde9cb9782a2c3d772",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:cdb1efd280c1517699d47ad9",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:dbdb07290eb13811bd4f5d0f",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:dda0670e188e4e701039ee4d",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "estimate": {
+                    "theta": 0.6744642419112878,
+                    "sd": 0.651961493566686,
+                    "evidence_count": 0,
+                    "milestone_probabilities": [
+                      0.9998618013120781,
+                      0.9935109818352735,
+                      0.9094189078270498,
+                      0.5753737224103467,
+                      0.1695399855621642
+                    ],
+                    "status": "insufficient_evidence"
+                  },
+                  "topic_code": "TEST-RESP-T4",
+                  "level": null,
+                  "evidence": []
+                },
+                {
+                  "estimate": {
+                    "theta": 0.6744642419112878,
+                    "sd": 0.651961493566686,
+                    "evidence_count": 0,
+                    "milestone_probabilities": [
+                      0.9998111180133069,
+                      0.992031439229274,
+                      0.8962240796403054,
+                      0.5451787578950823,
+                      0.150791342988008
+                    ],
+                    "status": "insufficient_evidence"
+                  },
+                  "topic_code": "TEST-RESP-T5",
+                  "level": null,
+                  "evidence": []
+                },
+                {
+                  "estimate": {
+                    "theta": 0.6744642419112878,
+                    "sd": 0.651961493566686,
+                    "evidence_count": 0,
+                    "milestone_probabilities": [
+                      0.9997550962716596,
+                      0.990115696271533,
+                      0.881996021025806,
+                      0.5147984808187449,
+                      0.13367188299153843
+                    ],
+                    "status": "insufficient_evidence"
+                  },
+                  "topic_code": "TEST-RESP-T6",
+                  "level": null,
+                  "evidence": []
+                },
+                {
+                  "estimate": {
+                    "theta": 0.6744642419112878,
+                    "sd": 0.651961493566686,
+                    "evidence_count": 0,
+                    "milestone_probabilities": [
+                      0.9996658124925629,
+                      0.9880665810545992,
+                      0.8658658698123848,
+                      0.4842748974728335,
+                      0.1179676678544812
+                    ],
+                    "status": "insufficient_evidence"
+                  },
+                  "topic_code": "TEST-RESP-T7",
+                  "level": null,
+                  "evidence": []
+                }
+              ]
+            },
+            {
+              "evidence": [],
+              "estimate": {
+                "theta": 0.7169362032629354,
+                "sd": 0.5447984688871854,
+                "evidence_count": 40,
+                "milestone_probabilities": [
+                  0.999890399289657,
+                  0.9897876138764464,
+                  0.8273665266703565,
+                  0.33474790813426714,
+                  0.03656003943716635
+                ],
+                "status": "estimated"
+              },
+              "competency_code": "CF-I-v4-MK2",
+              "level": 3,
+              "topic_progress": [
+                {
+                  "estimate": {
+                    "theta": 0.8817042349267714,
+                    "sd": 0.44137540536889264,
+                    "evidence_count": 20,
+                    "milestone_probabilities": [
+                      0.9999999181395778,
+                      0.9997901021730514,
+                      0.962956013539874,
+                      0.5230748358106738,
+                      0.05596787272180037
+                    ],
+                    "status": "estimated"
+                  },
+                  "topic_code": "TEST-RESP-T2",
+                  "level": 3,
+                  "evidence": [
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:134ebefa68225ef7d62fe1d2",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:13e54e2883e1a5bd37003282",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:1c9b2feb93824a52d94704be",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:1e0f02e80368e153c37b1719",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:302d7e03190dc0f71764c396",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:34c58ef8c19063860b01ec4f",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:4140cb7f81a7962574e49326",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:5023d29e83a74da1415b3459",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:514024ae5b4a919810639440",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:527125ad4005b25078f84fe5",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:588e9f5c9690cf4ae7689a82",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:6fdb9e683aee015a1c33198d",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:723a88c25831e1678852feaf",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:780c416e21ece2f86a14d8ba",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:7cf93b49137771ef311ee88e",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:7f8790bcea51dc530b571c46",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:9099f32b77df3a27d4ffd2d0",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:956526f3019eaa25eb9959f1",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:ae7eb4a3d91ca5840006542d",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:b4a2982a5c2ac3a594722a78",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T2",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "estimate": {
+                    "theta": 0.376965817358479,
+                    "sd": 0.42997690990178383,
+                    "evidence_count": 20,
+                    "milestone_probabilities": [
+                      0.9999422457183013,
+                      0.9843665431769999,
+                      0.6568121302035537,
+                      0.09460252815326364,
+                      0.0014877048151354932
+                    ],
+                    "status": "estimated"
+                  },
+                  "topic_code": "TEST-RESP-T3",
+                  "level": 2,
+                  "evidence": [
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:0d682688e8e35b82b957c6a7",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:158f2a13b4b50be244372ac0",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "D",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:16ebe5511c12949427bf80ba",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:21d631b4e359b358ffd95803",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:240d44695c873917c6da05ed",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:26c64d6246df03829e91cae4",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:274d61d2e9a8a44e02fb505b",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:326421ba71fcb336af4b1953",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:40e6d21c41457cf979428120",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:4741bbfb752142c29faafe4f",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:593801ad5a31aa0a3fd17183",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:5d064cc8949d6c703ad900fc",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:82372c18a346d66b9d0eb645",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:960f7af12ea413432c7e5ae6",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "C",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:9a298f9d5f7851186ded540e",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:ad77562875cd556107c8df58",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 0.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:b7d089dde9cb9782a2c3d772",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:cdb1efd280c1517699d47ad9",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": -1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:dbdb07290eb13811bd4f5d0f",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "B",
+                        "correct": true,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    },
+                    {
+                      "irt": {
+                        "model_version": "CF-I-v4-test4",
+                        "model": "2pl",
+                        "a": 1.0,
+                        "b": 1.0,
+                        "eta": 0.0,
+                        "tau": [],
+                        "score_values": []
+                      },
+                      "evidence_code": "question:dda0670e188e4e701039ee4d",
+                      "assessed_at": "2026-11-27T15:06:13.410000",
+                      "assessment_id": "740bd25ac5717dea114b0e3c",
+                      "source_type": "mcq",
+                      "source_version": 2,
+                      "competency_codes": [],
+                      "topic_competencies": [
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK1"
+                        },
+                        {
+                          "topic_code": "TEST-RESP-T3",
+                          "competency_code": "CF-I-v4-MK2"
+                        }
+                      ],
+                      "result": {
+                        "selected": "A",
+                        "correct": false,
+                        "answered": true,
+                        "weight": 1.0,
+                        "question_version": 1,
+                        "synthetic": true,
+                        "scenario": "TEST-RESP-T123-LEVEL3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "estimate": {
+                    "theta": 0.6093957727734917,
+                    "sd": 0.798086386962316,
+                    "evidence_count": 0,
+                    "milestone_probabilities": [
+                      0.9914409857334144,
+                      0.9264115404127873,
+                      0.6953573745725825,
+                      0.33532192249447523,
+                      0.08660753625786477
+                    ],
+                    "status": "insufficient_evidence"
+                  },
+                  "topic_code": "TEST-RESP-T4",
+                  "level": null,
+                  "evidence": []
+                },
+                {
+                  "estimate": {
+                    "theta": 0.6093957727734917,
+                    "sd": 0.798086386962316,
+                    "evidence_count": 0,
+                    "milestone_probabilities": [
+                      0.9899351662330779,
+                      0.9169261077094945,
+                      0.6731530047585861,
+                      0.31255899605208015,
+                      0.07730856629247751
+                    ],
+                    "status": "insufficient_evidence"
+                  },
+                  "topic_code": "TEST-RESP-T5",
+                  "level": null,
+                  "evidence": []
+                },
+                {
+                  "estimate": {
+                    "theta": 0.6093957727734917,
+                    "sd": 0.798086386962316,
+                    "evidence_count": 0,
+                    "milestone_probabilities": [
+                      0.9880897469047247,
+                      0.9074406750062016,
+                      0.6502452405533858,
+                      0.2911346822855916,
+                      0.06840112417390054
+                    ],
+                    "status": "insufficient_evidence"
+                  },
+                  "topic_code": "TEST-RESP-T6",
+                  "level": null,
+                  "evidence": []
+                },
+                {
+                  "estimate": {
+                    "theta": 0.6093957727734917,
+                    "sd": 0.798086386962316,
+                    "evidence_count": 0,
+                    "milestone_probabilities": [
+                      0.9860126057829494,
+                      0.8961406843435396,
+                      0.6270097050830679,
+                      0.2698975879135781,
+                      0.060832194950288465
+                    ],
+                    "status": "insufficient_evidence"
+                  },
+                  "topic_code": "TEST-RESP-T7",
+                  "level": null,
+                  "evidence": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "estimate": {
+            "theta": 1.9634764123150945e-17,
+            "sd": 1.0999999999999712,
+            "evidence_count": 0,
+            "milestone_probabilities": [
+              0.9132305183103708,
+              0.7519861366823916,
+              0.49999999999999956,
+              0.24801386331760822,
+              0.08676948168962872
+            ],
+            "status": "insufficient_evidence"
+          },
+          "domain_code": "CF-I-v4-PC",
+          "level": null,
+          "competencies": [
+            {
+              "evidence": [],
+              "estimate": {
+                "theta": 1.918657977914897e-17,
+                "sd": 1.0650821564555133,
+                "evidence_count": 0,
+                "milestone_probabilities": [
+                  0.9332991545861923,
+                  0.787367661521065,
+                  0.5373630720904706,
+                  0.27110154027851563,
+                  0.09466583946466245
+                ],
+                "status": "insufficient_evidence"
+              },
+              "competency_code": "CF-I-v4-PC1",
+              "level": null,
+              "topic_progress": []
+            },
+            {
+              "evidence": [],
+              "estimate": {
+                "theta": 1.5296441781450584e-17,
+                "sd": 1.2124768039017921,
+                "evidence_count": 0,
+                "milestone_probabilities": [
+                  0.8753954470787466,
+                  0.7036826923193522,
+                  0.4671789668339551,
+                  0.24183155893768482,
+                  0.09383736615431426
+                ],
+                "status": "insufficient_evidence"
+              },
+              "competency_code": "CF-I-v4-PC2",
+              "level": null,
+              "topic_progress": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "path_steps": {
+    "reinforcement": [
+      {
+        "id": "6b0c31d594efa3cc58d6a099",
+        "step_order": 1,
+        "section": "reinforcement",
+        "reason": null,
+        "content": {
+          "title": "Củng cố năng lực: Kiến thức điều trị và theo dõi hô hấp",
+          "topic": "[TEST] Phân tích kết quả thăm dò chức năng hô hấp",
+          "description": "Dựa trên đánh giá năng lực hiện tại, bạn đang ở Mức 3/5 đối với tiêu chí 'Kiến thức điều trị và theo dõi hô hấp'. Hệ thống phát hiện lỗ hổng kiến thức ở chủ đề '[TEST] Phân tích kết quả thăm dò chức năng hô hấp', bao gồm các kiến thức nền tảng: [TEST] Rối loạn thông khí, [TEST] Sinh lý hô hấp.",
+          "weak_competency": {
+            "competency_code": "CF-I-v4-MK2",
+            "competency_name": "Kiến thức điều trị và theo dõi hô hấp",
+            "level": 3
+          },
+          "weak_topic": {
+            "topic_code": "TEST-RESP-T3",
+            "topic_name": "[TEST] Phân tích kết quả thăm dò chức năng hô hấp",
+            "level": 2
+          },
+          "topic_codes": [
+            "TEST-RESP-T2",
+            "TEST-RESP-T3"
+          ],
+          "prerequisites": [
+            "[TEST] Rối loạn thông khí",
+            "[TEST] Sinh lý hô hấp"
+          ],
+          "why_reason": "Dựa trên đánh giá năng lực hiện tại, bạn đang ở Mức 3/5 đối với tiêu chí 'Kiến thức điều trị và theo dõi hô hấp'. Hệ thống phát hiện lỗ hổng kiến thức ở chủ đề '[TEST] Phân tích kết quả thăm dò chức năng hô hấp', bao gồm các kiến thức nền tảng: [TEST] Rối loạn thông khí, [TEST] Sinh lý hô hấp.",
+          "next_step": "Sau khi hoàn thành bước học này và đạt điểm chuẩn trong các ca thực hành/bài kiểm tra, bạn sẽ nâng năng lực lên Mức 4 và mở khóa các chuyên đề kế tiếp trong chương trình học.",
+          "next_milestone": {
+            "topic_code": "RESP-T0001",
+            "topic_name": "Đạo đức và tính chuyên nghiệp trong thực hành Nội – Hô hấp",
+            "course_name": "Tính chuyên nghiệp và Học từ thực tế và phát triển bản thân trong trong thực hành y khoa",
+            "course_code": "CS032",
+            "target_level": 4,
+            "status": "LOCKED",
+            "rationale": "Sau khi biết phân tích kết quả thăm dò chức năng hô hấp, học viên cần chuyển từ năng lực diễn giải số liệu sang sử dụng và truyền đạt kết quả một cách có trách nhiệm trong quyết định lâm sàng. Chuyên đề này giúp tích hợp đạo đức, giao tiếp chuyên nghiệp, bảo mật thông tin và tự phản tư khi chăm sóc người bệnh Nội – Hô hấp.",
+            "key_learning_points": [
+              "Vận dụng các nguyên tắc tôn trọng quyền tự quyết, làm điều có lợi, không gây hại và công bằng khi chỉ định, diễn giải và sử dụng kết quả thăm dò chức năng hô hấp.",
+              "Giao tiếp trung thực, dễ hiểu về kết quả, giới hạn của xét nghiệm và kế hoạch xử trí; thực hiện đồng thuận có hiểu biết và bảo mật thông tin người bệnh.",
+              "Nhận diện xung đột lợi ích, sai sót hoặc giới hạn năng lực; biết trao đổi với đồng nghiệp, báo cáo phù hợp và xây dựng kế hoạch tự học qua phản tư lâm sàng."
+            ],
+            "upcoming_activities": [
+              "Mini-CEX: tư vấn cho người bệnh về kết quả hô hấp ký bất thường, giải thích giới hạn của phép đo và cùng thống nhất kế hoạch theo dõi hoặc điều trị.",
+              "Thảo luận ca bệnh CBD kết hợp trắc nghiệm tình huống về đồng thuận, bảo mật dữ liệu, xử trí kết quả không tin cậy và ứng xử chuyên nghiệp khi có sai sót."
+            ]
+          },
+          "unlocked_topics": [
+            {
+              "topic_code": "RESP-T0001",
+              "topic_name": "Đạo đức và tính chuyên nghiệp trong thực hành Nội – Hô hấp",
+              "course_name": "Tính chuyên nghiệp và Học từ thực tế và phát triển bản thân trong trong thực hành y khoa",
+              "course_code": "CS032",
+              "target_level": 4,
+              "status": "LOCKED"
+            },
+            {
+              "topic_code": "RESP-T0002",
+              "topic_name": "Phản tư lâm sàng, học tập liên tục và thực hành dựa trên bằng chứng",
+              "course_name": "Tính chuyên nghiệp và Học từ thực tế và phát triển bản thân trong trong thực hành y khoa",
+              "course_code": "CS032",
+              "target_level": 4,
+              "status": "LOCKED"
+            },
+            {
+              "topic_code": "RESP-T0003",
+              "topic_name": "Giao tiếp và ra quyết định chung với người bệnh hô hấp",
+              "course_name": "Thực hành dựa trên hệ thống + Kỹ năng giao tiếp và phối hợp trong thực hành y khoa",
+              "course_code": "CS033",
+              "target_level": 4,
+              "status": "LOCKED"
+            },
+            {
+              "topic_code": "RESP-T0005",
+              "topic_name": "An toàn người bệnh, kiểm soát nhiễm khuẩn và quản lý kháng sinh trong Hô hấp",
+              "course_name": "Thực hành dựa trên hệ thống + Kỹ năng giao tiếp và phối hợp trong thực hành y khoa",
+              "course_code": "CS033",
+              "target_level": 4,
+              "status": "LOCKED"
+            }
+          ],
+          "reading_materials": [
+            {
+              "id": "e16533d7e167458db3cee65d57a5b35e",
+              "title": "Tóm tắt giải phẫu",
+              "category": "GIAO_TRINH",
+              "publisher": "Bộ môn",
+              "raw_file_name": "Tóm tắt giải phẫu (text).pdf"
+            }
+          ],
+          "theory_tests": [
+            {
+              "id": "6b0b96fec3c39a509f80bbea",
+              "code": "TST-RESP-TH-T2",
+              "title": "[TEST] T2 - Rối loạn thông khí",
+              "version": 1,
+              "type": "theory_test"
+            },
+            {
+              "id": "6b0b96fec3c39a509f80bbeb",
+              "code": "TST-RESP-TH-T3",
+              "title": "[TEST] T3 - Phân tích kết quả thăm dò chức năng hô hấp",
+              "version": 1,
+              "type": "theory_test"
+            }
+          ],
+          "assessments": []
+        },
+        "created_at": "2026-11-29T14:08:21.933000"
+      }
+    ],
+    "unassessed": [
+      {
+        "id": "6b0c31d594efa3cc58d6a09a",
+        "step_order": 2,
+        "section": "unassessed",
+        "reason": null,
+        "content": {
+          "title": "Đánh giá năng lực: Thu thập và tổng hợp thông tin người bệnh",
+          "topic": "Thu thập và tổng hợp thông tin người bệnh",
+          "description": "Chưa xác định mức kỹ năng 'Thu thập và tổng hợp thông tin người bệnh'; cần thêm đánh giá.",
+          "why_reason": "Chưa xác định mức kỹ năng 'Thu thập và tổng hợp thông tin người bệnh'; cần thêm đánh giá.",
+          "weak_competency": {
+            "competency_code": "CF-I-v4-PC1",
+            "competency_name": "Thu thập và tổng hợp thông tin người bệnh",
+            "level": null
+          },
+          "topic_codes": [],
+          "prerequisites": [],
+          "reading_materials": [],
+          "next_step": "Thực hiện các bài Mini-CEX và CBD gắn với kỹ năng này.",
+          "next_milestone": null,
+          "unlocked_topics": [],
+          "theory_tests": [],
+          "assessments": [
+            {
+              "id": "6b0b8cdd6039661191483af7",
+              "code": "TST-RESP-MX-COPD",
+              "title": "[TEST] Mini-CEX COPD - 2",
+              "version": 2,
+              "type": "mini_cex"
+            },
+            {
+              "id": "9a4453e2a3fa91a8ee90bd88",
+              "code": "TST-RESP-CBD-AC",
+              "title": "[TEST] CBD Hen",
+              "version": 1,
+              "type": "cbd"
+            },
+            {
+              "id": "efa31a3919fe4982c582aee1",
+              "code": "TST-RESP-CBD-CO2",
+              "title": "[TEST] CBD Suy hô hấp tăng CO₂",
+              "version": 1,
+              "type": "cbd"
+            }
+          ]
+        },
+        "created_at": "2026-11-29T14:08:21.933000"
+      }
+    ]
+  },
+  "created_at": "2026-11-27T13:16:59.415000",
+  "updated_at": "2026-11-27T15:30:38.447000"
+}
