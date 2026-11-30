@@ -1,6 +1,8 @@
 {
   "config_code": "TST-RESP-MX-COPD",
+  "config_version": 2,
   "framework_code": "CF-I-v4",
+  "framework_version": 4,
   "topic": "TEST-RESP-T5",
   "observation_codes": [
     "TST-RESP-MX-COPD-O01",
@@ -147,6 +149,6 @@
       "sd"
     ],
     "tolerance": 0.0001,
-    "range_basis": "4 permitted grading combinations; baseline CF-I-v4-test4; pinned config v1; outward rounding to 6 decimals."
+    "range_basis": "4 permitted grading combinations; baseline CF-I-v4-test4; config v2 has the same IRT as v1; outward rounding to 6 decimals."
   }
 }

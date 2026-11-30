@@ -24,17 +24,19 @@
     "MK2.T5.sd": 0.798086386962316
   },
   "session_ids": [
-    "6b0ae5ba24aade18dec2fecc"
+    "6b0c33dc2cbc23ca5e93b672"
   ],
   "assessment_ids": [
-    "6b0ae61324aade18dec2fed9"
+    "6b0c34382cbc23ca5e93b67f"
   ],
   "topics": [
     "TEST-RESP-T5"
   ],
   "input": {
     "config_code": "TST-RESP-MX-COPD",
+    "config_version": 2,
     "framework_code": "CF-I-v4",
+    "framework_version": 4,
     "topic": "TEST-RESP-T5",
     "observation_codes": [
       "TST-RESP-MX-COPD-O01",
@@ -181,7 +183,7 @@
         "sd"
       ],
       "tolerance": 0.0001,
-      "range_basis": "4 permitted grading combinations; baseline CF-I-v4-test4; pinned config v1; outward rounding to 6 decimals."
+      "range_basis": "4 permitted grading combinations; baseline CF-I-v4-test4; config v2 has the same IRT as v1; outward rounding to 6 decimals."
     }
   },
   "expected": {
@@ -271,7 +273,7 @@
       }
     ]
   },
-  "session_id": "6b0ae5ba24aade18dec2fecc",
+  "session_id": "6b0c33dc2cbc23ca5e93b672",
   "encounter_completed": 5,
   "llm_model": "cx/gpt-5.6-sol",
   "policy": {
@@ -282,128 +284,128 @@
     "max_sd": 1.0,
     "min_children": 1
   },
-  "config_version": 1,
+  "config_version": 2,
   "interactions": [
     {
-      "id": "6b0ae5be24aade18dec2fecd",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33de2cbc23ca5e93b673",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 1,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "AI_PATIENT",
       "interaction_type": "MESSAGE",
-      "content": "Ch\u00e0o b\u00e1c s\u0129, t\u00f4i v\u00e0o vi\u1ec7n v\u00ec m\u1ea5y h\u00f4m nay kh\u00f3 th\u1edf t\u0103ng l\u00ean v\u00e0 ho c\u00f3 \u0111\u00e0m.",
+      "content": "Ch\u00e0o b\u00e1c s\u0129, t\u00f4i v\u00e0o vi\u1ec7n v\u00ec m\u1ea5y h\u00f4m nay kh\u00f3 th\u1edf t\u0103ng v\u00e0 ho c\u00f3 \u0111\u00e0m.",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:26.028000Z"
+      "created_at": "2026-11-29T14:17:02.918000Z"
     },
     {
-      "id": "6b0ae5be24aade18dec2fece",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33df2cbc23ca5e93b674",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 2,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "LEARNER",
       "interaction_type": "MESSAGE",
       "content": "Ch\u00e0o b\u00e1c, t\u00f4i l\u00e0 b\u00e1c s\u0129 kh\u00e1m h\u00f4m nay. B\u00e1c kh\u00f3 th\u1edf t\u1eeb bao gi\u1edd, t\u0103ng nh\u01b0 th\u1ebf n\u00e0o, c\u00f3 kh\u00f3 th\u1edf c\u1ea3 khi ngh\u1ec9 kh\u00f4ng? B\u00e1c ho \u0111\u00e0m m\u00e0u g\u00ec, c\u00f3 s\u1ed1t, \u0111au ng\u1ef1c ho\u1eb7c ph\u00f9 ch\u00e2n kh\u00f4ng? B\u00e1c \u0111\u00e3 d\u00f9ng thu\u1ed1c g\u00ec trong \u0111\u1ee3t n\u00e0y v\u00e0 c\u00f3 \u0111\u1ee1 kh\u00f4ng?",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:26.663000Z"
+      "created_at": "2026-11-29T14:17:03.966000Z"
     },
     {
-      "id": "6b0ae5c224aade18dec2fecf",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33e42cbc23ca5e93b675",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 3,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "AI_PATIENT",
       "interaction_type": "MESSAGE",
-      "content": "T\u00f4i kh\u00f3 th\u1edf t\u0103ng d\u1ea7n t\u1eeb kho\u1ea3ng 5 ng\u00e0y nay, gi\u1edd ng\u1ed3i ngh\u1ec9 c\u0169ng kh\u00f3 th\u1edf. T\u00f4i ho ra \u0111\u00e0m tr\u1eafng \u0111\u1ee5c, c\u00f3 kh\u00f2 kh\u00e8, m\u1ec7t v\u00e0 \u0103n k\u00e9m. T\u00f4i kh\u00f4ng r\u00f5 c\u00f3 s\u1ed1t kh\u00f4ng; \u0111au ng\u1ef1c hay ph\u00f9 ch\u00e2n th\u00ec t\u00f4i kh\u00f4ng \u0111\u1ec3 \u00fd th\u1ea5y. T\u00f4i t\u1ef1 d\u00f9ng Ventolin v\u00e0 Berodual theo toa c\u0169 nh\u01b0ng ch\u1ec9 \u0111\u1ee1 \u0111\u01b0\u1ee3c ch\u00fat \u00edt.",
+      "content": "T\u00f4i kh\u00f3 th\u1edf t\u0103ng d\u1ea7n kho\u1ea3ng 5 ng\u00e0y nay, gi\u1edd ng\u1ed3i ngh\u1ec9 c\u0169ng kh\u00f3 th\u1edf. T\u00f4i ho ra \u0111\u00e0m tr\u1eafng \u0111\u1ee5c, c\u00f3 kh\u00f2 kh\u00e8; kh\u00f4ng r\u00f5 c\u00f3 s\u1ed1t kh\u00f4ng. \u0110au ng\u1ef1c hay ph\u00f9 ch\u00e2n th\u00ec t\u00f4i kh\u00f4ng \u0111\u1ec3 \u00fd th\u1ea5y. T\u00f4i t\u1ef1 d\u00f9ng Ventolin v\u00e0 Berodual theo toa c\u0169 nh\u01b0ng ch\u1ec9 \u0111\u1ee1 m\u1ed9t ch\u00fat.",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:30.610000Z"
+      "created_at": "2026-11-29T14:17:08.069000Z"
     },
     {
-      "id": "6b0ae5c324aade18dec2fed0",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33e42cbc23ca5e93b676",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 4,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "LEARNER",
       "interaction_type": "MESSAGE",
       "content": "T\u00f4i xin h\u1ecfi th\u00eam ti\u1ec1n s\u1eed \u0111\u1ec3 l\u1ef1a ch\u1ecdn x\u1eed tr\u00ed ph\u00f9 h\u1ee3p. B\u00e1c \u0111\u01b0\u1ee3c ch\u1ea9n \u0111o\u00e1n COPD khi n\u00e0o, n\u0103m qua nh\u1eadp vi\u1ec7n m\u1ea5y l\u1ea7n, l\u1ea7n g\u1ea7n nh\u1ea5t khi n\u00e0o, c\u00f3 th\u1edf oxy t\u1ea1i nh\u00e0 kh\u00f4ng? B\u00e1c \u0111ang d\u00f9ng thu\u1ed1c h\u00edt n\u00e0o, c\u00f3 t\u00e1i kh\u00e1m \u0111\u1ec1u kh\u00f4ng, c\u00f2n h\u00fat thu\u1ed1c kh\u00f4ng v\u00e0 \u0111\u00e3 h\u00fat bao nhi\u00eau? B\u00e1c c\u00f3 b\u1ec7nh tim, d\u1ecb \u1ee9ng thu\u1ed1c ho\u1eb7c ng\u01b0\u1eddi nh\u00e0 m\u1eafc b\u1ec7nh h\u00f4 h\u1ea5p kh\u00f4ng? \u0110i\u1ec1u g\u00ec l\u00e0m b\u00e1c lo nh\u1ea5t v\u00e0 b\u00e1c mong mu\u1ed1n \u0111\u01b0\u1ee3c gi\u00fap \u0111i\u1ec1u g\u00ec?",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:31.112000Z"
+      "created_at": "2026-11-29T14:17:08.371000Z"
     },
     {
-      "id": "6b0ae5cb24aade18dec2fed1",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33e92cbc23ca5e93b677",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 5,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "AI_PATIENT",
       "interaction_type": "MESSAGE",
-      "content": "T\u00f4i \u0111\u01b0\u1ee3c ch\u1ea9n \u0111o\u00e1n b\u1ec7nh ph\u1ed5i t\u1eafc ngh\u1ebdn m\u1ea1n t\u00ednh kho\u1ea3ng 5 n\u0103m tr\u01b0\u1edbc. N\u0103m v\u1eeba r\u1ed3i t\u00f4i nh\u1eadp vi\u1ec7n hai l\u1ea7n v\u00ec b\u1ec7nh n\u1eb7ng l\u00ean, l\u1ea7n g\u1ea7n nh\u1ea5t kho\u1ea3ng 6 th\u00e1ng tr\u01b0\u1edbc. T\u00f4i kh\u00f4ng th\u1edf oxy t\u1ea1i nh\u00e0.\n\nT\u00f4i t\u1ef1 mua Ventolin v\u00e0 Berodual d\u00f9ng theo toa c\u0169, kh\u00f4ng t\u00e1i kh\u00e1m \u0111\u1ec1u. T\u00f4i v\u1eabn c\u00f2n h\u00fat thu\u1ed1c tr\u01b0\u1edbc \u0111\u1ee3t n\u00e0y, t\u1ed5ng c\u1ed9ng kho\u1ea3ng 40 g\u00f3i-n\u0103m.\n\nT\u00f4i t\u1eebng b\u1ecb nh\u1ed3i m\u00e1u c\u01a1 tim c\u0169ng kho\u1ea3ng 5 n\u0103m tr\u01b0\u1edbc. T\u00f4i ch\u01b0a ghi nh\u1eadn d\u1ecb \u1ee9ng thu\u1ed1c, trong nh\u00e0 c\u0169ng kh\u00f4ng ai b\u1ecb hen, d\u1ecb \u1ee9ng hay b\u1ec7nh gi\u1ed1ng t\u00f4i.\n\nT\u00f4i lo kh\u00f3 th\u1edf n\u1eb7ng th\u00eam r\u1ed3i ph\u1ea3i \u0111\u1eb7t \u1ed1ng th\u1edf. T\u00f4i mong \u0111\u01b0\u1ee3c gi\u00fap gi\u1ea3m kh\u00f3 th\u1edf v\u00e0 ch\u1ec9 c\u00e1ch h\u1ea1n ch\u1ebf nh\u1eefng \u0111\u1ee3t nh\u01b0 th\u1ebf n\u00e0y t\u00e1i di\u1ec5n.",
+      "content": "T\u00f4i \u0111\u01b0\u1ee3c ch\u1ea9n \u0111o\u00e1n b\u1ec7nh ph\u1ed5i t\u1eafc ngh\u1ebdn m\u1ea1n t\u00ednh kho\u1ea3ng 5 n\u0103m tr\u01b0\u1edbc. N\u0103m qua t\u00f4i nh\u1eadp vi\u1ec7n hai l\u1ea7n v\u00ec b\u1ec7nh n\u1eb7ng l\u00ean, l\u1ea7n g\u1ea7n nh\u1ea5t c\u00e1ch \u0111\u00e2y kho\u1ea3ng 6 th\u00e1ng. T\u00f4i kh\u00f4ng th\u1edf oxy t\u1ea1i nh\u00e0.\n\nT\u00f4i t\u1ef1 mua Ventolin v\u00e0 Berodual d\u00f9ng theo toa c\u0169, kh\u00f4ng t\u00e1i kh\u00e1m \u0111\u1ec1u. T\u00f4i v\u1eabn c\u00f2n h\u00fat thu\u1ed1c tr\u01b0\u1edbc \u0111\u1ee3t n\u00e0y, t\u1ed5ng c\u1ed9ng kho\u1ea3ng 40 g\u00f3i-n\u0103m.\n\nT\u00f4i t\u1eebng b\u1ecb nh\u1ed3i m\u00e1u c\u01a1 tim, c\u0169ng kho\u1ea3ng 5 n\u0103m tr\u01b0\u1edbc. T\u00f4i ch\u01b0a ghi nh\u1eadn d\u1ecb \u1ee9ng thu\u1ed1c, trong nh\u00e0 kh\u00f4ng c\u00f3 ai b\u1ecb hen, d\u1ecb \u1ee9ng hay b\u1ec7nh gi\u1ed1ng t\u00f4i.\n\nT\u00f4i lo kh\u00f3 th\u1edf s\u1ebd n\u1eb7ng th\u00eam v\u00e0 ph\u1ea3i \u0111\u1eb7t \u1ed1ng th\u1edf. T\u00f4i mong \u0111\u01b0\u1ee3c gi\u00fap d\u1ec5 th\u1edf h\u01a1n v\u00e0 ch\u1ec9 c\u00e1ch h\u1ea1n ch\u1ebf nh\u1eefng \u0111\u1ee3t nh\u01b0 th\u1ebf n\u00e0y t\u00e1i di\u1ec5n.",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:39.280000Z"
+      "created_at": "2026-11-29T14:17:13.070000Z"
     },
     {
-      "id": "6b0ae5cb24aade18dec2fed2",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33e92cbc23ca5e93b678",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 6,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "LEARNER",
       "interaction_type": "PHYSICAL_EXAM",
       "content": "\u0110o m\u1ea1ch, huy\u1ebft \u00e1p, nh\u1ecbp th\u1edf v\u00e0 SpO\u2082.",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:39.587000Z"
+      "created_at": "2026-11-29T14:17:13.758000Z"
     },
     {
-      "id": "6b0ae5cf24aade18dec2fed3",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33ed2cbc23ca5e93b679",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 7,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "SYSTEM",
       "interaction_type": "PHYSICAL_EXAM",
       "content": "M\u1ea1ch: 100.0 l\u1ea7n/ph\u00fat\nHuy\u1ebft \u00e1p: 130/70 mmHg\nNh\u1ecbp th\u1edf: 24.0 l\u1ea7n/ph\u00fat\nSpO\u2082: 86.0 % (Kh\u00ed ph\u00f2ng)",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:43.235000Z"
+      "created_at": "2026-11-29T14:17:17.368000Z"
     },
     {
-      "id": "6b0ae5cf24aade18dec2fed4",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33ee2cbc23ca5e93b67a",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 8,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "LEARNER",
       "interaction_type": "PHYSICAL_EXAM",
       "content": "Quan s\u00e1t \u00fd th\u1ee9c v\u00e0 ki\u1ec3u th\u1edf. Nh\u00ecn l\u1ed3ng ng\u1ef1c. G\u00f5 v\u00e0 \u0111\u00e1nh gi\u00e1 rung thanh hai b\u00ean. Nghe ph\u1ed5i hai b\u00ean.",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:43.882000Z"
+      "created_at": "2026-11-29T14:17:18.108000Z"
     },
     {
-      "id": "6b0ae5d424aade18dec2fed5",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33f22cbc23ca5e93b67b",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 9,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "SYSTEM",
       "interaction_type": "PHYSICAL_EXAM",
       "content": "T\u1ec9nh, th\u1edf ch\u00fam m\u00f4i, co k\u00e9o c\u01a1 h\u00f4 h\u1ea5p ph\u1ee5.\nL\u1ed3ng ng\u1ef1c h\u00ecnh th\u00f9ng, khoang gian s\u01b0\u1eddn gi\u00e3n r\u1ed9ng.\nG\u00f5 vang, rung thanh gi\u1ea3m hai b\u00ean.\nTh\u00f4ng kh\u00ed gi\u1ea3m hai b\u00ean, ran r\u00edt ng\u00e1y lan t\u1ecfa, \u00edt ran n\u1ed5 \u0111\u00e1y ph\u1ed5i ph\u1ea3i.",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:48.617000Z"
+      "created_at": "2026-11-29T14:17:22.240000Z"
     },
     {
-      "id": "6b0ae5d524aade18dec2fed6",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33f32cbc23ca5e93b67c",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 10,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "LEARNER",
       "interaction_type": "CLINICAL_ACTION",
       "content": "Kh\u00ed m\u00e1u \u0111\u1ed9ng m\u1ea1ch ban \u0111\u1ea7u; X-quang ng\u1ef1c; c\u00f4ng th\u1ee9c m\u00e1u v\u00e0 d\u1ea5u \u1ea5n vi\u00eam.",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:49.235000Z"
+      "created_at": "2026-11-29T14:17:23.485000Z"
     },
     {
-      "id": "6b0ae5d824aade18dec2fed7",
-      "session_id": "6b0ae5ba24aade18dec2fecc",
+      "id": "6b0c33f62cbc23ca5e93b67d",
+      "session_id": "6b0c33dc2cbc23ca5e93b672",
       "sequence_number": 11,
       "phase": "CLINICAL_ENCOUNTER",
       "source_type": "SYSTEM",
       "interaction_type": "INVESTIGATION",
       "content": "pH 7,285; PaCO2 94,2 mmHg; PaO2 115,4 mmHg; HCO3- 36,1 mmol/L.\nTh\u00e2m nhi\u1ec5m m\u1edbi \u0111\u00e1y ph\u1ed5i ph\u1ea3i; hai ph\u1ebf tr\u01b0\u1eddng t\u0103ng s\u00e1ng, c\u01a1 ho\u00e0nh d\u1eb9t.\nB\u1ea1ch c\u1ea7u 14.000/mm3; CRPhs 0,46 mg/dL; PCT 0,092 ng/mL.",
       "image_urls": [],
-      "created_at": "2026-11-28T14:31:52.716000Z"
+      "created_at": "2026-11-29T14:17:26.805000Z"
     }
   ],
   "llm_scores": [
@@ -436,14 +438,14 @@
       },
       "status": "ASSESSED",
       "level": 4,
-      "comment": "Ng\u01b0\u1eddi h\u1ecdc thu th\u1eadp v\u00e0 t\u1ed5ng h\u1ee3p ch\u00ednh x\u00e1c, \u0111\u1ea7y \u0111\u1ee7, to\u00e0n di\u1ec7n b\u1ec7nh s\u1eed \u0111\u1ee3t hi\u1ec7n t\u1ea1i, ti\u1ec1n s\u1eed COPD v\u00e0 \u0111\u1ee3t c\u1ea5p, h\u00fat thu\u1ed1c, \u0111i\u1ec1u tr\u1ecb tr\u01b0\u1edbc \u0111\u00f3, b\u1ec7nh tim \u0111\u1ed3ng m\u1eafc, d\u1ecb \u1ee9ng, lo l\u1eafng v\u00e0 mong \u0111\u1ee3i c\u1ee7a ng\u01b0\u1eddi b\u1ec7nh. Th\u0103m kh\u00e1m c\u00f3 h\u1ec7 th\u1ed1ng, bao g\u1ed3m d\u1ea5u hi\u1ec7u sinh t\u1ed3n, m\u1ee9c \u0111\u1ed9 suy h\u00f4 h\u1ea5p v\u00e0 c\u00e1c d\u1ea5u hi\u1ec7u h\u00f4 h\u1ea5p tr\u1ecdng y\u1ebfu. Ph\u1ea7n tr\u00ecnh b\u00e0y t\u00edch h\u1ee3p t\u1ed1t d\u1eef ki\u1ec7n l\u00e2m s\u00e0ng, kh\u00ed m\u00e1u v\u00e0 X-quang \u0111\u1ec3 nh\u1eadn di\u1ec7n vi\u00eam ph\u1ed5i c\u1ed9ng \u0111\u1ed3ng tr\u00ean n\u1ec1n \u0111\u1ee3t c\u1ea5p COPD, suy h\u00f4 h\u1ea5p t\u0103ng CO2 c\u1ea5p tr\u00ean n\u1ec1n m\u1ea1n v\u00e0 nguy c\u01a1 \u0111e d\u1ecda t\u00ednh m\u1ea1ng; \u0111\u1ed3ng th\u1eddi n\u00eau ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t, gi\u1edbi h\u1ea1n d\u1eef li\u1ec7u v\u1ec1 FiO2 v\u00e0 FEV1, kh\u00f4ng k\u1ebft lu\u1eadn qu\u00e1 m\u1ee9c v\u1ec1 GOLD. K\u1ebf ho\u1ea1ch x\u1eed tr\u00ed, theo d\u00f5i n\u00e2ng m\u1ee9c h\u1ed7 tr\u1ee3 h\u00f4 h\u1ea5p v\u00e0 d\u1ef1 ph\u00f2ng t\u00e1i ph\u00e1t ph\u00f9 h\u1ee3p v\u1edbi ca b\u1ec7nh n\u1ed9i khoa ph\u1ee9c t\u1ea1p c\u00f3 nhi\u1ec1u b\u1ec7nh \u0111\u1ed3ng m\u1eafc.",
+      "comment": "Ng\u01b0\u1eddi h\u1ecdc thu th\u1eadp v\u00e0 t\u1ed5ng h\u1ee3p ch\u00ednh x\u00e1c, \u0111\u1ea7y \u0111\u1ee7, to\u00e0n di\u1ec7n b\u1ec7nh s\u1eed \u0111\u1ee3t hi\u1ec7n t\u1ea1i, ti\u1ec1n s\u1eed COPD v\u00e0 \u0111\u1ee3t c\u1ea5p, s\u1eed d\u1ee5ng thu\u1ed1c, h\u00fat thu\u1ed1c, b\u1ec7nh tim \u0111\u1ed3ng m\u1eafc, d\u1ecb \u1ee9ng, lo l\u1eafng v\u00e0 mong \u0111\u1ee3i c\u1ee7a ng\u01b0\u1eddi b\u1ec7nh. Th\u0103m kh\u00e1m \u0111\u00e3 x\u00e1c \u0111\u1ecbnh gi\u1ea3m oxy m\u00e1u, t\u0103ng c\u00f4ng th\u1edf, d\u1ea5u t\u1eafc ngh\u1ebdn v\u00e0 ran n\u1ed5 khu tr\u00fa; \u0111\u1ed3ng th\u1eddi l\u1ef1a ch\u1ecdn x\u00e9t nghi\u1ec7m ph\u00f9 h\u1ee3p. Ph\u1ea7n tr\u00ecnh b\u00e0y t\u00edch h\u1ee3p t\u1ed1t c\u00e1c d\u1eef ki\u1ec7n \u0111\u1ec3 nh\u1eadn di\u1ec7n vi\u00eam ph\u1ed5i c\u1ed9ng \u0111\u1ed3ng tr\u00ean n\u1ec1n \u0111\u1ee3t c\u1ea5p COPD, suy h\u00f4 h\u1ea5p t\u0103ng CO2 c\u1ea5p tr\u00ean n\u1ec1n m\u1ea1n v\u00e0 c\u00e1c nguy c\u01a1 \u0111e d\u1ecda t\u00ednh m\u1ea1ng; c\u00f3 ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t, n\u00eau \u0111\u00fang gi\u1edbi h\u1ea1n c\u1ee7a PaO2 khi thi\u1ebfu FiO2 v\u00e0 kh\u00f4ng k\u1ebft lu\u1eadn GOLD 4 khi thi\u1ebfu FEV1. K\u1ebf ho\u1ea1ch x\u1eed tr\u00ed, theo d\u00f5i \u0111\u00e1p \u1ee9ng, ti\u00eau ch\u00ed n\u00e2ng m\u1ee9c h\u1ed7 tr\u1ee3 h\u00f4 h\u1ea5p v\u00e0 d\u1ef1 ph\u00f2ng \u0111\u1ee3t c\u1ea5p ph\u00f9 h\u1ee3p v\u1edbi ca b\u1ec7nh n\u1ed9i khoa ph\u1ee9c t\u1ea1p. Ch\u01b0a c\u00f3 b\u1eb1ng ch\u1ee9ng v\u1ec1 n\u0103ng l\u1ef1c h\u01b0\u1edbng d\u1eabn ng\u01b0\u1eddi h\u1ecdc kh\u00f3a d\u01b0\u1edbi n\u00ean kh\u00f4ng \u0111\u1ea1t m\u1ee9c 5.",
       "interaction_ids": [
-        "6b0ae5be24aade18dec2fece",
-        "6b0ae5c324aade18dec2fed0",
-        "6b0ae5cb24aade18dec2fed2",
-        "6b0ae5cf24aade18dec2fed4",
-        "6b0ae5d524aade18dec2fed6",
-        "6b0ae5d924aade18dec2fed8"
+        "6b0c33df2cbc23ca5e93b674",
+        "6b0c33e42cbc23ca5e93b676",
+        "6b0c33e92cbc23ca5e93b678",
+        "6b0c33ee2cbc23ca5e93b67a",
+        "6b0c33f32cbc23ca5e93b67c",
+        "6b0c33f82cbc23ca5e93b67e"
       ]
     },
     {
@@ -475,14 +477,14 @@
       },
       "status": "ASSESSED",
       "level": 4,
-      "comment": "Ng\u01b0\u1eddi h\u1ecdc l\u1eadp k\u1ebf ho\u1ea1ch ph\u00f9 h\u1ee3p, \u0111\u1ea7y \u0111\u1ee7 v\u00e0 \u0111\u1ed9c l\u1eadp cho ca n\u1ed9i khoa ph\u1ee9c t\u1ea1p: khai th\u00e1c c\u00e1c y\u1ebfu t\u1ed1 nguy c\u01a1 v\u00e0 b\u1ec7nh \u0111\u1ed3ng m\u1eafc; nh\u1eadn \u0111\u1ecbnh \u0111\u1ee3t c\u1ea5p COPD k\u00e8m vi\u00eam ph\u1ed5i c\u1ed9ng \u0111\u1ed3ng v\u00e0 suy h\u00f4 h\u1ea5p t\u0103ng CO2 c\u1ea5p tr\u00ean n\u1ec1n m\u1ea1n; n\u00eau ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t, gi\u1edbi h\u1ea1n c\u1ee7a PaO2 khi thi\u1ebfu FiO2/th\u1eddi \u0111i\u1ec3m l\u1ea5y m\u1eabu v\u00e0 kh\u00f4ng k\u1ebft lu\u1eadn GOLD 4 khi thi\u1ebfu FEV1. K\u1ebf ho\u1ea1ch x\u1eed tr\u00ed \u01b0u ti\u00ean ABC, oxy c\u00f3 ki\u1ec3m so\u00e1t, gi\u00e3n ph\u1ebf qu\u1ea3n, corticosteroid, kh\u00e1ng sinh, ch\u1ec9 \u0111\u1ecbnh c\u00f3 \u0111i\u1ec1u ki\u1ec7n c\u1ee7a NIV v\u00e0 ti\u00eau ch\u00ed n\u00e2ng m\u1ee9c l\u00ean \u0111\u1eb7t n\u1ed9i kh\u00ed qu\u1ea3n. \u0110\u1ed3ng th\u1eddi c\u00f3 k\u1ebf ho\u1ea1ch theo d\u00f5i \u0111\u00e1p \u1ee9ng b\u1eb1ng l\u00e2m s\u00e0ng v\u00e0 kh\u00ed m\u00e1u, c\u00f9ng d\u1ef1 ph\u00f2ng \u0111\u1ee3t c\u1ea5p v\u00e0 t\u00e1i kh\u00e1m. Ch\u01b0a c\u00f3 b\u1eb1ng ch\u1ee9ng v\u1ec1 n\u0103ng l\u1ef1c h\u01b0\u1edbng d\u1eabn ng\u01b0\u1eddi h\u1ecdc c\u1ea5p d\u01b0\u1edbi n\u00ean kh\u00f4ng \u0111\u1ea1t m\u1ee9c 5.",
+      "comment": "L\u1eadp k\u1ebf ho\u1ea1ch ch\u1ea9n \u0111o\u00e1n v\u00e0 \u0111i\u1ec1u tr\u1ecb \u0111\u1ed9c l\u1eadp, ph\u00f9 h\u1ee3p v\u00e0 kh\u00e1 \u0111\u1ea7y \u0111\u1ee7 cho ca COPD ph\u1ee9c t\u1ea1p k\u00e8m vi\u00eam ph\u1ed5i v\u00e0 suy h\u00f4 h\u1ea5p t\u0103ng CO2. Ng\u01b0\u1eddi h\u1ecdc khai th\u00e1c \u0111\u01b0\u1ee3c ti\u1ec1n s\u1eed \u0111\u1ee3t c\u1ea5p, h\u00fat thu\u1ed1c v\u00e0 b\u1ec7nh \u0111\u1ed3ng m\u1eafc; bi\u1ec7n lu\u1eadn ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t, nh\u1eadn di\u1ec7n gi\u1edbi h\u1ea1n c\u1ee7a PaO2 khi thi\u1ebfu FiO2 v\u00e0 kh\u00f4ng k\u1ebft lu\u1eadn GOLD 4 khi thi\u1ebfu FEV1. K\u1ebf ho\u1ea1ch x\u1eed tr\u00ed \u01b0u ti\u00ean h\u1ed7 tr\u1ee3 h\u00f4 h\u1ea5p, oxy c\u00f3 ki\u1ec3m so\u00e1t, thu\u1ed1c gi\u00e3n ph\u1ebf qu\u1ea3n, corticosteroid, kh\u00e1ng sinh, ch\u1ec9 \u0111\u1ecbnh v\u00e0 ti\u00eau ch\u00ed th\u1ea5t b\u1ea1i NIV/\u0111\u1eb7t n\u1ed9i kh\u00ed qu\u1ea3n; \u0111\u1ed3ng th\u1eddi n\u00eau theo d\u00f5i kh\u00ed m\u00e1u, n\u00e2ng m\u1ee9c h\u1ed7 tr\u1ee3 theo di\u1ec5n bi\u1ebfn, \u0111i\u1ec1u tr\u1ecb duy tr\u00ec, cai thu\u1ed1c l\u00e1, ph\u1ee5c h\u1ed3i ch\u1ee9c n\u0103ng, ti\u00eam ch\u1ee7ng v\u00e0 t\u00e1i kh\u00e1m. Ch\u01b0a c\u00f3 b\u1eb1ng ch\u1ee9ng v\u1ec1 n\u0103ng l\u1ef1c h\u01b0\u1edbng d\u1eabn ng\u01b0\u1eddi h\u1ecdc c\u1ea5p d\u01b0\u1edbi n\u00ean kh\u00f4ng \u0111\u1ea1t m\u1ee9c 5.",
       "interaction_ids": [
-        "6b0ae5be24aade18dec2fece",
-        "6b0ae5c324aade18dec2fed0",
-        "6b0ae5cb24aade18dec2fed2",
-        "6b0ae5cf24aade18dec2fed4",
-        "6b0ae5d524aade18dec2fed6",
-        "6b0ae5d924aade18dec2fed8"
+        "6b0c33df2cbc23ca5e93b674",
+        "6b0c33e42cbc23ca5e93b676",
+        "6b0c33e92cbc23ca5e93b678",
+        "6b0c33ee2cbc23ca5e93b67a",
+        "6b0c33f32cbc23ca5e93b67c",
+        "6b0c33f82cbc23ca5e93b67e"
       ]
     },
     {
@@ -514,11 +516,10 @@
       },
       "status": "ASSESSED",
       "level": 4,
-      "comment": "Ng\u01b0\u1eddi h\u1ecdc khai th\u00e1c \u0111\u1ea7y \u0111\u1ee7 ti\u1ec1n s\u1eed COPD, s\u1ed1 \u0111\u1ee3t c\u1ea5p v\u00e0 nh\u1eadp vi\u1ec7n, \u0111i\u1ec1u tr\u1ecb hi\u1ec7n t\u1ea1i, th\u1edf oxy t\u1ea1i nh\u00e0, h\u00fat thu\u1ed1c, b\u1ec7nh tim \u0111\u1ed3ng m\u1eafc v\u00e0 d\u1ecb \u1ee9ng. Trong ph\u1ea7n tr\u00ecnh b\u00e0y, ng\u01b0\u1eddi h\u1ecdc t\u00edch h\u1ee3p kh\u00ed m\u00e1u, X-quang, c\u00f4ng th\u1ee9c m\u00e1u v\u1edbi b\u1ec7nh c\u1ea3nh \u0111a b\u1ec7nh l\u00fd \u0111\u1ec3 x\u00e1c \u0111\u1ecbnh \u0111\u1ee3t c\u1ea5p COPD k\u00e8m vi\u00eam ph\u1ed5i c\u1ed9ng \u0111\u1ed3ng v\u00e0 suy h\u00f4 h\u1ea5p t\u0103ng CO2 c\u1ea5p tr\u00ean n\u1ec1n m\u1ea1n; \u0111\u1ed3ng th\u1eddi n\u00eau ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t. Ng\u01b0\u1eddi h\u1ecdc nh\u1eadn \u0111\u1ecbnh \u0111\u00fang c\u00e1c gi\u1edbi h\u1ea1n di\u1ec5n gi\u1ea3i quan tr\u1ecdng: c\u1ea7n bi\u1ebft FiO2 v\u00e0 th\u1eddi \u0111i\u1ec3m l\u1ea5y kh\u00ed m\u00e1u, kh\u00f4ng d\u00f9ng PaO2 115,4 \u0111\u1ec3 suy lu\u1eadn oxy h\u00f3a kh\u00ed ph\u00f2ng, v\u00e0 kh\u00f4ng ph\u00e2n lo\u1ea1i GOLD 4 khi ch\u01b0a c\u00f3 FEV1 sau gi\u00e3n ph\u1ebf qu\u1ea3n. M\u1ee9c 4 ph\u00f9 h\u1ee3p; ch\u01b0a \u0111\u1ee7 b\u1eb1ng ch\u1ee9ng v\u1ec1 hi\u1ec3u bi\u1ebft tinh t\u1ebf \u0111\u1ed1i v\u1edbi x\u00e9t nghi\u1ec7m m\u1edbi ho\u1eb7c kh\u1ea3 n\u0103ng h\u1ec7 th\u1ed1ng h\u00f3a \u0111\u1ec3 truy\u1ec1n \u0111\u1ea1t \u1edf ph\u1ea1m vi c\u1ee7a m\u1ee9c 5.",
+      "comment": "Ng\u01b0\u1eddi h\u1ecdc khai th\u00e1c c\u00f3 h\u1ec7 th\u1ed1ng ti\u1ec1n s\u1eed COPD, s\u1ed1 l\u1ea7n v\u00e0 th\u1eddi \u0111i\u1ec3m \u0111\u1ee3t c\u1ea5p, nhu c\u1ea7u oxy t\u1ea1i nh\u00e0, \u0111i\u1ec1u tr\u1ecb h\u00edt v\u00e0 t\u00e1i kh\u00e1m, m\u1ee9c ph\u01a1i nhi\u1ec5m thu\u1ed1c l\u00e1, b\u1ec7nh tim \u0111\u1ed3ng m\u1eafc v\u00e0 d\u1ecb \u1ee9ng. Trong tr\u00ecnh b\u00e0y, ng\u01b0\u1eddi h\u1ecdc t\u00edch h\u1ee3p c\u00e1c y\u1ebfu t\u1ed1 n\u00e0y v\u1edbi bi\u1ec3u hi\u1ec7n l\u00e2m s\u00e0ng v\u00e0 c\u1eadn l\u00e2m s\u00e0ng \u0111\u1ec3 nh\u1eadn \u0111\u1ecbnh \u0111\u1ee3t c\u1ea5p COPD k\u00e8m vi\u00eam ph\u1ed5i v\u00e0 suy h\u00f4 h\u1ea5p t\u0103ng CO2 trong b\u1ed1i c\u1ea3nh \u0111a b\u1ec7nh l\u00fd; \u0111\u1ed3ng th\u1eddi nh\u1eadn ra c\u00e1c gi\u1edbi h\u1ea1n quan tr\u1ecdng nh\u01b0 ch\u01b0a c\u00f3 FEV1 sau gi\u00e3n ph\u1ebf qu\u1ea3n v\u00e0 thi\u1ebfu FiO2/th\u1eddi \u0111i\u1ec3m l\u1ea5y kh\u00ed m\u00e1u. Ph\u00f9 h\u1ee3p m\u1ee9c 4; ch\u01b0a \u0111\u1ee7 b\u1eb1ng ch\u1ee9ng v\u1ec1 kh\u1ea3 n\u0103ng h\u1ec7 th\u1ed1ng h\u00f3a v\u00e0 truy\u1ec1n \u0111\u1ea1t \u1edf m\u1ee9c t\u1ed1i \u01b0u ho\u1eb7c hi\u1ec3u bi\u1ebft v\u1ec1 x\u00e9t nghi\u1ec7m m\u1edbi \u0111\u1ec3 \u0111\u1ea1t m\u1ee9c 5.",
       "interaction_ids": [
-        "6b0ae5c324aade18dec2fed0",
-        "6b0ae5d524aade18dec2fed6",
-        "6b0ae5d924aade18dec2fed8"
+        "6b0c33e42cbc23ca5e93b676",
+        "6b0c33f82cbc23ca5e93b67e"
       ]
     },
     {
@@ -550,9 +551,9 @@
       },
       "status": "ASSESSED",
       "level": 4,
-      "comment": "Trong ph\u1ea7n tr\u00ecnh b\u00e0y, ng\u01b0\u1eddi h\u1ecdc t\u00edch h\u1ee3p kh\u00ed m\u00e1u, X-quang v\u00e0 c\u00f4ng th\u1ee9c m\u00e1u v\u1edbi b\u1ec7nh c\u1ea3nh COPD, vi\u00eam ph\u1ed5i v\u00e0 suy h\u00f4 h\u1ea5p t\u0103ng CO2 \u0111\u1ec3 x\u00e1c l\u1eadp ch\u1ea9n \u0111o\u00e1n ph\u00f9 h\u1ee3p trong b\u1ed1i c\u1ea3nh c\u00f3 b\u1ec7nh tim k\u00e8m theo. Ng\u01b0\u1eddi h\u1ecdc bi\u1ec7n lu\u1eadn c\u00e1c ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t g\u1ed3m suy tim, thuy\u00ean t\u1eafc ph\u1ed5i v\u00e0 h\u1ed9i ch\u1ee9ng v\u00e0nh c\u1ea5p; \u0111\u1ed3ng th\u1eddi nh\u1eadn \u0111\u1ecbnh \u0111\u00fang c\u00e1c gi\u1edbi h\u1ea1n d\u1eef li\u1ec7u: ch\u01b0a c\u00f3 FEV1 sau gi\u00e3n ph\u1ebf qu\u1ea3n n\u00ean kh\u00f4ng k\u1ebft lu\u1eadn GOLD 4, v\u00e0 PaO2 115,4 kh\u00f4ng th\u1ec3 d\u00f9ng \u0111\u00e1nh gi\u00e1 oxy h\u00f3a kh\u00ed ph\u00f2ng khi thi\u1ebfu FiO2 v\u00e0 th\u1eddi \u0111i\u1ec3m l\u1ea5y m\u1eabu. B\u1eb1ng ch\u1ee9ng \u0111\u00e1p \u1ee9ng r\u00f5 m\u1ed1c 4; ch\u01b0a \u0111\u1ee7 \u0111\u1ec3 x\u00e1c nh\u1eadn m\u1ee9c 5 v\u1ec1 l\u1eadp lu\u1eadn t\u1ed1i \u01b0u v\u00e0 hi\u1ec3u bi\u1ebft tinh t\u1ebf \u0111\u1ed1i v\u1edbi quy tr\u00ecnh ho\u1eb7c x\u00e9t nghi\u1ec7m ch\u1ea9n \u0111o\u00e1n m\u1edbi.",
+      "comment": "Trong ph\u1ea7n tr\u00ecnh b\u00e0y, ng\u01b0\u1eddi h\u1ecdc \u0111\u00e3 t\u00edch h\u1ee3p kh\u00ed m\u00e1u, X-quang v\u00e0 c\u00e1c d\u1ea5u \u1ea5n vi\u00eam v\u1edbi d\u1eef ki\u1ec7n l\u00e2m s\u00e0ng \u0111\u1ec3 x\u00e1c \u0111\u1ecbnh \u0111\u1ee3t c\u1ea5p COPD k\u00e8m vi\u00eam ph\u1ed5i c\u1ed9ng \u0111\u1ed3ng v\u00e0 suy h\u00f4 h\u1ea5p t\u0103ng CO2 c\u1ea5p tr\u00ean n\u1ec1n m\u1ea1n trong b\u1ed1i c\u1ea3nh c\u00f3 ti\u1ec1n s\u1eed nh\u1ed3i m\u00e1u c\u01a1 tim. Ng\u01b0\u1eddi h\u1ecdc bi\u1ec7n lu\u1eadn c\u00e1c ch\u1ea9n \u0111o\u00e1n ph\u00e2n bi\u1ec7t g\u1ed3m suy tim, thuy\u00ean t\u1eafc ph\u1ed5i v\u00e0 h\u1ed9i ch\u1ee9ng v\u00e0nh c\u1ea5p; \u0111\u1ed3ng th\u1eddi nh\u1eadn \u0111\u1ecbnh \u0111\u00fang c\u00e1c gi\u1edbi h\u1ea1n d\u1eef li\u1ec7u: kh\u00f4ng k\u1ebft lu\u1eadn GOLD 4 khi ch\u01b0a c\u00f3 FEV1 sau gi\u00e3n ph\u1ebf qu\u1ea3n, kh\u00f4ng d\u00f9ng PaO2 \u0111\u1ec3 suy lu\u1eadn oxy h\u00f3a kh\u00ed ph\u00f2ng khi thi\u1ebfu FiO2 v\u00e0 th\u1eddi \u0111i\u1ec3m l\u1ea5y m\u1eabu, v\u00e0 kh\u00f4ng lo\u1ea1i tr\u1eeb nhi\u1ec5m tr\u00f9ng ch\u1ec9 v\u00ec d\u1ea5u \u1ea5n vi\u00eam ban \u0111\u1ea7u t\u0103ng \u00edt. M\u1ee9c 4 ph\u00f9 h\u1ee3p v\u00ec th\u1ec3 hi\u1ec7n kh\u1ea3 n\u0103ng k\u1ebft h\u1ee3p x\u00e9t nghi\u1ec7m trong b\u1ed1i c\u1ea3nh \u0111a b\u1ec7nh l\u00fd v\u00e0 nh\u1eadn \u0111\u1ecbnh h\u1ea1n ch\u1ebf di\u1ec5n gi\u1ea3i; ch\u01b0a \u0111\u1ee7 b\u1eb1ng ch\u1ee9ng v\u1ec1 s\u1ef1 hi\u1ec3u bi\u1ebft tinh t\u1ebf \u0111\u1ed1i v\u1edbi x\u00e9t nghi\u1ec7m m\u1edbi ho\u1eb7c n\u0103ng l\u1ef1c h\u1ec7 th\u1ed1ng h\u00f3a \u0111\u1ec3 truy\u1ec1n \u0111\u1ea1t \u1edf m\u1ee9c 5.",
       "interaction_ids": [
-        "6b0ae5d924aade18dec2fed8"
+        "6b0c33f82cbc23ca5e93b67e"
       ]
     },
     {
@@ -584,9 +585,9 @@
       },
       "status": "ASSESSED",
       "level": 4,
-      "comment": "Ng\u01b0\u1eddi h\u1ecdc t\u00edch h\u1ee3p ph\u00f9 h\u1ee3p c\u00e1c l\u1ef1a ch\u1ecdn \u0111i\u1ec1u tr\u1ecb cho \u0111\u1ee3t c\u1ea5p COPD k\u00e8m vi\u00eam ph\u1ed5i c\u1ed9ng \u0111\u1ed3ng, suy h\u00f4 h\u1ea5p t\u0103ng CO2 v\u00e0 ti\u1ec1n s\u1eed nh\u1ed3i m\u00e1u c\u01a1 tim: \u01b0u ti\u00ean ABC, oxy c\u00f3 ki\u1ec3m so\u00e1t v\u1edbi \u0111\u00edch SpO2 88\u201392%, SABA/SAMA, corticosteroid, kh\u00e1ng sinh c\u00f3 x\u00e9t m\u1ee9c \u0111\u1ed9 n\u1eb7ng, d\u1ecb \u1ee9ng v\u00e0 ch\u1ee9c n\u0103ng th\u1eadn; \u0111\u1ed3ng th\u1eddi n\u00eau \u0111i\u1ec1u ki\u1ec7n c\u00e2n nh\u1eafc NIV, d\u1ea5u hi\u1ec7u c\u1ea7n \u0111\u1eb7t n\u1ed9i kh\u00ed qu\u1ea3n, theo d\u00f5i l\u00e2m s\u00e0ng v\u00e0 ki\u1ec3m tra l\u1ea1i kh\u00ed m\u00e1u \u0111\u1ec3 n\u00e2ng m\u1ee9c h\u1ed7 tr\u1ee3. K\u1ebf ho\u1ea1ch sau \u1ed5n \u0111\u1ecbnh c\u00f3 r\u00e0 so\u00e1t thu\u1ed1c h\u00edt, tu\u00e2n th\u1ee7, cai thu\u1ed1c l\u00e1, ph\u1ee5c h\u1ed3i ch\u1ee9c n\u0103ng, ti\u00eam ch\u1ee7ng v\u00e0 t\u00e1i kh\u00e1m, \u0111\u1ed3ng th\u1eddi gi\u1ea3i quy\u1ebft lo ng\u1ea1i v\u1ec1 \u0111\u1eb7t n\u1ed9i kh\u00ed qu\u1ea3n. Ch\u01b0a \u0111\u1ee7 \u0111\u1ec3 \u0111\u1ea1t m\u1ee9c 5 v\u00ec ch\u01b0a th\u1ec3 hi\u1ec7n r\u00f5 hi\u1ec3u bi\u1ebft tinh t\u1ebf v\u1ec1 c\u00e1c l\u1ef1a ch\u1ecdn \u0111i\u1ec1u tr\u1ecb c\u1eadp nh\u1eadt trong t\u00ecnh hu\u1ed1ng ph\u1ee9c t\u1ea1p, kh\u00f4ng \u0111i\u1ec3n h\u00ecnh ho\u1eb7c ch\u1ea9n \u0111o\u00e1n ch\u01b0a ch\u1eafc ch\u1eafn.",
+      "comment": "Ng\u01b0\u1eddi h\u1ecdc t\u00edch h\u1ee3p t\u1ed1t \u0111i\u1ec1u tr\u1ecb \u0111\u1ee3t c\u1ea5p COPD k\u00e8m vi\u00eam ph\u1ed5i v\u00e0 suy h\u00f4 h\u1ea5p t\u0103ng CO2 tr\u00ean n\u1ec1n \u0111a b\u1ec7nh l\u00fd: oxy c\u00f3 ki\u1ec3m so\u00e1t v\u1edbi m\u1ee5c ti\u00eau SpO2 88\u201392%, gi\u00e3n ph\u1ebf qu\u1ea3n SABA/SAMA, corticosteroid, kh\u00e1ng sinh c\u00f3 c\u00e2n nh\u1eafc m\u1ee9c \u0111\u1ed9 n\u1eb7ng, d\u1ecb \u1ee9ng v\u00e0 ch\u1ee9c n\u0103ng th\u1eadn; \u0111\u1ed3ng th\u1eddi n\u00eau \u0111i\u1ec1u ki\u1ec7n \u00e1p d\u1ee5ng NIV, d\u1ea5u hi\u1ec7u th\u1ea5t b\u1ea1i v\u00e0 ch\u1ec9 \u0111\u1ecbnh \u0111\u1eb7t n\u1ed9i kh\u00ed qu\u1ea3n. K\u1ebf ho\u1ea1ch theo d\u00f5i \u0111\u00e1p \u1ee9ng b\u1eb1ng l\u00e2m s\u00e0ng v\u00e0 kh\u00ed m\u00e1u, d\u1ef1 ph\u00f2ng t\u00e1i ph\u00e1t, cai thu\u1ed1c l\u00e1, ph\u1ee5c h\u1ed3i ch\u1ee9c n\u0103ng, ti\u00eam ch\u1ee7ng v\u00e0 x\u1eed l\u00fd lo l\u1eafng c\u1ee7a ng\u01b0\u1eddi b\u1ec7nh cho th\u1ea5y \u0111\u00e3 x\u00e9t \u0111\u1ebfn ho\u00e0n c\u1ea3nh t\u00e2m l\u00fd\u2013x\u00e3 h\u1ed9i. Ch\u01b0a \u0111\u1ee7 b\u1eb1ng ch\u1ee9ng cho m\u1ee9c 5 v\u00ec ch\u01b0a th\u1ec3 hi\u1ec7n s\u1ef1 hi\u1ec3u bi\u1ebft tinh t\u1ebf v\u1ec1 l\u1ef1a ch\u1ecdn \u0111i\u1ec1u tr\u1ecb c\u1eadp nh\u1eadt trong t\u00ecnh hu\u1ed1ng ph\u1ee9c t\u1ea1p ho\u1eb7c ch\u01b0a ch\u1eafc ch\u1eafn v\u01b0\u1ee3t qu\u00e1 k\u1ebf ho\u1ea1ch ph\u00f9 h\u1ee3p \u0111\u00e3 n\u00eau.",
       "interaction_ids": [
-        "6b0ae5d924aade18dec2fed8"
+        "6b0c33f82cbc23ca5e93b67e"
       ]
     },
     {
@@ -618,9 +619,9 @@
       },
       "status": "ASSESSED",
       "level": 4,
-      "comment": "Trong ph\u1ea7n tr\u00ecnh b\u00e0y, ng\u01b0\u1eddi h\u1ecdc x\u00e2y d\u1ef1ng k\u1ebf ho\u1ea1ch theo d\u00f5i \u0111\u00e1p \u1ee9ng r\u00f5 r\u00e0ng b\u1eb1ng SpO\u2082, nh\u1ecbp th\u1edf, c\u00f4ng th\u1edf, tri gi\u00e1c, huy\u1ebft \u0111\u1ed9ng v\u00e0 kh\u00ed m\u00e1u l\u1eb7p l\u1ea1i s\u1edbm \u0111\u1ec3 quy\u1ebft \u0111\u1ecbnh n\u00e2ng m\u1ee9c h\u1ed7 tr\u1ee3 h\u00f4 h\u1ea5p. K\u1ebf ho\u1ea1ch sau \u1ed5n \u0111\u1ecbnh bao g\u1ed3m r\u00e0 so\u00e1t \u0111i\u1ec1u tr\u1ecb h\u00edt, k\u1ef9 thu\u1eadt v\u00e0 tu\u00e2n th\u1ee7, cai thu\u1ed1c l\u00e1, ph\u1ee5c h\u1ed3i ch\u1ee9c n\u0103ng, ti\u00eam ch\u1ee7ng, \u0111o h\u00f4 h\u1ea5p k\u00fd, t\u00e1i kh\u00e1m s\u1edbm v\u00e0 nh\u1eadn bi\u1ebft d\u1ea5u hi\u1ec7u c\u1ea7n tr\u1edf l\u1ea1i vi\u1ec7n. N\u1ed9i dung t\u00edch h\u1ee3p nguy c\u01a1 \u0111\u1ee3t c\u1ea5p cao, b\u1ec7nh tim \u0111\u1ed3ng m\u1eafc, t\u00ecnh tr\u1ea1ng c\u00f2n h\u00fat thu\u1ed1c, t\u1ef1 d\u00f9ng thu\u1ed1c v\u00e0 kh\u00f4ng t\u00e1i kh\u00e1m \u0111\u1ec3 l\u1eadp k\u1ebf ho\u1ea1ch ph\u00f9 h\u1ee3p; ch\u01b0a th\u1ec3 hi\u1ec7n m\u1ee9c \u0111\u1ed9 tinh t\u1ebf \u0111\u1ee7 cho m\u1ee9c 5.",
+      "comment": "Trong ph\u1ea7n tr\u00ecnh b\u00e0y, ng\u01b0\u1eddi h\u1ecdc x\u00e2y d\u1ef1ng k\u1ebf ho\u1ea1ch theo d\u00f5i \u0111\u00e1p \u1ee9ng \u0111\u1ea7y \u0111\u1ee7 v\u00e0 ph\u00f9 h\u1ee3p v\u1edbi ca b\u1ec7nh ph\u1ee9c t\u1ea1p: theo d\u00f5i SpO2, nh\u1ecbp th\u1edf, c\u00f4ng th\u1edf, tri gi\u00e1c, huy\u1ebft \u0111\u1ed9ng v\u00e0 ki\u1ec3m tra l\u1ea1i kh\u00ed m\u00e1u s\u1edbm \u0111\u1ec3 quy\u1ebft \u0111\u1ecbnh n\u00e2ng m\u1ee9c h\u1ed7 tr\u1ee3 h\u00f4 h\u1ea5p. K\u1ebf ho\u1ea1ch sau \u1ed5n \u0111\u1ecbnh bao g\u1ed3m r\u00e0 so\u00e1t \u0111i\u1ec1u tr\u1ecb h\u00edt duy tr\u00ec, k\u1ef9 thu\u1eadt v\u00e0 tu\u00e2n th\u1ee7, cai thu\u1ed1c l\u00e1, ph\u1ee5c h\u1ed3i ch\u1ee9c n\u0103ng, ti\u00eam ch\u1ee7ng, h\u00f4 h\u1ea5p k\u00fd, t\u00e1i kh\u00e1m s\u1edbm v\u00e0 h\u01b0\u1edbng d\u1eabn d\u1ea5u hi\u1ec7u c\u1ea7n quay l\u1ea1i ngay. N\u1ed9i dung c\u00f3 t\u00edch h\u1ee3p nguy c\u01a1 t\u00e1i di\u1ec5n, th\u00f3i quen h\u00fat thu\u1ed1c v\u00e0 t\u00ecnh tr\u1ea1ng kh\u00f4ng t\u00e1i kh\u00e1m c\u1ee7a ng\u01b0\u1eddi b\u1ec7nh; tuy nhi\u00ean ch\u01b0a th\u1ec3 hi\u1ec7n m\u1ee9c \u0111\u1ed9 tinh t\u1ebf c\u1ee7a c\u00e1c l\u1ef1a ch\u1ecdn c\u1eadp nh\u1eadt trong t\u00ecnh hu\u1ed1ng kh\u00f4ng \u0111i\u1ec3n h\u00ecnh \u0111\u1ec3 \u0111\u1ea1t m\u1ee9c 5.",
       "interaction_ids": [
-        "6b0ae5d924aade18dec2fed8"
+        "6b0c33f82cbc23ca5e93b67e"
       ]
     }
   ],

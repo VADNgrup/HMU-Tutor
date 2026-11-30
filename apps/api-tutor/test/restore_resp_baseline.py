@@ -51,13 +51,20 @@ def main(cancel_incomplete=False):
         profiles = db.tutor_learning_profiles
         current = profiles.find_one({"_id": baseline["_id"], "user_id": user["_id"]})
         assert current and current["specialty_code"] == baseline["specialty_code"] == "RESP"
-        if all(current.get(k) == baseline.get(k) for k in FIELDS):
+        for collection in (db.theory_test_sessions, db.theory_test_adaptive_session):
+            assert not collection.find_one({"user_id": user["_id"], "status": "IN_PROGRESS"}), "Active exam; use --cancel-incomplete for recorded test sessions"
+        assert not db.clinical_assessment_sessions.find_one({"learner_id": user["_id"],
+            "status": {"$in": ["DRAFT", "IN_PROGRESS", "PAUSED"]}}), "Active clinical exam; use --cancel-incomplete for recorded test sessions"
+        values = {key: baseline[key] for key in FIELDS}
+        # Keep consumed assessment versions so a late sync cannot re-add removed test evidence.
+        values["assessment_versions"] = {**current.get("assessment_versions", {}), **baseline["assessment_versions"]}
+        if all(current.get(k) == values[k] for k in FIELDS):
             print("Already at baseline; no changes.")
             return
         old, new = evidence(baseline), evidence(current)
         assert len(old) == 60 and all(new.get(k) == v for k, v in old.items()), "Baseline evidence changed"
         extras = set(new) - set(old)
-        assert extras and {k[0] for k in extras} <= allowed, "Unexpected assessment; refusing restore"
+        assert {k[0] for k in extras} <= allowed, "Unexpected assessment; refusing restore"
         for sid in {k[0] for k in extras}:
             session = db.theory_test_sessions.find_one({"_id": ObjectId(sid), "user_id": user["_id"]})
             if session:
@@ -80,20 +87,18 @@ def main(cancel_incomplete=False):
                 session = db.clinical_assessment_sessions.find_one({"_id": result["session_id"],
                     "learner_id": user["_id"], "status": "COMPLETED"})
                 assert session, "Clinical session is not completed"
+                values["assessment_versions"][sid] = max(values["assessment_versions"].get(sid, 0), result["version"] + 1)
                 continue
             assert session.get("learning_profile_updated_at"), "Session still pending sync"
-        for collection in (db.theory_test_sessions, db.theory_test_adaptive_session):
-            assert not collection.find_one({"user_id": user["_id"], "status": "IN_PROGRESS"}), "Active exam"
-        assert not db.clinical_assessment_sessions.find_one({"learner_id": user["_id"],
-            "status": {"$in": ["DRAFT", "IN_PROGRESS", "PAUSED"]}}), "Active clinical exam"
+            values["assessment_versions"][sid] = max(values["assessment_versions"].get(sid, 0), session["version"] + 1)
         now = datetime.now(timezone.utc)
         backup = REPORTS / "profile-before-restore.private.json"
         backup.write_text(json_util.dumps(current, indent=2), encoding="utf-8")
         result = profiles.update_one({"_id": current["_id"], **{k: current[k] for k in FIELDS}},
-            {"$set": {**{k: baseline[k] for k in FIELDS}, "updated_at": now}})
+            {"$set": {**values, "updated_at": now}})
         assert result.matched_count == 1, "Profile changed concurrently; no restore applied"
         restored = profiles.find_one({"_id": current["_id"]})
-        assert all(restored[k] == baseline[k] for k in FIELDS)
+        assert all(restored[k] == values[k] for k in FIELDS)
         print("Restored: 60 evidence; MK1=3, MK2=3; COPD unassessed; baseline path restored.")
         print(f"Backup: {backup}")
 

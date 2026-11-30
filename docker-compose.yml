@@ -82,7 +82,7 @@ services:
     image: docker.redpanda.com/redpandadata/redpanda:latest
     container_name: hmu-kafka
     ports:
-      - "8003:9092"
+      - "8003:19092"
     command:
       - redpanda
       - start
@@ -92,9 +92,9 @@ services:
       - 512M
       - --overprovisioned
       - --kafka-addr
-      - PLAINTEXT://0.0.0.0:9092
+      - INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:19092
       - --advertise-kafka-addr
-      - PLAINTEXT://localhost:8003
+      - INTERNAL://kafka:9092,EXTERNAL://host.docker.internal:8003
     volumes:
       - kafka_data:/var/lib/redpanda/data
     restart: always

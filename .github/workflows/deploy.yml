@@ -32,6 +32,7 @@ jobs:
           ENV_API_TUTOR: ${{ secrets.ENV_API_TUTOR }}
           ENV_API_OSCE: ${{ secrets.ENV_API_OSCE }}
           ENV_API_ADVISOR: ${{ secrets.ENV_API_ADVISOR }}
+          ENV_API_LECTURE: ${{ secrets.ENV_API_LECTURE }}
           SSH_HOST: ${{ secrets.SERVER_HOST }}
           SSH_USER: ${{ secrets.SERVER_USER }}
           SSH_PORT: ${{ secrets.SERVER_PORT }}
@@ -40,7 +41,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
         run: |
           set -euo pipefail
-          for name in ENV_WEB ENV_API_TUTOR ENV_API_OSCE ENV_API_ADVISOR SSH_HOST SSH_USER SSH_PRIVATE_KEY GHCR_TOKEN; do
+          for name in ENV_WEB ENV_API_TUTOR ENV_API_OSCE ENV_API_ADVISOR ENV_API_LECTURE SSH_HOST SSH_USER SSH_PRIVATE_KEY GHCR_TOKEN; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing secret: $name"
               exit 1
@@ -70,7 +71,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for service in web api-tutor api-osce api-advisor; do
+          for service in web api-tutor api-osce api-advisor api-lecture; do
             docker buildx build --push \
               --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
@@ -85,6 +86,7 @@ jobs:
           ENV_API_TUTOR: ${{ secrets.ENV_API_TUTOR }}
           ENV_API_OSCE: ${{ secrets.ENV_API_OSCE }}
           ENV_API_ADVISOR: ${{ secrets.ENV_API_ADVISOR }}
+          ENV_API_LECTURE: ${{ secrets.ENV_API_LECTURE }}
         run: |
           set -euo pipefail
           umask 077
@@ -96,8 +98,9 @@ jobs:
           printf '%s\n' "$ENV_API_TUTOR" > "$bundle/env/api-tutor.env"
           printf '%s\n' "$ENV_API_OSCE" > "$bundle/env/api-osce.env"
           printf '%s\n' "$ENV_API_ADVISOR" > "$bundle/env/api-advisor.env"
+          printf '%s\n' "$ENV_API_LECTURE" > "$bundle/env/api-lecture.env"
           printf '%s\n' "WEB_IMAGE_TAG=$GITHUB_SHA" "TUTOR_IMAGE_TAG=$GITHUB_SHA" \
-            "OSCE_IMAGE_TAG=$GITHUB_SHA" "ADVISOR_IMAGE_TAG=$GITHUB_SHA" > "$bundle/.env.images"
+            "OSCE_IMAGE_TAG=$GITHUB_SHA" "ADVISOR_IMAGE_TAG=$GITHUB_SHA" "LECTURE_IMAGE_TAG=$GITHUB_SHA" > "$bundle/.env.images"
 
       - name: Configure SSH
         shell: bash

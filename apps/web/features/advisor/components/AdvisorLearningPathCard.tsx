@@ -178,7 +178,11 @@ export function AdvisorLearningPathCard({
   const nextMilestone = content?.next_milestone;
   const unlockedTopics = content?.unlocked_topics || [];
 
-  const lecture = content?.weak_topic;
+  const lecture = content?.weak_topic || (content?.weak_competency ? {
+    topic_code: content.weak_competency.competency_code,
+    topic_name: content.weak_competency.competency_name || content.weak_competency.competency_code,
+    level: content.weak_competency.level,
+  } : null);
   const readings = content?.reading_materials || [];
   const theoryTests = content?.theory_tests || [];
   const assessments = content?.assessments || [];

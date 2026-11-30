@@ -35,7 +35,7 @@ images=$(docker image ls --format '{{.Repository}}:{{.Tag}}')
 while IFS= read -r reference; do
   repository=${reference%:*}
   case "$repository" in
-    ghcr.io/vadngrup/hmumedu-web|ghcr.io/vadngrup/hmumedu-api-tutor|ghcr.io/vadngrup/hmumedu-api-osce|ghcr.io/vadngrup/hmumedu-api-advisor) ;;
+    ghcr.io/vadngrup/hmumedu-web|ghcr.io/vadngrup/hmumedu-api-tutor|ghcr.io/vadngrup/hmumedu-api-osce|ghcr.io/vadngrup/hmumedu-api-advisor|ghcr.io/vadngrup/hmumedu-api-lecture) ;;
     *) continue ;;
   esac
   [[ "$reference" == *':<none>' ]] && continue

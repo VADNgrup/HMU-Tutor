@@ -59,6 +59,20 @@ services:
     networks:
       - hmu
 
+  api-lecture:
+    image: ghcr.io/vadngrup/hmumedu-api-lecture:${LECTURE_IMAGE_TAG:?Missing LECTURE_IMAGE_TAG}
+    ports:
+      - "8004:8004"
+    env_file:
+      - ./env/api-lecture.env
+    environment:
+      PORT: "8004"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    networks:
+      - hmu
+
 networks:
   hmu:
     name: hmu-network

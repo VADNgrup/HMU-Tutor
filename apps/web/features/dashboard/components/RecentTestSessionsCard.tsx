@@ -11,7 +11,7 @@ interface RecentTestSessionsCardProps {
 
 export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessionsCardProps) {
   return (
-    <Card className="rounded-none border border-slate-200 bg-white shadow-none h-[520px] max-h-[520px] flex flex-col">
+    <Card className="rounded-none border border-slate-200 bg-white shadow-none h-full min-h-[500px] flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between py-4 px-6 border-b border-slate-100">
         <div className="flex items-center gap-3">
           <History className="w-5 h-5 text-[#0A3268] shrink-0" />

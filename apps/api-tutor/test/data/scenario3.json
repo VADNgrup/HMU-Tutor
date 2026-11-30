@@ -1,6 +1,8 @@
 {
   "config_code": "TST-RESP-CBD-CO2",
+  "config_version": 1,
   "framework_code": "CF-I-v4",
+  "framework_version": 4,
   "topic": "TEST-RESP-T7",
   "answers": [
     {
