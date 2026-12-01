@@ -458,3 +458,6 @@ next-env.d.ts
 env-production/
 
 
+
+# Isolated CI scenario reports are uploaded as workflow artifacts.
+apps/api-tutor/test/results/ci/

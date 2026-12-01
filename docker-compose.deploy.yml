@@ -3,6 +3,8 @@ name: hmu
 services:
   web:
     image: ghcr.io/vadngrup/hmumedu-web:${WEB_IMAGE_TAG:?Missing WEB_IMAGE_TAG}
+    environment:
+      TUTOR_BACKEND_URL: http://api-tutor:8000
     ports:
       - "3000:3000"
     restart: unless-stopped

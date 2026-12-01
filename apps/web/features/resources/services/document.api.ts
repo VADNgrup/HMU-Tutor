@@ -5,8 +5,8 @@ import {
   UploadDocumentParams,
 } from "../types/document.types";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// Tutor requests use the web origin so the session cookie stays first-party.
+const API_BASE_URL = "";
 
 export async function getKnowledgeDocuments(params?: {
   space_id?: string;

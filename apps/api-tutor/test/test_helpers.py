@@ -1,11 +1,14 @@
 import asyncio
+import os
 import json
 from pathlib import Path
 from uuid import uuid4
 
 TEST = Path(__file__).resolve().parent
-BASELINE = TEST / "data/profile-baseline-level3.private.json"
-OUT = TEST / "results"
+CI_MODE = os.environ.get("HMU_TEST_MODE") == "ci"
+TEST_USER_EMAIL = "resp-ci@example.invalid" if CI_MODE else "dangng235711@gmail.com"
+BASELINE = TEST / ("data/ci/baseline.json" if CI_MODE else "data/profile-baseline-level3.private.json")
+OUT = TEST / "results" / "ci" if CI_MODE else TEST / "results"
 PROFILE_API = "/api/v1/learning-profiles/me"
 
 
@@ -25,9 +28,9 @@ async def clinical_action(api, session_id, action, **data):
         "client_request_id": uuid4().hex, **data
     })
     if "execution_id" in result:
-        async with asyncio.timeout(3000):
+        async with asyncio.timeout(30 if CI_MODE else 3000):
             while result["status"] in ("PENDING", "RUNNING"):
-                await asyncio.sleep(1)
+                await asyncio.sleep(0.01 if CI_MODE else 1)
                 result = await call(api, "GET", f"/api/v1/executions/{result['execution_id']}")
         assert result["status"] == "SUCCEEDED", f"{action}: {result}"
     return await call(api, "GET", path)

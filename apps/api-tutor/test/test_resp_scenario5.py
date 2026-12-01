@@ -9,7 +9,7 @@ from models import LearningProfile, TrainingCompetencyFramework
 from models.tutor.learning_profile import LearningEvidence, LearningPath
 from services.learning.profile_calculator import calculate_framework_progress
 from services.training.topic_graph_service import TopicGraphService
-from test_helpers import TEST, OUT, call, check, profile_values, save_report
+from test_helpers import TEST, OUT, TEST_USER_EMAIL, call, check, profile_values, save_report
 
 DATA = json.loads((TEST / "data/scenario5.json").read_text(encoding="utf-8"))
 
@@ -21,7 +21,7 @@ def test_copd_learning_path(resp_api):
 async def scenario(resp_api):
     async with resp_api() as (api, db):
         # 1. Giữ lại trạng thái hiện tại để khôi phục sau test.
-        user = await db.users.find_one({"email": "dangng235711@gmail.com"})
+        user = await db.users.find_one({"email": TEST_USER_EMAIL})
         original = await db.tutor_learning_profiles.find_one({"user_id": user["_id"]})
         profile, cfg = LearningProfile.model_validate(original), DATA["input"]
         graph = await TopicGraphService().load()

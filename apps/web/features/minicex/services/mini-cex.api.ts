@@ -11,7 +11,7 @@ import {
   CBDCaseStateResponse,
 } from "../types/mini-cex.types";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const BASE_URL = "";
 
 export async function fetchMedicalRecords(limit: number = 20): Promise<MedicalRecordListResponse> {
   return await fetchApi<MedicalRecordListResponse>(`/api/v1/clinical/medical-records?limit=${limit}`);

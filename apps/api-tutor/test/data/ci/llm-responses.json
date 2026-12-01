@@ -1,0 +1,54 @@
+{
+  "cbd_competency": {
+    "skill:CF-I-v4-PC1": {
+      "status": "NOT_OBSERVED",
+      "level": null
+    },
+    "skill:CF-I-v4-PC2": {
+      "status": "ASSESSED",
+      "level": 1
+    },
+    "question:TST-RESP-CBD-CO2-Q01:TEST-RESP-T7:CF-I-v4-MK1": {
+      "status": "ASSESSED",
+      "level": 2
+    },
+    "question:TST-RESP-CBD-CO2-Q02:TEST-RESP-T7:CF-I-v4-MK1": {
+      "status": "ASSESSED",
+      "level": 3
+    },
+    "question:TST-RESP-CBD-CO2-Q03:TEST-RESP-T7:CF-I-v4-MK2": {
+      "status": "ASSESSED",
+      "level": 1
+    },
+    "question:TST-RESP-CBD-CO2-Q04:TEST-RESP-T7:CF-I-v4-MK2": {
+      "status": "ASSESSED",
+      "level": 1
+    }
+  },
+  "minicex_competency": {
+    "skill:CF-I-v4-PC1": {
+      "status": "ASSESSED",
+      "level": 4
+    },
+    "skill:CF-I-v4-PC2": {
+      "status": "ASSESSED",
+      "level": 4
+    },
+    "observation:TST-RESP-MX-COPD-O01:TEST-RESP-T5:CF-I-v4-MK1": {
+      "status": "ASSESSED",
+      "level": 4
+    },
+    "observation:TST-RESP-MX-COPD-O02:TEST-RESP-T5:CF-I-v4-MK1": {
+      "status": "ASSESSED",
+      "level": 4
+    },
+    "observation:TST-RESP-MX-COPD-O03:TEST-RESP-T5:CF-I-v4-MK2": {
+      "status": "ASSESSED",
+      "level": 4
+    },
+    "observation:TST-RESP-MX-COPD-O04:TEST-RESP-T5:CF-I-v4-MK2": {
+      "status": "ASSESSED",
+      "level": 4
+    }
+  }
+}
