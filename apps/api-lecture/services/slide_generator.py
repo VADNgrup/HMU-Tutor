@@ -552,10 +552,11 @@ async def answer_scene_question(
     if history:
         history_text = "\n".join([f"{m.get('role', 'user')}: {m.get('content', '')}" for m in history[-6:]])
 
+    history_prompt = 'Lịch sử hỏi đáp trước đó:\n' + history_text + '\n\n' if history_text else ''
     user_prompt = (
         f"Bài giảng: {lecture.title} ({lecture.topic_code})\n"
         f"{scene_context}\n\n"
-        f"{'Lịch sử hỏi đáp trước đó:\n' + history_text + '\n\n' if history_text else ''}"
+        f"{history_prompt}"
         f"Câu hỏi của sinh viên: {question}"
     )
 
