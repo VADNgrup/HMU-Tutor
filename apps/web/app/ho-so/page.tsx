@@ -12,6 +12,7 @@ import {
   Save,
   CheckCircle2,
   AlertCircle,
+  ChevronDown,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
@@ -123,89 +124,69 @@ export default function ProfilePage() {
     }
   };
 
-  return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      {/* Header */}
-      <div className="pb-4 border-b border-slate-200">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Hồ sơ cá nhân</h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Quản lý thông tin định danh, chuyên khoa đào tạo và cấu hình tài khoản học tập.
-        </p>
-      </div>
+  const currentSpecialtyName =
+    specialties.find((s) => s.code === (specialtyCode || user.specialty_code))?.name ||
+    user.specialty_code ||
+    "Chưa chọn chuyên khoa";
 
-      {/* Main Grid: Avatar Card & Form */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Left Column: Avatar & Overview */}
-        <div className="lg:col-span-1 space-y-4">
-          <div className="bg-white border border-slate-200 p-6 flex flex-col items-center text-center space-y-4">
-            <div className="relative">
-              <Avatar className="h-24 w-24 ring-4 ring-slate-100">
+  return (
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <div className="bg-white border border-slate-200 shadow-xs overflow-hidden">
+        <div className="h-24 bg-gradient-to-r from-[#0A3268] via-[#124182] to-[#1D5BB0]" />
+        <div className="px-6 sm:px-8 pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+            <div className="relative shrink-0">
+              <Avatar className="h-24 w-24 ring-4 ring-white shadow-sm">
                 {user.avatar_url && (
                   <AvatarImage src={user.avatar_url} alt={user.full_name} />
                 )}
-                <AvatarFallback className="bg-blue-100 text-blue-700 font-bold text-2xl">
+                <AvatarFallback className="bg-blue-100 text-[#0A3268] font-bold text-2xl">
                   {initials}
                 </AvatarFallback>
               </Avatar>
               <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-500" />
             </div>
 
-            <div className="space-y-1">
-              <h2 className="text-base font-bold text-slate-800 leading-tight">
-                {user.full_name}
-              </h2>
-              <p className="text-xs text-slate-400 font-normal">{user.email}</p>
+            <div className="space-y-1 pt-2 sm:pt-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                  {user.full_name}
+                </h1>
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-semibold border ${roleInfo.badgeClass}`}>
+                  <Shield className="w-3 h-3" />
+                  {roleInfo.label}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-500">{user.email}</p>
             </div>
+          </div>
 
-            <div className="w-full pt-4 border-t border-slate-100 space-y-2.5 text-left text-xs">
-              <div className="flex items-center justify-between text-slate-600">
-                <span className="text-slate-400">Trạng thái:</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Hoạt động
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600">
-                <span className="text-slate-400">Chuyên khoa:</span>
-                <span className="font-semibold text-blue-700">
-                  {specialties.find((s) => s.code === (specialtyCode || user.specialty_code))?.name ||
-                    user.specialty_code ||
-                    "Chưa chọn"}
-                </span>
-              </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100">
+            <div className="px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Tài khoản hoạt động</span>
+            </div>
+            <div className="px-3 py-1.5 bg-blue-50 border border-blue-200 text-[#0A3268] font-semibold inline-flex items-center gap-1.5">
+              <Stethoscope className="w-3.5 h-3.5" />
+              <span>{currentSpecialtyName}</span>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Right Column: Information & Settings Form */}
-        <div className="lg:col-span-3">
-          <form onSubmit={handleSave} className="bg-white border border-slate-200 p-6 sm:p-8 space-y-6">
-            <div className="border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8">
+          <form onSubmit={handleSave} className="bg-white border border-slate-200 shadow-xs p-6 sm:p-8 space-y-6">
+            <div className="border-b border-slate-100 pb-4">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900">
                 Thông tin tài khoản & Đào tạo
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Các thông tin định danh được đồng bộ từ Google và phân bổ chuyên môn của bạn.
+              <p className="text-xs text-slate-500 mt-1">
+                Thông tin định danh được đồng bộ từ Google; bạn có thể cập nhật chuyên khoa đào tạo bên dưới.
               </p>
             </div>
 
-            <div className="space-y-5">
-              {/* Email (Readonly) */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Địa chỉ Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    disabled
-                    value={user.email}
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 text-xs text-slate-500 cursor-not-allowed"
-                  />
-                </div>
-              </div>
-
-              {/* Full Name (Readonly) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
                   Họ và tên
@@ -216,23 +197,37 @@ export default function ProfilePage() {
                     type="text"
                     disabled
                     value={user.full_name}
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 text-xs text-slate-500 cursor-not-allowed"
+                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600 cursor-not-allowed"
                   />
                 </div>
               </div>
 
-              {/* Specialty Select (Editable) */}
               <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Địa chỉ Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    disabled
+                    value={user.email}
+                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600 cursor-not-allowed"
+                  />
+                </div>
+              </div>
+
+              <div className="sm:col-span-2 space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
                   Chuyên khoa đào tạo (Specialty)
                 </label>
                 <div className="relative">
-                  <Stethoscope className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Stethoscope className="w-4 h-4 text-[#0A3268] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <select
                     value={specialtyCode}
                     onChange={(e) => setSpecialtyCode(e.target.value)}
                     disabled={loadingSpecialties}
-                    className="w-full pl-9 pr-8 py-2.5 bg-white border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 appearance-none cursor-pointer"
+                    className="w-full pl-9 pr-9 py-2.5 bg-white border border-slate-300 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#0A3268] focus:ring-1 focus:ring-[#0A3268] appearance-none cursor-pointer"
                   >
                     <option value="">-- Tất cả / Chưa phân bổ chuyên khoa --</option>
                     {specialties.map((spec) => (
@@ -241,25 +236,11 @@ export default function ProfilePage() {
                       </option>
                     ))}
                   </select>
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-xs">
-                    ▼
-                  </div>
-                </div>
-              </div>
-
-              {/* Role Display */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Vai trò phân quyền
-                </label>
-                <div className="flex items-center gap-2 px-3 py-2.5 bg-slate-50 border border-slate-200 text-xs text-slate-600">
-                  <Shield className="w-4 h-4 text-slate-400" />
-                  <span className="font-semibold text-slate-800">{roleInfo.label}</span>
+                  <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
             </div>
 
-            {/* Actions */}
             <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
               <button
                 type="button"
@@ -290,6 +271,27 @@ export default function ProfilePage() {
               </button>
             </div>
           </form>
+        </div>
+
+        <div className="lg:col-span-4 space-y-4">
+          <div className="bg-white border border-slate-200 shadow-xs p-6 space-y-4">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3">
+              Phân quyền & Lộ trình
+            </h3>
+            <div className="space-y-3 text-xs">
+              <div className="p-3 bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-400 block">Vai trò hệ thống</span>
+                <span className="font-bold text-slate-900">{roleInfo.label}</span>
+              </div>
+              <div className="p-3 bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-400 block">Chuyên khoa áp dụng</span>
+                <span className="font-bold text-[#0A3268]">{currentSpecialtyName}</span>
+              </div>
+              <p className="text-slate-500 leading-relaxed pt-1">
+                Việc chọn đúng chuyên khoa giúp hệ thống gợi ý chính xác khung chương trình, câu hỏi lượng giá và ca bệnh lâm sàng phù hợp.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
