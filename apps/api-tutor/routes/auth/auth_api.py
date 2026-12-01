@@ -28,11 +28,7 @@ async def sso_callback(
         key=settings.SESSION_COOKIE_NAME,
         value=session_token,
         httponly=True,
-<<<<<<< HEAD
-        secure=False,
-=======
         secure=settings.GOOGLE_REDIRECT_URI.startswith("https://"),
->>>>>>> origin/dev-backend-3
         samesite="lax",
         max_age=settings.SESSION_EXPIRE_HOURS * 60 * 60
     )
