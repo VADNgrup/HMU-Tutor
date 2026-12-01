@@ -3,6 +3,7 @@ package agent
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,7 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"go.mongodb.org/mongo-driver/bson"
 	"hmu/api-advisor/internal/retrieval"
+	"hmu/api-advisor/internal/storage"
 )
 
 type ReasoningRequest struct {
@@ -26,6 +29,7 @@ type ReasoningResponse struct {
 
 type Engine struct {
 	retriever     *retrieval.Retriever
+	mongo         *storage.MongoDB
 	openAIBaseURL string
 	openAIAPIKey  string
 	modelName     string
@@ -38,6 +42,62 @@ func NewEngine(r *retrieval.Retriever, baseURL, apiKey, model string) *Engine {
 		openAIAPIKey:  apiKey,
 		modelName:     model,
 	}
+}
+
+func (e *Engine) SetMongo(m *storage.MongoDB) {
+	e.mongo = m
+}
+
+func (e *Engine) resolveLLMConfig() (baseURL, apiKey, model string) {
+	baseURL = e.openAIBaseURL
+	apiKey = e.openAIAPIKey
+	model = e.modelName
+
+	if e.mongo == nil || e.mongo.Database == nil {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	var doc struct {
+		Config map[string]struct {
+			InheritDefault bool   `bson:"inherit_default"`
+			ModelName      string `bson:"model_name"`
+			APIKey         string `bson:"api_key"`
+			BaseURL        string `bson:"base_url"`
+		} `bson:"config"`
+	}
+
+	err := e.mongo.Database.Collection("web_setting").FindOne(ctx, bson.M{"name": "llm-provider-config"}).Decode(&doc)
+	if err != nil || doc.Config == nil {
+		return
+	}
+
+	fnCfg, ok := doc.Config["advisor_chat"]
+	if !ok || fnCfg.InheritDefault {
+		fnCfg = doc.Config["default"]
+	}
+
+	if fnCfg.APIKey != "" {
+		apiKey = fnCfg.APIKey
+	} else if defCfg, hasDef := doc.Config["default"]; hasDef && defCfg.APIKey != "" {
+		apiKey = defCfg.APIKey
+	}
+
+	if fnCfg.ModelName != "" {
+		model = fnCfg.ModelName
+	} else if defCfg, hasDef := doc.Config["default"]; hasDef && defCfg.ModelName != "" {
+		model = defCfg.ModelName
+	}
+
+	if fnCfg.BaseURL != "" {
+		baseURL = strings.TrimRight(fnCfg.BaseURL, "/")
+	} else if defCfg, hasDef := doc.Config["default"]; hasDef && defCfg.BaseURL != "" {
+		baseURL = strings.TrimRight(defCfg.BaseURL, "/")
+	}
+
+	return
 }
 
 func (e *Engine) RunClinicalReasoning(req *ReasoningRequest) (*ReasoningResponse, error) {
@@ -191,8 +251,10 @@ func (e *Engine) StreamLLM(systemPrompt, userPrompt string, onDelta func(string)
 		userMessageContent = parts
 	}
 
+	baseURL, apiKey, model := e.resolveLLMConfig()
+
 	payload := map[string]interface{}{
-		"model": e.modelName,
+		"model": model,
 		"messages": []map[string]interface{}{
 			{"role": "system", "content": systemPrompt},
 			{"role": "user", "content": userMessageContent},
@@ -206,13 +268,13 @@ func (e *Engine) StreamLLM(systemPrompt, userPrompt string, onDelta func(string)
 		return err
 	}
 
-	req, err := http.NewRequest("POST", e.openAIBaseURL+"/chat/completions", bytes.NewBuffer(body))
+	req, err := http.NewRequest("POST", baseURL+"/chat/completions", bytes.NewBuffer(body))
 	if err != nil {
 		return err
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+e.openAIAPIKey)
+	req.Header.Set("Authorization", "Bearer "+apiKey)
 
 	client := &http.Client{Timeout: 60 * time.Second}
 	res, err := client.Do(req)

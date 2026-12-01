@@ -21,33 +21,6 @@ import {
 import { SchemaFieldRenderer, SchemaFieldDef } from "./SchemaFieldRenderer";
 import { LLMConfigEditor } from "./LLMConfigEditor";
 
-const CONFIG_TITLES: Record<string, { title: string; desc: string }> = {
-  "llm-provider-config": {
-    title: "Cấu hình AI & Mô hình LLM",
-    desc: "Định tuyến model, API Key, Base URL riêng biệt cho từng chức năng (Advisor, Mini-CEX, CbD...)",
-  },
-  "adapt-practice-config": {
-    title: "Khảo thí Thích ứng (IRT CAT)",
-    desc: "Quy chuẩn số câu hỏi min/max, ngưỡng hội tụ sai số SE và thời gian làm bài thích ứng",
-  },
-  "theory-exam-config": {
-    title: "Kỳ thi Lý thuyết tập trung",
-    desc: "Thời lượng làm bài, điểm sàn đạt yêu cầu, trộn đề thi và đảo phương án trả lời",
-  },
-  "minicex-default-config": {
-    title: "Đánh giá Lâm sàng (Mini-CEX)",
-    desc: "Thời gian khám bệnh, cảnh báo hết giờ, số lượt đối thoại với bệnh nhân ảo và điểm đạt",
-  },
-  "cbd-default-config": {
-    title: "Thảo luận Ca bệnh (CbD)",
-    desc: "Thời lượng thảo luận vấn đáp tình huống lâm sàng Case-based Discussion",
-  },
-  "osce-exam-config": {
-    title: "Kỳ thi Thực hành Chạy trạm (OSCE)",
-    desc: "Thời gian thao tác mỗi trạm, thời gian chuyển trạm đọc tình huống và tỷ lệ trạm đạt",
-  },
-};
-
 function formatDate(val?: string) {
   if (!val) return "Chưa cập nhật";
   try {
@@ -122,7 +95,7 @@ export function WebConfigManagement() {
         config: formConfig,
         schema: formSchema,
       });
-      notifyAdminSuccess(`Đã lưu cấu hình "${CONFIG_TITLES[selectedName]?.title || selectedName}" thành công`);
+      notifyAdminSuccess(`Đã lưu cấu hình "${selectedName}" thành công`);
       setFormConfig(updated.config || {});
       setFormSchema((updated.schema as Record<string, SchemaFieldDef>) || {});
       setJsonError(null);
@@ -138,8 +111,7 @@ export function WebConfigManagement() {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return configs;
     return configs.filter((c) => {
-      const title = (CONFIG_TITLES[c.name]?.title || "").toLowerCase();
-      return c.name.toLowerCase().includes(q) || title.includes(q);
+      return c.name.toLowerCase().includes(q);
     });
   }, [configs, searchQuery]);
 
@@ -151,8 +123,6 @@ export function WebConfigManagement() {
     const inSchema = new Set(schemaKeys);
     return Object.keys(formConfig || {}).filter((k) => !inSchema.has(k));
   }, [formConfig, schemaKeys]);
-
-  const currentMeta = selectedName ? CONFIG_TITLES[selectedName] : null;
 
   return (
     <div className="flex flex-col h-[calc(100vh-2rem)] lg:h-[calc(100vh-3.5rem)] space-y-4 overflow-hidden">
@@ -199,7 +169,6 @@ export function WebConfigManagement() {
               <div className="flex-1 divide-y divide-slate-100 overflow-y-auto">
                 {filteredConfigs.map((c) => {
                   const isSelected = c.name === selectedName;
-                  const meta = CONFIG_TITLES[c.name];
 
                   return (
                     <div
@@ -214,11 +183,8 @@ export function WebConfigManagement() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <h4 className="text-sm font-extrabold text-slate-900 truncate">
-                            {meta?.title || c.name}
-                          </h4>
-                          <span className="font-mono text-xs text-slate-500 block truncate mt-1">
                             {c.name}
-                          </span>
+                          </h4>
                         </div>
                       </div>
 
@@ -243,11 +209,11 @@ export function WebConfigManagement() {
                     Quy chuẩn bài thi
                   </span>
                   <span className="text-sm sm:text-base font-extrabold text-slate-900">
-                    {currentMeta?.title || selectedName}
+                    {selectedName}
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
-                  {currentMeta?.desc || "Cấu hình được tải trực tiếp theo thời gian thực tới toàn bộ học viên"}
+                  Cấu hình được tải trực tiếp theo thời gian thực tới toàn bộ học viên
                 </p>
               </div>
 

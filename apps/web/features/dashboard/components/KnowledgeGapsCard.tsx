@@ -54,8 +54,11 @@ export function KnowledgeGapsCard({
         if ("domain_competencies" in fw && Array.isArray(fw.domain_competencies)) {
           for (const dom of fw.domain_competencies) {
             for (const comp of dom.competencies || []) {
-              const lvl = comp.level ?? 1;
-              if (lvl < 3) {
+              const hasAssessedTopic = Array.isArray((comp as any).topic_progress)
+                ? (comp as any).topic_progress.some((tp: any) => tp.level !== null && tp.level !== undefined)
+                : false;
+              const lvl = comp.level;
+              if (lvl !== null && lvl !== undefined && hasAssessedTopic && lvl < 3) {
                 list.push({
                   id: comp.competency_code,
                   topicCode: comp.competency_code,
@@ -71,7 +74,7 @@ export function KnowledgeGapsCard({
           }
         } else if ("competencies" in fw && Array.isArray(fw.competencies)) {
           for (const comp of fw.competencies) {
-            if (comp.current_level < 3) {
+            if (comp.current_level !== null && comp.current_level !== undefined && comp.current_level > 0 && comp.current_level < 3) {
               list.push({
                 id: comp.competency_id,
                 topicCode: comp.competency_id,
@@ -86,22 +89,6 @@ export function KnowledgeGapsCard({
           }
         }
       }
-    }
-
-    if (list.length === 0 && learningPath && learningPath.length > 0) {
-      learningPath.slice(0, 4).forEach((step, idx) => {
-        const title = (step.content?.title as string) || step.reason || `Chuyên đề ${step.step_order}`;
-        list.push({
-          id: step.id || `gap-${idx}`,
-          topicCode: (step.content?.topic as string) || `Mục ${step.step_order}`,
-          title,
-          specialty: (step.content?.type as string) || "Lộ trình đề xuất",
-          accuracyRate: 45 + idx * 5,
-          incorrectQuestions: 4,
-          totalQuestions: 10,
-          status: "Cần củng cố",
-        });
-      });
     }
 
     return list.slice(0, 5);

@@ -265,22 +265,6 @@ export function LLMConfigEditor({ config, onChange }: LLMConfigEditorProps) {
         </div>
       ) : (
         <div className="space-y-4 flex-1 overflow-y-auto pr-1">
-          <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-slate-700">Mẫu thiết lập nhanh (Preset Providers):</Label>
-            <div className="flex flex-wrap gap-2">
-              {PRESET_PROVIDERS.map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => handleApplyPreset(p)}
-                  className="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-semibold cursor-pointer transition-colors"
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-3 bg-slate-50 border border-slate-200 space-y-1.5">
               <Label className="text-xs font-extrabold text-slate-800 flex items-center justify-between">
