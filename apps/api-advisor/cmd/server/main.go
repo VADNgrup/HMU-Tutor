@@ -61,6 +61,7 @@ func main() {
 		cfg.OpenAIAPIKey,
 		cfg.ModelName,
 	)
+	clinicalAdvisor.SetMongo(mongoStorage)
 
 	moderator := agent.NewQuestionModerationAgent(
 		cfg.OpenAIBaseURL,
