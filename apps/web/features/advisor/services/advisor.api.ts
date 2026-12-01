@@ -17,8 +17,7 @@ export interface SessionListResponse {
   limit: number;
 }
 
-const ADVISOR_BASE_URL =
-  `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/v1/advisor`;
+const ADVISOR_BASE_URL = "/api/v1/advisor";
 
 async function fetchAdvisor(url: string, options: RequestInit = {}) {
   const response = await fetch(url, { ...options, credentials: "include" });

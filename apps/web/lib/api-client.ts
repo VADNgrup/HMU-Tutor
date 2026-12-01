@@ -1,5 +1,5 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// Tutor requests use the web origin so the session cookie stays first-party.
+const API_BASE_URL = "";
 
 export async function fetchApi<T = unknown>(
   endpoint: string,
