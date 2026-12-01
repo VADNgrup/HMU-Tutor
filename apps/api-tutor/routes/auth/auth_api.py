@@ -39,8 +39,8 @@ async def sso_callback(
             key=settings.SESSION_COOKIE_NAME,
             value=session_token,
             httponly=True,
-            secure=True,
-            samesite="none",
+            secure=settings.GOOGLE_REDIRECT_URI.startswith("https://"),
+            samesite="lax",
             max_age=settings.SESSION_EXPIRE_HOURS * 60 * 60
         )
         return res
@@ -52,8 +52,8 @@ async def sso_callback(
         key=settings.SESSION_COOKIE_NAME,
         value=session_token,
         httponly=True,
-        secure=True,
-        samesite="none",
+        secure=settings.GOOGLE_REDIRECT_URI.startswith("https://"),
+        samesite="lax",
         max_age=settings.SESSION_EXPIRE_HOURS * 60 * 60
     )
     return res
