@@ -758,7 +758,7 @@ export function AdvisorView() {
             onDrop={handleDrop}
             className={`${
               mobileTab === "chat" ? "flex" : "hidden"
-            } lg:flex w-full lg:w-[460px] xl:w-[480px] shrink-0 flex-col rounded-none border bg-white shadow-none overflow-hidden h-full relative transition-all ${
+            } lg:flex w-full lg:w-[380px] xl:w-[440px] 2xl:w-[480px] shrink-0 flex-col rounded-none border bg-white shadow-none overflow-hidden h-full relative transition-all ${
               isDragging ? "border-blue-500 ring-2 ring-blue-500/30" : "border-slate-200"
             }`}
           >
@@ -808,7 +808,7 @@ export function AdvisorView() {
                       className="fixed inset-0 z-40"
                       onClick={() => setShowSessionDropdown(false)}
                     />
-                    <div className="absolute right-0 top-full mt-2 w-96 sm:w-[420px] bg-white border border-slate-200 shadow-2xl z-50 max-h-[460px] overflow-y-auto rounded-xl">
+                    <div className="absolute -right-14 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 shadow-2xl z-50 max-h-[460px] overflow-y-auto rounded-xl">
                       <div className="p-3.5 border-b border-slate-100 bg-slate-50/80 text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-xs z-10">
                         <span>Phiên tư vấn gần đây</span>
                         <span className="text-[11px] text-slate-400 font-normal lowercase">{sessionList.length} phiên</span>
@@ -1159,7 +1159,7 @@ export function AdvisorView() {
       } lg:flex flex-1 flex-col h-full border border-slate-200 bg-white overflow-hidden min-w-0`}>
           {nameError && <p role="alert" className="text-xs text-amber-700 p-2 shrink-0">{nameError}</p>}
 
-          <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0">
+          <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
               type="button"
               onClick={() => setRightPanelTab("competency")}
