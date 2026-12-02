@@ -49,11 +49,15 @@ func (e *Engine) SetMongo(m *storage.MongoDB) {
 }
 
 func (e *Engine) resolveLLMConfig() (baseURL, apiKey, model string) {
-	baseURL = e.openAIBaseURL
-	apiKey = e.openAIAPIKey
-	model = e.modelName
+	return resolveLLMConfigFromMongo(e.mongo, "advisor_chat", e.openAIBaseURL, e.openAIAPIKey, e.modelName)
+}
 
-	if e.mongo == nil || e.mongo.Database == nil {
+func resolveLLMConfigFromMongo(m *storage.MongoDB, fnName, fallbackBaseURL, fallbackAPIKey, fallbackModel string) (baseURL, apiKey, model string) {
+	baseURL = fallbackBaseURL
+	apiKey = fallbackAPIKey
+	model = fallbackModel
+
+	if m == nil || m.Database == nil {
 		return
 	}
 
@@ -69,12 +73,12 @@ func (e *Engine) resolveLLMConfig() (baseURL, apiKey, model string) {
 		} `bson:"config"`
 	}
 
-	err := e.mongo.Database.Collection("web_setting").FindOne(ctx, bson.M{"name": "llm-provider-config"}).Decode(&doc)
+	err := m.Database.Collection("web_setting").FindOne(ctx, bson.M{"name": "llm-provider-config"}).Decode(&doc)
 	if err != nil || doc.Config == nil {
 		return
 	}
 
-	fnCfg, ok := doc.Config["advisor_chat"]
+	fnCfg, ok := doc.Config[fnName]
 	if !ok || fnCfg.InheritDefault {
 		fnCfg = doc.Config["default"]
 	}

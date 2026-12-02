@@ -68,6 +68,7 @@ func main() {
 		cfg.OpenAIAPIKey,
 		cfg.ModelName,
 	)
+	moderator.SetMongo(mongoStorage)
 	tutorRouter := agent.NewTutorRouter(
 		cfg.OpenAIBaseURL,
 		cfg.OpenAIAPIKey,
