@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { updateProfile, getSpecialties, SpecialtyItem } from "@/services/auth";
+import { updateProfile, getSpecialties, changePassword, SpecialtyItem } from "@/services/auth";
 import {
   User as UserIcon,
   Mail,
@@ -13,8 +13,13 @@ import {
   CheckCircle2,
   AlertCircle,
   ChevronDown,
+  Lock,
+  Eye,
+  EyeOff,
+  KeyRound,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
 const ROLE_LABELS: Record<string, { label: string; badgeClass: string }> = {
@@ -44,6 +49,15 @@ export default function ProfilePage() {
   const [specialties, setSpecialties] = useState<SpecialtyItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [loadingSpecialties, setLoadingSpecialties] = useState(true);
+  const [activeTab, setActiveTab] = useState<"profile" | "security">("profile");
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [changingPass, setChangingPass] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -124,6 +138,34 @@ export default function ProfilePage() {
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPassword || !newPassword) {
+      toast.error("Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới");
+      return;
+    }
+    if (newPassword.length < 3) {
+      toast.error("Mật khẩu mới phải có ít nhất 3 ký tự");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Xác nhận mật khẩu mới không khớp");
+      return;
+    }
+    try {
+      setChangingPass(true);
+      await changePassword(currentPassword, newPassword);
+      toast.success("Đổi mật khẩu thành công!");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      toast.error(err?.message || "Không thể đổi mật khẩu, vui lòng kiểm tra lại");
+    } finally {
+      setChangingPass(false);
+    }
+  };
+
   const currentSpecialtyName =
     specialties.find((s) => s.code === (specialtyCode || user.specialty_code))?.name ||
     user.specialty_code ||
@@ -175,123 +217,265 @@ export default function ProfilePage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8">
-          <form onSubmit={handleSave} className="bg-white border border-slate-200 shadow-xs p-6 sm:p-8 space-y-6">
-            <div className="border-b border-slate-100 pb-4">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900">
-                Thông tin tài khoản & Đào tạo
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Thông tin định danh được đồng bộ từ Google; bạn có thể cập nhật chuyên khoa đào tạo bên dưới.
-              </p>
-            </div>
+        <div className="lg:col-span-3 space-y-4">
+          <div className="bg-white border border-slate-200 shadow-xs p-2 space-y-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab("profile")}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-bold transition-colors cursor-pointer text-left ${
+                activeTab === "profile"
+                  ? "bg-blue-50 text-[#0A3268] border-l-3 border-[#0A3268]"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 border-l-3 border-transparent"
+              }`}
+            >
+              <UserIcon className="w-4 h-4 shrink-0" />
+              <span>Thông tin cá nhân</span>
+            </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Họ và tên
-                </label>
-                <div className="relative">
-                  <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    disabled
-                    value={user.full_name}
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600 cursor-not-allowed"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Địa chỉ Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    disabled
-                    value={user.email}
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600 cursor-not-allowed"
-                  />
-                </div>
-              </div>
-
-              <div className="sm:col-span-2 space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Chuyên khoa đào tạo (Specialty)
-                </label>
-                <div className="relative">
-                  <Stethoscope className="w-4 h-4 text-[#0A3268] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <select
-                    value={specialtyCode}
-                    onChange={(e) => setSpecialtyCode(e.target.value)}
-                    disabled={loadingSpecialties}
-                    className="w-full pl-9 pr-9 py-2.5 bg-white border border-slate-300 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#0A3268] focus:ring-1 focus:ring-[#0A3268] appearance-none cursor-pointer"
-                  >
-                    <option value="">-- Tất cả / Chưa phân bổ chuyên khoa --</option>
-                    {specialties.map((spec) => (
-                      <option key={spec.code} value={spec.code}>
-                        {spec.name} ({spec.code})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+            {user.has_password && (
               <button
                 type="button"
-                onClick={() => {
-                  setSpecialtyCode(user.specialty_code || "");
-                }}
-                className="px-4 py-2.5 bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                onClick={() => setActiveTab("security")}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-bold transition-colors cursor-pointer text-left ${
+                  activeTab === "security"
+                    ? "bg-blue-50 text-[#0A3268] border-l-3 border-[#0A3268]"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 border-l-3 border-transparent"
+                }`}
               >
-                Hủy thay đổi
+                <KeyRound className="w-4 h-4 shrink-0" />
+                <span>Bảo mật & Mật khẩu</span>
               </button>
+            )}
+          </div>
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0A3268] hover:bg-[#104382] text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
-              >
-                {saving ? (
-                  <>
-                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Đang lưu...</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Lưu thay đổi</span>
-                  </>
-                )}
-              </button>
+          <div className="bg-white border border-slate-200 shadow-xs p-5 space-y-3 text-xs">
+            <div className="font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2">
+              Tóm tắt đào tạo
             </div>
-          </form>
-        </div>
-
-        <div className="lg:col-span-4 space-y-4">
-          <div className="bg-white border border-slate-200 shadow-xs p-6 space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3">
-              Phân quyền & Lộ trình
-            </h3>
-            <div className="space-y-3 text-xs">
-              <div className="p-3 bg-slate-50 border border-slate-200 space-y-1">
-                <span className="text-slate-400 block">Vai trò hệ thống</span>
-                <span className="font-bold text-slate-900">{roleInfo.label}</span>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400">Vai trò</span>
+                <span className="font-semibold text-slate-800 text-right">{roleInfo.label}</span>
               </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 space-y-1">
-                <span className="text-slate-400 block">Chuyên khoa áp dụng</span>
-                <span className="font-bold text-[#0A3268]">{currentSpecialtyName}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400">Chuyên khoa</span>
+                <span className="font-semibold text-[#0A3268] text-right truncate">{currentSpecialtyName}</span>
               </div>
-              <p className="text-slate-500 leading-relaxed pt-1">
-                Việc chọn đúng chuyên khoa giúp hệ thống gợi ý chính xác khung chương trình, câu hỏi lượng giá và ca bệnh lâm sàng phù hợp.
-              </p>
             </div>
           </div>
+        </div>
+
+        <div className="lg:col-span-9">
+          {activeTab === "profile" ? (
+            <form onSubmit={handleSave} className="bg-white border border-slate-200 shadow-xs p-6 sm:p-8 space-y-6">
+              <div className="border-b border-slate-100 pb-4">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900">
+                  Thông tin tài khoản & Đào tạo
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Quản lý thông tin định danh và chuyên khoa đào tạo áp dụng cho lộ trình học tập.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Họ và tên
+                  </label>
+                  <div className="relative">
+                    <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      disabled
+                      value={user.full_name}
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600 cursor-not-allowed"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Địa chỉ Email
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      disabled
+                      value={user.email}
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600 cursor-not-allowed"
+                    />
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Chuyên khoa đào tạo (Specialty)
+                  </label>
+                  <div className="relative">
+                    <Stethoscope className="w-4 h-4 text-[#0A3268] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      value={specialtyCode}
+                      onChange={(e) => setSpecialtyCode(e.target.value)}
+                      disabled={loadingSpecialties}
+                      className="w-full pl-9 pr-9 py-2.5 bg-white border border-slate-300 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#0A3268] focus:ring-1 focus:ring-[#0A3268] appearance-none cursor-pointer"
+                    >
+                      <option value="">-- Tất cả / Chưa phân bổ chuyên khoa --</option>
+                      {specialties.map((spec) => (
+                        <option key={spec.code} value={spec.code}>
+                          {spec.name} ({spec.code})
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSpecialtyCode(user.specialty_code || "");
+                  }}
+                  className="px-4 py-2.5 bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Hủy thay đổi
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0A3268] hover:bg-[#104382] text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Đang lưu...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Lưu thay đổi</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleChangePassword} className="bg-white border border-slate-200 shadow-xs p-6 sm:p-8 space-y-6">
+              <div className="border-b border-slate-100 pb-4">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-[#0A3268]" />
+                  <span>Bảo mật & Đổi mật khẩu</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Cập nhật mật khẩu đăng nhập cho tài khoản nội bộ của bạn.
+                </p>
+              </div>
+
+              <div className="space-y-4 w-full">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Mật khẩu hiện tại
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      type={showCurrent ? "text" : "password"}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Nhập mật khẩu hiện tại..."
+                      required
+                      className="w-full h-10 pl-9 pr-10 rounded-none border-slate-300 text-xs focus-visible:ring-[#0A3268]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrent((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label={showCurrent ? "Ẩn mật khẩu hiện tại" : "Hiện mật khẩu hiện tại"}
+                    >
+                      {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Mật khẩu mới
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      type={showNew ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Tối thiểu 3 ký tự..."
+                      required
+                      className="w-full h-10 pl-9 pr-10 rounded-none border-slate-300 text-xs focus-visible:ring-[#0A3268]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNew((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label={showNew ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
+                    >
+                      {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Xác nhận mật khẩu mới
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      type={showConfirm ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Nhập lại mật khẩu mới..."
+                      required
+                      className={`w-full h-10 pl-9 pr-10 rounded-none text-xs ${
+                        confirmPassword && confirmPassword !== newPassword
+                          ? "border-rose-400 focus-visible:ring-rose-500"
+                          : "border-slate-300 focus-visible:ring-[#0A3268]"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirm((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label={showConfirm ? "Ẩn xác nhận mật khẩu" : "Hiện xác nhận mật khẩu"}
+                    >
+                      {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                <button
+                  type="submit"
+                  disabled={changingPass || !currentPassword || !newPassword || newPassword !== confirmPassword}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0A3268] hover:bg-[#104382] text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {changingPass ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Đang cập nhật...</span>
+                    </>
+                  ) : (
+                    <>
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Cập nhật mật khẩu</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
     </div>

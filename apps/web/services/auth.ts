@@ -12,6 +12,16 @@ export async function login(username: string, password: string): Promise<any> {
   });
 }
 
+export async function changePassword(
+  current_password: string,
+  new_password: string
+): Promise<{ message: string }> {
+  return fetchApi<{ message: string }>("/api/v1/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ current_password, new_password }),
+  });
+}
+
 export async function logout(): Promise<{ message: string }> {
   return fetchApi<{ message: string }>("/api/v1/auth/logout", {
     method: "POST",
