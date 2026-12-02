@@ -1224,6 +1224,7 @@ export function AdvisorView() {
               <CurriculumVisualMap
                 roadmap={curriculumRoadmap}
                 loading={loadingCurriculum}
+                recommendedPaths={paths}
                 onGoToLearningPath={() => setRightPanelTab("learning_path")}
               />
             )}

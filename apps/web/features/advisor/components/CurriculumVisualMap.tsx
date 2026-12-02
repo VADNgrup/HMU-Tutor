@@ -27,12 +27,20 @@ import { Button } from "@/components/ui/button";
 interface CurriculumVisualMapProps {
   roadmap: LongTermCurriculumPathResponse | null;
   loading: boolean;
+  recommendedPaths?: Array<{
+    content?: {
+      topic_codes?: string[];
+      weak_competency?: { competency_code?: string };
+      [key: string]: unknown;
+    } | null;
+  }>;
   onGoToLearningPath?: () => void;
 }
 
 export function CurriculumVisualMap({
   roadmap,
   loading,
+  recommendedPaths = [],
 }: CurriculumVisualMapProps) {
   const [collapsedCourses, setCollapsedCourses] = useState<Record<string, boolean>>({});
   const [expandedTopicCode, setExpandedTopicCode] = useState<string | null>(null);
@@ -40,7 +48,23 @@ export function CurriculumVisualMap({
   const { currentTopicCode, overallStats } = useMemo(() => {
     if (!roadmap?.courses) return { currentTopicCode: null, overallStats: { total: 0, completed: 0, pct: 0 } };
 
-    let currentCode: string | null = null;
+    const recTopicCodes = new Set<string>();
+    const recCompCodes = new Set<string>();
+    for (const step of recommendedPaths || []) {
+      const tCodes = step.content?.topic_codes;
+      if (Array.isArray(tCodes)) {
+        tCodes.forEach((c) => {
+          if (typeof c === "string") recTopicCodes.add(c);
+        });
+      }
+      const cCode = step.content?.weak_competency?.competency_code;
+      if (typeof cCode === "string" && cCode) {
+        recCompCodes.add(cCode);
+      }
+    }
+
+    let matchedByRec: string | null = null;
+    let fallbackCode: string | null = null;
     let totalTopics = 0;
     let completedTopics = 0;
 
@@ -48,12 +72,22 @@ export function CurriculumVisualMap({
       for (const t of c.topics) {
         totalTopics++;
         if (t.is_mastered) completedTopics++;
-        if (!currentCode && (t.is_in_progress || (!t.is_mastered && !t.is_locked))) {
-          currentCode = t.code;
+
+        if (!matchedByRec && !t.is_mastered && !t.is_locked) {
+          const matchesTopic = recTopicCodes.has(t.code);
+          const matchesComp = (t.competency_codes || []).some((code) => recCompCodes.has(code));
+          if (matchesTopic || matchesComp) {
+            matchedByRec = t.code;
+          }
+        }
+
+        if (!fallbackCode && (t.is_in_progress || (!t.is_mastered && !t.is_locked))) {
+          fallbackCode = t.code;
         }
       }
     }
 
+    let currentCode = matchedByRec || fallbackCode;
     if (!currentCode && roadmap.courses[0]?.topics[0]) {
       currentCode = roadmap.courses[0].topics[0].code;
     }
@@ -63,7 +97,7 @@ export function CurriculumVisualMap({
       currentTopicCode: currentCode,
       overallStats: { total: totalTopics, completed: completedTopics, pct },
     };
-  }, [roadmap]);
+  }, [roadmap, recommendedPaths]);
 
   if (loading) {
     return (
