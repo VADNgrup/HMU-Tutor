@@ -278,6 +278,9 @@ export function AdaptiveStartForm() {
             <Hash className="w-3.5 h-3.5 text-[#0A3268]" />
             Số câu hỏi làm bài
           </label>
+          <span className="text-[11px] text-slate-400">
+            Tối đa {ceilingMax} câu
+          </span>
         </div>
         <div className="flex items-center gap-2 w-32">
           <input

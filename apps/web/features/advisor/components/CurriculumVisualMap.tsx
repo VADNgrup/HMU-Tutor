@@ -9,7 +9,7 @@ import {
 import {
   CheckCircle2,
   Lock,
-  Flame,
+  BookOpen,
   ArrowRight,
   GraduationCap,
   FileCheck,
@@ -199,7 +199,7 @@ export function CurriculumVisualMap({
                                 </div>
                               ) : isCurrent ? (
                                 <div className="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center animate-pulse">
-                                  <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
+                                  <BookOpen className="w-3.5 h-3.5 text-amber-700" />
                                 </div>
                               ) : isLocked ? (
                                 <div className="w-6 h-6 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
@@ -244,7 +244,7 @@ export function CurriculumVisualMap({
                           <div className="flex items-center gap-3 shrink-0 self-center">
                             {isCurrent && (
                               <span className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold text-amber-900 bg-amber-100/80 border border-amber-300 shadow-2xs">
-                                <Flame className="w-3.5 h-3.5 text-amber-600 fill-amber-600" />
+                                <BookOpen className="w-3.5 h-3.5 text-amber-700" />
                                 <span>Bạn cần học</span>
                               </span>
                             )}
