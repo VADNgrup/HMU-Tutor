@@ -30,8 +30,8 @@ class ScenarioLLMProvider(LLMProvider):
             output = decision
         elif pipeline in {"cbd_form", "minicex_form"}:
             payload = json.loads(user)
-            output = {"sections": [{"code": s["code"], "status": "ASSESSED", "level": 3,
-                "comment": "CI form"} for s in payload["form"]["sections"]]}
+            output = {"sections": {s["code"]: {"status": "ASSESSED", "level": 3,
+                "comment": "CI form"} for s in payload["form"]["sections"]}}        
         elif pipeline == "mini_cex_feedback_action_plan":
             output = {"feedback": {"overall_comment": "CI feedback", "strengths": ["Clinical reasoning"],
                 "areas_for_improvement": ["Follow-up"]}, "action_plan": "Review the case and repeat supervised practice."}
