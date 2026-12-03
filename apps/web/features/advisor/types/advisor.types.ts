@@ -45,6 +45,7 @@ export interface NextMilestoneDetail {
 
 export interface LearningPathStepResponse {
   id: string;
+  section?: "reinforcement" | "unassessed";
   step_order: number;
   reason?: string | null;
   content?: {

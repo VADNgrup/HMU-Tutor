@@ -98,6 +98,7 @@ export function AdvisorLearningPathCard({
   const [startingId, setStartingId] = useState<string | null>(null);
   const [startError, setStartError] = useState("");
   const [mounted, setMounted] = useState(false);
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [selectedActionId, setSelectedActionId] = useState<string | null>(null);
   const [activeLecture, setActiveLecture] = useState<{
     topicCode: string;
@@ -115,7 +116,7 @@ export function AdvisorLearningPathCard({
   }, [steps]);
 
   const sorted = [...steps].sort((a, b) => a.step_order - b.step_order);
-  const primaryStep = sorted[0];
+  const primaryStep = sorted.find(step => step.id === selectedStepId) || sorted[0];
 
   const startActivity = async (activity: LearningPathActivity) => {
     if (!user || startingId) return;
@@ -326,6 +327,30 @@ export function AdvisorLearningPathCard({
   return (
     <TooltipProvider delay={100}>
       <div className={`p-4 sm:p-6 space-y-6 ${borderless ? "bg-white" : "border border-slate-200 bg-white shadow-xs"}`}>
+        {sorted.length > 1 && (
+          <div role="group" aria-label="Chọn bước lộ trình" className="flex flex-wrap gap-2">
+            {sorted.map(step => (
+              <button
+                key={step.id}
+                type="button"
+                aria-pressed={step.id === primaryStep?.id}
+                onClick={() => {
+                  setSelectedStepId(step.id);
+                  setSelectedActionId(null);
+                  setStartError("");
+                  setActiveLecture(null);
+                }}
+                className={`rounded-lg border px-4 py-2 text-sm font-semibold transition-colors ${
+                  step.id === primaryStep?.id
+                    ? "border-blue-700 bg-blue-700 text-white"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                Bước {step.step_order} · {step.section === "unassessed" ? "Chưa đánh giá" : "Củng cố"}
+              </button>
+            ))}
+          </div>
+        )}
         {startError && <p role="alert" className="text-sm text-red-600">{startError}</p>}
 
         {/* Header tổng quan Lộ trình ngắn hạn */}
