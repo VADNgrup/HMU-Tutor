@@ -20,6 +20,7 @@ from schemas.theory_station import (
     TheoryStationPut,
 )
 from schemas.media_asset import MediaAssetView
+from service.crud.station_bank_service import StationBankService
 
 
 class TheoryStationService:
@@ -44,8 +45,7 @@ class TheoryStationService:
     async def put_content(self, station_id: PydanticObjectId, payload: TheoryStationPut) -> TheoryStation:
         station = await self._get_or_404(station_id)
 
-        if payload.station_bank_id != station.station_bank_id:
-            await self._check_bank(payload.station_bank_id)
+        await self._check_bank(payload.station_bank_id, allow_unmapped=payload.station_bank_id == station.station_bank_id)
 
         await self._check_media_exists(payload.theory_questions)
 
@@ -60,6 +60,7 @@ class TheoryStationService:
 
     async def publish(self, station_id: PydanticObjectId) -> TheoryStation:
         station = await self._get_or_404(station_id)
+        await self._check_bank(station.station_bank_id)
         if not station.theory_questions:
             raise HTTPException(status_code=400, detail="Cannot publish a station with no questions")
         return await self.helper.update(station.id, {"status": RecordStatus.ACTIVE})
@@ -215,12 +216,11 @@ class TheoryStationService:
             ],
         )
 
-    async def _check_bank(self, station_bank_id: PydanticObjectId) -> None:
+    async def _check_bank(self, station_bank_id: PydanticObjectId, *, allow_unmapped: bool = False) -> None:
         bank = await self.bank_helper.get_by_id(station_bank_id)
         if not bank:
             raise HTTPException(status_code=404, detail="Station bank not found")
-        if bank.type != StationType.THEORY:
-            raise HTTPException(status_code=400, detail="Station bank is not a THEORY bank")
+        await StationBankService.check_bank_specialty(bank, allow_unmapped=allow_unmapped)
 
     def _build_questions(self, questions_in) -> list:
         return [

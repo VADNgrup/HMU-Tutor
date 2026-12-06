@@ -10,7 +10,7 @@ from service.crud.theory_station_service import TheoryStationService
 
 router = APIRouter()
 service = TheoryStationService()
-edit_role = require_role(UserRole.SYSTEM_ADMIN)
+edit_role = require_role(UserRole.SYSTEM_ADMIN, UserRole.TEACHER)
 
 
 @router.post("")

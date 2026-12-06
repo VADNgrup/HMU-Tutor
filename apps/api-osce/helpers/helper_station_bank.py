@@ -8,7 +8,7 @@ from models.enums import StationType
 
 
 class StationBankHelper(BeanieBaseHelper[StationBank]):
-    SEARCH_FIELDS = ["title", "specialty", "subject"]
+    SEARCH_FIELDS = ["title", "specialty", "specialty_code", "subject"]
 
     def __init__(self):
         super().__init__(StationBank)
@@ -68,12 +68,15 @@ class StationBankHelper(BeanieBaseHelper[StationBank]):
         page: int = 1,
         page_size: int = 20,
         sort: List = None,
+        specialty_code: Optional[str] = None,
     ) -> Dict[str, Any]:
         filter_dict: Dict[str, Any] = {}
         if type is not None:
             filter_dict["type"] = type
         if specialty is not None:
             filter_dict["specialty"] = specialty
+        if specialty_code is not None:
+            filter_dict["specialty_code"] = specialty_code
         if subject is not None:
             filter_dict["subject"] = subject
 

@@ -17,6 +17,7 @@ from schemas.interview_station import (
     PatientProfileResultView,
 )
 from schemas.media_asset import MediaAssetView
+from service.crud.station_bank_service import StationBankService
 
 
 class InterviewStationService:
@@ -36,8 +37,7 @@ class InterviewStationService:
 
     async def put_content(self, station_id: PydanticObjectId, payload: InterviewStationPut) -> InterviewStation:
         station = await self._get_or_404(station_id)
-        if payload.station_bank_id != station.station_bank_id:
-            await self._check_bank(payload.station_bank_id)
+        await self._check_bank(payload.station_bank_id, allow_unmapped=payload.station_bank_id == station.station_bank_id)
         await self._check_patient(payload.patient_profile_id)
 
         update_data = payload.model_dump()
@@ -50,6 +50,7 @@ class InterviewStationService:
 
     async def publish(self, station_id: PydanticObjectId) -> InterviewStation:
         station = await self._get_or_404(station_id)
+        await self._check_bank(station.station_bank_id)
         update_data = {"status": RecordStatus.ACTIVE}
         rubrics = await self.rubric_helper.list_by_station(station.id)
         if rubrics:
@@ -161,12 +162,11 @@ class InterviewStationService:
     def _rubric_max_score(rubrics) -> float:
         return sum(max((level.max_score for level in rubric.levels), default=0.0) for rubric in rubrics)
 
-    async def _check_bank(self, station_bank_id: PydanticObjectId) -> None:
+    async def _check_bank(self, station_bank_id: PydanticObjectId, *, allow_unmapped: bool = False) -> None:
         bank = await self.bank_helper.get_by_id(station_bank_id)
         if not bank:
             raise HTTPException(status_code=404, detail="Station bank not found")
-        if bank.type != StationType.PATIENT_INTERVIEW:
-            raise HTTPException(status_code=400, detail="Station bank is not a PATIENT_INTERVIEW bank")
+        await StationBankService.check_bank_specialty(bank, allow_unmapped=allow_unmapped)
 
     async def _check_patient(self, patient_profile_id: PydanticObjectId) -> None:
         patient = await self.patient_helper.get_by_id(patient_profile_id)

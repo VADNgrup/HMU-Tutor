@@ -26,6 +26,7 @@ from schemas.clinical_3d_station import (
     TemplateStationUpsertRequest,
 )
 from service.crud.clinical_3d_station_service import Clinical3DStationService
+from service.crud.station_bank_service import StationBankService
 from service.simulation_3d.ingestion.importer import StationIngestionImporter
 from service.simulation_3d.ingestion.validator import StationIngestionValidator
 from service.station_library_service import (
@@ -176,6 +177,8 @@ async def create_template_station(
     if not bank:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ngân hàng đề thi")
 
+    specialty = await StationBankService.check_bank_specialty(bank)
+
     code = (payload.station_code or "").strip() or f"STUDIO-{uuid.uuid4().hex[:8].upper()}"
     existing = await Clinical3DStation.find_one(
         {"station_code": code, "status": {"$ne": RecordStatus.DELETED}}
@@ -200,7 +203,7 @@ async def create_template_station(
         runtime_mode=StationRuntimeMode.DECLARATIVE_TEMPLATE,
         station_code=code,
         title=payload.title.strip(),
-        specialty=payload.specialty.strip(),
+        specialty=specialty.name,
         time_limit=payload.time_limit,
         instruction=payload.instruction,
         template_config=payload.template_config,
@@ -602,10 +605,14 @@ async def update_template_station(
     if not bank:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ngân hàng đề thi")
 
+    specialty = await StationBankService.check_bank_specialty(
+        bank, allow_unmapped=station.station_bank_id == bank_oid,
+    )
+
     ref_ids, owned_ids = await _classify_template_assets(payload.template_config)
     station.station_bank_id = bank_oid
     station.title = payload.title.strip()
-    station.specialty = payload.specialty.strip()
+    station.specialty = specialty.name if specialty else station.specialty
     station.time_limit = payload.time_limit
     station.instruction = payload.instruction
     station.runtime_mode = StationRuntimeMode.DECLARATIVE_TEMPLATE

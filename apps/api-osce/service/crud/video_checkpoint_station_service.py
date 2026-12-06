@@ -17,6 +17,7 @@ from schemas.video_checkpoint_station import (
     VideoCheckpointStationExamView,
     VideoCheckpointStationPut,
 )
+from service.crud.station_bank_service import StationBankService
 
 
 class VideoCheckpointStationService:
@@ -47,8 +48,7 @@ class VideoCheckpointStationService:
     ) -> VideoCheckpointStation:
         station = await self._get_or_404(station_id)
 
-        if payload.station_bank_id != station.station_bank_id:
-            await self._check_bank(payload.station_bank_id)
+        await self._check_bank(payload.station_bank_id, allow_unmapped=payload.station_bank_id == station.station_bank_id)
 
         if payload.video_asset_id != station.video_asset_id:
             await self._check_video_asset(payload.video_asset_id)
@@ -66,6 +66,7 @@ class VideoCheckpointStationService:
 
     async def publish(self, station_id: PydanticObjectId) -> VideoCheckpointStation:
         station = await self._get_or_404(station_id)
+        await self._check_bank(station.station_bank_id)
         if not station.checkpoints:
             raise HTTPException(status_code=400, detail="Cannot publish a station with no checkpoints")
         return await self.helper.update(station.id, {"status": RecordStatus.ACTIVE})
@@ -203,15 +204,11 @@ class VideoCheckpointStationService:
             raise HTTPException(status_code=404, detail="Video checkpoint station not found")
         return station
 
-    async def _check_bank(self, bank_id: PydanticObjectId) -> None:
+    async def _check_bank(self, bank_id: PydanticObjectId, *, allow_unmapped: bool = False) -> None:
         bank = await self.bank_helper.get_by_id(bank_id)
         if not bank:
             raise HTTPException(status_code=404, detail="Station bank not found")
-        if bank.type != StationType.VIDEO_CHECKPOINT:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Station bank type must be VIDEO_CHECKPOINT, got {bank.type}",
-            )
+        await StationBankService.check_bank_specialty(bank, allow_unmapped=allow_unmapped)
 
     async def _check_video_asset(self, asset_id: PydanticObjectId) -> None:
         asset = await self.media_helper.get_by_id(asset_id)

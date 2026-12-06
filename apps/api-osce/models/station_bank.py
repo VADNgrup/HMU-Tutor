@@ -10,10 +10,11 @@ from models.enums import StationType
 
 class StationBank(Document):
     title: str
-    specialty: str
-    subject: str
+    specialty_code: Optional[str] = None
+    specialty: Optional[str] = None
+    subject: str = ""
     description: Optional[str] = None
-    type: StationType
+    type: Optional[StationType] = None
 
     created_by: Optional[PydanticObjectId] = None
 
@@ -24,4 +25,5 @@ class StationBank(Document):
         name = "OSCE_station_bank"
         indexes = [
             pymongo.IndexModel([("specialty", 1), ("subject", 1)]),
+            pymongo.IndexModel([("specialty_code", 1), ("subject", 1)]),
         ]
