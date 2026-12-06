@@ -39,9 +39,16 @@ from routes.document_api import router as document_router
 from routes.kg_api import router as kg_router
 from routes.web_setting_api import admin_router as webcfg_admin_router, public_router as webcfg_public_router
 
+async def _preload_sa_model():
+    try:
+        await asyncio.to_thread(get_model)
+    except Exception as exc:
+        print(f"[startup] Warning: could not preload SA grading model: {exc}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await asyncio.to_thread(get_model)
+    asyncio.create_task(_preload_sa_model())
     await init_db()
     await kafka_producer.start()
     await kafka_consumer.start()

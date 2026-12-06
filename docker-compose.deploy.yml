@@ -23,6 +23,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:8003
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
     restart: unless-stopped
     networks:
       - hmu
@@ -38,6 +40,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:8003
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
     restart: unless-stopped
     networks:
       - hmu
@@ -57,6 +61,8 @@ services:
       - ./data/advisor-files:/app/data/files
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
     restart: unless-stopped
     networks:
       - hmu
@@ -71,6 +77,8 @@ services:
       PORT: "8004"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
     restart: unless-stopped
     networks:
       - hmu
@@ -79,3 +87,6 @@ networks:
   hmu:
     name: hmu-network
     driver: bridge
+
+volumes:
+  hf_cache:
