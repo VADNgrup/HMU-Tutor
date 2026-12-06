@@ -11,10 +11,14 @@ import {
   XCircle,
   Layers,
   HelpCircle,
+  MessageSquarePlus,
+  RefreshCw,
+  X,
 } from "lucide-react";
 import {
   InteractiveLecture,
   generateOrFetchLecture,
+  regenerateLectureScene,
 } from "../services/lecture.api";
 import { SlideCanvas } from "./SlideCanvas";
 import { InteractiveSceneHost } from "./InteractiveSceneHost";
@@ -39,15 +43,33 @@ export function InteractiveLectureView({
   const [sceneIdx, setSceneIdx] = useState(0);
   const [actionIdx, setActionIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [feedbackText, setFeedbackText] = useState("");
 
-  const loadLecture = async (force = false) => {
+  const FEEDBACK_PRESETS = [
+    "Giải thích đơn giản, dễ hiểu hơn",
+    "Thêm ví dụ ca lâm sàng thực tế",
+    "Tập trung phác đồ xử trí & điểm dễ nhầm",
+    "Giải thích sâu hơn phần hiện tại",
+  ];
+
+  const loadLecture = async (force = false, customFeedback?: string) => {
     setLoading(true);
     setError(null);
+    const mergedReason = customFeedback
+      ? [
+          weakReason,
+          `Phản hồi từ học viên (cần biên soạn lại slide tập trung giải thích rõ phần này): ${customFeedback}`,
+        ]
+          .filter(Boolean)
+          .join(" | ")
+      : weakReason;
+
     try {
       const data = await generateOrFetchLecture({
         topic_code: topicCode,
         topic_name: topicName,
-        weak_reason: weakReason,
+        weak_reason: mergedReason,
         force_regenerate: force,
       });
       setLecture(data);
@@ -63,6 +85,42 @@ export function InteractiveLectureView({
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmitFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = feedbackText.trim();
+    if (!text) return;
+
+    setShowFeedbackModal(false);
+    setFeedbackText("");
+
+    if (lecture?.id && currentScene?.scene_id) {
+      setLoading(true);
+      setError(null);
+      try {
+        const updated = await regenerateLectureScene({
+          lectureId: lecture.id,
+          sceneId: currentScene.scene_id,
+          feedback: text,
+        });
+        setLecture(updated);
+        setActionIdx(0);
+        setSelectedOption(null);
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Không thể tạo lại slide hiện tại."
+        );
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    const slideContext = currentScene?.title ? `[Slide ${sceneIdx + 1}: ${currentScene.title}] ` : "";
+    await loadLecture(true, `${slideContext}${text}`);
   };
 
   useEffect(() => {
@@ -133,7 +191,81 @@ export function InteractiveLectureView({
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => setShowFeedbackModal((prev) => !prev)}
+          className="px-3 py-1.5 bg-white/15 hover:bg-white/25 border border-white/25 text-white rounded transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold shrink-0 disabled:opacity-50"
+          title="Góp ý phần chưa hiểu để AI biên soạn lại slide phù hợp hơn"
+        >
+          <MessageSquarePlus className="w-4 h-4" />
+          <span className="hidden sm:inline">Phản hồi</span>
+        </button>
       </div>
+
+      {showFeedbackModal && (
+        <form
+          onSubmit={handleSubmitFeedback}
+          className="bg-blue-50/90 border-b border-blue-200 px-4 sm:px-6 py-4 space-y-3 shrink-0"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                Bạn chưa hiểu phần nào? Hãy mô tả để AI tạo lại slide phù hợp hơn
+              </h4>
+              {currentScene?.title && (
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Đang xem Slide {sceneIdx + 1}: <strong className="text-slate-700">{currentScene.title}</strong>
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowFeedbackModal(false)}
+              className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {FEEDBACK_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() =>
+                  setFeedbackText((prev) =>
+                    prev.includes(preset) ? prev : prev ? `${prev}. ${preset}` : preset
+                  )
+                }
+                className="px-2.5 py-1 bg-white hover:bg-blue-100/70 border border-blue-200 text-[11px] font-semibold text-[#0A3268] cursor-pointer transition-colors"
+              >
+                + {preset}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <textarea
+              rows={2}
+              value={feedbackText}
+              onChange={(e) => setFeedbackText(e.target.value)}
+              placeholder="Ví dụ: Mình chưa hiểu rõ cách xử trí khi bệnh nhân không hợp tác, muốn có thêm ví dụ thực tế..."
+              className="flex-1 bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#0A3268] focus:ring-1 focus:ring-[#0A3268] resize-none"
+              required
+            />
+            <button
+              type="submit"
+              disabled={!feedbackText.trim() || loading}
+              className="px-4 py-2 bg-[#0A3268] hover:bg-[#104382] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Tạo lại slide</span>
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Main lecture container */}
       <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden bg-slate-100/80">

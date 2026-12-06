@@ -562,3 +562,47 @@ async def answer_scene_question(
 
     async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
         return await _call_llm(client, QA_SYSTEM_PROMPT, user_prompt, json_mode=False, temperature=0.3)
+
+
+async def regenerate_single_scene(
+    lecture: InteractiveLecture,
+    scene_id: str,
+    feedback: str,
+    context_text: str = "",
+) -> InteractiveLecture:
+    idx = next((i for i, s in enumerate(lecture.scenes) if s.scene_id == scene_id), None)
+    if idx is None:
+        raise ValueError("Scene not found")
+
+    old_scene = lecture.scenes[idx]
+    old_summary = "\n".join([f"- {e.content}" for e in old_scene.elements])
+    outline_item = {
+        "scene_id": old_scene.scene_id,
+        "scene_type": old_scene.scene_type or "slide",
+        "title": old_scene.title,
+        "subtitle": old_scene.subtitle or "",
+        "key_focus": f"Biên soạn lại slide này dựa trên phản hồi của học viên: {feedback}",
+        "include_quiz": any(a.type == "quiz_pause" for a in old_scene.actions),
+    }
+    enriched_context = (
+        f"NỘI DUNG SLIDE CŨ (học viên chưa hiểu rõ):\nTiêu đề: {old_scene.title}\n{old_summary}\n\n"
+        f"PHẢN HỒI CỦA HỌC VIÊN (ưu tiên giải thích thật rõ, dễ hiểu, trực quan theo yêu cầu này):\n{feedback}\n\n"
+        f"{context_text}"
+    )
+
+    async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
+        if old_scene.scene_type == "interactive":
+            new_scene = await _generate_interactive_scene(
+                client, idx, outline_item, lecture.topic_name, enriched_context
+            )
+        else:
+            new_scene = await _generate_single_scene(
+                client, idx, outline_item, lecture.topic_name, enriched_context
+            )
+
+    from datetime import datetime, timezone
+    new_scene.scene_id = old_scene.scene_id
+    lecture.scenes[idx] = new_scene
+    lecture.updated_at = datetime.now(timezone.utc)
+    await lecture.save()
+    return lecture

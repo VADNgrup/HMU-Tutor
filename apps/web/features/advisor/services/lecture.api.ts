@@ -119,6 +119,25 @@ export async function updateLectureScenes(
   return await res.json();
 }
 
+export async function regenerateLectureScene(params: {
+  lectureId: string;
+  sceneId: string;
+  feedback: string;
+}): Promise<InteractiveLecture> {
+  const res = await fetch(
+    `${LECTURE_API_URL}/api/v1/lectures/${params.lectureId}/scenes/${params.sceneId}/regenerate`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ feedback: params.feedback }),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Không thể tạo lại slide (${res.status})`);
+  }
+  return await res.json();
+}
+
 export async function askInLecture(params: {
   lectureId: string;
   sceneId: string;

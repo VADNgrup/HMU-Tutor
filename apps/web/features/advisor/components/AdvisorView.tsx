@@ -28,6 +28,7 @@ import {
 import { AdvisorCompetencyProfile } from "./AdvisorCompetencyProfile";
 import { AdvisorLearningPathCard } from "./AdvisorLearningPathCard";
 import { CurriculumVisualMap } from "./CurriculumVisualMap";
+import { fetchMyTheorySessions } from "@/features/assessment/services/assessment.api";
 import { fetchMyLongTermCurriculumPath } from "../services/advisor.api";
 import { LongTermCurriculumPathResponse } from "../types/advisor.types";
 import {
@@ -239,6 +240,18 @@ export function AdvisorView() {
   const [pathError, setPathError] = useState("");
   const [nameError, setNameError] = useState("");
   const [rightPanelTab, setRightPanelTab] = useState<"competency" | "learning_path" | "curriculum_map">("competency");
+  const [hasSubmittedTest, setHasSubmittedTest] = useState(false);
+
+  useEffect(() => {
+    fetchMyTheorySessions()
+      .then((res) => {
+        const items = res?.items || [];
+        if (items.some((s: any) => s.status === "SUBMITTED")) {
+          setHasSubmittedTest(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [curriculumRoadmap, setCurriculumRoadmap] = useState<LongTermCurriculumPathResponse | null>(null);
   const [loadingCurriculum, setLoadingCurriculum] = useState(false);
   const [chatbotCollapsed, setChatbotCollapsed] = useState(false);
@@ -1159,76 +1172,99 @@ export function AdvisorView() {
       } lg:flex flex-1 flex-col h-full border border-slate-200 bg-white overflow-hidden min-w-0`}>
           {nameError && <p role="alert" className="text-xs text-amber-700 p-2 shrink-0">{nameError}</p>}
 
-          <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button
-              type="button"
-              onClick={() => setRightPanelTab("competency")}
-              className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                rightPanelTab === "competency"
-                  ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
-                  : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
-              }`}
-            >
-              <Layers className="w-4 h-4 text-[#0A3268]" />
-              <span>Ma trận năng lực</span>
-            </button>
+          {(() => {
+            const fwList = Array.isArray(profile?.framework_progress) ? profile.framework_progress : [];
+            const hasAnyAssessed =
+              hasSubmittedTest ||
+              fwList.some((fw) =>
+                (fw.domain_competencies || []).some((dom) =>
+                  (dom.competencies || []).some(
+                    (comp) =>
+                      (comp.level !== null && comp.level !== undefined) ||
+                      (Array.isArray((comp as any).topic_progress) &&
+                        (comp as any).topic_progress.some((tp: any) => tp.level !== null && tp.level !== undefined))
+                  )
+                )
+              );
+            const showTabs = loadingProfile || hasAnyAssessed;
 
-            <button
-              type="button"
-              onClick={() => setRightPanelTab("learning_path")}
-              className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                rightPanelTab === "learning_path"
-                  ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
-                  : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
-              }`}
-            >
-              <Compass className="w-4 h-4 text-[#0A3268]" />
-              <span>Lộ trình học tập</span>
-              {paths.length > 0 && (
-                <span className="px-1.5 py-0.2 text-[11px] font-mono bg-blue-100 text-[#0A3268] font-bold rounded-xs">
-                  {paths.length}
-                </span>
-              )}
-            </button>
+            return (
+              <>
+                {showTabs && (
+                  <div className="flex border-b border-slate-200 bg-slate-50/70 shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setRightPanelTab("competency")}
+                      className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        rightPanelTab === "competency"
+                          ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
+                          : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
+                      }`}
+                    >
+                      <Layers className="w-4 h-4 text-[#0A3268]" />
+                      <span>Ma trận năng lực</span>
+                    </button>
 
-            <button
-              type="button"
-              onClick={() => setRightPanelTab("curriculum_map")}
-              className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                rightPanelTab === "curriculum_map"
-                  ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
-                  : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
-              }`}
-            >
-              <MapIcon className="w-4 h-4 text-[#0A3268]" />
-              <span>Lộ trình tổng quan</span>
-            </button>
-          </div>
+                    <button
+                      type="button"
+                      onClick={() => setRightPanelTab("learning_path")}
+                      className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        rightPanelTab === "learning_path"
+                          ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
+                          : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
+                      }`}
+                    >
+                      <Compass className="w-4 h-4 text-[#0A3268]" />
+                      <span>Lộ trình học tập</span>
+                      {paths.length > 0 && (
+                        <span className="px-1.5 py-0.2 text-[11px] font-mono bg-blue-100 text-[#0A3268] font-bold rounded-xs">
+                          {paths.length}
+                        </span>
+                      )}
+                    </button>
 
-          <div className="flex-1 overflow-y-auto min-h-0 [scrollbar-width:thin] [scrollbar-color:#CBD5E1_transparent]">
-            {rightPanelTab === "competency" ? (
-              <AdvisorCompetencyProfile
-                profile={profile}
-                loading={loadingProfile}
-                error={profileError}
-                borderless
-              />
-            ) : rightPanelTab === "learning_path" ? (
-              <AdvisorLearningPathCard
-                steps={paths}
-                loading={loadingPaths}
-                error={pathError}
-                borderless
-              />
-            ) : (
-              <CurriculumVisualMap
-                roadmap={curriculumRoadmap}
-                loading={loadingCurriculum}
-                recommendedPaths={paths}
-                onGoToLearningPath={() => setRightPanelTab("learning_path")}
-              />
-            )}
-          </div>
+                    <button
+                      type="button"
+                      onClick={() => setRightPanelTab("curriculum_map")}
+                      className={`flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        rightPanelTab === "curriculum_map"
+                          ? "border-[#0A3268] text-[#0A3268] bg-white -mb-px"
+                          : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50"
+                      }`}
+                    >
+                      <MapIcon className="w-4 h-4 text-[#0A3268]" />
+                      <span>Lộ trình tổng quan</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex-1 overflow-y-auto min-h-0 [scrollbar-width:thin] [scrollbar-color:#CBD5E1_transparent]">
+                  {!showTabs || rightPanelTab === "competency" ? (
+                    <AdvisorCompetencyProfile
+                      profile={profile}
+                      loading={loadingProfile}
+                      error={profileError}
+                      borderless
+                    />
+                  ) : rightPanelTab === "learning_path" ? (
+                    <AdvisorLearningPathCard
+                      steps={paths}
+                      loading={loadingPaths}
+                      error={pathError}
+                      borderless
+                    />
+                  ) : (
+                    <CurriculumVisualMap
+                      roadmap={curriculumRoadmap}
+                      loading={loadingCurriculum}
+                      recommendedPaths={paths}
+                      onGoToLearningPath={() => setRightPanelTab("learning_path")}
+                    />
+                  )}
+                </div>
+              </>
+            );
+          })()}
         </div>
       </div>
 
