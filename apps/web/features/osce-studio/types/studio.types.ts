@@ -126,6 +126,21 @@ export interface CatalogStation {
     patient?: { name: string; age: number; gender: string } | null; runtime_mode?: string; media_mode?: string | null; interaction_type?: string | null };
 }
 export interface CatalogPage { items: CatalogStation[]; total: number; page: number; page_size: number }
+export interface ExamPosition {
+  id: string; station_type: StationKind | null; selection_mode: "FIXED" | "RANDOM";
+  station_id: string | null; bank_ids: string[]; time_limit_override: number | null;
+}
+export interface ExamDefinition { title: string; specialty_code: string | null; instruction: string; positions: ExamPosition[] }
+export interface ExamValidation {
+  valid: boolean; issues: {path: string; message_vi: string}[];
+  availability: {position_id: string; candidate_count: number}[]; edit_version?: number;
+}
+export interface OsceExam {
+  id: string; code: string; status: "ACTIVE" | "INACTIVE" | "DELETED";
+  draft: ExamDefinition; published: ExamDefinition | null; edit_version: number; published_revision: number;
+  availability: ExamValidation | null; updated_at: string; published_at: string | null;
+}
+export interface ExamPage { items: OsceExam[]; total: number; page: number; page_size: number }
 export interface MediaChoice { id: string; original_filename: string; media_type: string; mime_type: string; size_bytes: number }
 export interface QuestionDraft {
   _id: string; question_content: string; accepted_answers: string[]; score: number; explanation: string | null;

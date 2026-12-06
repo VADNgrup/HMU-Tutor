@@ -4,6 +4,7 @@ import type {
   TemplateStationDetail,
   TemplateStationUpsertPayload,
   SpecialtyItem, CatalogPage, CatalogStation, StationKind, SourceStation, MediaChoice,
+  ExamDefinition, ExamValidation, ExamPage, OsceExam,
 } from "../types/studio.types";
 import { STATION_ROUTES } from "../types/studio.types";
 
@@ -27,11 +28,28 @@ export async function studioRequest<T>(path: string, method = "GET", body?: unkn
 export const fetchSpecialties = () => studioRequest<SpecialtyItem[]>("station-banks/specialties");
 export const updateStationBank = (id: string, body: {title: string; specialty_code?: string; subject: string; description?: string | null}) =>
   studioRequest<StationBankItem & {affected_exam_ids?: string[]}>(`station-banks/${id}`, "PATCH", body);
-export function fetchStationCatalog(filters: {specialty_code?: string; bank_id?: string; station_type?: string; status?: string; q?: string; page?: number}) {
-  const query = new URLSearchParams({page: String(filters.page || 1), page_size: "20"});
-  for (const [key, value] of Object.entries(filters)) if (value && key !== "page") query.set(key === "bank_id" ? "bank_ids" : key, String(value));
+export function fetchStationCatalog(filters: {specialty_code?: string; bank_id?: string; bank_ids?: string[]; station_type?: string; status?: string; q?: string; page?: number; eligible_only?: boolean}) {
+  const query = new URLSearchParams({page_size: "20"});
+  for (const [key, value] of Object.entries(filters)) {
+    if (!value) continue;
+    if (key === "bank_ids" && Array.isArray(value)) value.forEach(id => query.append("bank_ids", id));
+    else query.set(key === "bank_id" ? "bank_ids" : key, String(value));
+  }
   return studioRequest<CatalogPage>(`station-library/stations?${query}`);
 }
+export function fetchExams(filters: {specialty_code?: string; status?: string; q?: string; page?: number}) {
+  const query = new URLSearchParams({page_size: "20"});
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, String(value));
+  return studioRequest<ExamPage>(`osce-exams?${query}`);
+}
+export const fetchExam = (id: string) => studioRequest<OsceExam>(`osce-exams/${id}`);
+export const saveExam = (draft: ExamDefinition, exam: OsceExam | null, code: string) =>
+  studioRequest<OsceExam>(`osce-exams${exam ? `/${exam.id}` : ""}`, exam ? "PUT" : "POST",
+    exam ? {draft, expected_edit_version: exam.edit_version} : {draft, code});
+export const validateExam = (exam: OsceExam) => studioRequest<ExamValidation>(`osce-exams/${exam.id}/validate`, "POST", {expected_edit_version: exam.edit_version});
+export const publishExam = (exam: OsceExam) => studioRequest<OsceExam>(`osce-exams/${exam.id}/publish`, "POST", {expected_edit_version: exam.edit_version});
+export const setExamStatus = (exam: OsceExam, status: "ACTIVE" | "INACTIVE") => studioRequest<OsceExam>(`osce-exams/${exam.id}/status`, "PATCH", {status, expected_edit_version: exam.edit_version});
+export const deleteExam = (exam: OsceExam) => studioRequest<OsceExam>(`osce-exams/${exam.id}`, "DELETE", {expected_edit_version: exam.edit_version});
 export const fetchSourceStation = (kind: StationKind, id: string) => studioRequest<SourceStation>(`${STATION_ROUTES[kind]}/${id}`);
 export const saveSourceStation = (kind: StationKind, id: string | undefined, body: unknown) =>
   studioRequest<SourceStation>(`${STATION_ROUTES[kind]}${id ? `/${id}` : ""}`, id ? "PUT" : "POST", body);

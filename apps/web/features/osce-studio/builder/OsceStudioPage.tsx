@@ -18,9 +18,10 @@ import { TheoryStationEditor } from "./TheoryStationEditor";
 import { InterviewStationEditor } from "./InterviewStationEditor";
 import { VideoStationEditor } from "./VideoStationEditor";
 import { fieldClass, Problem } from "./StationAuthoringFields";
+import { ExamManagementTable } from "./ExamManagementTable";
 
 export function OsceStudioPage() {
-  const [tab, setTab] = useState<"list" | "create" | "library">("list");
+  const [tab, setTab] = useState<"list" | "create" | "library" | "exams">("list");
   const [kind, setKind] = useState<StationKind>("THEORY"); const [zip, setZip] = useState(false);
   const [banks, setBanks] = useState<StationBankItem[]>([]); const [specialties, setSpecialties] = useState<SpecialtyItem[]>([]);
   const [filters, setFilters] = useState<StationFilters>({page: 1, view: "grid"});
@@ -35,7 +36,8 @@ export function OsceStudioPage() {
     .catch(setError).finally(() => setLoading(false)), []);
   useEffect(() => {void load();}, [load]);
   function leave() {return !dirty || window.confirm("Có thay đổi chưa lưu. Bạn có muốn rời màn hình này?");}
-  function navigate(next: "list" | "create" | "library") {
+  function navigate(next: "list" | "create" | "library" | "exams") {
+    if (next === "exams" && tab === "exams") return;
     if (!leave()) return; setDirty(false); setEditing(null); setReadOnly(false); setTab(next); setZip(false);
     if (next === "create") setZipBank(filters.bank_id || "");
   }
@@ -59,7 +61,7 @@ export function OsceStudioPage() {
   const editorProps = {banks, bankId: filters.bank_id, stationId: editing?.station_id, readOnly, onSaved: () => setRefresh(value => value + 1), onCancel: () => navigate("list"), onDirtyChange: setDirty};
   return <div className="space-y-5 pb-12">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"><div><h1 className="text-2xl font-bold text-slate-900">OSCE Studio</h1><p className="text-sm text-slate-500">Tạo và quản lý trạm lý thuyết, phỏng vấn, video và trực quan 2D/3D.</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant={tab === "list" ? "default" : "outline"} onClick={() => navigate("list")}>Kho trạm</Button><Button variant={tab === "create" ? "default" : "outline"} onClick={() => navigate("create")}>Tạo trạm mới</Button><Button variant={tab === "library" ? "default" : "outline"} onClick={() => navigate("library")}>Kho tài nguyên</Button></div>
+      <div className="flex flex-wrap gap-2"><Button variant={tab === "list" ? "default" : "outline"} onClick={() => navigate("list")}>Kho trạm</Button><Button variant={tab === "create" ? "default" : "outline"} onClick={() => navigate("create")}>Tạo trạm mới</Button><Button variant={tab === "exams" ? "default" : "outline"} onClick={() => navigate("exams")}>Đề OSCE</Button><Button variant={tab === "library" ? "default" : "outline"} onClick={() => navigate("library")}>Kho tài nguyên</Button></div>
     </div>
     <Problem error={error} />{Boolean(error) && <Button variant="outline" onClick={() => {setLoading(true); setError(null); void load();}}>Tải lại danh mục</Button>}
     <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => {setEditBank(null); setBankModal(true);}}>Tạo kho</Button><Button variant="outline" disabled={!selectedBank} onClick={() => {setEditBank(selectedBank || null); setBankModal(true);}}>Sửa kho đang chọn</Button></div>
@@ -80,6 +82,7 @@ export function OsceStudioPage() {
         </>}
       </div>}
       {tab === "library" && <AssetLibraryTab />}
+      {tab === "exams" && <ExamManagementTable banks={banks} specialties={specialties} onDirtyChange={setDirty} onPreview3D={preview3D} />}
     </>}
     <CreateStationBankModal open={bankModal} bank={editBank} defaultSpecialty={filters.specialty_code} onClose={() => setBankModal(false)} onCreated={bankSaved} />
     <TemplatePreviewModal open={Boolean(templatePreview)} onClose={() => setTemplatePreview(null)} stationId={templatePreview} />

@@ -2,6 +2,7 @@ from models.user import User
 from models.token import RefreshToken
 from models.station_bank import StationBank
 from models.specialty import Specialty
+from models.osce_exam import OsceExam
 from models.patient_profile import PatientProfile
 from models.theory_station import TheoryStation
 from models.interview_station import InterviewStation
@@ -20,6 +21,7 @@ DOCUMENT_MODELS = [
 
     StationBank,
     Specialty,
+    OsceExam,
     PatientProfile,
     TheoryStation,
     InterviewStation,
