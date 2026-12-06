@@ -16,7 +16,7 @@ class TheoryQuestionIn(BaseModel):
     explanation: Optional[str] = None
     media_asset_id: Optional[PydanticObjectId] = None
     accepted_answers: List[str] = Field(min_length=1)
-    score: float = Field(gt=0)
+    score: float = Field(gt=0, allow_inf_nan=False)
 
     @field_validator("accepted_answers")
     @classmethod

@@ -1,149 +1,57 @@
 "use client";
-
-import React, { useState } from "react";
-import { Loader2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { createStationBank } from "../services/studio.api";
-import type { StationBankItem } from "../types/studio.types";
-
-const SPECIALTY_OPTIONS = [
-  "Nội khoa",
-  "Ngoại khoa",
-  "Hồi sức Cấp cứu",
-  "Tim mạch",
-  "Hô hấp",
-  "Chấn thương chỉnh hình",
-  "Nhi khoa",
-  "Sản phụ khoa",
-  "Điều dưỡng",
-];
-
-interface CreateStationBankModalProps {
-  open: boolean;
-  defaultSpecialty?: string;
-  onClose: () => void;
-  onCreated: (bank: StationBankItem) => void;
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { createStationBank, fetchSpecialties, updateStationBank } from "../services/studio.api";
+import type { SpecialtyItem, StationBankItem } from "../types/studio.types";
+interface Props { open: boolean; defaultSpecialty?: string; bank?: StationBankItem | null; onClose: () => void; onCreated: (bank: StationBankItem) => void }
+export function CreateStationBankModal({open, defaultSpecialty = "", bank, onClose, onCreated}: Props) {
+  return open ? <BankModalBody open={open} defaultSpecialty={defaultSpecialty} bank={bank} onClose={onClose} onCreated={onCreated} /> : null;
 }
-
-export function CreateStationBankModal({
-  open,
-  defaultSpecialty = "Nội khoa",
-  onClose,
-  onCreated,
-}: CreateStationBankModalProps) {
-  const [title, setTitle] = useState("");
-  const [specialty, setSpecialty] = useState(defaultSpecialty);
-  const [subject, setSubject] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || !subject.trim()) {
-      toast.error("Vui lòng nhập đầy đủ tên ngân hàng và chủ đề.");
-      return;
-    }
-    setSaving(true);
+function BankModalBody({open, defaultSpecialty = "", bank, onClose, onCreated}: Props) {
+  const [title, setTitle] = useState(bank?.title || ""); const [code, setCode] = useState(bank?.specialty_code || "");
+  const [subject, setSubject] = useState(bank?.subject || ""); const [description, setDescription] = useState(bank?.description || "");
+  const [specialties, setSpecialties] = useState<SpecialtyItem[]>([]);
+  const [error, setError] = useState(""); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    fetchSpecialties().then(items => {
+      if (!active) return; setSpecialties(items);
+      setCode(bank?.specialty_code || items.find(item => item.code === defaultSpecialty || item.name === defaultSpecialty)?.code || "");
+    }).catch(error => active && setError(error.message)).finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [open, bank, defaultSpecialty, attempt]);
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); if (saving) return;
+    if (!title.trim() || (!code && !bank)) { setError("Nhập tên kho và chọn chuyên ngành."); return; }
+    if (bank && code && code !== bank.specialty_code && !window.confirm("Đổi chuyên ngành sẽ phân loại lại mọi trạm trong kho cho lượt tương lai. Bạn có muốn tiếp tục?")) return;
+    setSaving(true); setError("");
     try {
-      const created = await createStationBank({
-        title: title.trim(),
-        specialty: specialty.trim() || "Nội khoa",
-        subject: subject.trim(),
-      });
-      toast.success("Đã tạo ngân hàng đề thi.");
-      setTitle("");
-      setSubject("");
-      onCreated(created);
-      onClose();
-    } catch (err: any) {
-      toast.error(err?.message || "Không thể tạo ngân hàng đề thi.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && !saving && onClose()}>
-      <DialogContent className="max-w-md rounded-none border border-slate-200 bg-white p-6">
-        <DialogHeader>
-          <DialogTitle className="text-base font-bold text-slate-900">
-            Tạo ngân hàng đề thi mới
-          </DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">Tên ngân hàng</label>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ví dụ: Ngân hàng OSCE Tim mạch"
-              className="rounded-none"
-              required
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">Chuyên khoa</label>
-            <select
-              value={specialty}
-              onChange={(e) => setSpecialty(e.target.value)}
-              className="h-9 w-full border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-[#0A3268] focus:outline-none"
-            >
-              {SPECIALTY_OPTIONS.map((spec) => (
-                <option key={spec} value={spec}>
-                  {spec}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">Chủ đề / Bộ môn</label>
-            <Input
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder="Ví dụ: Điện tâm đồ ECG, Hồi sinh tim phổi"
-              className="rounded-none"
-              required
-            />
-          </div>
-
-          <DialogFooter className="gap-2 pt-3 border-t border-slate-100">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saving}
-              onClick={onClose}
-              className="rounded-none cursor-pointer"
-            >
-              Hủy
-            </Button>
-            <Button
-              type="submit"
-              disabled={saving}
-              className="rounded-none bg-[#0A3268] text-white hover:bg-blue-900 cursor-pointer"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  Đang tạo...
-                </>
-              ) : (
-                "Tạo ngân hàng"
-              )}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
+      const payload = {title: title.trim(), subject: subject.trim(), description: description.trim()};
+      const result = bank ? await updateStationBank(bank._id, {...payload, ...(code ? {specialty_code: code} : {})}) : await createStationBank({...payload, specialty_code: code});
+      if ("affected_exam_ids" in result && Array.isArray(result.affected_exam_ids) && result.affected_exam_ids.length) toast.warning(`${result.affected_exam_ids.length} đề cần kiểm tra lại nguồn trạm.`);
+      onCreated({...result, _id: result._id || result.id || ""}); onClose(); toast.success(bank ? "Đã cập nhật kho trạm." : "Đã tạo kho trạm.");
+    } catch (error) { setError(error instanceof Error ? error.message : "Không lưu được kho."); }
+    finally { setSaving(false); }
+  }
+  const input = "w-full border border-slate-200 bg-white p-2 text-sm rounded-none";
+  return <Dialog open={open} onOpenChange={value => !value && !saving && onClose()}>
+    <DialogContent className="max-w-md rounded-none bg-white"><DialogHeader><DialogTitle>{bank ? "Sửa kho trạm" : "Tạo kho trạm"}</DialogTitle></DialogHeader>
+      <form onSubmit={submit} className="space-y-4">
+        {error && <div role="alert" className="text-sm text-red-700">{error}{!loading && specialties.length === 0 && <button type="button" className="underline ml-2" onClick={() => {setError(""); setLoading(true); setAttempt(v => v + 1);}}>Tải lại danh mục</button>}</div>}
+        <label className="block text-sm">Tên kho<input className={input} required value={title} onChange={e => setTitle(e.target.value)} /></label>
+        <label className="block text-sm">Chuyên ngành<select className={input} disabled={loading || saving} value={code} onChange={e => setCode(e.target.value)} required={!bank}>
+          <option value="">{loading ? "Đang tải…" : bank ? "Chưa gán mã chuyên ngành" : "Chọn chuyên ngành"}</option>
+          {specialties.map(item => <option key={item.code} value={item.code}>{item.name} — {item.major_specialty}</option>)}
+        </select></label>
+        {!loading && specialties.length === 0 && <p className="text-sm text-amber-700">Chưa có danh mục chuyên ngành từ Tutor.</p>}
+        <label className="block text-sm">Chủ đề / Bộ môn<input className={input} value={subject} onChange={e => setSubject(e.target.value)} /></label>
+        <label className="block text-sm">Mô tả<textarea className={input} value={description} onChange={e => setDescription(e.target.value)} /></label>
+        <DialogFooter><Button type="button" variant="outline" disabled={saving} onClick={onClose}>Hủy</Button><Button type="submit" disabled={saving || loading}>{saving ? "Đang lưu…" : "Lưu kho"}</Button></DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>;
 }

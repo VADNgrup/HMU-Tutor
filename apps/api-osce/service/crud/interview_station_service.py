@@ -18,6 +18,7 @@ from schemas.interview_station import (
 )
 from schemas.media_asset import MediaAssetView
 from service.crud.station_bank_service import StationBankService
+from service.station_library_service import StationLibraryService
 
 
 class InterviewStationService:
@@ -51,6 +52,7 @@ class InterviewStationService:
     async def publish(self, station_id: PydanticObjectId) -> InterviewStation:
         station = await self._get_or_404(station_id)
         await self._check_bank(station.station_bank_id)
+        await StationLibraryService().assert_ready(station, StationType.PATIENT_INTERVIEW)
         update_data = {"status": RecordStatus.ACTIVE}
         rubrics = await self.rubric_helper.list_by_station(station.id)
         if rubrics:

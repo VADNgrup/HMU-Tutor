@@ -99,10 +99,49 @@ export interface StationBankItem {
   _id: string;
   id?: string;
   title: string;
-  specialty: string;
+  specialty: string | null;
+  specialty_code?: string | null;
+  specialty_name?: string | null;
+  major_specialty?: string | null;
+  mapped?: boolean;
   subject: string;
-  type: string;
+  type: string | null;
   description?: string | null;
+}
+
+export type StationKind = "THEORY" | "PATIENT_INTERVIEW" | "VIDEO_CHECKPOINT" | "CLINICAL_3D";
+export const STATION_LABELS: Record<StationKind, string> = {
+  THEORY: "Lý thuyết", PATIENT_INTERVIEW: "Phỏng vấn bệnh nhân", VIDEO_CHECKPOINT: "Video checkpoint", CLINICAL_3D: "Trực quan 2D/3D",
+};
+export const STATION_ROUTES: Record<StationKind, string> = {
+  THEORY: "theory-stations", PATIENT_INTERVIEW: "interview-stations", VIDEO_CHECKPOINT: "video-checkpoint-stations", CLINICAL_3D: "clinical-3d-stations",
+};
+export interface SpecialtyItem { id: string; code: string; name: string; major_specialty: string }
+export interface CatalogStation {
+  station_id: string; station_type: StationKind; station_bank_id: string; bank_title: string;
+  specialty_code: string | null; specialty_name: string | null; major_specialty: string | null;
+  title: string; status: "ACTIVE" | "INACTIVE" | "DELETED"; time_limit: number; max_score: number | null;
+  ready_for_exam: boolean; issues: { path: string; message_vi: string }[]; preview_asset_id: string | null;
+  summary: { question_count?: number; rubric_count?: number; checkpoint_count?: number;
+    patient?: { name: string; age: number; gender: string } | null; runtime_mode?: string; media_mode?: string | null; interaction_type?: string | null };
+}
+export interface CatalogPage { items: CatalogStation[]; total: number; page: number; page_size: number }
+export interface MediaChoice { id: string; original_filename: string; media_type: string; mime_type: string; size_bytes: number }
+export interface QuestionDraft {
+  _id: string; question_content: string; accepted_answers: string[]; score: number; explanation: string | null;
+  media_asset_id?: string | null; timestamp_seconds?: number; time_limit_seconds?: number | null;
+}
+export interface PatientDraft {
+  name: string; age: number; gender: "MALE" | "FEMALE" | "OTHER"; patient_group: string; avt_id: string | null;
+  description: string; chief_complaint: string; history_of_present_illness: string; personal_history: string;
+  social_history: string; family_history: string; review_of_systems: string; diagnosis: string;
+}
+export interface RubricDraft { _id?: string; localKey: string; title: string; description: string; display_order: number;
+  levels: { min_score: number; max_score: number; description: string }[] }
+export interface SourceStation {
+  _id?: string; id?: string; station_bank_id: string; title: string; time_limit: number; status: string;
+  theory_questions?: QuestionDraft[]; checkpoints?: QuestionDraft[]; video_asset_id?: string;
+  patient_profile_id?: string; instruction?: string | null; opening_message?: string | null; max_score?: number;
 }
 
 export interface LibraryAssetItem {

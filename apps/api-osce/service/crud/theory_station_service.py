@@ -21,6 +21,7 @@ from schemas.theory_station import (
 )
 from schemas.media_asset import MediaAssetView
 from service.crud.station_bank_service import StationBankService
+from service.station_library_service import StationLibraryService
 
 
 class TheoryStationService:
@@ -61,6 +62,7 @@ class TheoryStationService:
     async def publish(self, station_id: PydanticObjectId) -> TheoryStation:
         station = await self._get_or_404(station_id)
         await self._check_bank(station.station_bank_id)
+        await StationLibraryService().assert_ready(station, StationType.THEORY)
         if not station.theory_questions:
             raise HTTPException(status_code=400, detail="Cannot publish a station with no questions")
         return await self.helper.update(station.id, {"status": RecordStatus.ACTIVE})

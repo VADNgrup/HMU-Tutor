@@ -75,7 +75,8 @@ export function StationPackageUploader({
   };
 
   const handleUpload = async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || isUploading) return;
+    if (!stationBankId) {setErrorMessage("Chọn kho có chuyên ngành trước khi tải gói ZIP."); return;}
 
     setIsUploading(true);
     setUploadProgress(0);

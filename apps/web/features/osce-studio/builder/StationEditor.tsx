@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -48,18 +48,6 @@ import type {
   TemplateRegionItem,
 } from "../types/studio.types";
 
-const SPECIALTIES = [
-  "Nội khoa",
-  "Ngoại khoa",
-  "Hồi sức Cấp cứu",
-  "Tim mạch",
-  "Hô hấp",
-  "Chấn thương chỉnh hình",
-  "Nhi khoa",
-  "Sản phụ khoa",
-  "Điều dưỡng",
-];
-
 const INTERACTION_OPTIONS: { value: TemplateInteractionType; label: string }[] = [
   { value: "hotspot-sequence", label: "Chạm mốc giải phẫu theo thứ tự" },
   { value: "sequence", label: "Sắp xếp các bước quy trình" },
@@ -76,6 +64,8 @@ const DEFAULT_PROMPTS: Record<TemplateInteractionType, string> = {
 
 interface StationEditorProps {
   banks: StationBankItem[];
+  initialBankId?: string;
+  onDirtyChange?: (dirty: boolean) => void;
   editingStationId?: string | null;
   onBankCreated: (bank: StationBankItem) => void;
   onSaved: () => void;
@@ -84,6 +74,8 @@ interface StationEditorProps {
 
 export function StationEditor({
   banks,
+  initialBankId,
+  onDirtyChange,
   editingStationId = null,
   onBankCreated,
   onSaved,
@@ -96,7 +88,7 @@ export function StationEditor({
   const [infoExpanded, setInfoExpanded] = useState(!editingStationId);
   const [reasoningExpanded, setReasoningExpanded] = useState(false);
 
-  const [stationBankId, setStationBankId] = useState("");
+  const [stationBankId, setStationBankId] = useState(initialBankId || "");
   const [stationCode, setStationCode] = useState("");
   const [title, setTitle] = useState("");
   const [specialty, setSpecialty] = useState("Tim mạch");
@@ -163,10 +155,10 @@ export function StationEditor({
   }, [loadLibrary]);
 
   useEffect(() => {
-    if (!stationBankId && banks.length > 0 && !editingStationId) {
-      setStationBankId(banks[0]._id);
+    if (!stationBankId && initialBankId && !editingStationId) {
+      setStationBankId(initialBankId);
     }
-  }, [banks, stationBankId, editingStationId]);
+  }, [initialBankId, stationBankId, editingStationId]);
 
   useEffect(() => {
     if (!editingStationId) {
@@ -563,6 +555,7 @@ export function StationEditor({
       setInfoExpanded(true);
       return "Vui lòng chọn hoặc tạo ngân hàng đề thi.";
     }
+    if (!editingStationId && !banks.find(bank => bank._id === stationBankId)?.mapped) return "Kho cần mã chuyên ngành hợp lệ trước khi thêm trạm.";
     if (!title.trim() || title.trim().length < 2) {
       setInfoExpanded(true);
       return "Vui lòng nhập tên trạm thi.";
@@ -586,6 +579,14 @@ export function StationEditor({
     }
     return null;
   };
+
+  const signature = JSON.stringify({stationBankId, title, stationCode, timeLimit, instruction, status, previewDraft, reasoningQuestions});
+  const savedSignature = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (loadingDetail) {savedSignature.current = undefined; return;}
+    if (savedSignature.current === undefined) savedSignature.current = signature;
+    onDirtyChange?.(signature !== savedSignature.current);
+  }, [loadingDetail, signature, onDirtyChange]);
 
   const handleSave = async () => {
     const errMsg = validateBeforeSave();
@@ -723,7 +724,7 @@ export function StationEditor({
                     <option value="">-- Chọn ngân hàng đề --</option>
                     {banks.map((b) => (
                       <option key={b._id} value={b._id}>
-                        {b.title} ({b.specialty})
+                        {b.title} ({b.specialty_name || b.specialty || "Chưa gán mã"})
                       </option>
                     ))}
                   </select>
@@ -767,17 +768,11 @@ export function StationEditor({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700">Chuyên khoa</label>
-                <select
-                  value={specialty}
-                  onChange={(e) => setSpecialty(e.target.value)}
+                <input
+                  readOnly
+                  value={banks.find(bank => bank._id === stationBankId)?.specialty_name || specialty}
                   className="h-9 w-full border border-slate-200 bg-white px-2.5 text-xs text-slate-800"
-                >
-                  {SPECIALTIES.map((sp) => (
-                    <option key={sp} value={sp}>
-                      {sp}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="space-y-1">

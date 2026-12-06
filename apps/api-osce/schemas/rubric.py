@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class RubricLevelIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    min_score: float = Field(ge=0)
-    max_score: float = Field(ge=0)
+    min_score: float = Field(ge=0, allow_inf_nan=False)
+    max_score: float = Field(ge=0, allow_inf_nan=False)
     description: str = Field(min_length=1)
 
     @model_validator(mode="after")

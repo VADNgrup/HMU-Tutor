@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from auth.current_user import require_role
 from models.clinical_3d_station import Clinical3DStation, ReasoningQuestionItem, TemplateConfig
-from models.enums import AssetScope, MediaType, RecordStatus, StationRuntimeMode, UserRole
+from models.enums import AssetScope, MediaType, RecordStatus, StationRuntimeMode, StationType, UserRole
 from models.media_asset import MediaAsset
 from models.station_bank import StationBank
 from schemas.clinical_3d_station import (
@@ -33,6 +33,7 @@ from service.station_library_service import (
     build_osce_minio_client,
     infer_media_type,
     sanitize_filename,
+    StationLibraryService,
     validate_safe_svg,
     validate_upload_size,
 )
@@ -214,6 +215,8 @@ async def create_template_station(
         reviewed_at=datetime.utcnow() if payload.reviewer_name else None,
         created_by=user.id if hasattr(user, "id") else None,
     )
+    if target_status == RecordStatus.ACTIVE:
+        await StationLibraryService().assert_ready(station, StationType.CLINICAL_3D)
     await station.insert()
 
     return {
@@ -239,6 +242,8 @@ async def upload_station_package(
         )
 
     bank_oid: Optional[PydanticObjectId] = None
+    if not station_bank_id:
+        raise HTTPException(status_code=422, detail="Chọn bank có chuyên ngành trước khi nhập gói ZIP.")
     if station_bank_id:
         try:
             bank_oid = PydanticObjectId(station_bank_id)
@@ -247,6 +252,11 @@ async def upload_station_package(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Mã ngân hàng đề thi station_bank_id không hợp lệ",
             )
+
+    bank = await StationBank.get(bank_oid)
+    if not bank:
+        raise HTTPException(status_code=404, detail="Không tìm thấy kho đích.")
+    await StationBankService.check_bank_specialty(bank)
 
     with tempfile.TemporaryDirectory() as temp_dir:
         try:
@@ -275,11 +285,14 @@ async def upload_station_package(
             )
 
         importer = StationIngestionImporter()
-        import_result = await importer.import_package(
-            validation_result=validation_result,
-            station_bank_id=bank_oid,
-            created_by=user.id if hasattr(user, "id") else None,
-        )
+        try:
+            import_result = await importer.import_package(
+                validation_result=validation_result,
+                station_bank_id=bank_oid,
+                created_by=user.id if hasattr(user, "id") else None,
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
 
         if not import_result.success:
             return JSONResponse(
@@ -503,6 +516,8 @@ async def update_station_status(
     if target_status not in [RecordStatus.ACTIVE.value, RecordStatus.INACTIVE.value]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Trạng thái không hợp lệ")
 
+    if target_status == RecordStatus.ACTIVE.value:
+        await StationLibraryService().assert_ready(station, StationType.CLINICAL_3D)
     station.status = RecordStatus(target_status)
     await station.save()
 
@@ -626,6 +641,8 @@ async def update_template_station(
     if payload.status and payload.status.upper() in (RecordStatus.ACTIVE.value, RecordStatus.INACTIVE.value):
         station.status = RecordStatus(payload.status.upper())
     station.updated_at = datetime.utcnow()
+    if station.status == RecordStatus.ACTIVE:
+        await StationLibraryService().assert_ready(station, StationType.CLINICAL_3D)
     await station.save()
 
     return {

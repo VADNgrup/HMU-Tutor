@@ -1,331 +1,88 @@
 "use client";
-
 import React, { useCallback, useEffect, useState } from "react";
-import { Boxes, FileArchive, FolderOpen, ListChecks, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StationManagementTable } from "@/features/admin/components/StationManagementTable";
+import type { StationFilters } from "@/features/admin/components/StationManagementTable";
 import { StationPackageUploader } from "@/features/admin/components/StationPackageUploader";
 import { StationPreviewModal } from "@/features/admin/components/StationPreviewModal";
-import type {
-  StationAdminItem,
-  StationPreviewResponse,
-} from "@/features/admin/services/osce-station-admin.api";
-import { fetchClinical3DBanks } from "../services/studio.api";
-import type { StationBankItem } from "../types/studio.types";
+import { fetchStationPreviewUrl } from "@/features/admin/services/osce-station-admin.api";
+import type { StationPreviewResponse } from "@/features/admin/services/osce-station-admin.api";
+import { fetchSpecialties, fetchStationBanks } from "../services/studio.api";
+import { STATION_LABELS } from "../types/studio.types";
+import type { CatalogStation, SpecialtyItem, StationBankItem, StationKind } from "../types/studio.types";
 import { AssetLibraryTab } from "./AssetLibraryTab";
 import { CreateStationBankModal } from "./CreateStationBankModal";
-import { DeleteStationConfirmModal } from "./DeleteStationConfirmModal";
 import { StationEditor } from "./StationEditor";
 import { TemplatePreviewModal } from "./TemplatePreviewModal";
-
-type MainTab = "list" | "create" | "library";
-type BuilderMode = "visual" | "zip";
+import { TheoryStationEditor } from "./TheoryStationEditor";
+import { InterviewStationEditor } from "./InterviewStationEditor";
+import { VideoStationEditor } from "./VideoStationEditor";
+import { fieldClass, Problem } from "./StationAuthoringFields";
 
 export function OsceStudioPage() {
-  const [activeTab, setActiveTab] = useState<MainTab>("list");
-  const [builderMode, setBuilderMode] = useState<BuilderMode>("visual");
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
-
-  const [banks, setBanks] = useState<StationBankItem[]>([]);
-  const [zipBankId, setZipBankId] = useState("");
-  const [bankModalOpen, setBankModalOpen] = useState(false);
-
-  const [editingStationId, setEditingStationId] = useState<string | null>(null);
-  const [templatePreviewStationId, setTemplatePreviewStationId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{
-    id: string;
-    title: string;
-    station_code: string;
-  } | null>(null);
-
-  const [previewState, setPreviewState] = useState<{
-    isOpen: boolean;
-    url: string;
-    title: string;
-    code?: string;
-    stationId?: string;
-    previewData?: StationPreviewResponse | null;
-  }>({
-    isOpen: false,
-    url: "",
-    title: "",
-  });
-
-  const loadBanks = useCallback(async () => {
-    try {
-      const list = await fetchClinical3DBanks();
-      setBanks(list);
-      if (list.length > 0 && !zipBankId) {
-        setZipBankId(list[0]._id);
-      }
-    } catch {
-      setBanks([]);
-    }
-  }, [zipBankId]);
-
-  useEffect(() => {
-    loadBanks();
-  }, [loadBanks]);
-
-  const handleBankCreated = (bank: StationBankItem) => {
-    setBanks((prev) => [bank, ...prev]);
-    setZipBankId(bank._id);
-  };
-
-  const handleOpenPreview = (
-    previewUrl: string,
-    title: string,
-    code?: string,
-    previewData?: StationPreviewResponse,
-    stationId?: string
-  ) => {
-    setPreviewState({
-      isOpen: true,
-      url: previewUrl,
-      title,
-      code,
-      stationId,
-      previewData: previewData || null,
-    });
-  };
-
-  const handleEditStation = (item: StationAdminItem) => {
-    setEditingStationId(item.id);
-    setBuilderMode("visual");
-    setActiveTab("create");
-  };
-
-  const handleSavedStation = () => {
-    setEditingStationId(null);
-    setRefreshTrigger((prev) => prev + 1);
-    setActiveTab("list");
-  };
-
-  return (
-    <div className="space-y-6 pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            OSCE Studio
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Quản lý, thiết kế và phát hành trạm thi mô phỏng 2D/3D.
-          </p>
-        </div>
-
-        <div className="inline-flex border border-slate-200 bg-white p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingStationId(null);
-              setActiveTab("list");
-            }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
-              activeTab === "list"
-                ? "bg-[#0A3268] text-white"
-                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <ListChecks className="h-4 w-4" />
-            <span>Danh sách trạm</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEditingStationId(null);
-              setActiveTab("create");
-            }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
-              activeTab === "create"
-                ? "bg-[#0A3268] text-white"
-                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <Plus className="h-4 w-4" />
-            <span>{editingStationId ? "Chỉnh sửa trạm" : "Tạo trạm mới"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEditingStationId(null);
-              setActiveTab("library");
-            }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
-              activeTab === "library"
-                ? "bg-[#0A3268] text-white"
-                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <FolderOpen className="h-4 w-4" />
-            <span>Kho tài nguyên</span>
-          </button>
-        </div>
-      </div>
-
-      {activeTab === "list" && (
-        <StationManagementTable
-          onOpenPreview={handleOpenPreview}
-          onOpenTemplatePreview={(item) => setTemplatePreviewStationId(item.id)}
-          onEditStation={handleEditStation}
-          onDeleteStation={(item) =>
-            setDeleteTarget({
-              id: item.id,
-              title: item.title,
-              station_code: item.station_code,
-            })
-          }
-          refreshTrigger={refreshTrigger}
-        />
-      )}
-
-      {activeTab === "create" && (
-        <div className="space-y-5">
-          {!editingStationId && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setBuilderMode("visual")}
-                className={`flex items-center gap-3 border p-4 text-left transition-colors cursor-pointer ${
-                  builderMode === "visual"
-                    ? "border-[#0A3268] bg-blue-50/50"
-                    : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
-              >
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center ${
-                    builderMode === "visual"
-                      ? "bg-[#0A3268] text-white"
-                      : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  <Boxes className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-900">
-                    Thiết kế trực quan (2D / 3D)
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Đặt mốc giải phẫu, sắp xếp bước, chọn vùng ảnh, nghe đếm nhịp
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setBuilderMode("zip")}
-                className={`flex items-center gap-3 border p-4 text-left transition-colors cursor-pointer ${
-                  builderMode === "zip"
-                    ? "border-[#0A3268] bg-blue-50/50"
-                    : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
-              >
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center ${
-                    builderMode === "zip"
-                      ? "bg-[#0A3268] text-white"
-                      : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  <FileArchive className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-900">
-                    Tải gói mô phỏng nâng cao (.zip)
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Nạp gói mô phỏng 3D đóng gói sẵn cho kỹ thuật chuyên sâu
-                  </p>
-                </div>
-              </button>
-            </div>
-          )}
-
-          {builderMode === "visual" ? (
-            <StationEditor
-              banks={banks}
-              editingStationId={editingStationId}
-              onBankCreated={handleBankCreated}
-              onSaved={handleSavedStation}
-              onCancelEdit={() => {
-                setEditingStationId(null);
-                setActiveTab("list");
-              }}
-            />
-          ) : (
-            <div className="space-y-4">
-              <div className="border border-slate-200 bg-white p-4">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Ngân hàng đề thi
-                </label>
-                <div className="flex gap-2">
-                  <select
-                    value={zipBankId}
-                    onChange={(e) => setZipBankId(e.target.value)}
-                    className="h-9 flex-1 border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-[#0A3268] focus:outline-none"
-                  >
-                    <option value="">-- Chọn ngân hàng đề thi --</option>
-                    {banks.map((b) => (
-                      <option key={b._id} value={b._id}>
-                        {b.title} ({b.specialty} - {b.subject})
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setBankModalOpen(true)}
-                    className="rounded-none text-xs gap-1 cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Tạo mới
-                  </Button>
-                </div>
-              </div>
-
-              <StationPackageUploader
-                stationBankId={zipBankId || undefined}
-                onUploadSuccess={() => {
-                  setRefreshTrigger((prev) => prev + 1);
-                }}
-                onOpenPreview={handleOpenPreview}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {activeTab === "library" && <AssetLibraryTab />}
-
-      <StationPreviewModal
-        isOpen={previewState.isOpen}
-        onClose={() => setPreviewState((prev) => ({ ...prev, isOpen: false }))}
-        previewUrl={previewState.url}
-        stationTitle={previewState.title}
-        stationCode={previewState.code}
-        stationId={previewState.stationId}
-        previewData={previewState.previewData}
-      />
-
-      <TemplatePreviewModal
-        open={Boolean(templatePreviewStationId)}
-        onClose={() => setTemplatePreviewStationId(null)}
-        stationId={templatePreviewStationId}
-      />
-
-      <DeleteStationConfirmModal
-        open={Boolean(deleteTarget)}
-        station={deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onDeleted={() => setRefreshTrigger((prev) => prev + 1)}
-      />
-
-      <CreateStationBankModal
-        open={bankModalOpen}
-        onClose={() => setBankModalOpen(false)}
-        onCreated={handleBankCreated}
-      />
+  const [tab, setTab] = useState<"list" | "create" | "library">("list");
+  const [kind, setKind] = useState<StationKind>("THEORY"); const [zip, setZip] = useState(false);
+  const [banks, setBanks] = useState<StationBankItem[]>([]); const [specialties, setSpecialties] = useState<SpecialtyItem[]>([]);
+  const [filters, setFilters] = useState<StationFilters>({page: 1, view: "grid"});
+  const [editing, setEditing] = useState<CatalogStation | null>(null); const [readOnly, setReadOnly] = useState(false);
+  const [dirty, setDirty] = useState(false); const [refresh, setRefresh] = useState(0);
+  const [error, setError] = useState<unknown>(null); const [loading, setLoading] = useState(true);
+  const [bankModal, setBankModal] = useState(false); const [editBank, setEditBank] = useState<StationBankItem | null>(null);
+  const [zipBank, setZipBank] = useState(""); const [templatePreview, setTemplatePreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{url: string; title: string; code?: string; id?: string; data?: StationPreviewResponse}>();
+  const load = useCallback(() => Promise.all([fetchStationBanks(), fetchSpecialties()])
+    .then(([loadedBanks, catalog]) => {setBanks(loadedBanks); setSpecialties(catalog);})
+    .catch(setError).finally(() => setLoading(false)), []);
+  useEffect(() => {void load();}, [load]);
+  function leave() {return !dirty || window.confirm("Có thay đổi chưa lưu. Bạn có muốn rời màn hình này?");}
+  function navigate(next: "list" | "create" | "library") {
+    if (!leave()) return; setDirty(false); setEditing(null); setReadOnly(false); setTab(next); setZip(false);
+    if (next === "create") setZipBank(filters.bank_id || "");
+  }
+  async function preview3D(item: CatalogStation) {
+    if (item.summary.runtime_mode === "DECLARATIVE_TEMPLATE") {setTemplatePreview(item.station_id); return;}
+    try {const data = await fetchStationPreviewUrl(item.station_id); setPreview({url: data.preview_url, title: item.title, id: item.station_id, data});}
+    catch (error) {setError(error);}
+  }
+  function open(item: CatalogStation, view: boolean) {
+    if (!leave()) return;
+    if (item.station_type === "CLINICAL_3D" && view) {void preview3D(item); return;}
+    setEditing(item); setKind(item.station_type); setReadOnly(view); setTab("create"); setDirty(false);
+    setZip(item.summary.runtime_mode === "CUSTOM_BUNDLE"); setZipBank(item.station_bank_id);
+  }
+  function bankSaved(bank: StationBankItem) {
+    setBanks(rows => [...rows.filter(row => row._id !== bank._id), bank]);
+    setFilters(value => ({...value, bank_id: bank._id, specialty_code: bank.specialty_code || "", page: 1}));
+    setZipBank(bank._id); setRefresh(value => value + 1);
+  }
+  const selectedBank = banks.find(bank => bank._id === filters.bank_id);
+  const editorProps = {banks, bankId: filters.bank_id, stationId: editing?.station_id, readOnly, onSaved: () => setRefresh(value => value + 1), onCancel: () => navigate("list"), onDirtyChange: setDirty};
+  return <div className="space-y-5 pb-12">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"><div><h1 className="text-2xl font-bold text-slate-900">OSCE Studio</h1><p className="text-sm text-slate-500">Tạo và quản lý trạm lý thuyết, phỏng vấn, video và trực quan 2D/3D.</p></div>
+      <div className="flex flex-wrap gap-2"><Button variant={tab === "list" ? "default" : "outline"} onClick={() => navigate("list")}>Kho trạm</Button><Button variant={tab === "create" ? "default" : "outline"} onClick={() => navigate("create")}>Tạo trạm mới</Button><Button variant={tab === "library" ? "default" : "outline"} onClick={() => navigate("library")}>Kho tài nguyên</Button></div>
     </div>
-  );
+    <Problem error={error} />{Boolean(error) && <Button variant="outline" onClick={() => {setLoading(true); setError(null); void load();}}>Tải lại danh mục</Button>}
+    <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => {setEditBank(null); setBankModal(true);}}>Tạo kho</Button><Button variant="outline" disabled={!selectedBank} onClick={() => {setEditBank(selectedBank || null); setBankModal(true);}}>Sửa kho đang chọn</Button></div>
+    {loading ? <p role="status">Đang tải danh mục chuyên ngành và kho…</p> : <>
+      {tab === "list" && <StationManagementTable banks={banks} specialties={specialties} filters={filters} onFiltersChange={setFilters} onView={item => open(item, true)} onEdit={item => open(item, false)} onPreview3D={preview3D} refreshTrigger={refresh} />}
+      {tab === "create" && <div className="space-y-4">
+        {!editing && <label className="block max-w-md text-sm font-medium">Loại trạm<select className={fieldClass} value={kind} onChange={event => {if (!leave()) return; setDirty(false); setKind(event.target.value as StationKind); setZip(false);}}>{Object.entries(STATION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
+        {editing && <p className="text-sm font-medium">{readOnly ? "Xem nội dung" : "Chỉnh sửa"}: {editing.title} · {STATION_LABELS[editing.station_type]}</p>}
+        {kind === "THEORY" && <TheoryStationEditor key={editing?.station_id || "new-theory"} {...editorProps} />}
+        {kind === "PATIENT_INTERVIEW" && <InterviewStationEditor key={editing?.station_id || "new-interview"} {...editorProps} />}
+        {kind === "VIDEO_CHECKPOINT" && <VideoStationEditor key={editing?.station_id || "new-video"} {...editorProps} />}
+        {kind === "CLINICAL_3D" && <>
+          {!editing && <div className="flex gap-2"><Button variant={!zip ? "default" : "outline"} onClick={() => {if (leave()) {setZip(false); setDirty(false);}}}>Thiết kế trực quan</Button><Button variant={zip ? "default" : "outline"} onClick={() => {if (leave()) {setZip(true); setDirty(false);}}}>Nhập gói ZIP</Button></div>}
+          {zip ? <div className="space-y-3"><label className="block text-sm font-medium">Kho đích<select className={fieldClass} value={zipBank} onChange={e => setZipBank(e.target.value)}><option value="">Chọn kho đã gán chuyên ngành</option>{banks.map(bank => <option key={bank._id} disabled={!bank.mapped} value={bank._id}>{bank.title} — {bank.specialty_name || "Chưa gán mã"}</option>)}</select></label>
+            {editing && <p className="text-sm text-amber-800">Nhập gói có cùng mã trạm trong manifest để cập nhật. Các tệp đã nhập trước được giữ theo revision.</p>}
+            {banks.find(bank => bank._id === zipBank)?.mapped ? <StationPackageUploader stationBankId={zipBank} onUploadSuccess={() => {setRefresh(value => value + 1); setDirty(false);}} onOpenPreview={(url, title, code, data, id) => setPreview({url, title, code, data, id})} /> : <p className="text-sm text-amber-800">Chọn hoặc cập nhật chuyên ngành cho kho trước khi tải gói.</p>}
+          </div> : <StationEditor key={editing?.station_id || "new-visual"} banks={banks} initialBankId={filters.bank_id} editingStationId={editing?.station_id} onBankCreated={bankSaved} onDirtyChange={setDirty} onSaved={() => {setRefresh(value => value + 1); setEditing(null); setTab("list"); setDirty(false);}} onCancelEdit={() => navigate("list")} />}
+        </>}
+      </div>}
+      {tab === "library" && <AssetLibraryTab />}
+    </>}
+    <CreateStationBankModal open={bankModal} bank={editBank} defaultSpecialty={filters.specialty_code} onClose={() => setBankModal(false)} onCreated={bankSaved} />
+    <TemplatePreviewModal open={Boolean(templatePreview)} onClose={() => setTemplatePreview(null)} stationId={templatePreview} />
+    <StationPreviewModal isOpen={Boolean(preview)} onClose={() => setPreview(undefined)} previewUrl={preview?.url || ""} stationTitle={preview?.title || ""} stationCode={preview?.code} stationId={preview?.id} previewData={preview?.data} />
+  </div>;
 }

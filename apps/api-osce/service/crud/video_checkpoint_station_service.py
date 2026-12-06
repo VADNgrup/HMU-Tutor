@@ -18,6 +18,7 @@ from schemas.video_checkpoint_station import (
     VideoCheckpointStationPut,
 )
 from service.crud.station_bank_service import StationBankService
+from service.station_library_service import StationLibraryService
 
 
 class VideoCheckpointStationService:
@@ -67,6 +68,7 @@ class VideoCheckpointStationService:
     async def publish(self, station_id: PydanticObjectId) -> VideoCheckpointStation:
         station = await self._get_or_404(station_id)
         await self._check_bank(station.station_bank_id)
+        await StationLibraryService().assert_ready(station, StationType.VIDEO_CHECKPOINT)
         if not station.checkpoints:
             raise HTTPException(status_code=400, detail="Cannot publish a station with no checkpoints")
         return await self.helper.update(station.id, {"status": RecordStatus.ACTIVE})

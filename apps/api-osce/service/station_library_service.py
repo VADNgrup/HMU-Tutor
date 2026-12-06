@@ -1,6 +1,7 @@
 import io
 import os
 import re
+import math
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -10,8 +11,15 @@ from fastapi import HTTPException, status
 from config.config import Settings
 from core.minio_client import MinioClient
 from models.clinical_3d_station import Clinical3DStation
-from models.enums import AssetScope, MediaType, RecordStatus
+from models.enums import AssetScope, MediaType, RecordStatus, StationType, StationRuntimeMode
 from models.media_asset import MediaAsset
+from models.station_bank import StationBank
+from models.specialty import Specialty
+from models.theory_station import TheoryStation
+from models.interview_station import InterviewStation
+from models.video_checkpoint_station import VideoCheckpointStation
+from models.patient_profile import PatientProfile
+from models.rubric import Rubric
 
 
 ALLOWED_LIBRARY_EXTENSIONS: Dict[str, Tuple[MediaType, str]] = {
@@ -106,6 +114,176 @@ def library_folder_for_media(media_type: MediaType) -> str:
 
 
 class StationLibraryService:
+    STATION_MODELS = {
+        StationType.THEORY: TheoryStation,
+        StationType.PATIENT_INTERVIEW: InterviewStation,
+        StationType.VIDEO_CHECKPOINT: VideoCheckpointStation,
+        StationType.CLINICAL_3D: Clinical3DStation,
+    }
+
+    @staticmethod
+    def _positive(value):
+        return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
+
+    async def _station_catalog(self, *, specialty_code=None, bank_ids=None, station_type=None, status_filter=None, q=""):
+        bank_query = {}
+        if specialty_code:
+            bank_query["specialty_code"] = specialty_code
+        if bank_ids:
+            bank_query["_id"] = {"$in": bank_ids}
+        banks = {bank.id: bank for bank in await StationBank.find(bank_query).to_list()}
+        specialties = {row.code: row for row in await Specialty.find_all().to_list()}
+        entries = []
+        for kind, model in self.STATION_MODELS.items():
+            if station_type and station_type != kind:
+                continue
+            query = {"status": status_filter or {"$ne": RecordStatus.DELETED}}
+            if specialty_code or bank_ids:
+                query["station_bank_id"] = {"$in": list(banks)}
+            if q.strip():
+                query["title"] = {"$regex": re.escape(q.strip()), "$options": "i"}
+            entries.extend((kind, station) for station in await model.find(query).to_list())
+        patient_ids = [st.patient_profile_id for kind, st in entries if kind == StationType.PATIENT_INTERVIEW]
+        patients = {row.id: row for row in await PatientProfile.find({"_id": {"$in": patient_ids}}).to_list()} if patient_ids else {}
+        interview_ids = [st.id for kind, st in entries if kind == StationType.PATIENT_INTERVIEW]
+        rubrics = {}
+        if interview_ids:
+            for row in await Rubric.find({"station_id": {"$in": interview_ids}}).to_list():
+                rubrics.setdefault(row.station_id, []).append(row)
+        asset_ids = set()
+        for kind, station in entries:
+            asset_ids.update(self._asset_refs(kind, station, patients))
+        assets = {row.id: row for row in await MediaAsset.find({"_id": {"$in": list(asset_ids)}}).to_list()} if asset_ids else {}
+        return [self._catalog_item(kind, station, banks, specialties, patients, rubrics, assets) for kind, station in entries]
+
+    @staticmethod
+    def _asset_refs(kind, station, patients):
+        if kind == StationType.THEORY:
+            return {q.media_asset_id for q in station.theory_questions if q.media_asset_id}
+        if kind == StationType.VIDEO_CHECKPOINT:
+            return {station.video_asset_id}
+        if kind == StationType.PATIENT_INTERVIEW:
+            patient = patients.get(station.patient_profile_id)
+            return {patient.avt_id} if patient and patient.avt_id else set()
+        refs = {station.model_asset_id, station.bundle_entry_asset_id}
+        refs.update(station.referenced_library_asset_ids)
+        refs.update(station.owned_asset_ids)
+        refs.update(s.feedback.audio_asset_id for s in station.sockets)
+        if station.template_config:
+            refs.update((station.template_config.visual_asset_id, station.template_config.audio_asset_id))
+        return refs - {None}
+
+    def _catalog_item(self, kind, station, banks, specialties, patients, rubrics, assets):
+        issues = []
+        def issue(path, message):
+            issues.append({"path": path, "message_vi": message})
+        bank = banks.get(station.station_bank_id)
+        specialty = specialties.get(bank.specialty_code) if bank else None
+        if not specialty:
+            issue("station_bank_id", "Kho chưa có mã chuyên ngành hợp lệ.")
+        if station.status != RecordStatus.ACTIVE:
+            issue("status", "Trạm chưa được kích hoạt.")
+        if not station.title.strip() or not self._positive(station.time_limit):
+            issue("title", "Tên trạm hoặc thời lượng chưa hợp lệ.")
+        refs = self._asset_refs(kind, station, patients)
+        if refs - assets.keys():
+            issue("assets", "Có tài nguyên tham chiếu không còn tồn tại.")
+        preview = None
+        if kind == StationType.THEORY:
+            questions = station.theory_questions
+            maximum = sum(q.score for q in questions)
+            summary = {"question_count": len(questions)}
+            preview = next((q.media_asset_id for q in questions if q.media_asset_id and assets.get(q.media_asset_id) and assets[q.media_asset_id].media_type == MediaType.IMAGE), None)
+            if not questions or any(not q.question_content.strip() or not q.accepted_answers or any(not a.strip() for a in q.accepted_answers) or not self._positive(q.score) for q in questions):
+                issue("theory_questions", "Cần câu hỏi, đáp án chấp nhận và điểm hợp lệ.")
+        elif kind == StationType.PATIENT_INTERVIEW:
+            patient = patients.get(station.patient_profile_id)
+            criteria = rubrics.get(station.id, [])
+            maximum = sum(max((level.max_score for level in rubric.levels), default=0) for rubric in criteria)
+            summary = {"patient": {"name": patient.name, "age": patient.age, "gender": patient.gender} if patient else None, "rubric_count": len(criteria)}
+            preview = patient.avt_id if patient else None
+            if not patient:
+                issue("patient_profile_id", "Chưa có hồ sơ bệnh nhân hợp lệ.")
+            if not criteria or any(not r.title.strip() or not r.levels or any(not math.isfinite(l.min_score) or not math.isfinite(l.max_score) or l.min_score < 0 or l.max_score < l.min_score or not l.description.strip() for l in r.levels) for r in criteria):
+                issue("rubrics", "Cần tiêu chí chấm và mức điểm hợp lệ.")
+            if not math.isclose(maximum, station.max_score, rel_tol=1e-9, abs_tol=1e-9):
+                issue("max_score", "Tổng điểm chưa khớp tiêu chí chấm; hãy lưu lại tiêu chí.")
+        elif kind == StationType.VIDEO_CHECKPOINT:
+            checkpoints = station.checkpoints
+            maximum = sum(cp.score for cp in checkpoints)
+            summary = {"checkpoint_count": len(checkpoints)}
+            video = assets.get(station.video_asset_id)
+            if not video or video.media_type != MediaType.VIDEO:
+                issue("video_asset_id", "Chưa có tài nguyên video hợp lệ.")
+            if not checkpoints or any(not cp.question_content.strip() or not cp.accepted_answers or any(not a.strip() for a in cp.accepted_answers) or not self._positive(cp.score) for cp in checkpoints):
+                issue("checkpoints", "Cần checkpoint, đáp án và điểm hợp lệ.")
+            if [cp.timestamp_seconds for cp in checkpoints] != sorted(cp.timestamp_seconds for cp in checkpoints):
+                issue("checkpoints", "Các mốc video chưa đúng thứ tự.")
+        else:
+            cfg = station.template_config
+            maximum = (cfg.practice_max_score if station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE and cfg else sum(s.weight for s in station.sockets)) + sum(q.max_score for q in station.reasoning_questions)
+            summary = {"runtime_mode": station.runtime_mode, "media_mode": cfg.media_mode if cfg else None, "interaction_type": cfg.interaction_type if cfg else None}
+            if station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE:
+                if not cfg:
+                    issue("template_config", "Thiếu cấu hình tương tác.")
+                else:
+                    interaction = cfg.interaction_type.value
+                    if not self._positive(cfg.practice_max_score):
+                        issue("template_config.practice_max_score", "Điểm thực hành phải hữu hạn và lớn hơn 0.")
+                    if interaction != "sequence" and not (cfg.audio_asset_id if interaction == "audio-count" else cfg.visual_asset_id):
+                        issue("template_config", "Chưa chọn tài nguyên cho tương tác.")
+                    if interaction == "hotspot-sequence" and (not cfg.points or not cfg.correct_order_ids):
+                        issue("template_config.points", "Chưa cấu hình mốc và thứ tự đáp án.")
+                    if interaction == "sequence" and (not cfg.sequence_items or not cfg.correct_order_ids):
+                        issue("template_config.sequence_items", "Chưa có bước và thứ tự đáp án.")
+                    if interaction == "image-region" and (not cfg.regions or not cfg.correct_region_ids):
+                        issue("template_config.regions", "Chưa có vùng đáp án.")
+                    if interaction == "audio-count" and cfg.expected_count is None:
+                        issue("template_config.expected_count", "Chưa có kết quả đếm chuẩn.")
+                    visual = assets.get(cfg.visual_asset_id)
+                    if visual and visual.media_type != (MediaType.MODEL_3D if cfg.media_mode == "MODEL_3D" else MediaType.IMAGE):
+                        issue("template_config.visual_asset_id", "Tài nguyên nền không đúng loại ảnh hoặc mô hình đã cấu hình.")
+                    audio = assets.get(cfg.audio_asset_id)
+                    if audio and audio.media_type != MediaType.AUDIO:
+                        issue("template_config.audio_asset_id", "Tài nguyên âm thanh không đúng định dạng.")
+                    preview = visual.id if visual and (visual.media_type == MediaType.IMAGE or visual.preview_object_key) else None
+            elif not station.bundle_entry_asset_id:
+                issue("bundle_entry_asset_id", "Gói mô phỏng thiếu tệp chạy.")
+        if not self._positive(maximum):
+            issue("max_score", "Điểm tối đa phải hữu hạn và lớn hơn 0.")
+        return {
+            "station_id": str(station.id), "station_type": kind, "station_bank_id": str(station.station_bank_id),
+            "bank_title": bank.title if bank else "Kho không còn tồn tại", "specialty_code": bank.specialty_code if bank else None,
+            "specialty_name": specialty.name if specialty else None, "major_specialty": specialty.major_specialty if specialty else None,
+            "title": station.title, "status": station.status, "time_limit": station.time_limit,
+            "max_score": maximum if self._positive(maximum) else None, "ready_for_exam": not issues,
+            "issues": issues, "summary": summary, "preview_asset_id": str(preview) if preview else None, "updated_at": station.updated_at,
+        }
+
+    async def list_stations(self, *, page=1, page_size=20, eligible_only=False, **filters):
+        items = await self._station_catalog(**filters)
+        if eligible_only:
+            items = [item for item in items if item["ready_for_exam"]]
+        items.sort(key=lambda item: (item["updated_at"], item["station_type"], item["station_id"]), reverse=True)
+        offset = (page - 1) * page_size
+        return {"items": items[offset:offset + page_size], "total": len(items), "page": page, "page_size": page_size}
+
+    async def assert_ready(self, station, kind):
+        bank = await StationBank.get(station.station_bank_id)
+        specialties = {row.code: row for row in await Specialty.find_all().to_list()}
+        patients, rubrics = {}, {}
+        if kind == StationType.PATIENT_INTERVIEW:
+            patient = await PatientProfile.get(station.patient_profile_id)
+            if patient:
+                patients[patient.id] = patient
+            rubrics[station.id] = await Rubric.find({"station_id": station.id}).to_list() if station.id else []
+        refs = self._asset_refs(kind, station, patients)
+        assets = {row.id: row for row in await MediaAsset.find({"_id": {"$in": list(refs)}}).to_list()} if refs else {}
+        item = self._catalog_item(kind, station, {bank.id: bank} if bank else {}, specialties, patients, rubrics, assets)
+        issues = [issue for issue in item["issues"] if issue["path"] != "status"]
+        if issues:
+            raise HTTPException(status_code=422, detail={"code": "STATION_NOT_READY", "message_vi": "Trạm chưa đủ dữ liệu để kích hoạt.", "issues": issues})
+
     def __init__(self, minio_client: Optional[MinioClient] = None):
         self._minio_client = minio_client
 
@@ -142,6 +320,15 @@ class StationLibraryService:
                     refs.add(str(st.template_config.audio_asset_id))
             for rid in refs:
                 counts[rid] = counts.get(rid, 0) + 1
+        for station in await TheoryStation.find_all().to_list():
+            for rid in {str(q.media_asset_id) for q in station.theory_questions if q.media_asset_id}:
+                counts[rid] = counts.get(rid, 0) + 1
+        for station in await VideoCheckpointStation.find_all().to_list():
+            rid = str(station.video_asset_id)
+            counts[rid] = counts.get(rid, 0) + 1
+        for patient in await PatientProfile.find({"avt_id": {"$ne": None}}).to_list():
+            rid = str(patient.avt_id)
+            counts[rid] = counts.get(rid, 0) + 1
         return counts
 
     async def list_assets(
