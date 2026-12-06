@@ -61,8 +61,6 @@ services:
       - ./data/advisor-files:/app/data/files
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    volumes:
-      - hf_cache:/root/.cache/huggingface
     restart: unless-stopped
     networks:
       - hmu
