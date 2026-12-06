@@ -23,10 +23,15 @@ async def list_tests(
     offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
 ):
-    topics = await TrainingKnowledgeTopic.find({"specialty_code": current_user.specialty_code}).to_list() if current_user.specialty_code else []
-    query = {"is_active": True, "topic_code": {"$in": [topic.code for topic in topics]}}
-    if topic_code is not None:
-        query["topic_code"]["$in"] = [topic.code for topic in topics if topic.code == topic_code]
+    query: dict = {"is_active": True}
+    if current_user.specialty_code:
+        topics = await TrainingKnowledgeTopic.find({"specialty_code": current_user.specialty_code}).to_list()
+        topic_codes = [topic.code for topic in topics]
+        if topic_code is not None:
+            topic_codes = [c for c in topic_codes if c == topic_code]
+        query["topic_code"] = {"$in": topic_codes}
+    elif topic_code is not None:
+        query["topic_code"] = topic_code
     page = await bank_service.list_documents(TheoryTest, query, offset, limit)
     page["items"] = [bank_service.test_summary(item) for item in page["items"]]
     return page

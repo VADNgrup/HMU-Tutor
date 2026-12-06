@@ -122,15 +122,15 @@ export function AdvisorCompetencyProfile({
   const specialtyCode = (profile?.specialty_code || user?.specialty_code || "").toUpperCase();
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !user?.id) return;
     let cancelled = false;
     Promise.all([
       fetchTheoryTests(50).catch(() => null),
       fetchMyTheorySessions().catch(() => null),
     ]).then(([testsRes, sessionsRes]) => {
       if (cancelled) return;
-      const sessions = sessionsRes?.items || [];
-      const submitted = sessions.some((s: any) => s.status === "SUBMITTED");
+      const sessions = Array.isArray(sessionsRes) ? sessionsRes : sessionsRes?.items || [];
+      const submitted = sessions.some((s: any) => String(s?.status || "").toUpperCase() === "SUBMITTED");
       if (submitted) {
         setHasSubmittedTest(true);
         return;
@@ -151,7 +151,7 @@ export function AdvisorCompetencyProfile({
     return () => {
       cancelled = true;
     };
-  }, [loading, specialtyCode]);
+  }, [loading, specialtyCode, user?.id]);
 
   const handleStartEntranceTest = async (testId: string) => {
     if (startingTestId) return;

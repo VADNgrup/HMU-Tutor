@@ -243,15 +243,16 @@ export function AdvisorView() {
   const [hasSubmittedTest, setHasSubmittedTest] = useState(false);
 
   useEffect(() => {
+    if (!user?.id) return;
     fetchMyTheorySessions()
       .then((res) => {
-        const items = res?.items || [];
-        if (items.some((s: any) => s.status === "SUBMITTED")) {
+        const items = Array.isArray(res) ? res : res?.items || [];
+        if (items.some((s: any) => String(s?.status || "").toUpperCase() === "SUBMITTED")) {
           setHasSubmittedTest(true);
         }
       })
       .catch(() => {});
-  }, []);
+  }, [user?.id]);
   const [curriculumRoadmap, setCurriculumRoadmap] = useState<LongTermCurriculumPathResponse | null>(null);
   const [loadingCurriculum, setLoadingCurriculum] = useState(false);
   const [chatbotCollapsed, setChatbotCollapsed] = useState(false);
