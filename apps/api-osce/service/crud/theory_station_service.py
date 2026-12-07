@@ -122,7 +122,8 @@ class TheoryStationService:
         if station and result:
             result_by_id = {item.ref_id: item for item in result.items}
             media_ids = {q.media_asset_id for q in station.theory_questions if q.media_asset_id}
-            media = await self.media_helper.get_all(
+            snap = getattr(station, "_osce_snapshot", None)
+            media = snap.assets if snap else await self.media_helper.get_all(
                 {"_id": {"$in": list(media_ids)}}, limit=len(media_ids)
             ) if media_ids else []
             media_by_id = {asset.id: asset for asset in media}

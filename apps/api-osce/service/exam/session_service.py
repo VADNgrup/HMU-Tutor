@@ -1,16 +1,23 @@
 import asyncio
 import logging
 import os
+from uuid import uuid4
 from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
 
 from beanie import PydanticObjectId
+from beanie.odm.utils.encoder import Encoder
 from fastapi import HTTPException
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError, DocumentTooLarge
+from pydantic import ValidationError
 
 from helpers import ResultHelper, SessionHelper, StationAttemptHelper, StationBankHelper
 from models.enums import AttemptStatus, SessionStatus, StationType
 from models.result import BaseResult
-from models.session import Session
+from models.session import Session, ExamSessionSnapshot
+from models.specialty import Specialty
+from models.osce_exam import OsceExam
 from models.station_attempt import StationAttempt
 from service.exam.evaluation_service import EvaluationService
 from service.exam.interview_station_handler import InterviewStationHandler
@@ -18,6 +25,8 @@ from service.exam.station_type_handler import StationTypeHandler
 from service.exam.theory_station_handler import TheoryStationHandler
 from service.exam.video_checkpoint_station_handler import VideoCheckpointStationHandler
 from service.simulation_3d.clinical_3d_handler import Clinical3DStationHandler
+from service.exam.exam_allocator import ExamAllocator
+from service.exam.station_snapshot import StationSnapshotService, SourceChanged
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +42,8 @@ class SessionService:
         self.bank_helper = StationBankHelper()
         self.result_helper = ResultHelper()
         self.evaluation_service = EvaluationService()
+        self.allocator = ExamAllocator()
+        self.snapshots = StationSnapshotService()
 
         self.handlers: Dict[StationType, StationTypeHandler] = {
             StationType.THEORY: TheoryStationHandler(),
@@ -40,6 +51,153 @@ class SessionService:
             StationType.VIDEO_CHECKPOINT: VideoCheckpointStationHandler(),
             StationType.CLINICAL_3D: Clinical3DStationHandler(),
         }
+
+    @staticmethod
+    def _error(code, message, status=409):
+        raise HTTPException(status_code=status, detail={"code": code, "message_vi": message})
+
+    async def _open_session(self, user_id):
+        return await Session.find_one({"user_id": user_id, "purpose": {"$ne": "PREVIEW"},
+            "initialization_state": {"$ne": "FAILED"}, "status": {"$in": ["CREATED", "IN_PROGRESS", "FINALIZING"]}},
+            sort=[("started_at", -1), ("_id", -1)])
+
+    @staticmethod
+    def public_session(session):
+        view = {key: getattr(session, key) for key in ("user_id", "status", "started_at", "finished_at", "max_total_score", "purpose", "initialization_state", "created_at")}
+        view.update(id=str(session.id), _id=str(session.id), total_score=session.total_score if session.status == SessionStatus.COMPLETED else None)
+        view["exam"] = ({"title": session.exam_snapshot.title, "revision": session.exam_revision, "specialty_code": session.specialty_code} if session.exam_snapshot else None)
+        return view
+
+    async def entry(self, user):
+        current = await self._open_session(user.id)
+        code = getattr(user, "specialty_code", None)
+        specialty = await Specialty.find_one({"code": code}) if code else None
+        reason = None
+        if current:
+            if current.initialization_state == "PREPARING": reason = "SESSION_PREPARING"
+            elif current.status == SessionStatus.FINALIZING: reason = "SESSION_FINALIZING"
+        elif not code: reason = "SPECIALTY_NOT_ASSIGNED"
+        elif not specialty: reason = "SPECIALTY_NOT_FOUND"
+        elif not await self.allocator.choose_published(code): reason = "NO_EXAM_AVAILABLE"
+        return {"specialty": {"code": specialty.code, "name": specialty.name, "major_specialty": specialty.major_specialty} if specialty else None,
+            "can_start": reason is None, "reason": reason,
+            "current_session": {"session_id": str(current.id), "status": current.status, "initialization_state": current.initialization_state, "purpose": current.purpose} if current else None}
+
+    async def start_response(self, session, resumed):
+        return {"session_id": str(session.id), "status": session.status, "initialization_state": session.initialization_state,
+            "resumed": resumed, "exam": self.public_session(session)["exam"], "purpose": session.purpose,
+            "station_count": await self.attempt_helper.count({"session_id": session.id}) if session.initialization_state == "READY" else 0}
+
+    async def start_exam_session(self, user):
+        current = await self._open_session(user.id)
+        if current:
+            if current.initialization_state == "PREPARING" and current.allocation_lease_until and current.allocation_lease_until <= datetime.utcnow():
+                await self.recover_preparation(current)
+                current = await self._open_session(user.id)
+            if current: return await self.start_response(current, True)
+        code = getattr(user, "specialty_code", None)
+        if not code: self._error("SPECIALTY_NOT_ASSIGNED", "Tài khoản chưa được gán chuyên ngành.")
+        specialty = await Specialty.find_one({"code": code})
+        if not specialty: self._error("SPECIALTY_NOT_FOUND", "Chuyên ngành tài khoản không còn trong danh mục.")
+        selected = await self.allocator.choose_published(code)
+        if not selected: self._error("NO_EXAM_AVAILABLE", "Chưa có đề đủ nguồn cho chuyên ngành của bạn.")
+        token, now = uuid4().hex, datetime.utcnow()
+        session = Session(user_id=user.id, active_user_id=user.id, initialization_state="PREPARING",
+            allocation_token=token, allocation_lease_until=now + timedelta(seconds=120), created_at=now, total_score=0)
+        try:
+            await session.insert()
+        except DuplicateKeyError:
+            current = await self._open_session(user.id)
+            if current: return await self.start_response(current, True)
+            self._error("SESSION_PREPARATION_FAILED", "Phiên vừa thay đổi. Hãy kiểm tra lại trạng thái trước khi bắt đầu.", 503)
+        try:
+            # A source edit may invalidate a candidate between allocation and capture.
+            for _ in range(3):
+                candidate = selected or await self.allocator.choose_published(code)
+                selected = None
+                if not candidate: break
+                exam, allocation = candidate
+                try:
+                    attempts = []
+                    for row in allocation.assignment:
+                        snapshot, maximum = await self.snapshots.capture(row["station_type"], PydanticObjectId(row["station_id"]), code, row["time_limit"])
+                        attempts.append(StationAttempt(session_id=session.id, station_id=snapshot.source_station_id, station_type=snapshot.station_type,
+                            index=row["index"], time_limit=row["time_limit"], timer_started=False, exam_position_id=row["position_id"],
+                            content_snapshot=snapshot, max_score_snapshot=maximum, allocation_token=token))
+                    if not await self._sources_unchanged(exam, attempts): raise SourceChanged()
+                    current = await Session.get(session.id)
+                    if current.initialization_state != "PREPARING" or current.allocation_token != token or current.allocation_lease_until <= datetime.utcnow():
+                        raise RuntimeError("Preparation claim expired")
+                    exam_snapshot = ExamSessionSnapshot(code=exam.code, title=exam.published.title, instruction=exam.published.instruction,
+                        specialty_code=code, specialty_name=specialty.name, major_specialty=specialty.major_specialty,
+                        exam_revision=exam.published_revision, positions=exam.published.positions, captured_at=datetime.utcnow())
+                    prepared = {"exam_id": exam.id, "exam_revision": exam.published_revision, "specialty_code": code,
+                        "exam_snapshot": Encoder(to_db=True).encode(exam_snapshot), "max_total_score": sum(a.max_score_snapshot for a in attempts)}
+                    changed = await Session.get_motor_collection().update_one({"_id": session.id, "initialization_state": "PREPARING",
+                        "allocation_token": token, "allocation_lease_until": {"$gt": datetime.utcnow()}}, {"$set": prepared})
+                    if changed.matched_count != 1: raise RuntimeError("Preparation claim lost")
+                    await self.attempt_helper.create_many(attempts)
+                    if not await self._sources_unchanged(exam, attempts):
+                        # Once attempts exist, fail this claim before cleanup. A fenced
+                        # initializer must never delete attempts recovered to READY.
+                        await self._fail_preparation(session.id, token)
+                        self._error("NO_EXAM_AVAILABLE", "Nguồn đề vừa thay đổi trong lúc chuẩn bị. Hãy thử lại.")
+                    fields = {"initialization_state": "READY", "allocation_lease_until": None}
+                    row = await Session.get_motor_collection().find_one_and_update({"_id": session.id, "initialization_state": "PREPARING",
+                        "allocation_token": token, "allocation_lease_until": {"$gt": datetime.utcnow()}, "status": "CREATED"}, {"$set": fields}, return_document=ReturnDocument.AFTER)
+                    if not row: raise RuntimeError("Preparation claim lost")
+                    return await self.start_response(Session.model_validate(row), False)
+                except (SourceChanged, ValidationError):
+                    continue
+            await self._fail_preparation(session.id, token)
+            self._error("NO_EXAM_AVAILABLE", "Nguồn đề vừa thay đổi hoặc chưa đủ. Hãy thử lại sau.")
+        except HTTPException:
+            raise
+        except DocumentTooLarge:
+            await self._fail_preparation(session.id, token)
+            self._error("EXAM_CONTENT_TOO_LARGE", "Nội dung đề vượt giới hạn lưu trữ. Vui lòng báo quản trị viên điều chỉnh đề.", 413)
+        except Exception:
+            logger.exception("Failed to initialize session %s", session.id)
+            await self._fail_preparation(session.id, token)
+            current = await Session.get(session.id)
+            if current and current.initialization_state != "FAILED" and current.status in (SessionStatus.CREATED, SessionStatus.IN_PROGRESS):
+                return await self.start_response(current, True)
+            self._error("SESSION_PREPARATION_FAILED", "Chưa chuẩn bị được lượt thi. Hãy thử lại.", 503)
+
+    async def _sources_unchanged(self, exam, attempts):
+        latest = await OsceExam.get(exam.id)
+        if not latest or latest.status != "ACTIVE" or latest.published_revision != exam.published_revision or latest.published != exam.published:
+            return False
+        return all([await self.snapshots.unchanged(a) for a in attempts])
+
+    async def _fail_preparation(self, session_id, token):
+        failed = await Session.get_motor_collection().update_one({"_id": session_id, "initialization_state": "PREPARING", "allocation_token": token},
+            {"$set": {"initialization_state": "FAILED", "active_user_id": None, "allocation_lease_until": None}})
+        if failed.modified_count:
+            await StationAttempt.find({"session_id": session_id, "allocation_token": token, "status": "NOT_STARTED"}).delete()
+
+    async def recover_preparation(self, session):
+        # Fence the expired writer before inspecting partially inserted attempts.
+        token = uuid4().hex
+        row = await Session.get_motor_collection().find_one_and_update({"_id": session.id, "initialization_state": "PREPARING",
+            "allocation_token": session.allocation_token, "allocation_lease_until": {"$lte": datetime.utcnow()}},
+            {"$set": {"allocation_token": token, "allocation_lease_until": datetime.utcnow() + timedelta(seconds=120)}}, return_document=ReturnDocument.AFTER)
+        if not row: return
+        current = Session.model_validate(row)
+        try:
+            # Transfer the prepared records with the lease. The expired writer's
+            # old token can no longer remove records owned by this recovery.
+            await StationAttempt.find({"session_id": session.id, "status": "NOT_STARTED"}).update({"$set": {"allocation_token": token}})
+            attempts = await self.attempt_helper.list_by_session(session.id)
+            exam = await OsceExam.get(current.exam_id) if current.exam_id else None
+            expected = current.exam_snapshot.positions if current.exam_snapshot else []
+            complete = bool(expected) and len(attempts) == len(expected) and all(a.status == AttemptStatus.NOT_STARTED and a.allocation_token == token and a.content_snapshot and a.index == i + 1 and a.exam_position_id == expected[i].id for i, a in enumerate(attempts))
+            if complete and exam and exam.published_revision == current.exam_revision and await self._sources_unchanged(exam, attempts):
+                await Session.find_one({"_id": session.id, "allocation_token": token, "initialization_state": "PREPARING"}).update({"$set": {"initialization_state": "READY", "allocation_lease_until": None}})
+            else: await self._fail_preparation(session.id, token)
+        except Exception:
+            await self._fail_preparation(session.id, token)
+            logger.exception("Failed to recover preparation %s", session.id)
 
     def _handler_for(self, station_type: StationType) -> StationTypeHandler:
         handler = self.handlers.get(station_type)
@@ -114,11 +272,13 @@ class SessionService:
 
         return session
 
-    async def get_session(self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None) -> Session:
-        return await self._get_session_or_404(session_id, owner_id)
+    async def get_session(self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None) -> Dict[str, Any]:
+        return self.public_session(await self._get_session_or_404(session_id, owner_id, require_ready=False))
 
     async def list_sessions(self, user_id: PydanticObjectId, page: int = 1, page_size: int = 20) -> Dict[str, Any]:
-        return await self.session_helper.list_by_user(user_id, page=page, page_size=page_size)
+        result = await self.session_helper.list_by_user(user_id, page=page, page_size=page_size)
+        result["data"] = [self.public_session(session) for session in result["data"]]
+        return result
 
     async def current_station(
         self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None
@@ -142,6 +302,7 @@ class SessionService:
         return {
             "status": session.status,
             "session_status": session.status,
+            "exam": self.public_session(session)["exam"], "purpose": session.purpose,
             "attempt_id": str(attempt.id),
             "station_type": attempt.station_type,
             "index": attempt.index,
@@ -171,14 +332,16 @@ class SessionService:
         if attempt.status != AttemptStatus.ACTIVE:
             raise HTTPException(status_code=400, detail="Station attempt is not active")
 
+        if self._is_overdue(attempt):
+            await self._grade_and_close(attempt, {})
+            raise HTTPException(status_code=409, detail="Trạm đã hết thời gian.")
+
         if not attempt.timer_started or not attempt.started_at:
             now = datetime.utcnow()
-            await self.attempt_helper.update(
-                attempt.id,
-                {"timer_started": True, "started_at": now},
-            )
-            attempt.timer_started = True
-            attempt.started_at = now
+            await StationAttempt.find_one({"_id": attempt.id, "status": "ACTIVE", "$or": [{"timer_started": False}, {"started_at": None}]}).update({"$set": {"timer_started": True, "started_at": now}})
+            attempt = await self.attempt_helper.get_by_id(attempt.id)
+            if attempt.status != AttemptStatus.ACTIVE:
+                raise HTTPException(status_code=409, detail="Trạm đã được đóng.")
 
         return {
             "attempt_id": str(attempt.id),
@@ -219,6 +382,14 @@ class SessionService:
         if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED, SessionStatus.CANCELLED):
             return {"status": session.status, "session_status": session.status, "session_id": str(session.id), "message": "Session already submitted"}
 
+        if session.exam_snapshot:
+            closing = await Session.get_motor_collection().update_one({"_id": session_id, "status": {"$in": ["CREATED", "IN_PROGRESS"]}}, {"$set": {"status": "FINALIZING"}})
+            if closing.modified_count:
+                current = await self.attempt_helper.get_active(session_id)
+                if current: await self._grade_and_close(current, {})
+                await StationAttempt.find({"session_id": session_id, "status": {"$in": ["NOT_STARTED", "ACTIVE"]}}).update({"$set": {"status": "SKIPPED", "finished_at": datetime.utcnow()}})
+            return await self._finalize(session_id, sync_eval=sync_eval)
+
         current = await self._resolve_current(session)
         if current:
             await self._grade_and_close(current, {})
@@ -233,7 +404,7 @@ class SessionService:
     async def cancel_session(
         self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None
     ) -> Dict[str, Any]:
-        session = await self._get_session_or_404(session_id, owner_id)
+        session = await self._get_session_or_404(session_id, owner_id, require_ready=False)
         if session.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED, SessionStatus.CANCELLED):
             return {
                 "status": session.status,
@@ -243,13 +414,17 @@ class SessionService:
             }
 
         now = datetime.utcnow()
-        await self.session_helper.update(
-            session_id,
-            {"status": SessionStatus.CANCELLED, "finished_at": now, "total_score": 0.0},
-        )
+        fields = {"status": SessionStatus.CANCELLED, "finished_at": now, "total_score": 0.0, "active_user_id": None, "allocation_lease_until": None}
+        if session.initialization_state == "PREPARING": fields["initialization_state"] = "FAILED"
+        changed = await Session.get_motor_collection().update_one({"_id": session_id, "status": {"$in": ["CREATED", "IN_PROGRESS"]}}, {"$set": fields})
+        if not changed.modified_count:
+            latest = await self.session_helper.get_by_id(session_id)
+            return {"status": latest.status, "session_status": latest.status, "session_id": str(session_id), "message": "Session already closed"}
         session.status = SessionStatus.CANCELLED
         session.finished_at = now
         session.total_score = 0.0
+        if session.initialization_state == "PREPARING":
+            await StationAttempt.find({"session_id": session_id, "allocation_token": session.allocation_token, "status": "NOT_STARTED"}).delete()
 
         attempts = await self.attempt_helper.list_by_session(session_id)
         for attempt in attempts:
@@ -281,11 +456,17 @@ class SessionService:
             raise HTTPException(status_code=400, detail="Station attempt is not active")
 
         handler = self._handler_for(attempt.station_type)
-        station = await handler.get_station(attempt.station_id)
+        station = await handler.resolve_station(attempt)
         if not station:
             raise HTTPException(status_code=404, detail="Station content not found")
 
-        await handler.save_draft(attempt, station, payload)
+        if attempt.content_snapshot:
+            self._validate_answers(station, payload)
+            # A late autosave cannot mutate a submitted result.
+            changed = await StationAttempt.find_one({"_id": attempt.id, "status": "ACTIVE"}).update({"$set": {"draft_payload": self._merge_payload(attempt.draft_payload, payload)}})
+            if not changed.matched_count: raise HTTPException(status_code=409, detail="Trạm đã được nộp.")
+        else:
+            await handler.save_draft(attempt, station, payload)
         return {"saved": True}
 
     async def get_results(
@@ -305,8 +486,22 @@ class SessionService:
         for attempt in attempts:
             result = results_by_attempt.get(attempt.id)
             handler = self._handler_for(attempt.station_type)
-            station = await handler.get_station(attempt.station_id)
-            views.append(await handler.to_result_view(attempt, station, result))
+            station = await handler.resolve_station(attempt)
+            view = await handler.to_result_view(attempt, station, result)
+            if session.exam_snapshot:
+                data = view.model_dump(mode="json") if hasattr(view, "model_dump") else dict(view)
+                score = 0.0 if attempt.status == AttemptStatus.SKIPPED else handler.result_score(result) if result else 0.0
+                data.update(score=score, max_score=attempt.max_score_snapshot, attempt_status=attempt.status)
+                if attempt.status == AttemptStatus.SKIPPED:
+                    if "awarded_score" in data: data["awarded_score"] = 0.0
+                    if "total_score" in data: data["total_score"] = 0.0
+                views.append(data)
+            else: views.append(view)
+        if session.exam_snapshot:
+            totals, settled = await self.session_helper.snapshot_totals(session.id)
+            if not settled: raise HTTPException(status_code=409, detail="Kết quả đang được đối soát.")
+            return {"session_id": str(session.id), "exam": self.public_session(session)["exam"], "purpose": session.purpose,
+                **totals, "percentage": 100 * totals["total_score"] / totals["max_total_score"] if totals["max_total_score"] else 0.0, "stations": views}
         return views
 
     async def _advance_or_finalize(
@@ -320,6 +515,7 @@ class SessionService:
             result = {
                 "status": SessionStatus.IN_PROGRESS,
                 "session_status": SessionStatus.IN_PROGRESS,
+                "exam": self.public_session(session)["exam"], "purpose": session.purpose,
                 "attempt_id": str(next_attempt.id),
                 "station_type": next_attempt.station_type,
                 "index": next_attempt.index,
@@ -335,6 +531,9 @@ class SessionService:
         return await self._finalize(session_id, sync_eval=sync_eval)
 
     async def _resolve_current(self, session: Session) -> Optional[StationAttempt]:
+        if session.exam_snapshot:
+            latest = await Session.get(session.id)
+            if latest.status in (SessionStatus.FINALIZING, SessionStatus.COMPLETED, SessionStatus.CANCELLED): return None
         if session.status == SessionStatus.CREATED:
             await self._enter_session(session)
 
@@ -344,6 +543,8 @@ class SessionService:
                 continue
             if attempt.status == AttemptStatus.NOT_STARTED:
                 attempt = await self._activate_by_index(session.id, attempt.index)
+            if attempt.status != AttemptStatus.ACTIVE:
+                continue
             if self._is_overdue(attempt):
                 await self._grade_and_close(attempt, {})
                 continue
@@ -352,6 +553,11 @@ class SessionService:
 
     async def _enter_session(self, session: Session) -> None:
         now = datetime.utcnow()
+        if session.exam_snapshot:
+            await Session.find_one({"_id": session.id, "status": "CREATED", "initialization_state": "READY"}).update({"$set": {"status": "IN_PROGRESS", "started_at": now}})
+            session.status = SessionStatus.IN_PROGRESS
+            session.started_at = now
+            return
         cursor = now
         for attempt in await self.attempt_helper.list_by_session(session.id):
             if attempt.station_type == StationType.CLINICAL_3D:
@@ -372,9 +578,25 @@ class SessionService:
 
     async def _grade_and_close(self, attempt: StationAttempt, payload: Dict[str, Any]) -> BaseResult:
         handler = self._handler_for(attempt.station_type)
-        station = await handler.get_station(attempt.station_id)
+        station = await handler.resolve_station(attempt)
         if not station:
             raise HTTPException(status_code=404, detail="Station content not found")
+
+        if attempt.content_snapshot:
+            self._validate_answers(station, payload)
+            submission = self._merge_payload(attempt.draft_payload, payload)
+            claimed = await self.attempt_helper.transition(attempt.id, AttemptStatus.ACTIVE, AttemptStatus.PENDING_GRADING,
+                {"finished_at": datetime.utcnow(), "submitted_payload": submission})
+            if not claimed:
+                return await self.result_helper.get_by_attempt(attempt.id)
+            # Persisted submission lets the worker repair a crash before result creation.
+            try:
+                result = await handler.grade_submission(attempt, station, submission)
+            except DuplicateKeyError:
+                result = await self.result_helper.get_by_attempt(attempt.id)
+            if result and handler.result_score(result) is not None:
+                await self.attempt_helper.transition(attempt.id, AttemptStatus.PENDING_GRADING, AttemptStatus.COMPLETED)
+            return result
 
         result = await handler.grade_submission(attempt, station, payload)
         score = handler.result_score(result)
@@ -389,12 +611,30 @@ class SessionService:
 
         return result
 
+    @staticmethod
+    def _merge_payload(saved, supplied):
+        merged = {**saved, **supplied}
+        if "answers" in saved or "answers" in supplied:
+            merged["answers"] = {**saved.get("answers", {}), **supplied.get("answers", {})}
+        return merged
+
+    @staticmethod
+    def _validate_answers(station, payload):
+        questions = getattr(station, "theory_questions", getattr(station, "checkpoints", getattr(station, "reasoning_questions", [])))
+        allowed = {str(q.id) for q in questions}
+        answers = payload.get("answers", {key: value for key, value in payload.items() if key != "telemetry"})
+        if not isinstance(answers, dict) or not set(answers) <= allowed:
+            raise HTTPException(status_code=422, detail="Câu trả lời không thuộc trạm đang thi.")
+
     async def _activate_by_index(self, session_id: PydanticObjectId, index: int) -> StationAttempt:
         attempt = await self.attempt_helper.get_by_index(session_id, index)
         if not attempt:
             raise HTTPException(status_code=404, detail=f"Station attempt #{index} not found")
 
         if attempt.status == AttemptStatus.NOT_STARTED:
+            if attempt.content_snapshot:
+                session = await Session.get(session_id)
+                if session.status != SessionStatus.IN_PROGRESS: return attempt
             now = datetime.utcnow()
             extra: Dict[str, Any] = {"activated_at": now}
             if attempt.station_type == StationType.CLINICAL_3D:
@@ -402,12 +642,23 @@ class SessionService:
                 extra["started_at"] = None
                 attempt.timer_started = False
                 attempt.started_at = None
-            await self.attempt_helper.transition(attempt.id, AttemptStatus.NOT_STARTED, AttemptStatus.ACTIVE, extra)
-            attempt.status = AttemptStatus.ACTIVE
-            attempt.activated_at = now
+            elif attempt.content_snapshot:
+                extra.update(timer_started=True, started_at=now)
+            try:
+                await self.attempt_helper.transition(attempt.id, AttemptStatus.NOT_STARTED, AttemptStatus.ACTIVE, extra)
+            except DuplicateKeyError:
+                active = await self.attempt_helper.get_active(session_id)
+                if active: return active
+                raise
+            attempt = await self.attempt_helper.get_by_id(attempt.id)
+            if attempt.content_snapshot:
+                session = await Session.get(session_id)
+                if session.status != SessionStatus.IN_PROGRESS:
+                    await self.attempt_helper.transition(attempt.id, AttemptStatus.ACTIVE, AttemptStatus.SKIPPED)
+                    return await self.attempt_helper.get_by_id(attempt.id)
 
         handler = self._handler_for(attempt.station_type)
-        station = await handler.get_station(attempt.station_id)
+        station = await handler.resolve_station(attempt)
         if station:
             await handler.on_activate(attempt, station)
 
@@ -415,7 +666,7 @@ class SessionService:
 
     async def _build_exam_view(self, attempt: StationAttempt):
         handler = self._handler_for(attempt.station_type)
-        station = await handler.get_station(attempt.station_id)
+        station = await handler.resolve_station(attempt)
         if not station:
             raise HTTPException(status_code=404, detail="Station content not found")
         return await handler.to_exam_view(station)
@@ -429,6 +680,16 @@ class SessionService:
     async def _finalize(
         self, session_id: PydanticObjectId, sync_eval: Optional[bool] = None
     ) -> Dict[str, Any]:
+        session = await self._get_session_or_404(session_id)
+        if session.exam_snapshot:
+            await Session.find_one({"_id": session_id, "status": {"$in": ["CREATED", "IN_PROGRESS"]}}).update({"$set": {"status": "FINALIZING"}})
+            await self.evaluation_service._recompute_session_status(session_id)
+            session = await self._get_session_or_404(session_id)
+            if session.status == SessionStatus.FINALIZING:
+                if sync_eval is True: await self._safe_evaluate(session_id)
+                else: asyncio.create_task(self._safe_evaluate(session_id))
+                session = await self._get_session_or_404(session_id)
+            return {"status": session.status, "session_status": session.status, "session_id": str(session_id)}
         attempts = await self.attempt_helper.list_by_session(session_id)
         still_pending = any(a.status == AttemptStatus.PENDING_GRADING for a in attempts)
 
@@ -467,11 +728,14 @@ class SessionService:
         }
 
     async def _get_session_or_404(
-        self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None
+        self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None, *, require_ready=True
     ) -> Session:
         session = await self.session_helper.get_by_id(session_id)
         if not session:
             raise HTTPException(status_code=404, detail="Session not found")
         if owner_id is not None and session.user_id != owner_id:
             raise HTTPException(status_code=403, detail="Not your session")
+        if require_ready and session.initialization_state != "READY":
+            self._error("SESSION_PREPARING" if session.initialization_state == "PREPARING" else "SESSION_PREPARATION_FAILED",
+                "Phiên chưa sẵn sàng để vào thi.", 409)
         return session

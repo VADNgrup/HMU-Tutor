@@ -1,4 +1,5 @@
 from datetime import datetime
+import re
 from typing import Any, Dict, Optional
 from beanie import PydanticObjectId
 from fastapi import HTTPException
@@ -114,7 +115,10 @@ class Clinical3DStationService:
         if not station:
             raise HTTPException(status_code=404, detail="Không tìm thấy trạm thi cần xóa")
 
-        has_attempts = await StationAttempt.find({"station_id": station_id}).count() > 0
+        references = [{"station_id": station_id, "station_type": StationType.CLINICAL_3D}]
+        if station.station_code:
+            references.append({"content_snapshot.assets.object_key": {"$regex": "^" + re.escape(f"stations/{station.station_code}/")}})
+        has_attempts = await StationAttempt.find({"$or": references}).count() > 0
         if has_attempts:
             station.status = RecordStatus.DELETED
             station.updated_at = datetime.utcnow()

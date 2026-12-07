@@ -188,7 +188,7 @@ class TheoryStationHandler(StationTypeHandler):
 
         result.status = ResultStatus.GRADED
         result.graded_at = datetime.utcnow()
-        await result.save()
+        await self.result_helper.save_grade_once(result)
         return total_score
 
     async def to_result_view(

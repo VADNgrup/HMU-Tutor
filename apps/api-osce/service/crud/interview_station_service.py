@@ -19,6 +19,7 @@ from schemas.interview_station import (
 from schemas.media_asset import MediaAssetView
 from service.crud.station_bank_service import StationBankService
 from service.station_library_service import StationLibraryService
+from service.exam.station_snapshot import resolve_patient, resolve_rubrics, resolve_asset
 
 
 class InterviewStationService:
@@ -44,7 +45,7 @@ class InterviewStationService:
         update_data = payload.model_dump()
         update_data["station_bank_id"] = payload.station_bank_id
         update_data["patient_profile_id"] = payload.patient_profile_id
-        rubrics = await self.rubric_helper.list_by_station(station.id)
+        rubrics = await resolve_rubrics(station, self.rubric_helper)
         if rubrics:
             update_data["max_score"] = self._rubric_max_score(rubrics)
         return await self.helper.update(station.id, update_data)
@@ -54,7 +55,7 @@ class InterviewStationService:
         await self._check_bank(station.station_bank_id)
         await StationLibraryService().assert_ready(station, StationType.PATIENT_INTERVIEW)
         update_data = {"status": RecordStatus.ACTIVE}
-        rubrics = await self.rubric_helper.list_by_station(station.id)
+        rubrics = await resolve_rubrics(station, self.rubric_helper)
         if rubrics:
             update_data["max_score"] = self._rubric_max_score(rubrics)
         return await self.helper.update(station.id, update_data)
@@ -92,7 +93,7 @@ class InterviewStationService:
         station: Optional[InterviewStation],
         result: Optional[InterviewResult],
     ) -> InterviewResultView:
-        rubrics = await self.rubric_helper.list_by_station(station.id) if station and result else []
+        rubrics = await resolve_rubrics(station, self.rubric_helper) if station and result else []
         rubrics_by_id = {r.id: r for r in rubrics}
         result_by_id = {item.ref_id: item for item in result.items} if result else {}
         items = []
@@ -120,8 +121,8 @@ class InterviewStationService:
                 if item.ref_id not in rubric_ids
             )
 
-        patient = await self.patient_helper.get_by_id(station.patient_profile_id) if station else None
-        avatar = await self.media_helper.get_by_id(patient.avt_id) if patient and patient.avt_id else None
+        patient = await resolve_patient(station, self.patient_helper) if station else None
+        avatar = await resolve_asset(station, patient.avt_id, self.media_helper) if patient and patient.avt_id else None
 
         return InterviewResultView(
             attempt_id=attempt.id,

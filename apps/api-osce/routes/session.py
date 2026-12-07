@@ -7,7 +7,7 @@ from typing import Optional
 from uuid import uuid4
 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
 
 from auth.current_user import get_current_user, require_role
 from auth.jwt_handler import decode_jwt
@@ -46,10 +46,16 @@ def _owner_filter(user: User) -> Optional[PydanticObjectId]:
 
 
 @router.post("")
-async def start_session(payload: StartSessionRequest, user: User = Depends(get_current_user)):
-    return await service.start_session(
-        user.id, payload.specialty, payload.subject, payload.station_type, payload.station_count
-    )
+async def start_session(response: Response, payload: Optional[StartSessionRequest] = None, user: User = Depends(get_current_user)):
+    result = await service.start_exam_session(user)
+    response.status_code = 202 if result["initialization_state"] == "PREPARING" else 200 if result["resumed"] else 201
+    if response.status_code == 202: response.headers["Retry-After"] = "2"
+    return result
+
+
+@router.get("/entry")
+async def session_entry(user: User = Depends(get_current_user)):
+    return await service.entry(user)
 
 
 @router.get("")
@@ -255,7 +261,7 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
         return
 
     try:
-        session_doc = await service.get_session(session_obj_id, _owner_filter(user))
+        session_doc = await service._get_session_or_404(session_obj_id, _owner_filter(user))
     except HTTPException as e:
         await websocket.send_json({"event": "error", "detail": e.detail})
         await websocket.close(code=1008)

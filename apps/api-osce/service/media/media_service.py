@@ -2,6 +2,8 @@ import asyncio
 import io
 import os
 import uuid
+import re
+import logging
 from datetime import timedelta
 from typing import Optional
 
@@ -117,6 +119,28 @@ class MediaAssetService:
             nullable=True,
             expires=timedelta(minutes=expired_minutes),
         )
+
+    async def cleanup_preview_audio(self, session_id: PydanticObjectId) -> bool:
+        """Delete only unreferenced audio owned by an expired preview session."""
+        from models.session import Session
+        from service.station_library_service import StationLibraryService
+        session = await Session.get(session_id)
+        if not session or session.purpose != "PREVIEW":
+            return False
+        prefix = f"sessions/{session_id}/attempts/"
+        assets = await MediaAsset.find({"object_key": {"$regex": "^" + re.escape(prefix)}}).to_list()
+        if not assets: return True
+        counts = await StationLibraryService()._usage_counts()
+        success = True
+        for asset in assets:
+            if self._audio_target(asset.object_key) is None or counts.get(str(asset.id), 0): continue
+            try:
+                await asyncio.to_thread(self.minio_client.delete_object, asset.object_key)
+                await asset.delete()
+            except Exception:
+                success = False
+                logging.getLogger(__name__).exception("Could not clean expired preview audio %s", asset.id)
+        return success
 
     async def view_url(
         self, asset_id: PydanticObjectId, user_id: PydanticObjectId, is_admin: bool = False

@@ -21,6 +21,7 @@ from service.media.media_service import MediaAssetService
 from service.simulation_3d.engine.procedure_evaluator import ProcedureEvaluator
 from service.simulation_3d.engine.spatial_evaluator import SpatialEvaluator
 from service.simulation_3d.engine.template_evaluator import TemplateEvaluator
+from service.exam.station_snapshot import resolve_asset
 
 
 class Clinical3DGradingPayload:
@@ -61,7 +62,7 @@ class Clinical3DStationHandler(StationTypeHandler):
     async def to_exam_view(self, station: Clinical3DStation) -> Clinical3DStationExamView:
         model_url = ""
         if station.model_asset_id:
-            model_asset = await self.media_helper.get_by_id(station.model_asset_id)
+            model_asset = await resolve_asset(station, station.model_asset_id, self.media_helper)
             if model_asset:
                 try:
                     model_url = self.media_service.minio_client.presigned_get_url(
@@ -75,7 +76,7 @@ class Clinical3DStationHandler(StationTypeHandler):
         audio_urls: Dict[str, str] = {}
         for socket in station.sockets:
             if socket.feedback.audio_asset_id:
-                audio_asset = await self.media_helper.get_by_id(socket.feedback.audio_asset_id)
+                audio_asset = await resolve_asset(station, socket.feedback.audio_asset_id, self.media_helper)
                 if audio_asset:
                     try:
                         audio_url = self.media_service.minio_client.presigned_get_url(
@@ -89,7 +90,7 @@ class Clinical3DStationHandler(StationTypeHandler):
 
         bundle_url = ""
         if station.bundle_entry_asset_id:
-            bundle_asset = await self.media_helper.get_by_id(station.bundle_entry_asset_id)
+            bundle_asset = await resolve_asset(station, station.bundle_entry_asset_id, self.media_helper)
             if bundle_asset:
                 try:
                     bundle_url = self.media_service.minio_client.presigned_get_url(
@@ -115,7 +116,7 @@ class Clinical3DStationHandler(StationTypeHandler):
             cfg = station.template_config
             visual_url = ""
             if cfg.visual_asset_id:
-                v_asset = await self.media_helper.get_by_id(cfg.visual_asset_id)
+                v_asset = await resolve_asset(station, cfg.visual_asset_id, self.media_helper)
                 if v_asset:
                     try:
                         headers = {"response-cache-control": "public, max-age=31536000, immutable"}
@@ -131,7 +132,7 @@ class Clinical3DStationHandler(StationTypeHandler):
 
             audio_url = ""
             if cfg.audio_asset_id:
-                a_asset = await self.media_helper.get_by_id(cfg.audio_asset_id)
+                a_asset = await resolve_asset(station, cfg.audio_asset_id, self.media_helper)
                 if a_asset:
                     try:
                         audio_url = self.media_service.minio_client.presigned_get_url(
@@ -471,7 +472,7 @@ class Clinical3DStationHandler(StationTypeHandler):
         result.total_score = round(result.telemetry_score + result.reasoning_score, 2)
         result.status = ResultStatus.GRADED
         result.graded_at = datetime.utcnow()
-        await result.save()
+        await self.result_helper.save_grade_once(result)
         return result.total_score
 
     async def to_result_view(

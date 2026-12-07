@@ -168,6 +168,7 @@ class StationLibraryService:
         refs = {station.model_asset_id, station.bundle_entry_asset_id}
         refs.update(station.referenced_library_asset_ids)
         refs.update(station.owned_asset_ids)
+        refs.update(tool.model_asset_id for tool in station.tools if tool.model_asset_id)
         refs.update(s.feedback.audio_asset_id for s in station.sockets)
         if station.template_config:
             refs.update((station.template_config.visual_asset_id, station.template_config.audio_asset_id))
@@ -309,10 +310,10 @@ class StationLibraryService:
             return ""
 
     async def _usage_counts(self) -> Dict[str, int]:
-        stations = await Clinical3DStation.find({"status": {"$ne": RecordStatus.DELETED}}).to_list()
+        stations = await Clinical3DStation.find_all().to_list()
         counts: Dict[str, int] = {}
         for st in stations:
-            refs = set(str(rid) for rid in (st.referenced_library_asset_ids or []))
+            refs = {str(rid) for rid in self._asset_refs(StationType.CLINICAL_3D, st, {})}
             if st.template_config:
                 if st.template_config.visual_asset_id:
                     refs.add(str(st.template_config.visual_asset_id))
@@ -329,6 +330,11 @@ class StationLibraryService:
         for patient in await PatientProfile.find({"avt_id": {"$ne": None}}).to_list():
             rid = str(patient.avt_id)
             counts[rid] = counts.get(rid, 0) + 1
+        from models.station_attempt import StationAttempt
+        for attempt in await StationAttempt.find({"content_snapshot": {"$ne": None}}).to_list():
+            for asset in attempt.content_snapshot.assets:
+                rid = str(asset.id)
+                counts[rid] = counts.get(rid, 0) + 1
         return counts
 
     async def list_assets(

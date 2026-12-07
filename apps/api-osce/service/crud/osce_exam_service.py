@@ -3,6 +3,7 @@ import re
 import uuid
 
 from fastapi import HTTPException
+from beanie.odm.utils.encoder import Encoder
 from pymongo.errors import DuplicateKeyError
 
 from helpers.helper_osce_exam import OsceExamHelper
@@ -66,7 +67,7 @@ class OsceExamService:
 
     async def update(self, exam_id, payload):
         exam = await self._version(exam_id, payload.expected_edit_version)
-        return await self._save(exam, payload.expected_edit_version, {"draft": payload.draft.model_dump(mode="python")})
+        return await self._save(exam, payload.expected_edit_version, {"draft": Encoder(to_db=True).encode(payload.draft)})
 
     async def validate(self, exam_id, version):
         exam = await self._version(exam_id, version)
@@ -84,7 +85,7 @@ class OsceExamService:
         exam = await self._version(exam_id, version)
         analysis = await self.allocator.analyze(exam.draft)
         self.require_valid(analysis)
-        return await self._save(exam, version, {"published": exam.draft.model_dump(mode="python"),
+        return await self._save(exam, version, {"published": Encoder(to_db=True).encode(exam.draft),
             "published_at": datetime.now(timezone.utc), "status": RecordStatus.ACTIVE}, publish=True)
 
     async def status(self, exam_id, payload):

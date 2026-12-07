@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+from pymongo.errors import DuplicateKeyError
 
 from beanie import PydanticObjectId
 
@@ -16,6 +17,7 @@ from schemas.interview_station import InterviewStationExamView, PatientProfileVi
 from service.agent_service import prompts
 from service.agent_service.interview_grader import InterviewGrader
 from service.exam.station_type_handler import StationTypeHandler
+from service.exam.station_snapshot import resolve_patient, resolve_rubrics
 
 
 def _format_transcript(messages: List[Message]) -> str:
@@ -27,8 +29,6 @@ def _format_transcript(messages: List[Message]) -> str:
         speaker = "Thí sinh" if m.sender == MessageSender.STUDENT else "Bệnh nhân"
         lines.append(f"{len(lines) + 1}. {speaker}: {content}")
     return "\n".join(lines)
-
-
 class InterviewStationHandler(StationTypeHandler):
     station_type = StationType.PATIENT_INTERVIEW
 
@@ -56,7 +56,7 @@ class InterviewStationHandler(StationTypeHandler):
         return await self.helper.get_by_id(station_id)
 
     async def to_exam_view(self, station: InterviewStation) -> InterviewStationExamView:
-        patient = await self.patient_helper.get_by_id(station.patient_profile_id)
+        patient = await resolve_patient(station, self.patient_helper)
         return InterviewStationExamView(
             id=station.id,
             title=station.title,
@@ -78,15 +78,18 @@ class InterviewStationHandler(StationTypeHandler):
         existing = await self.message_helper.list_by_attempt(attempt.id)
         if existing:
             return
-        await self.message_helper.create(
-            Message(
-                attempt_id=attempt.id,
-                sequence=0,
-                sender=MessageSender.PATIENT_AGENT,
-                message_type=MessageContentType.TEXT,
-                text=station.opening_message,
+        try:
+            await self.message_helper.create(
+                Message(
+                    attempt_id=attempt.id,
+                    sequence=0,
+                    sender=MessageSender.PATIENT_AGENT,
+                    message_type=MessageContentType.TEXT,
+                    text=station.opening_message,
+                )
             )
-        )
+        except DuplicateKeyError:
+            pass  # Another activation already persisted the same opening message.
 
     async def grade_submission(
         self, attempt: StationAttempt, station: InterviewStation, payload: Dict[str, Any]
@@ -116,8 +119,8 @@ class InterviewStationHandler(StationTypeHandler):
     async def build_grading_payload(
         self, attempt: StationAttempt, station: InterviewStation, result: BaseResult
     ) -> InterviewGradingPayload:
-        patient = await self.patient_helper.get_by_id(station.patient_profile_id)
-        rubrics = await self.rubric_helper.list_by_station(station.id)
+        patient = await resolve_patient(station, self.patient_helper)
+        rubrics = await resolve_rubrics(station, self.rubric_helper)
         messages = await self.message_helper.list_by_attempt(attempt.id)
 
         return InterviewGradingPayload(
@@ -159,7 +162,7 @@ class InterviewStationHandler(StationTypeHandler):
         result.feedback = attempt_grade.overall_feedback
         result.status = ResultStatus.GRADED
         result.graded_at = datetime.utcnow()
-        await result.save()
+        await self.result_helper.save_grade_once(result)
         return total_score
 
     async def to_result_view(
