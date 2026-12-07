@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { AlertCircle, Box, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Eye, FileText, Film, Gauge, LayoutGrid, List, MoreHorizontal, Pause, Pencil, Play, RefreshCw, Search, Stethoscope, Trash2, Upload } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { fetchStationCatalog, fetchMediaDetail, deleteSourceStation, setSourceStatus } from "@/features/osce-studio/services/studio.api";
@@ -76,6 +77,7 @@ function StationActions({item, busy, onView, onEdit, onPreview3D, onAction, comp
   </div>;
 }
 export function StationManagementTable({banks, specialties, filters, onFiltersChange, onView, onEdit, onPreview3D, refreshTrigger}: Props) {
+  const {confirm, confirmationDialog} = useConfirmDialog();
   const [data, setData] = useState<CatalogPage>({items: [], total: 0, page: 1, page_size: 20});
   const [settled, setSettled] = useState(""); const [error, setError] = useState<unknown>(null);
   const [revision, setRevision] = useState(0); const [busy, setBusy] = useState("");
@@ -90,7 +92,7 @@ export function StationManagementTable({banks, specialties, filters, onFiltersCh
   function filter(patch: Partial<StationFilters>) {onFiltersChange({...filters, ...patch, page: 1});}
   async function action(item: CatalogStation, remove: boolean) {
     if (busy) return;
-    if (remove && !window.confirm(`Xóa trạm “${item.title}”? Dữ liệu lịch sử được giữ theo quy tắc của loại trạm.`)) return;
+    if (remove && !(await confirm({title: "Xác nhận xóa trạm", description: `Xóa trạm “${item.title}”? Dữ liệu lịch sử vẫn được giữ.`, confirmLabel: "Xóa trạm", destructive: true}))) return;
     setBusy(`${item.station_type}:${item.station_id}`); setError(null);
     try {if (remove) await deleteSourceStation(item); else await setSourceStatus(item, item.status !== "ACTIVE"); setRevision(value => value + 1);}
     catch (error) {setError(error);} finally {setBusy("");}
@@ -102,6 +104,7 @@ export function StationManagementTable({banks, specialties, filters, onFiltersCh
   const activeFilters = Boolean(filters.q || filters.bank_id || filters.station_type || filters.specialty_code || filters.status);
   const actions = {busy, onView, onEdit, onPreview3D, onAction: action};
   return <section aria-label="Danh mục trạm OSCE" className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
+    {confirmationDialog}
     <div className="grid gap-3 border-b border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))]">
       <label className="min-w-0 space-y-1.5 text-xs font-medium text-slate-500">Tìm trạm<div className="relative"><Search className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input className={`${filterClass} pl-9`} placeholder="Tìm theo tên trạm" value={filters.q || ""} onChange={e => filter({q: e.target.value})} /></div></label>
       <label className="min-w-0 space-y-1.5 text-xs font-medium text-slate-500">Chuyên ngành<select className={filterClass} value={filters.specialty_code || ""} onChange={e => filter({specialty_code: e.target.value, bank_id: ""})}><option value="">Tất cả chuyên ngành</option>{specialties.map(item => <option key={item.code} value={item.code}>{item.name} — {item.major_specialty}</option>)}</select></label>

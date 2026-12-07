@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fetchExam, fetchSourceStation, fetchStationCatalog, newObjectId, previewExam, publishExam, saveExam, StudioError, validateExam } from "../services/studio.api";
 import { STATION_LABELS } from "../types/studio.types";
@@ -18,6 +19,7 @@ interface Props {
 const emptyDraft = (): ExamDefinition => ({title: "", specialty_code: null, instruction: "", positions: []});
 
 export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDirtyChange, onPreview3D}: Props) {
+  const {confirm, confirmationDialog} = useConfirmDialog();
   const [exam, setExam] = useState(initial);
   const [draft, setDraft] = useState<ExamDefinition>(() => initial?.draft || emptyDraft());
   const [code] = useState(() => initial?.code || `OSCE-${newObjectId().slice(0, 12).toUpperCase()}`);
@@ -46,8 +48,8 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
   function positionChange(id: string, patch: Partial<ExamPosition>) {
     change({...draft, positions: draft.positions.map(p => p.id === id ? {...p, ...patch} : p)});
   }
-  function changeSelector(position: ExamPosition, patch: Partial<ExamPosition>) {
-    if ((position.station_id || position.bank_ids.length) && !window.confirm("Đổi loại hoặc cách chọn sẽ bỏ nguồn ở vị trí này. Tiếp tục?")) return;
+  async function changeSelector(position: ExamPosition, patch: Partial<ExamPosition>) {
+    if ((position.station_id || position.bank_ids.length) && !(await confirm({"title": "Đổi nguồn của vị trí", "description": "Đổi loại hoặc cách chọn sẽ bỏ nguồn ở vị trí này. Tiếp tục?", "confirmLabel": "Đổi nguồn", "destructive": false}))) return;
     positionChange(position.id, {...patch, station_id: null, bank_ids: []}); setPickerId(null);
   }
   function move(index: number, step: number) {
@@ -75,7 +77,7 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
     } finally {setBusy(false);}
   }
   async function reload() {
-    if (!exam || !window.confirm("Tải bản máy chủ sẽ thay phần đang nhập. Tiếp tục?")) return;
+    if (!exam || !(await confirm({"title": "Tải lại bản máy chủ", "description": "Tải bản máy chủ sẽ thay phần đang nhập. Tiếp tục?", "confirmLabel": "Tải lại", "destructive": true}))) return;
     setBusy(true); setError(null);
     try {const latest = await fetchExam(exam.id); setExam(latest); setDraft(latest.draft); setDirty(false); setUncertain(false); setValidation(null); setNotice("Đã tải bản máy chủ.");}
     catch (error) {setError(error);} finally {setBusy(false);}
@@ -103,7 +105,7 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
   const picker = draft.positions.find(p => p.id === pickerId);
   const compatibleBanks = banks.filter(bank => bank.specialty_code === draft.specialty_code);
   const issues = validation?.issues || [];
-  return <section className="space-y-4">
+  return <section className="space-y-4">{confirmationDialog}
     <h2 className="text-xl font-semibold">{initial ? "Sửa đề OSCE" : "Tạo đề OSCE"}</h2>
     <p className="text-sm text-slate-600">{code} · Phiên bản sửa {exam?.edit_version || 0} · Bản phát hành {exam?.published_revision || 0} · {exam?.status === "ACTIVE" ? "Đang hoạt động" : "Chưa kích hoạt / Tạm dừng"}</p>
     {exam?.published && <details className="border p-3 text-sm"><summary>Bản phát hành: {exam.published.title} · {exam.published.specialty_code} · {exam.published.positions.length} trạm</summary>
@@ -112,9 +114,10 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
     <fieldset disabled={busy || uncertain} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Tên đề"><input className={fieldClass} value={draft.title} onChange={e => change({...draft, title: e.target.value})} /></Field>
-        <Field label="Chuyên ngành của đề"><select className={fieldClass} value={draft.specialty_code || ""} onChange={e => {
-          if (draft.positions.some(p => p.station_id || p.bank_ids.length) && !window.confirm("Đổi chuyên ngành sẽ bỏ các trạm cố định và bank đã chọn, giữ các vị trí. Tiếp tục?")) return;
-          change({...draft, specialty_code: e.target.value || null, positions: draft.positions.map(p => ({...p, station_id: null, bank_ids: []}))});
+        <Field label="Chuyên ngành của đề"><select className={fieldClass} value={draft.specialty_code || ""} onChange={async e => {
+          const nextCode = e.target.value || null;
+          if (draft.positions.some(p => p.station_id || p.bank_ids.length) && !(await confirm({"title": "Đổi chuyên ngành của đề", "description": "Đổi chuyên ngành sẽ bỏ các trạm cố định và bank đã chọn, giữ các vị trí. Tiếp tục?", "confirmLabel": "Đổi chuyên ngành", "destructive": true}))) return;
+          change({...draft, specialty_code: nextCode, positions: draft.positions.map(p => ({...p, station_id: null, bank_ids: []}))});
         }}><option value="">Chọn chuyên ngành</option>{specialties.map(s => <option key={s.code} value={s.code}>{s.name} — {s.major_specialty}</option>)}</select></Field>
       </div>
       <Field label="Hướng dẫn chung"><textarea className={fieldClass} value={draft.instruction} onChange={e => change({...draft, instruction: e.target.value})} /></Field>
@@ -122,7 +125,7 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Trạm {index + 1}</h3><div className="flex gap-2">
           <Button variant="outline" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Lên vị trí ${index + 1}`}>↑</Button>
           <Button variant="outline" disabled={index === draft.positions.length - 1} onClick={() => move(index, 1)} aria-label={`Xuống vị trí ${index + 1}`}>↓</Button>
-          <Button variant="outline" onClick={() => {if (window.confirm("Xóa vị trí này khỏi đề? Trạm nguồn vẫn được giữ.")) change({...draft, positions: draft.positions.filter(p => p.id !== position.id)});}}>Xóa vị trí</Button>
+          <Button variant="outline" onClick={async () => {if ((await confirm({"title": "Xóa vị trí khỏi đề", "description": "Xóa vị trí này khỏi đề? Trạm nguồn vẫn được giữ.", "confirmLabel": "Xóa vị trí", "destructive": true}))) change({...draft, positions: draft.positions.filter(p => p.id !== position.id)});}}>Xóa vị trí</Button>
         </div></div>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Loại trạm"><select className={fieldClass} value={position.station_type || ""} onChange={e => changeSelector(position, {station_type: (e.target.value || null) as StationKind | null})}><option value="">Chọn loại</option>{Object.entries(STATION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
@@ -148,11 +151,11 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
     <div className="flex flex-wrap gap-2 border-t pt-4">
       <Button disabled={busy || uncertain} onClick={() => void action("save")}>Lưu nháp</Button>
       <Button variant="outline" disabled={busy || uncertain} onClick={() => void action("validate")}>Kiểm tra khả năng phân trạm</Button>
-      <Button variant="outline" disabled={busy || uncertain} onClick={() => {if (window.confirm("Lưu nội dung hiện tại và phát hành bản mới của đề?")) void action("publish");}}>Phát hành đề</Button>
+      <Button variant="outline" disabled={busy || uncertain} onClick={async () => {if ((await confirm({"title": "Phát hành đề OSCE", "description": "Lưu nội dung hiện tại và phát hành bản mới của đề?", "confirmLabel": "Phát hành đề", "destructive": false}))) void action("publish");}}>Phát hành đề</Button>
       <Button variant="outline" disabled={busy || uncertain} onClick={() => void preview("DRAFT")}>Chạy thử bản nháp</Button>
       <Button variant="outline" disabled={busy || uncertain || !exam?.published} onClick={() => void preview("PUBLISHED")}>Chạy thử bản phát hành</Button>
       {exam && <Button variant="outline" disabled={busy} onClick={() => void reload()}>Tải lại bản máy chủ</Button>}
-      <Button variant="outline" disabled={busy} onClick={() => {if (!dirty || window.confirm("Bỏ các thay đổi chưa lưu và quay lại danh sách đề?")) {onDirtyChange(false); onCancel();}}}>Quay lại danh sách đề</Button>
+      <Button variant="outline" disabled={busy} onClick={async () => {if (!dirty || (await confirm({"title": "Quay lại danh sách đề", "description": "Bỏ các thay đổi chưa lưu và quay lại danh sách đề?", "confirmLabel": "Bỏ thay đổi", "destructive": true}))) {onDirtyChange(false); onCancel();}}}>Quay lại danh sách đề</Button>
     </div>
     {previewLink && <a href={previewLink} target="_blank" rel="noreferrer" className="text-sm text-blue-800 underline">Mở lượt chạy thử</a>}
     {picker && <ExamSourcePicker key={picker.id} position={picker} specialty={draft.specialty_code!} banks={compatibleBanks} allBanks={banks} fixed={draft.positions.filter(p => p.id !== picker.id && p.selection_mode === "FIXED")} onClose={() => setPickerId(null)} onSelect={item => {positionChange(picker.id, {station_id: item.station_id}); setPickerId(null);}} onPreview3D={onPreview3D} />}

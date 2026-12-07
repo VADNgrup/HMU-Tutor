@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createStationBank, fetchSpecialties, updateStationBank } from "../services/studio.api";
 import type { SpecialtyItem, StationBankItem } from "../types/studio.types";
@@ -10,6 +11,7 @@ export function CreateStationBankModal({open, defaultSpecialty = "", bank, onClo
   return open ? <BankModalBody open={open} defaultSpecialty={defaultSpecialty} bank={bank} onClose={onClose} onCreated={onCreated} /> : null;
 }
 function BankModalBody({open, defaultSpecialty = "", bank, onClose, onCreated}: Props) {
+  const {confirm, confirmationDialog} = useConfirmDialog();
   const [title, setTitle] = useState(bank?.title || ""); const [code, setCode] = useState(bank?.specialty_code || "");
   const [subject, setSubject] = useState(bank?.subject || ""); const [description, setDescription] = useState(bank?.description || "");
   const [specialties, setSpecialties] = useState<SpecialtyItem[]>([]);
@@ -27,7 +29,7 @@ function BankModalBody({open, defaultSpecialty = "", bank, onClose, onCreated}: 
   async function submit(event: React.FormEvent) {
     event.preventDefault(); if (saving) return;
     if (!title.trim() || (!code && !bank)) { setError("Nhập tên kho và chọn chuyên ngành."); return; }
-    if (bank && code && code !== bank.specialty_code && !window.confirm("Đổi chuyên ngành sẽ phân loại lại mọi trạm trong kho cho lượt tương lai. Bạn có muốn tiếp tục?")) return;
+    if (bank && code && code !== bank.specialty_code && !(await confirm({"title": "Đổi chuyên ngành của kho", "description": "Đổi chuyên ngành sẽ phân loại lại mọi trạm trong kho cho lượt tương lai. Bạn có muốn tiếp tục?", "confirmLabel": "Đổi chuyên ngành", "destructive": false}))) return;
     setSaving(true); setError("");
     try {
       const payload = {title: title.trim(), subject: subject.trim(), description: description.trim()};
@@ -38,7 +40,7 @@ function BankModalBody({open, defaultSpecialty = "", bank, onClose, onCreated}: 
     finally { setSaving(false); }
   }
   const input = "w-full border border-slate-200 bg-white p-2 text-sm rounded-none";
-  return <Dialog open={open} onOpenChange={value => !value && !saving && onClose()}>
+  return <>{confirmationDialog}<Dialog open={open} onOpenChange={value => !value && !saving && onClose()}>
     <DialogContent className="max-w-md rounded-none bg-white"><DialogHeader><DialogTitle>{bank ? "Sửa kho trạm" : "Tạo kho trạm"}</DialogTitle></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {error && <div role="alert" className="text-sm text-red-700">{error}{!loading && specialties.length === 0 && <button type="button" className="underline ml-2" onClick={() => {setError(""); setLoading(true); setAttempt(v => v + 1);}}>Tải lại danh mục</button>}</div>}
@@ -53,5 +55,5 @@ function BankModalBody({open, defaultSpecialty = "", bank, onClose, onCreated}: 
         <DialogFooter><Button type="button" variant="outline" disabled={saving} onClick={onClose}>Hủy</Button><Button type="submit" disabled={saving || loading}>{saving ? "Đang lưu…" : "Lưu kho"}</Button></DialogFooter>
       </form>
     </DialogContent>
-  </Dialog>;
+  </Dialog></>;
 }

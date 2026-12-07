@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { deleteExam, fetchExams, setExamStatus } from "../services/studio.api";
 import type { CatalogStation, ExamPage, OsceExam, SpecialtyItem, StationBankItem } from "../types/studio.types";
 import { Field, fieldClass, Problem } from "./StationAuthoringFields";
@@ -10,6 +11,7 @@ export function ExamManagementTable({banks, specialties, onDirtyChange, onPrevie
   banks: StationBankItem[]; specialties: SpecialtyItem[]; onDirtyChange: (dirty: boolean) => void;
   onPreview3D: (item: CatalogStation) => void;
 }) {
+  const {confirm, confirmationDialog} = useConfirmDialog();
   const [filters, setFilters] = useState({specialty_code: "", status: "", q: "", page: 1});
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{key: string; data?: ExamPage; error?: unknown} | null>(null);
@@ -23,14 +25,14 @@ export function ExamManagementTable({banks, specialties, onDirtyChange, onPrevie
     return () => {live = false;};
   }, [requestKey]);
   async function action(exam: OsceExam, remove: boolean) {
-    if (remove && !window.confirm("Xóa đề này? Các trạm nguồn và lượt thi đã có được giữ.")) return;
+    if (remove && !(await confirm({"title": "Xác nhận xóa đề", "description": "Xóa đề này? Các trạm nguồn và lượt thi đã có được giữ.", "confirmLabel": "Xóa đề", "destructive": true}))) return;
     setBusy(true); setError(null);
     try {if (remove) await deleteExam(exam); else await setExamStatus(exam, exam.status === "ACTIVE" ? "INACTIVE" : "ACTIVE");}
     catch (error) {setError(error);} finally {setBusy(false); setRefresh(value => value + 1);}
   }
   if (editing) return <ExamEditor initial={editing === "new" ? null : editing} banks={banks} specialties={specialties} onDirtyChange={onDirtyChange} onSaved={() => setRefresh(value => value + 1)} onCancel={() => {setEditing(null); setRefresh(value => value + 1);}} onPreview3D={onPreview3D} />;
   const settled = result?.key === requestKey; const data = settled ? result.data : undefined;
-  return <section className="space-y-4"><div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">Đề OSCE</h2><Button onClick={() => setEditing("new")}>Tạo đề nhiều trạm</Button></div>
+  return <section className="space-y-4">{confirmationDialog}<div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">Đề OSCE</h2><Button onClick={() => setEditing("new")}>Tạo đề nhiều trạm</Button></div>
     <div className="grid gap-3 sm:grid-cols-3"><Field label="Tìm đề"><input className={fieldClass} value={filters.q} onChange={e => setFilters({...filters, q: e.target.value, page: 1})} /></Field>
       <Field label="Chuyên ngành"><select className={fieldClass} value={filters.specialty_code} onChange={e => setFilters({...filters, specialty_code: e.target.value, page: 1})}><option value="">Tất cả chuyên ngành</option>{specialties.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></Field>
       <Field label="Trạng thái đề"><select className={fieldClass} value={filters.status} onChange={e => setFilters({...filters, status: e.target.value, page: 1})}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Chưa kích hoạt / Tạm dừng</option></select></Field>

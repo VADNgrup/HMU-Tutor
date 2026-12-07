@@ -1,6 +1,7 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Box, ChevronDown, ClipboardList, FolderPlus, Folders, Images, Pencil, Plus } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StationManagementTable } from "@/features/admin/components/StationManagementTable";
@@ -23,6 +24,7 @@ import { fieldClass, Problem } from "./StationAuthoringFields";
 import { ExamManagementTable } from "./ExamManagementTable";
 
 export function OsceStudioPage() {
+  const {confirm, confirmationDialog} = useConfirmDialog();
   const [tab, setTab] = useState<"list" | "create" | "library" | "exams">("list");
   const [kind, setKind] = useState<StationKind>("THEORY"); const [zip, setZip] = useState(false);
   const [banks, setBanks] = useState<StationBankItem[]>([]); const [specialties, setSpecialties] = useState<SpecialtyItem[]>([]);
@@ -37,10 +39,10 @@ export function OsceStudioPage() {
     .then(([loadedBanks, catalog]) => {setBanks(loadedBanks); setSpecialties(catalog);})
     .catch(setError).finally(() => setLoading(false)), []);
   useEffect(() => {void load();}, [load]);
-  function leave() {return !dirty || window.confirm("Có thay đổi chưa lưu. Bạn có muốn rời màn hình này?");}
-  function navigate(next: "list" | "create" | "library" | "exams") {
+  async function leave() {return !dirty || (await confirm({"title": "Rời màn hình chưa lưu", "description": "Có thay đổi chưa lưu. Bạn có muốn rời màn hình này?", "confirmLabel": "Bỏ thay đổi", "destructive": true}));}
+  async function navigate(next: "list" | "create" | "library" | "exams") {
     if (next === "exams" && tab === "exams") return;
-    if (!leave()) return; setDirty(false); setEditing(null); setReadOnly(false); setTab(next); setZip(false);
+    if (!(await leave())) return; setDirty(false); setEditing(null); setReadOnly(false); setTab(next); setZip(false);
     if (next === "create") setZipBank(filters.bank_id || "");
   }
   async function preview3D(item: CatalogStation) {
@@ -48,8 +50,8 @@ export function OsceStudioPage() {
     try {const data = await fetchStationPreviewUrl(item.station_id); setPreview({url: data.preview_url, title: item.title, id: item.station_id, data});}
     catch (error) {setError(error);}
   }
-  function open(item: CatalogStation, view: boolean) {
-    if (!leave()) return;
+  async function open(item: CatalogStation, view: boolean) {
+    if (!(await leave())) return;
     if (item.station_type === "CLINICAL_3D" && view) {void preview3D(item); return;}
     setEditing(item); setKind(item.station_type); setReadOnly(view); setTab("create"); setDirty(false);
     setZip(item.summary.runtime_mode === "CUSTOM_BUNDLE"); setZipBank(item.station_bank_id);
@@ -61,7 +63,7 @@ export function OsceStudioPage() {
   }
   const selectedBank = banks.find(bank => bank._id === filters.bank_id);
   const editorProps = {banks, bankId: filters.bank_id, stationId: editing?.station_id, readOnly, onSaved: () => setRefresh(value => value + 1), onCancel: () => navigate("list"), onDirtyChange: setDirty};
-  return <div className="space-y-5 pb-12">
+  return <div className="space-y-5 pb-12">{confirmationDialog}
     <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><h1 className="text-2xl font-extrabold tracking-tight text-slate-900">OSCE Studio</h1><p className="mt-1 text-sm text-slate-500">Tạo và quản lý trạm lý thuyết, phỏng vấn, video và trực quan 2D/3D.</p></div>
       <Button className="h-10 shrink-0 gap-2 self-start bg-[#0A3268] px-4 font-semibold text-white hover:bg-blue-800 sm:self-auto" onClick={() => navigate("create")}><Plus className="size-4" aria-hidden="true" />Tạo trạm mới</Button>
     </header>
@@ -77,13 +79,13 @@ export function OsceStudioPage() {
     {loading ? <p role="status">Đang tải danh mục chuyên ngành và kho…</p> : <>
       {tab === "list" && <StationManagementTable banks={banks} specialties={specialties} filters={filters} onFiltersChange={setFilters} onView={item => open(item, true)} onEdit={item => open(item, false)} onPreview3D={preview3D} refreshTrigger={refresh} />}
       {tab === "create" && <div className="space-y-4">
-        {!editing && <label className="block max-w-md text-sm font-medium">Loại trạm<select className={fieldClass} value={kind} onChange={event => {if (!leave()) return; setDirty(false); setKind(event.target.value as StationKind); setZip(false);}}>{Object.entries(STATION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
+        {!editing && <label className="block max-w-md text-sm font-medium">Loại trạm<select className={fieldClass} value={kind} onChange={async event => {const nextKind = event.target.value as StationKind; if (!(await leave())) return; setDirty(false); setKind(nextKind); setZip(false);}}>{Object.entries(STATION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
         {editing && <p className="text-sm font-medium">{readOnly ? "Xem nội dung" : "Chỉnh sửa"}: {editing.title} · {STATION_LABELS[editing.station_type]}</p>}
         {kind === "THEORY" && <TheoryStationEditor key={editing?.station_id || "new-theory"} {...editorProps} />}
         {kind === "PATIENT_INTERVIEW" && <InterviewStationEditor key={editing?.station_id || "new-interview"} {...editorProps} />}
         {kind === "VIDEO_CHECKPOINT" && <VideoStationEditor key={editing?.station_id || "new-video"} {...editorProps} />}
         {kind === "CLINICAL_3D" && <>
-          {!editing && <div className="flex gap-2"><Button variant={!zip ? "default" : "outline"} onClick={() => {if (leave()) {setZip(false); setDirty(false);}}}>Thiết kế trực quan</Button><Button variant={zip ? "default" : "outline"} onClick={() => {if (leave()) {setZip(true); setDirty(false);}}}>Nhập gói ZIP</Button></div>}
+          {!editing && <div className="flex gap-2"><Button variant={!zip ? "default" : "outline"} onClick={async () => {if (await leave()) {setZip(false); setDirty(false);}}}>Thiết kế trực quan</Button><Button variant={zip ? "default" : "outline"} onClick={async () => {if (await leave()) {setZip(true); setDirty(false);}}}>Nhập gói ZIP</Button></div>}
           {zip ? <div className="space-y-3"><label className="block text-sm font-medium">Kho đích<select className={fieldClass} value={zipBank} onChange={e => setZipBank(e.target.value)}><option value="">Chọn kho đã gán chuyên ngành</option>{banks.map(bank => <option key={bank._id} disabled={!bank.mapped} value={bank._id}>{bank.title} — {bank.specialty_name || "Chưa gán mã"}</option>)}</select></label>
             {editing && <p className="text-sm text-amber-800">Nhập gói có cùng mã trạm trong manifest để cập nhật. Các tệp đã nhập trước được giữ theo revision.</p>}
             {banks.find(bank => bank._id === zipBank)?.mapped ? <StationPackageUploader stationBankId={zipBank} onUploadSuccess={() => {setRefresh(value => value + 1); setDirty(false);}} onOpenPreview={(url, title, code, data, id) => setPreview({url, title, code, data, id})} /> : <p className="text-sm text-amber-800">Chọn hoặc cập nhật chuyên ngành cho kho trước khi tải gói.</p>}

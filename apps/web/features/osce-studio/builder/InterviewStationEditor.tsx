@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { newObjectId, saveSourceStation, setSourceStatus, sourceId, studioRequest, StudioError } from "../services/studio.api";
 import type { PatientDraft, RubricDraft } from "../types/studio.types";
 import { AuthoringProps, Field, fieldClass, MediaField, Problem, StationFooter, StationHeader, useStationForm } from "./StationAuthoringFields";
@@ -10,6 +11,7 @@ const EMPTY_PATIENT: PatientDraft = {name: "", age: 30, gender: "MALE", patient_
 const PRIVATE_FIELDS: [keyof PatientDraft, string][] = [["chief_complaint", "Lý do đến khám"], ["history_of_present_illness", "Bệnh sử"], ["personal_history", "Tiền sử bản thân"], ["social_history", "Thói quen / xã hội"], ["family_history", "Tiền sử gia đình"], ["review_of_systems", "Thông tin các cơ quan"], ["diagnosis", "Chẩn đoán nền"]];
 type PatientRecord = PatientDraft & {_id?: string; id?: string};
 export function InterviewStationEditor(props: AuthoringProps) {
+  const {confirm, confirmationDialog} = useConfirmDialog();
   const form = useStationForm(props, "PATIENT_INTERVIEW");
   const setFormError = form.setError;
   const [patient, setPatient] = useState<PatientDraft>({...EMPTY_PATIENT}); const [patientId, setPatientId] = useState<string>();
@@ -83,6 +85,7 @@ export function InterviewStationEditor(props: AuthoringProps) {
   if (dependencyError || (props.stationId && !form.detail)) return <div className="space-y-3"><Problem error={dependencyError || form.error} /><Button onClick={() => {setDependencyError(null); setDependenciesLoading(true); setRetry(v => v + 1); if (!form.detail) form.retryLoad();}}>Tải lại nội dung</Button><Button variant="outline" onClick={props.onCancel}>Quay lại kho</Button></div>;
   const maximum = rubrics.reduce((sum, row) => sum + Math.max(0, ...row.levels.map(level => level.max_score)), 0);
   return <form className="space-y-5 border bg-white p-5" onSubmit={e => e.preventDefault()} onChangeCapture={() => form.setDirty(true)}>
+    {confirmationDialog}
     <h2 className="font-semibold">{props.readOnly ? "Nội dung trạm phỏng vấn" : "Soạn trạm phỏng vấn bệnh nhân"}</h2>
     <fieldset disabled={props.readOnly || form.saving || form.uploading} className="space-y-5">
       <details open className="space-y-3"><summary className="font-semibold cursor-pointer">1. Thông tin trạm</summary><StationHeader form={form} props={props} />
@@ -91,12 +94,12 @@ export function InterviewStationEditor(props: AuthoringProps) {
       </details>
       <details open className="space-y-3 border-t pt-4"><summary className="font-semibold cursor-pointer">2. Hồ sơ bệnh nhân</summary>
         {!props.readOnly && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setShowProfiles(value => !value)}>Chọn bệnh nhân đã có</Button>
-          <Button type="button" variant="outline" onClick={() => {if (patientTouched && !window.confirm("Bỏ thay đổi hồ sơ đang nhập để tạo hồ sơ mới?")) return; setPatient({...EMPTY_PATIENT}); setPatientId(undefined); setEditPatient(true); setPatientTouched(true); form.setDirty(true);}}>Tạo hồ sơ mới</Button>
-          {patientId && !editPatient && <Button type="button" variant="outline" onClick={() => {if (window.confirm("Hồ sơ này có thể được nhiều trạm sử dụng. Sửa sẽ ảnh hưởng các lượt tương lai của những trạm đó. Tiếp tục?")) setEditPatient(true);}}>Chỉnh sửa hồ sơ đã chọn</Button>}
+          <Button type="button" variant="outline" onClick={async () => {if (patientTouched && !(await confirm({"title": "Tạo hồ sơ bệnh nhân mới", "description": "Bỏ thay đổi hồ sơ đang nhập để tạo hồ sơ mới?", "confirmLabel": "Tạo hồ sơ mới", "destructive": true}))) return; setPatient({...EMPTY_PATIENT}); setPatientId(undefined); setEditPatient(true); setPatientTouched(true); form.setDirty(true);}}>Tạo hồ sơ mới</Button>
+          {patientId && !editPatient && <Button type="button" variant="outline" onClick={async () => {if ((await confirm({"title": "Sửa hồ sơ dùng chung", "description": "Hồ sơ này có thể được nhiều trạm sử dụng. Sửa sẽ ảnh hưởng các lượt tương lai của những trạm đó. Tiếp tục?", "confirmLabel": "Chỉnh sửa hồ sơ", "destructive": false}))) setEditPatient(true);}}>Chỉnh sửa hồ sơ đã chọn</Button>}
         </div>}
         {showProfiles && <div className="space-y-2 border p-3"><input aria-label="Tìm bệnh nhân" className={fieldClass} placeholder="Tìm bệnh nhân" value={search} onChange={e => {setSearch(e.target.value); setPage(1);}} />
-          {profiles.map(row => <button type="button" key={sourceId(row)} className="block w-full border p-2 text-left text-sm" onClick={() => {
-            if (patientTouched && !window.confirm("Bỏ thay đổi hồ sơ chưa lưu và dùng hồ sơ đã chọn?")) return; applyProfile(row); setShowProfiles(false); form.setDirty(true);
+          {profiles.map(row => <button type="button" key={sourceId(row)} className="block w-full border p-2 text-left text-sm" onClick={async () => {
+            if (patientTouched && !(await confirm({"title": "Đổi hồ sơ bệnh nhân", "description": "Bỏ thay đổi hồ sơ chưa lưu và dùng hồ sơ đã chọn?", "confirmLabel": "Dùng hồ sơ đã chọn", "destructive": true}))) return; applyProfile(row); setShowProfiles(false); form.setDirty(true);
           }}>{row.name} · {row.age} tuổi</button>)}
           <div className="flex gap-3 text-sm"><button type="button" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Trước</button><span>Trang {page} · {profileTotal} hồ sơ</span><button type="button" disabled={page * 20 >= profileTotal} onClick={() => setPage(value => value + 1)}>Sau</button></div>
         </div>}

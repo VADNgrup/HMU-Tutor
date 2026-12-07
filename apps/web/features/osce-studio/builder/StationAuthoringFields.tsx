@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { fetchMediaChoices, fetchMediaDetail, fetchMediaUrl, fetchSourceStation, newObjectId, resumeMediaUpload, StudioError } from "../services/studio.api";
 import type { PendingMediaUpload } from "../services/studio.api";
 import type { MediaChoice, QuestionDraft, SourceStation, StationBankItem, StationKind } from "../types/studio.types";
@@ -61,11 +62,13 @@ export function useStationForm(props: AuthoringProps, kind: StationKind, onLoade
 }
 export type StationFormState = ReturnType<typeof useStationForm>;
 export function StationHeader({form, props}: {form: StationFormState; props: AuthoringProps}) {
-  return <div className="grid gap-4 sm:grid-cols-3">
+  const {confirm, confirmationDialog} = useConfirmDialog();
+  return <div className="grid gap-4 sm:grid-cols-3">{confirmationDialog}
     <Field label="Tên trạm"><input required className={fieldClass} value={form.title} onChange={e => form.setTitle(e.target.value)} /></Field>
-    <Field label="Kho trạm"><select required className={fieldClass} value={form.bankId} onChange={e => {
-      if (form.id && e.target.value !== form.bankId && !window.confirm("Đổi kho có thể ảnh hưởng chuyên ngành và các đề đang dùng trạm. Tiếp tục?")) return;
-      form.setBankId(e.target.value);
+    <Field label="Kho trạm"><select required className={fieldClass} value={form.bankId} onChange={async e => {
+      const nextBank = e.target.value; const wasDirty = form.dirty;
+      if (form.id && nextBank !== form.bankId && !(await confirm({"title": "Đổi kho của trạm", "description": "Đổi kho có thể ảnh hưởng chuyên ngành và các đề đang dùng trạm. Tiếp tục?", "confirmLabel": "Đổi kho", "destructive": false}))) {form.setDirty(wasDirty); return;}
+      form.setBankId(nextBank); form.setDirty(true);
     }}><option value="">Chọn kho có chuyên ngành</option>{props.banks.map(bank => <option key={bank._id} value={bank._id} disabled={!bank.mapped && bank._id !== form.bankId}>
       {bank.title} — {bank.specialty_name || bank.specialty || "Chưa gán chuyên ngành"}{!bank.mapped ? " (chưa gán mã)" : ""}
     </option>)}</select></Field>
