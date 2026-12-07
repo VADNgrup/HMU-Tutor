@@ -17,6 +17,12 @@ export interface StartSessionResult {
   session_id: string; status: SessionStatus; initialization_state: SessionMetadata["initialization_state"];
   resumed: boolean; exam: ExamSummary | null; purpose: SessionPurpose; station_count: number;
 }
+export interface OsceHistoryItem extends SessionMetadata {
+  started_at: string | null; created_at: string | null;
+  total_score: number | null; max_total_score: number;
+  station_count: number; station_types: OsceStationType[];
+}
+export interface OsceHistoryPage {data: OsceHistoryItem[]; total_records: number}
 export interface Submission {attempt_id: string; answers: {question_id: string; answer_text: string}[]; telemetry?: object | null}
 
 export interface VideoCheckpoint {

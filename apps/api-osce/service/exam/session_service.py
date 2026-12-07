@@ -305,9 +305,23 @@ class SessionService:
     async def get_session(self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None) -> Dict[str, Any]:
         return self.public_session(await self._get_session_or_404(session_id, owner_id, require_ready=False))
 
-    async def list_sessions(self, user_id: PydanticObjectId, page: int = 1, page_size: int = 20) -> Dict[str, Any]:
-        result = await self.session_helper.list_by_user(user_id, page=page, page_size=page_size)
-        result["data"] = [self.public_session(session) for session in result["data"]]
+    async def list_sessions(self, user_id: PydanticObjectId, page: int = 1, page_size: int = 20, status: Optional[SessionStatus] = None) -> Dict[str, Any]:
+        result = await self.session_helper.list_by_user(user_id, page=page, page_size=page_size, status=status)
+        sessions = result["data"]
+        summaries = {}
+        if sessions:
+            rows = await StationAttempt.get_motor_collection().aggregate([
+                {"$match": {"session_id": {"$in": [session.id for session in sessions]}}},
+                {"$group": {"_id": "$session_id", "station_count": {"$sum": 1}, "station_types": {"$addToSet": "$station_type"}}},
+            ]).to_list(length=None)
+            summaries = {row["_id"]: row for row in rows}
+        result["data"] = []
+        for session in sessions:
+            view = self.public_session(session)
+            summary = summaries.get(session.id, {})
+            view.update(station_count=summary.get("station_count", 0),
+                        station_types=[kind.value for kind in StationType if kind.value in summary.get("station_types", [])])
+            result["data"].append(view)
         return result
 
     async def current_station(

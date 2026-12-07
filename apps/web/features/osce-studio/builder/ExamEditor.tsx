@@ -115,7 +115,7 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
         <Field label="Chuyên ngành của đề"><select className={fieldClass} value={draft.specialty_code || ""} onChange={e => {
           if (draft.positions.some(p => p.station_id || p.bank_ids.length) && !window.confirm("Đổi chuyên ngành sẽ bỏ các trạm cố định và bank đã chọn, giữ các vị trí. Tiếp tục?")) return;
           change({...draft, specialty_code: e.target.value || null, positions: draft.positions.map(p => ({...p, station_id: null, bank_ids: []}))});
-        }}><option value="">Chọn chuyên ngành Tutor</option>{specialties.map(s => <option key={s.code} value={s.code}>{s.name} — {s.major_specialty}</option>)}</select></Field>
+        }}><option value="">Chọn chuyên ngành</option>{specialties.map(s => <option key={s.code} value={s.code}>{s.name} — {s.major_specialty}</option>)}</select></Field>
       </div>
       <Field label="Hướng dẫn chung"><textarea className={fieldClass} value={draft.instruction} onChange={e => change({...draft, instruction: e.target.value})} /></Field>
       {draft.positions.map((position, index) => <section key={position.id} aria-label={`Vị trí ${index + 1}`} className="space-y-3 border p-4">

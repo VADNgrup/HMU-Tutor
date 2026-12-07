@@ -47,7 +47,7 @@ function BankModalBody({open, defaultSpecialty = "", bank, onClose, onCreated}: 
           <option value="">{loading ? "Đang tải…" : bank ? "Chưa gán mã chuyên ngành" : "Chọn chuyên ngành"}</option>
           {specialties.map(item => <option key={item.code} value={item.code}>{item.name} — {item.major_specialty}</option>)}
         </select></label>
-        {!loading && specialties.length === 0 && <p className="text-sm text-amber-700">Chưa có danh mục chuyên ngành từ Tutor.</p>}
+        {!loading && specialties.length === 0 && <p className="text-sm text-amber-700">Chưa có danh mục chuyên ngành.</p>}
         <label className="block text-sm">Chủ đề / Bộ môn<input className={input} value={subject} onChange={e => setSubject(e.target.value)} /></label>
         <label className="block text-sm">Mô tả<textarea className={input} value={description} onChange={e => setDescription(e.target.value)} /></label>
         <DialogFooter><Button type="button" variant="outline" disabled={saving} onClick={onClose}>Hủy</Button><Button type="submit" disabled={saving || loading}>{saving ? "Đang lưu…" : "Lưu kho"}</Button></DialogFooter>

@@ -1,10 +1,10 @@
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from beanie import PydanticObjectId
 
 from ._mongo_base import BeanieBaseHelper
 from models.session import Session
-from models.enums import AttemptStatus, ResultStatus, StationType
+from models.enums import AttemptStatus, ResultStatus, SessionStatus, StationType
 from models.station_attempt import StationAttempt
 from helpers.helper_result import ResultHelper
 
@@ -13,10 +13,13 @@ class SessionHelper(BeanieBaseHelper[Session]):
     def __init__(self):
         super().__init__(Session)
 
-    async def list_by_user(self, user_id: PydanticObjectId, page: int = 1, page_size: int = 20) -> Dict[str, Any]:
+    async def list_by_user(self, user_id: PydanticObjectId, page: int = 1, page_size: int = 20, status: Optional[SessionStatus] = None) -> Dict[str, Any]:
+        query = {"user_id": user_id, "purpose": {"$ne": "PREVIEW"}, "initialization_state": {"$ne": "FAILED"}}
+        if status is not None:
+            query["status"] = status
+        sort = [("finished_at", -1), ("started_at", -1), ("_id", -1)] if status == SessionStatus.COMPLETED else [("started_at", -1), ("_id", -1)]
         return await self.get_list_page(
-            {"user_id": user_id, "purpose": {"$ne": "PREVIEW"}, "initialization_state": {"$ne": "FAILED"}},
-            page=page, page_size=page_size, sort=[("started_at", -1), ("_id", -1)]
+            query, page=page, page_size=page_size, sort=sort,
         )
 
     async def increment_score(self, session_id: PydanticObjectId, delta: float) -> None:

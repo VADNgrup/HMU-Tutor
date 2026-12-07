@@ -25,7 +25,7 @@ class StationBankService:
         if not specialty:
             raise HTTPException(status_code=422, detail={
                 "code": "BAD_SPECIALTY",
-                "message_vi": "Mã chuyên ngành không tồn tại trong danh mục Tutor.",
+                "message_vi": "Mã chuyên ngành không tồn tại trong danh mục.",
                 "issues": [{"path": "specialty_code", "message_vi": "Chọn chuyên ngành hợp lệ."}],
             })
         return specialty
@@ -39,7 +39,7 @@ class StationBankService:
             return None
         raise HTTPException(status_code=422, detail={
             "code": "UNMAPPED_BANK",
-            "message_vi": "Kho chưa được gán mã chuyên ngành Tutor. Hãy cập nhật kho trước khi thêm trạm.",
+            "message_vi": "Kho chưa được gán chuyên ngành. Hãy cập nhật kho trước khi thêm trạm.",
             "issues": [{"path": "station_bank_id", "message_vi": "Kho cần chuyên ngành hợp lệ."}],
         })
 

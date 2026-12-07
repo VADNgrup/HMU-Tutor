@@ -1,6 +1,8 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Box, ChevronDown, ClipboardList, FolderPlus, Folders, Images, Pencil, Plus } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StationManagementTable } from "@/features/admin/components/StationManagementTable";
 import type { StationFilters } from "@/features/admin/components/StationManagementTable";
 import { StationPackageUploader } from "@/features/admin/components/StationPackageUploader";
@@ -60,11 +62,18 @@ export function OsceStudioPage() {
   const selectedBank = banks.find(bank => bank._id === filters.bank_id);
   const editorProps = {banks, bankId: filters.bank_id, stationId: editing?.station_id, readOnly, onSaved: () => setRefresh(value => value + 1), onCancel: () => navigate("list"), onDirtyChange: setDirty};
   return <div className="space-y-5 pb-12">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"><div><h1 className="text-2xl font-bold text-slate-900">OSCE Studio</h1><p className="text-sm text-slate-500">Tạo và quản lý trạm lý thuyết, phỏng vấn, video và trực quan 2D/3D.</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant={tab === "list" ? "default" : "outline"} onClick={() => navigate("list")}>Kho trạm</Button><Button variant={tab === "create" ? "default" : "outline"} onClick={() => navigate("create")}>Tạo trạm mới</Button><Button variant={tab === "exams" ? "default" : "outline"} onClick={() => navigate("exams")}>Đề OSCE</Button><Button variant={tab === "library" ? "default" : "outline"} onClick={() => navigate("library")}>Kho tài nguyên</Button></div>
+    <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><h1 className="text-2xl font-extrabold tracking-tight text-slate-900">OSCE Studio</h1><p className="mt-1 text-sm text-slate-500">Tạo và quản lý trạm lý thuyết, phỏng vấn, video và trực quan 2D/3D.</p></div>
+      <Button className="h-10 shrink-0 gap-2 self-start bg-[#0A3268] px-4 font-semibold text-white hover:bg-blue-800 sm:self-auto" onClick={() => navigate("create")}><Plus className="size-4" aria-hidden="true" />Tạo trạm mới</Button>
+    </header>
+    <div className="flex items-center justify-between gap-3 border-b border-slate-200">
+      <nav aria-label="Các khu vực OSCE Studio" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+        {([{value: "list", label: "Kho trạm", icon: Box}, {value: "exams", label: "Đề OSCE", icon: ClipboardList}, {value: "library", label: "Kho tài nguyên", icon: Images}] as const).map(({value, label, icon: Icon}) => <Button key={value} variant="ghost" aria-pressed={tab === value} onClick={() => navigate(value)} className={`h-11 shrink-0 gap-1.5 rounded-none border-b-2 px-2 text-xs hover:bg-slate-50 sm:gap-2 sm:px-3 sm:text-sm ${tab === value ? "border-b-[#0A3268] font-semibold text-[#0A3268]" : "border-b-transparent text-slate-500"}`}><Icon className="size-4" aria-hidden="true" />{label}</Button>)}
+      </nav>
+      <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" aria-label="Quản lý kho" title="Quản lý kho" className="mb-1 h-9 shrink-0 gap-1.5 text-sm text-slate-600 sm:gap-2"><Folders className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Quản lý kho</span><ChevronDown className="size-3.5" aria-hidden="true" /></Button>} />
+        <DropdownMenuContent align="end" className="w-52 border border-slate-200"><DropdownMenuItem onClick={() => {setEditBank(null); setBankModal(true);}}><FolderPlus className="size-4" aria-hidden="true" />Tạo kho</DropdownMenuItem><DropdownMenuItem disabled={!selectedBank} onClick={() => {setEditBank(selectedBank || null); setBankModal(true);}}><Pencil className="size-4" aria-hidden="true" />Sửa kho đang chọn</DropdownMenuItem></DropdownMenuContent>
+      </DropdownMenu>
     </div>
     <Problem error={error} />{Boolean(error) && <Button variant="outline" onClick={() => {setLoading(true); setError(null); void load();}}>Tải lại danh mục</Button>}
-    <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => {setEditBank(null); setBankModal(true);}}>Tạo kho</Button><Button variant="outline" disabled={!selectedBank} onClick={() => {setEditBank(selectedBank || null); setBankModal(true);}}>Sửa kho đang chọn</Button></div>
     {loading ? <p role="status">Đang tải danh mục chuyên ngành và kho…</p> : <>
       {tab === "list" && <StationManagementTable banks={banks} specialties={specialties} filters={filters} onFiltersChange={setFilters} onView={item => open(item, true)} onEdit={item => open(item, false)} onPreview3D={preview3D} refreshTrigger={refresh} />}
       {tab === "create" && <div className="space-y-4">

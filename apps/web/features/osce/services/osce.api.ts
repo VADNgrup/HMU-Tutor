@@ -1,4 +1,4 @@
-import type { CurrentStationData, OsceEvaluationResult, OsceEntry, SessionMetadata, StartSessionResult, Submission } from "../types/osce.types";
+import type { CurrentStationData, OsceEvaluationResult, OsceEntry, OsceHistoryPage, SessionMetadata, StartSessionResult, Submission } from "../types/osce.types";
 
 const BASE = "/api/osce";
 export class OsceError extends Error {
@@ -16,6 +16,7 @@ async function request<T>(path: string, method = "GET", body?: unknown, signal?:
   return data as T;
 }
 export const fetchOsceEntry = (signal?: AbortSignal) => request<OsceEntry>("sessions/entry", "GET", undefined, signal);
+export const fetchOsceHistory = (page: number, signal?: AbortSignal) => request<OsceHistoryPage>(`sessions?status=COMPLETED&page=${page}&page_size=5`, "GET", undefined, signal);
 export const fetchOsceSession = (id: string, signal?: AbortSignal) => request<SessionMetadata>(`sessions/${id}`, "GET", undefined, signal);
 export const startOsceSession = () => request<StartSessionResult>("sessions", "POST", {});
 export const getWebSocketToken = async () => (await request<{access_token: string}>("api/v1/auth/ws-token")).access_token;

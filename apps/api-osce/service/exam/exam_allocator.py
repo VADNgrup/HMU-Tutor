@@ -75,7 +75,7 @@ class ExamAllocator:
             cache[code] = (specialty, rows, {str(bank.id) for bank in banks})
         specialty, rows, banks = cache[code]
         if not specialty:
-            issue("specialty_code", "Chọn mã chuyên ngành có trong danh mục Tutor.")
+            issue("specialty_code", "Chọn chuyên ngành có trong danh mục.")
         if not definition.positions:
             issue("positions", "Đề cần ít nhất một vị trí trạm.")
         ready = {(row["station_type"], row["station_id"]): row for row in rows if row["ready_for_exam"]}

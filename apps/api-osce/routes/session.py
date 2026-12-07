@@ -13,7 +13,7 @@ from auth.current_user import get_current_user, require_role
 from auth.jwt_handler import decode_jwt
 from config.config import Settings
 from helpers import StationAttemptHelper, UserHelper
-from models.enums import UserRole
+from models.enums import SessionStatus, UserRole
 from models.token import RefreshToken
 from models.user import User
 from schemas.session import StartSessionRequest, StartTimerRequest, SubmitStationRequest
@@ -59,8 +59,13 @@ async def session_entry(user: User = Depends(get_current_user)):
 
 
 @router.get("")
-async def list_sessions(page: int = 1, page_size: int = 20, user: User = Depends(get_current_user)):
-    return await service.list_sessions(user.id, page, page_size)
+async def list_sessions(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    status: Optional[SessionStatus] = None,
+    user: User = Depends(get_current_user),
+):
+    return await service.list_sessions(user.id, page, page_size, status=status)
 
 
 @router.get("/{session_id}")
