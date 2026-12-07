@@ -16,6 +16,7 @@ class OsceExamService:
     def __init__(self):
         self.helper = OsceExamHelper()
         self.allocator = ExamAllocator()
+        self._preview_runtime = None
 
     @staticmethod
     def conflict():
@@ -99,3 +100,10 @@ class OsceExamService:
     async def delete(self, exam_id, version):
         exam = await self._version(exam_id, version)
         return await self._save(exam, version, {"status": RecordStatus.DELETED})
+
+    async def preview(self, exam_id, payload, user):
+        exam = await self._version(exam_id, payload.expected_edit_version) if payload.source == "DRAFT" else await self.get(exam_id)
+        if self._preview_runtime is None:
+            from service.exam.session_service import SessionService
+            self._preview_runtime = SessionService()
+        return await self._preview_runtime.start_preview(user, exam, payload.source, payload.expected_edit_version)

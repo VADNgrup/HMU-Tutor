@@ -2,7 +2,7 @@ from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, Query
 from auth.current_user import require_role
 from models.enums import RecordStatus, UserRole
-from schemas.osce_exam import ExamCreate, ExamUpdate, ExamVersionRequest, ExamStatusRequest
+from schemas.osce_exam import ExamCreate, ExamUpdate, ExamVersionRequest, ExamStatusRequest, ExamPreviewRequest
 from service.crud.osce_exam_service import OsceExamService
 
 admin_role = require_role(UserRole.SYSTEM_ADMIN, UserRole.TEACHER)
@@ -49,3 +49,8 @@ async def set_exam_status(exam_id: PydanticObjectId, payload: ExamStatusRequest)
 @router.delete("/{exam_id}")
 async def delete_exam(exam_id: PydanticObjectId, payload: ExamVersionRequest):
     return await service.delete(exam_id, payload.expected_edit_version)
+
+
+@router.post("/{exam_id}/preview", status_code=201)
+async def preview_exam(exam_id: PydanticObjectId, payload: ExamPreviewRequest, user=Depends(admin_role)):
+    return await service.preview(exam_id, payload, user)

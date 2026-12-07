@@ -1,5 +1,5 @@
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 from models.osce_exam import ExamDefinition
 
 
@@ -20,3 +20,15 @@ class ExamUpdate(ExamVersionRequest):
 
 class ExamStatusRequest(ExamVersionRequest):
     status: Literal["ACTIVE", "INACTIVE"]
+
+
+class ExamPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: Literal["DRAFT", "PUBLISHED"]
+    expected_edit_version: Optional[StrictInt] = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def draft_needs_version(self):
+        if self.source == "DRAFT" and self.expected_edit_version is None:
+            raise ValueError("Nháp cần expected_edit_version.")
+        return self

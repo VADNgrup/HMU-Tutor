@@ -65,7 +65,7 @@ class SessionService:
     def public_session(session):
         view = {key: getattr(session, key) for key in ("user_id", "status", "started_at", "finished_at", "max_total_score", "purpose", "initialization_state", "created_at")}
         view.update(id=str(session.id), _id=str(session.id), total_score=session.total_score if session.status == SessionStatus.COMPLETED else None)
-        view["exam"] = ({"title": session.exam_snapshot.title, "revision": session.exam_revision, "specialty_code": session.specialty_code} if session.exam_snapshot else None)
+        view["exam"] = ({"title": session.exam_snapshot.title, "revision": session.exam_revision, "specialty_code": session.specialty_code, "source": session.exam_snapshot.source} if session.exam_snapshot else None)
         return view
 
     async def entry(self, user):
@@ -110,13 +110,34 @@ class SessionService:
             current = await self._open_session(user.id)
             if current: return await self.start_response(current, True)
             self._error("SESSION_PREPARATION_FAILED", "Phiên vừa thay đổi. Hãy kiểm tra lại trạng thái trước khi bắt đầu.", 503)
+        return await self._prepare_exam_session(session, specialty, selected)
+
+    async def start_preview(self, user, exam, source, expected_version=None):
+        definition = exam.draft if source == "DRAFT" else exam.published
+        if definition is None:
+            self._error("EXAM_INVALID", "Đề chưa có bản phát hành.", 422)
+        analysis = await self.allocator.analyze(definition, prefix="draft" if source == "DRAFT" else "published")
+        if not analysis.valid:
+            raise HTTPException(status_code=422, detail={"code": "EXAM_INVALID", "message_vi": "Đề chưa đủ nguồn để chạy thử.", "issues": analysis.issues})
+        specialty = await Specialty.find_one({"code": definition.specialty_code})
+        candidate = exam.model_copy(deep=True)
+        candidate.published = definition.model_copy(deep=True)
+        now = datetime.utcnow()
+        session = await Session(user_id=user.id, purpose="PREVIEW", initialization_state="PREPARING",
+            allocation_token=uuid4().hex, allocation_lease_until=now + timedelta(seconds=120), created_at=now, total_score=0).insert()
+        return await self._prepare_exam_session(session, specialty, (candidate, analysis), preview=(source, expected_version))
+
+    async def _prepare_exam_session(self, session, specialty, selected, *, preview=None):
+        token, code = session.allocation_token, specialty.code
+        bound = selected
         try:
             # A source edit may invalidate a candidate between allocation and capture.
             for _ in range(3):
-                candidate = selected or await self.allocator.choose_published(code)
+                candidate = selected or ((bound[0], await self.allocator.analyze(bound[0].published)) if preview else await self.allocator.choose_published(code))
                 selected = None
                 if not candidate: break
                 exam, allocation = candidate
+                if not allocation.valid: break
                 try:
                     attempts = []
                     for row in allocation.assignment:
@@ -124,20 +145,21 @@ class SessionService:
                         attempts.append(StationAttempt(session_id=session.id, station_id=snapshot.source_station_id, station_type=snapshot.station_type,
                             index=row["index"], time_limit=row["time_limit"], timer_started=False, exam_position_id=row["position_id"],
                             content_snapshot=snapshot, max_score_snapshot=maximum, allocation_token=token))
-                    if not await self._sources_unchanged(exam, attempts): raise SourceChanged()
+                    if not await self._sources_unchanged(exam, attempts, preview=preview): raise SourceChanged()
                     current = await Session.get(session.id)
                     if current.initialization_state != "PREPARING" or current.allocation_token != token or current.allocation_lease_until <= datetime.utcnow():
                         raise RuntimeError("Preparation claim expired")
                     exam_snapshot = ExamSessionSnapshot(code=exam.code, title=exam.published.title, instruction=exam.published.instruction,
                         specialty_code=code, specialty_name=specialty.name, major_specialty=specialty.major_specialty,
-                        exam_revision=exam.published_revision, positions=exam.published.positions, captured_at=datetime.utcnow())
+                        exam_revision=exam.published_revision, positions=exam.published.positions, captured_at=datetime.utcnow(),
+                        source=preview[0] if preview else "PUBLISHED", edit_version=preview[1] if preview and preview[0] == "DRAFT" else None)
                     prepared = {"exam_id": exam.id, "exam_revision": exam.published_revision, "specialty_code": code,
                         "exam_snapshot": Encoder(to_db=True).encode(exam_snapshot), "max_total_score": sum(a.max_score_snapshot for a in attempts)}
                     changed = await Session.get_motor_collection().update_one({"_id": session.id, "initialization_state": "PREPARING",
                         "allocation_token": token, "allocation_lease_until": {"$gt": datetime.utcnow()}}, {"$set": prepared})
                     if changed.matched_count != 1: raise RuntimeError("Preparation claim lost")
                     await self.attempt_helper.create_many(attempts)
-                    if not await self._sources_unchanged(exam, attempts):
+                    if not await self._sources_unchanged(exam, attempts, preview=preview):
                         # Once attempts exist, fail this claim before cleanup. A fenced
                         # initializer must never delete attempts recovered to READY.
                         await self._fail_preparation(session.id, token)
@@ -164,10 +186,14 @@ class SessionService:
                 return await self.start_response(current, True)
             self._error("SESSION_PREPARATION_FAILED", "Chưa chuẩn bị được lượt thi. Hãy thử lại.", 503)
 
-    async def _sources_unchanged(self, exam, attempts):
+    async def _sources_unchanged(self, exam, attempts, *, preview=None):
         latest = await OsceExam.get(exam.id)
-        if not latest or latest.status != "ACTIVE" or latest.published_revision != exam.published_revision or latest.published != exam.published:
+        if not latest or latest.status == "DELETED": return False
+        if preview and preview[0] == "DRAFT":
+            if latest.edit_version != preview[1] or latest.draft != exam.published: return False
+        elif latest.published_revision != exam.published_revision or latest.published != exam.published:
             return False
+        if not preview and latest.status != "ACTIVE": return False
         return all([await self.snapshots.unchanged(a) for a in attempts])
 
     async def _fail_preparation(self, session_id, token):
@@ -192,7 +218,11 @@ class SessionService:
             exam = await OsceExam.get(current.exam_id) if current.exam_id else None
             expected = current.exam_snapshot.positions if current.exam_snapshot else []
             complete = bool(expected) and len(attempts) == len(expected) and all(a.status == AttemptStatus.NOT_STARTED and a.allocation_token == token and a.content_snapshot and a.index == i + 1 and a.exam_position_id == expected[i].id for i, a in enumerate(attempts))
-            if complete and exam and exam.published_revision == current.exam_revision and await self._sources_unchanged(exam, attempts):
+            preview = (current.exam_snapshot.source, current.exam_snapshot.edit_version) if current.purpose == "PREVIEW" and current.exam_snapshot else None
+            if preview and exam and preview[0] == "DRAFT":
+                exam = exam.model_copy(deep=True)
+                exam.published = exam.draft.model_copy(deep=True)
+            if complete and exam and exam.published_revision == current.exam_revision and await self._sources_unchanged(exam, attempts, preview=preview):
                 await Session.find_one({"_id": session.id, "allocation_token": token, "initialization_state": "PREPARING"}).update({"$set": {"initialization_state": "READY", "allocation_lease_until": None}})
             else: await self._fail_preparation(session.id, token)
         except Exception:
@@ -310,6 +340,7 @@ class SessionService:
             "timer_started": attempt.timer_started,
             "deadline_at": self._deadline_of(attempt),
             "station": exam_view,
+            "draft_answers": self._draft_answers(attempt),
         }
 
     async def start_station_timer(
@@ -523,6 +554,7 @@ class SessionService:
                 "timer_started": next_attempt.timer_started,
                 "deadline_at": self._deadline_of(next_attempt),
                 "station": exam_view,
+                "draft_answers": self._draft_answers(next_attempt),
             }
             if timed_out:
                 result["note"] = "Previous station timed out and was auto-submitted"
@@ -610,6 +642,12 @@ class SessionService:
             await self.session_helper.increment_score(attempt.session_id, score)
 
         return result
+
+    @staticmethod
+    def _draft_answers(attempt):
+        draft = attempt.draft_payload
+        answers = draft.get("answers", draft)
+        return {key: value for key, value in answers.items() if key != "telemetry" and isinstance(value, str)}
 
     @staticmethod
     def _merge_payload(saved, supplied):

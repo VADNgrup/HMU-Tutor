@@ -7,6 +7,7 @@ import type {
   ExamDefinition, ExamValidation, ExamPage, OsceExam,
 } from "../types/studio.types";
 import { STATION_ROUTES } from "../types/studio.types";
+import type { StartSessionResult } from "@/features/osce/types/osce.types";
 
 const OSCE_BASE_URL = "/api/osce";
 
@@ -48,6 +49,7 @@ export const saveExam = (draft: ExamDefinition, exam: OsceExam | null, code: str
     exam ? {draft, expected_edit_version: exam.edit_version} : {draft, code});
 export const validateExam = (exam: OsceExam) => studioRequest<ExamValidation>(`osce-exams/${exam.id}/validate`, "POST", {expected_edit_version: exam.edit_version});
 export const publishExam = (exam: OsceExam) => studioRequest<OsceExam>(`osce-exams/${exam.id}/publish`, "POST", {expected_edit_version: exam.edit_version});
+export const previewExam = (exam: OsceExam, source: "DRAFT" | "PUBLISHED") => studioRequest<StartSessionResult>(`osce-exams/${exam.id}/preview`, "POST", {source, ...(source === "DRAFT" ? {expected_edit_version: exam.edit_version} : {})});
 export const setExamStatus = (exam: OsceExam, status: "ACTIVE" | "INACTIVE") => studioRequest<OsceExam>(`osce-exams/${exam.id}/status`, "PATCH", {status, expected_edit_version: exam.edit_version});
 export const deleteExam = (exam: OsceExam) => studioRequest<OsceExam>(`osce-exams/${exam.id}`, "DELETE", {expected_edit_version: exam.edit_version});
 export const fetchSourceStation = (kind: StationKind, id: string) => studioRequest<SourceStation>(`${STATION_ROUTES[kind]}/${id}`);

@@ -46,7 +46,6 @@ export const SandboxedSimulationHost = forwardRef<
 }, ref) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [iframeKey, setIframeKey] = useState(0);
-  const [isReady, setIsReady] = useState(false);
   const [hasError, setHasError] = useState(false);
   const lastTelemetryRef = useRef<SimBridgeTelemetryPayload | null>(null);
   const readyNotifiedRef = useRef(false);
@@ -63,11 +62,19 @@ export const SandboxedSimulationHost = forwardRef<
     }
   }, []);
 
+  const clearFinalRequest = useCallback(() => {
+    const pending = pendingFinalPromiseRef.current;
+    if (pending) {
+      clearTimeout(pending.timer);
+      pendingFinalPromiseRef.current = null;
+      pending.resolve(lastTelemetryRef.current);
+    }
+  }, []);
+
   const notifySimulationReady = useCallback(() => {
     clearFallbackTimer();
     if (readyNotifiedRef.current) return;
     readyNotifiedRef.current = true;
-    setIsReady(true);
     if (iframeRef.current?.contentWindow) {
       iframeRef.current.contentWindow.postMessage(
         {
@@ -89,18 +96,18 @@ export const SandboxedSimulationHost = forwardRef<
 
   const handleDispose = useCallback(() => {
     clearFallbackTimer();
+    clearFinalRequest();
     if (iframeRef.current) {
       try {
         iframeRef.current.contentWindow?.postMessage({ type: "SIMULATION_DISPOSE" }, "*");
         iframeRef.current.src = "about:blank";
       } catch {}
     }
-  }, [clearFallbackTimer]);
+  }, [clearFallbackTimer, clearFinalRequest]);
 
   const handleReload = () => {
     handleDispose();
     readyNotifiedRef.current = false;
-    setIsReady(false);
     setHasError(false);
     setIframeKey((prev) => prev + 1);
   };
@@ -113,6 +120,7 @@ export const SandboxedSimulationHost = forwardRef<
   useImperativeHandle(ref, () => ({
     requestFinalTelemetry: () => {
       return new Promise<SimBridgeTelemetryPayload | null>((resolve) => {
+        clearFinalRequest();
         if (!iframeRef.current?.contentWindow) {
           resolve(lastTelemetryRef.current);
           return;
@@ -140,6 +148,7 @@ export const SandboxedSimulationHost = forwardRef<
 
   const handleMessage = useCallback(
     (event: MessageEvent<SimBridgeMessage>) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data;
       if (!data || typeof data !== "object" || !data.type) return;
 
@@ -184,17 +193,20 @@ export const SandboxedSimulationHost = forwardRef<
     window.addEventListener("message", handleMessage);
     return () => {
       window.removeEventListener("message", handleMessage);
-      if (pendingFinalPromiseRef.current) {
-        clearTimeout(pendingFinalPromiseRef.current.timer);
-      }
     };
   }, [handleMessage]);
 
   useEffect(() => {
+    const frame = iframeRef.current;
     return () => {
-      handleDispose();
+      clearFallbackTimer();
+      clearFinalRequest();
+      // Do not blank a live iframe during React StrictMode's effect replay.
+      queueMicrotask(() => {
+        if (frame && !frame.isConnected) frame.contentWindow?.postMessage({ type: "SIMULATION_DISPOSE" }, "*");
+      });
     };
-  }, [handleDispose]);
+  }, [clearFallbackTimer, clearFinalRequest]);
 
   useEffect(() => {
     if (!prefetchBundleUrl) return;

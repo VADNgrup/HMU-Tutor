@@ -20,6 +20,8 @@ class ExamSessionSnapshot(BaseModel):
     exam_revision: int
     positions: list[ExamPosition]
     captured_at: datetime
+    source: Literal["DRAFT", "PUBLISHED"] = "PUBLISHED"
+    edit_version: Optional[int] = None
 
 
 class Session(Document):

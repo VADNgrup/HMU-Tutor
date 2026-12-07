@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fetchExam, fetchSourceStation, fetchStationCatalog, newObjectId, publishExam, saveExam, StudioError, validateExam } from "../services/studio.api";
+import { fetchExam, fetchSourceStation, fetchStationCatalog, newObjectId, previewExam, publishExam, saveExam, StudioError, validateExam } from "../services/studio.api";
 import { STATION_LABELS } from "../types/studio.types";
 import type { CatalogPage, CatalogStation, ExamDefinition, ExamPosition, ExamValidation, OsceExam, SpecialtyItem, StationBankItem, StationKind } from "../types/studio.types";
 import { Field, fieldClass, Problem } from "./StationAuthoringFields";
@@ -25,6 +25,7 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
   const [error, setError] = useState<unknown>(null); const [notice, setNotice] = useState("");
   const [validation, setValidation] = useState<ExamValidation | null>(null);
   const [uncertain, setUncertain] = useState(false);
+  const [previewLink, setPreviewLink] = useState("");
   const [pickerId, setPickerId] = useState<string | null>(null);
   const [titles, setTitles] = useState<Record<string, string>>({});
   const fixedKey = JSON.stringify(draft.positions.filter(p => p.selection_mode === "FIXED" && p.station_id && p.station_type).map(p => [p.station_type, p.station_id]));
@@ -79,6 +80,26 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
     try {const latest = await fetchExam(exam.id); setExam(latest); setDraft(latest.draft); setDirty(false); setUncertain(false); setValidation(null); setNotice("Đã tải bản máy chủ.");}
     catch (error) {setError(error);} finally {setBusy(false);}
   }
+  async function preview(source: "DRAFT" | "PUBLISHED") {
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    setBusy(true); setError(null); setPreviewLink("");
+    try {
+      let current = exam;
+      if (source === "DRAFT" && (!current || dirty)) {
+        current = await saveExam(draft, current, code); setExam(current); setDirty(false); onSaved();
+      }
+      if (!current) throw new Error("Lưu nháp trước khi chạy thử.");
+      const session = await previewExam(current, source);
+      const url = `/chay-tram/${session.session_id}`;
+      setPreviewLink(url);
+      if (tab) tab.location.href = url;
+      setNotice("Đã chuẩn bị lượt chạy thử riêng. Nội dung hiện tại của đề không bị thay đổi bởi thao tác thi.");
+    } catch (error) {
+      tab?.close(); setError(error);
+      if (error instanceof StudioError && error.uncertain && !exam) setUncertain(true);
+    } finally {setBusy(false);}
+  }
   const picker = draft.positions.find(p => p.id === pickerId);
   const compatibleBanks = banks.filter(bank => bank.specialty_code === draft.specialty_code);
   const issues = validation?.issues || [];
@@ -128,10 +149,12 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
       <Button disabled={busy || uncertain} onClick={() => void action("save")}>Lưu nháp</Button>
       <Button variant="outline" disabled={busy || uncertain} onClick={() => void action("validate")}>Kiểm tra khả năng phân trạm</Button>
       <Button variant="outline" disabled={busy || uncertain} onClick={() => {if (window.confirm("Lưu nội dung hiện tại và phát hành bản mới của đề?")) void action("publish");}}>Phát hành đề</Button>
+      <Button variant="outline" disabled={busy || uncertain} onClick={() => void preview("DRAFT")}>Chạy thử bản nháp</Button>
+      <Button variant="outline" disabled={busy || uncertain || !exam?.published} onClick={() => void preview("PUBLISHED")}>Chạy thử bản phát hành</Button>
       {exam && <Button variant="outline" disabled={busy} onClick={() => void reload()}>Tải lại bản máy chủ</Button>}
       <Button variant="outline" disabled={busy} onClick={() => {if (!dirty || window.confirm("Bỏ các thay đổi chưa lưu và quay lại danh sách đề?")) {onDirtyChange(false); onCancel();}}}>Quay lại danh sách đề</Button>
     </div>
-    <p className="text-xs text-slate-500">Chạy thử toàn đề sẽ được nối sau khi runtime đa trạm hoàn thành.</p>
+    {previewLink && <a href={previewLink} target="_blank" rel="noreferrer" className="text-sm text-blue-800 underline">Mở lượt chạy thử</a>}
     {picker && <ExamSourcePicker key={picker.id} position={picker} specialty={draft.specialty_code!} banks={compatibleBanks} allBanks={banks} fixed={draft.positions.filter(p => p.id !== picker.id && p.selection_mode === "FIXED")} onClose={() => setPickerId(null)} onSelect={item => {positionChange(picker.id, {station_id: item.station_id}); setPickerId(null);}} onPreview3D={onPreview3D} />}
   </section>;
 }

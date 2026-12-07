@@ -1,298 +1,64 @@
 "use client";
-
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import {
-  ArrowRight,
-  Loader2,
-  AlertCircle,
-} from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
-import { startOsceSession, fetchStationConfigOptions } from "../services/osce.api";
-import { OsceStationType } from "../types/osce.types";
+import { Button } from "@/components/ui/button";
+import { fetchOsceEntry, OsceError, startOsceSession } from "../services/osce.api";
+import type { OsceEntry } from "../types/osce.types";
 
-interface StationTypeConfig {
-  specialties: string[];
-  subjectsBySpecialty: Record<string, string[]>;
-  counts: Record<string, number>;
-  maxCount: number;
-}
-
+const reasons: Record<string, string> = {
+  SPECIALTY_NOT_ASSIGNED: "Tài khoản chưa được gán chuyên ngành. Vui lòng liên hệ quản trị viên.",
+  SPECIALTY_NOT_FOUND: "Chuyên ngành tài khoản chưa có trong danh mục. Vui lòng liên hệ quản trị viên.",
+  NO_EXAM_AVAILABLE: "Chưa có đề đủ nguồn cho chuyên ngành của bạn. Vui lòng thử lại sau.",
+  SESSION_PREPARING: "Đang chuẩn bị các trạm cho lượt luyện tập. Trang sẽ tự cập nhật khi sẵn sàng.",
+  SESSION_FINALIZING: "Lượt trước đang được chấm. Bạn có thể mở lại để xem tiến độ.",
+};
 export function OsceLobbyView() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
-
-  const [stationType, setStationType] = useState<OsceStationType>("VIDEO_CHECKPOINT");
-  const [specialty, setSpecialty] = useState("Ngoại khoa");
-  const [subject, setSubject] = useState("Thủ thuật lâm sàng");
-  const [stationCount, setStationCount] = useState(1);
-  const [starting, setStarting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [configOptions, setConfigOptions] = useState<Record<string, StationTypeConfig> | null>(null);
-
-  const bankPresets: Record<OsceStationType, { specialty: string; subject: string }> = {
-    VIDEO_CHECKPOINT: {
-      specialty: "Ngoại khoa",
-      subject: "Thủ thuật lâm sàng",
-    },
-    PATIENT_INTERVIEW: {
-      specialty: "Nội khoa",
-      subject: "Khai thác bệnh sử",
-    },
-    THEORY: {
-      specialty: "Nội khoa",
-      subject: "Tim mạch",
-    },
-    CLINICAL_3D: {
-      specialty: "Nội khoa",
-      subject: "Tim mạch",
-    },
-  };
-
+  const [entry, setEntry] = useState<OsceEntry | null>(null);
+  const [error, setError] = useState(""); const [starting, setStarting] = useState(false);
+  const [refresh, setRefresh] = useState(0); const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    async function loadConfig() {
+    let live = true; let timer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
+    async function load() {
       try {
-        const data = await fetchStationConfigOptions();
-        if (data && typeof data === "object") {
-          setConfigOptions(data);
-          const currentConfig = data[stationType];
-          if (currentConfig && currentConfig.specialties.length > 0) {
-            const defaultSpec = currentConfig.specialties.includes(specialty)
-              ? specialty
-              : currentConfig.specialties[0];
-            setSpecialty(defaultSpec);
-            const subjs = currentConfig.subjectsBySpecialty[defaultSpec] || [];
-            if (subjs.length > 0) {
-              setSubject(subjs.includes(subject) ? subject : subjs[0]);
-            }
-          }
-        }
-      } catch {}
-    }
-    loadConfig();
-  }, []);
-
-  const handleStationTypeChange = (type: OsceStationType) => {
-    setStationType(type);
-    if (configOptions && configOptions[type]) {
-      const cfg = configOptions[type];
-      const newSpec = cfg.specialties[0] || "";
-      setSpecialty(newSpec);
-      const subjs = cfg.subjectsBySpecialty[newSpec] || [];
-      const newSubj = subjs[0] || "";
-      setSubject(newSubj);
-      setStationCount(1);
-    } else {
-      const preset = bankPresets[type];
-      if (preset) {
-        setSpecialty(preset.specialty);
-        setSubject(preset.subject);
-        setStationCount(1);
+        const data = await fetchOsceEntry(controller.signal);
+        if (!live) return;
+        setEntry(data); setError(""); setLoaded(true);
+        if (data.reason === "SESSION_PREPARING") timer = setTimeout(() => void load(), 2000);
+      } catch (error) {
+        if (live) {setLoaded(true); setError(error instanceof OsceError && error.status === 401 ? "Vui lòng đăng nhập để ôn luyện OSCE." : error instanceof Error ? error.message : "Không tải được trạng thái luyện tập.");}
       }
     }
-  };
-
-  const handleSpecialtyChange = (newSpec: string) => {
-    setSpecialty(newSpec);
-    if (configOptions && configOptions[stationType]) {
-      const subjs = configOptions[stationType].subjectsBySpecialty[newSpec] || [];
-      const newSubj = subjs[0] || "";
-      setSubject(newSubj);
-      setStationCount(1);
-    }
-  };
-
-  const currentConfig = configOptions ? configOptions[stationType] : null;
-  const currentSpecialties = currentConfig ? currentConfig.specialties : (specialty ? [specialty] : []);
-  const currentSubjects = currentConfig && currentConfig.subjectsBySpecialty[specialty]
-    ? currentConfig.subjectsBySpecialty[specialty]
-    : (subject ? [subject] : []);
-
-  const currentCountKey = `${specialty}|${subject}`;
-  const availableStationsCount = currentConfig
-    ? (currentConfig.counts[currentCountKey] ?? 0)
-    : 1;
-  const canStartExam = !authLoading && Boolean(user) && availableStationsCount > 0 && !starting;
-
-  const handleStartExam = async () => {
-    if (!user) {
-      setErrorMsg("Vui lòng đăng nhập trước khi bắt đầu bài thi OSCE.");
-      return;
-    }
-    if (availableStationsCount <= 0) {
-      setErrorMsg("Chưa có trạm thi đang hoạt động cho chủ đề này.");
-      return;
-    }
-    setStarting(true);
-    setErrorMsg(null);
+    void load(); return () => {live = false; controller.abort(); if (timer) clearTimeout(timer);};
+  }, [refresh]);
+  async function start() {
+    if (starting || !entry) return;
+    if (entry.current_session?.initialization_state === "READY") {router.push(`/chay-tram/${entry.current_session.session_id}`); return;}
+    setStarting(true); setError("");
     try {
-      const res = await startOsceSession({
-        specialty,
-        subject,
-        station_type: stationType,
-        station_count: stationCount,
-      });
-      router.push(`/chay-tram/${res.id || res._id}`);
-    } catch (err: any) {
-      setErrorMsg(err.message || "Không thể kết nối phòng thi OSCE");
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-10 flex flex-col items-center justify-center">
-      <div className="w-full max-w-lg bg-white border border-slate-200 p-6 sm:p-8 space-y-6 shadow-sm">
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 mx-auto flex items-center justify-center">
-            <Image
-              src="/hmu-logo.svg"
-              alt="HMU Logo"
-              width={54}
-              height={54}
-              className="object-contain"
-            />
-          </div>
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold uppercase tracking-tight text-slate-900">
-              Hệ Thống Thi Chạy Trạm OSCE HMU
-            </h1>
-            <p className="text-xs text-slate-500">
-              Đại học Y Hà Nội • Khảo thí & Đào tạo lâm sàng
-            </p>
-          </div>
-        </div>
-
-        {errorMsg && (
-          <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        <div className="space-y-4 text-sm">
-          <div className="space-y-1.5">
-            <label className="font-semibold text-slate-800">1. Hình thức trạm thi</label>
-            <select
-              value={stationType}
-              onChange={(e) => handleStationTypeChange(e.target.value as OsceStationType)}
-              className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] font-medium text-sm"
-            >
-              <option value="VIDEO_CHECKPOINT">
-                Trạm Video Checkpoint (Kỹ năng & Thủ thuật lâm sàng)
-              </option>
-              <option value="PATIENT_INTERVIEW">
-                Trạm Hỏi bệnh & Khám ảo AI (Giao tiếp & Khai thác bệnh sử)
-              </option>
-              <option value="THEORY">
-                Trạm Biện luận & Phân tích cận lâm sàng
-              </option>
-              <option value="CLINICAL_3D">
-                Trạm Mô phỏng 2D/3D tương tác
-              </option>
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="font-semibold text-slate-800">2. Chuyên ngành</label>
-            {currentSpecialties.length > 0 ? (
-              <select
-                value={specialty}
-                onChange={(e) => handleSpecialtyChange(e.target.value)}
-                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] text-sm"
-              >
-                {currentSpecialties.map((spec) => (
-                  <option key={spec} value={spec}>
-                    {spec}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                type="text"
-                value={specialty}
-                onChange={(e) => handleSpecialtyChange(e.target.value)}
-                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] text-sm"
-              />
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="font-semibold text-slate-800">3. Chủ đề / Ngân hàng trạm</label>
-            {currentSubjects.length > 0 ? (
-              <select
-                value={subject}
-                onChange={(e) => {
-                  setSubject(e.target.value);
-                  setStationCount(1);
-                }}
-                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] text-sm"
-              >
-                {currentSubjects.map((subj) => {
-                  const key = `${specialty}|${subj}`;
-                  const c = currentConfig?.counts[key] ?? 0;
-                  return (
-                    <option key={subj} value={subj}>
-                      {subj} {c > 0 ? `(${c} trạm có sẵn)` : "(0 trạm)"}
-                    </option>
-                  );
-                })}
-              </select>
-            ) : (
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268] text-sm"
-              />
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="font-semibold text-slate-800">4. Số lượng trạm</label>
-              <span className="text-xs text-slate-500 font-medium">
-                Tối đa khả dụng: {availableStationsCount} trạm
-              </span>
-            </div>
-            <input
-              type="number"
-              min={1}
-              max={Math.max(1, availableStationsCount)}
-              value={stationCount}
-              onChange={(e) => {
-                const val = parseInt(e.target.value) || 1;
-                setStationCount(Math.min(Math.max(1, val), Math.max(1, availableStationsCount)));
-              }}
-              className="w-full h-10 px-3 border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-[#0A3268]"
-            />
-          </div>
-        </div>
-
-        {!authLoading && !user ? (
-          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 text-center">
-            Vui lòng đăng nhập tài khoản để bắt đầu làm bài thi OSCE.
-          </p>
-        ) : availableStationsCount <= 0 ? (
-          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 text-center">
-            Chủ đề này hiện chưa có trạm thi đang hoạt động. Vui lòng chọn chủ đề khác.
-          </p>
-        ) : null}
-
-        <button
-          type="button"
-          onClick={handleStartExam}
-          disabled={!canStartExam}
-          className="w-full py-3 bg-[#0A3268] hover:bg-blue-800 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {starting ? (
-            <Loader2 className="w-5 h-5 animate-spin text-white" />
-          ) : (
-            <span>Bắt đầu làm bài thi</span>
-          )}
-        </button>
-      </div>
-    </div>
-  );
+      const session = await startOsceSession();
+      if (session.initialization_state === "READY") router.push(`/chay-tram/${session.session_id}`);
+      else setRefresh(value => value + 1);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Chưa xác nhận được lượt thi. Kiểm tra lại trạng thái trước khi bắt đầu tiếp.");
+      // Do not automatically POST again after a lost response.
+      setEntry(null);
+    } finally {setStarting(false);}
+  }
+  const current = entry?.current_session;
+  return <main className="mx-auto max-w-2xl space-y-5 p-5 sm:py-12">
+    <section className="space-y-5 border border-slate-200 bg-white p-6 shadow-sm">
+      <h1 className="text-2xl font-bold text-slate-900">Ôn luyện OSCE</h1>
+      <p className="text-sm text-slate-600">Hệ thống chọn một đề phù hợp chuyên ngành tài khoản. Đề có thể phối hợp phỏng vấn, lý thuyết, video và trạm trực quan 2D/3D.</p>
+      {entry?.specialty && <p className="border bg-slate-50 p-3 text-sm">Chuyên ngành: <strong>{entry.specialty.name}</strong> · {entry.specialty.major_specialty}</p>}
+      {!loaded && <p role="status">Đang kiểm tra lượt luyện tập…</p>}
+      {error && <p role="alert" className="border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {entry?.reason && <p role="status" className="border bg-amber-50 p-3 text-sm">{reasons[entry.reason] || "Chưa thể bắt đầu lượt mới."}</p>}
+      <Button className="w-full" onClick={() => void start()} disabled={starting || !entry || Boolean(error) || current?.initialization_state === "PREPARING" || (!current && !entry.can_start)}>
+        {starting ? "Đang chuẩn bị…" : current?.status === "FINALIZING" ? "Xem tiến độ chấm" : current ? "Tiếp tục ôn luyện" : "Bắt đầu ôn luyện"}
+      </Button>
+      <Button variant="outline" disabled={starting} onClick={() => {setLoaded(false); setRefresh(value => value + 1);}}>Kiểm tra lại trạng thái</Button>
+    </section>
+  </main>;
 }
