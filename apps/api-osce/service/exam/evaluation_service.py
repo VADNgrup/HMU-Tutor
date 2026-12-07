@@ -109,7 +109,7 @@ class EvaluationService:
         still_pending = any(a.status == AttemptStatus.PENDING_GRADING for a in attempts)
         if not still_pending:
             await self.session_helper.update(
-                session_id, {"status": SessionStatus.COMPLETED, "finished_at": datetime.utcnow()}
+                session_id, {"status": SessionStatus.COMPLETED, "finished_at": datetime.utcnow(), "active_user_id": None}
             )
             await kafka_producer.send_event(
                 "hmu.exam.osce.evaluated",

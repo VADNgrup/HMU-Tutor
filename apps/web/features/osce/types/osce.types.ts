@@ -21,6 +21,7 @@ export interface OsceHistoryItem extends SessionMetadata {
   started_at: string | null; created_at: string | null;
   total_score: number | null; max_total_score: number;
   station_count: number; station_types: OsceStationType[];
+  duration_seconds?: number | null;
 }
 export interface OsceHistoryPage {data: OsceHistoryItem[]; total_records: number}
 export interface Submission {attempt_id: string; answers: {question_id: string; answer_text: string}[]; telemetry?: object | null}

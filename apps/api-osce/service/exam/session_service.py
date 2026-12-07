@@ -61,6 +61,15 @@ class SessionService:
             "initialization_state": {"$ne": "FAILED"}, "status": {"$in": ["CREATED", "IN_PROGRESS", "FINALIZING"]}},
             sort=[("started_at", -1), ("_id", -1)])
 
+    async def _release_closed_claims(self, user_id):
+        # A stale claim is not an open exam. Match the persisted terminal state
+        # in the same update, so a concurrent live session cannot lose its lock.
+        return await Session.get_motor_collection().update_many({
+            "user_id": user_id, "active_user_id": user_id,
+            "$or": [{"status": {"$in": ["COMPLETED", "CANCELLED"]}},
+                    {"status": "CREATED", "initialization_state": "FAILED"}],
+        }, {"$set": {"active_user_id": None}})
+
     @staticmethod
     def public_session(session):
         view = {key: getattr(session, key) for key in ("user_id", "status", "started_at", "finished_at", "max_total_score", "purpose", "initialization_state", "created_at")}
@@ -104,12 +113,20 @@ class SessionService:
         token, now = uuid4().hex, datetime.utcnow()
         session = Session(user_id=user.id, active_user_id=user.id, initialization_state="PREPARING",
             allocation_token=token, allocation_lease_until=now + timedelta(seconds=120), created_at=now, total_score=0)
-        try:
-            await session.insert()
-        except DuplicateKeyError:
+        for _ in range(3):
+            try:
+                await session.insert()
+                break
+            except DuplicateKeyError:
+                current = await self._open_session(user.id)
+                if current: return await self.start_response(current, True)
+                await self._release_closed_claims(user.id)
+        else:
+            # Another request may have acquired the claim after our last read.
             current = await self._open_session(user.id)
             if current: return await self.start_response(current, True)
-            self._error("SESSION_PREPARATION_FAILED", "Phiên vừa thay đổi. Hãy kiểm tra lại trạng thái trước khi bắt đầu.", 503)
+            logger.warning("Could not acquire OSCE session claim for user %s", user.id)
+            self._error("SESSION_PREPARATION_FAILED", "Chưa thể mở lượt thi. Hãy kiểm tra lại trạng thái và thử lại.", 503)
         return await self._prepare_exam_session(session, specialty, selected)
 
     async def start_preview(self, user, exam, source, expected_version=None):
@@ -305,6 +322,26 @@ class SessionService:
     async def get_session(self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None) -> Dict[str, Any]:
         return self.public_session(await self._get_session_or_404(session_id, owner_id, require_ready=False))
 
+    @staticmethod
+    def _practice_duration(attempts):
+        """Timed work only; session.finished_at includes waiting for grading."""
+        if not attempts:
+            return None
+        seconds = 0.0
+        for attempt in attempts:
+            if attempt.get("status") == "SKIPPED":
+                continue
+            start, end = attempt.get("started_at"), attempt.get("finished_at")
+            # Legacy attempts may use scheduled starts or finish after grading.
+            if not attempt.get("snapshot_version") or not isinstance(start, datetime) or not isinstance(end, datetime):
+                return None
+            elapsed = (end - start).total_seconds()
+            limit = attempt.get("time_limit")
+            if elapsed < 0 or not isinstance(limit, (int, float)) or limit <= 0:
+                return None
+            seconds += min(elapsed, limit)
+        return int(seconds)
+
     async def list_sessions(self, user_id: PydanticObjectId, page: int = 1, page_size: int = 20, status: Optional[SessionStatus] = None) -> Dict[str, Any]:
         result = await self.session_helper.list_by_user(user_id, page=page, page_size=page_size, status=status)
         sessions = result["data"]
@@ -312,7 +349,10 @@ class SessionService:
         if sessions:
             rows = await StationAttempt.get_motor_collection().aggregate([
                 {"$match": {"session_id": {"$in": [session.id for session in sessions]}}},
-                {"$group": {"_id": "$session_id", "station_count": {"$sum": 1}, "station_types": {"$addToSet": "$station_type"}}},
+                {"$group": {"_id": "$session_id", "station_count": {"$sum": 1}, "station_types": {"$addToSet": "$station_type"},
+                    "timings": {"$push": {"status": "$status", "started_at": {"$ifNull": ["$started_at", None]},
+                        "finished_at": {"$ifNull": ["$finished_at", None]}, "time_limit": "$time_limit",
+                        "snapshot_version": {"$ifNull": ["$content_snapshot.version", None]}}}}},
             ]).to_list(length=None)
             summaries = {row["_id"]: row for row in rows}
         result["data"] = []
@@ -320,7 +360,8 @@ class SessionService:
             view = self.public_session(session)
             summary = summaries.get(session.id, {})
             view.update(station_count=summary.get("station_count", 0),
-                        station_types=[kind.value for kind in StationType if kind.value in summary.get("station_types", [])])
+                        station_types=[kind.value for kind in StationType if kind.value in summary.get("station_types", [])],
+                        duration_seconds=self._practice_duration(summary.get("timings", [])) if session.status == SessionStatus.COMPLETED else None)
             result["data"].append(view)
         return result
 
@@ -747,7 +788,7 @@ class SessionService:
 
         if not still_pending:
             await self.session_helper.update(
-                session_id, {"status": SessionStatus.COMPLETED, "finished_at": datetime.utcnow()}
+                session_id, {"status": SessionStatus.COMPLETED, "finished_at": datetime.utcnow(), "active_user_id": None}
             )
             return {
                 "status": SessionStatus.COMPLETED,

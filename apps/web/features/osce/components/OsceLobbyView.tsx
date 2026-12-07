@@ -19,7 +19,8 @@ const stationLabels: Record<OsceStationType, string> = {THEORY: "Lý thuyết", 
 function historyDate(value: string | null) {
   if (!value) return "—";
   const date = new Date(/(Z|[+-]\d\d:\d\d)$/i.test(value) ? value : `${value}Z`);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString("vi-VN", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "—";
+  if (!Number.isFinite(date.getTime())) return "—";
+  return `${date.toLocaleDateString("vi-VN", {day: "2-digit", month: "2-digit", year: "numeric"})} · ${date.toLocaleTimeString("vi-VN", {hour: "2-digit", minute: "2-digit"})}`;
 }
 
 function historyScore(item: OsceHistoryItem) {
@@ -27,6 +28,14 @@ function historyScore(item: OsceHistoryItem) {
   const score = item.total_score.toLocaleString("vi-VN", {maximumFractionDigits: 2});
   return Number.isFinite(item.max_total_score) && item.max_total_score > 0
     ? `${score} / ${item.max_total_score.toLocaleString("vi-VN", {maximumFractionDigits: 2})}` : `${score} điểm`;
+}
+
+function historyDuration(value: number | null | undefined) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "—";
+  const seconds = Math.floor(value);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds % 3600 / 60);
+  return [hours ? `${hours} giờ` : "", minutes ? `${minutes} phút` : "", seconds % 60 || !seconds ? `${seconds % 60} giây` : ""].filter(Boolean).join(" ");
 }
 
 function CompletedHistory({refreshKey}: {refreshKey: number}) {
@@ -68,19 +77,17 @@ function CompletedHistory({refreshKey}: {refreshKey: number}) {
       <p className="max-w-sm text-sm leading-6 text-slate-500">Kết quả sẽ xuất hiện tại đây sau khi bạn hoàn thành bài và hệ thống chấm xong.</p>
     </div>}
     {data && data.total_records > 0 && <>
-      <div aria-hidden="true" className="hidden grid-cols-[minmax(0,1fr)_180px_65px_105px_135px] gap-5 border-b border-slate-100 bg-slate-50/70 px-8 py-3 text-xs font-medium text-slate-500 md:grid"><span>Bài ôn luyện</span><span>Hoàn thành lúc</span><span>Số trạm</span><span>Điểm</span><span /></div>
+      <div aria-hidden="true" className="hidden grid-cols-[180px_minmax(0,1fr)_65px_120px_100px_135px] gap-5 border-b border-slate-100 bg-slate-50/70 px-8 py-3 text-xs font-medium text-slate-500 lg:grid"><span>Hoàn thành lúc</span><span>Các loại trạm</span><span>Số trạm</span><span>Thời gian làm</span><span>Điểm</span><span /></div>
       <ul className="divide-y divide-slate-100" aria-label="Các bài ôn luyện đã hoàn thành">
-        {data.data.map(item => <li key={item.id} className="grid grid-cols-2 items-center gap-x-5 gap-y-4 px-5 py-5 transition-colors hover:bg-slate-50/60 sm:px-8 md:grid-cols-[minmax(0,1fr)_180px_65px_105px_135px]">
-          <div className="col-span-2 min-w-0 space-y-2 md:col-span-1">
-            <h3 className="break-words text-sm font-semibold text-slate-900">{item.exam?.title || "Lượt ôn luyện OSCE trước đây"}</h3>
-            {item.station_types.length > 0 && <div className="flex flex-wrap gap-1.5">{item.station_types.map(kind => <span key={kind} className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800">{stationLabels[kind]}</span>)}</div>}
-          </div>
-          <dl className="col-span-2 grid grid-cols-[minmax(0,1fr)_65px_105px] gap-3 md:contents">
-            <div className="space-y-1"><dt className="text-xs text-slate-500 md:sr-only">Hoàn thành lúc</dt><dd className="text-xs leading-5 text-slate-600 sm:text-sm">{historyDate(item.finished_at)}</dd></div>
-            <div className="space-y-1"><dt className="text-xs text-slate-500 md:sr-only">Số trạm</dt><dd className="text-sm tabular-nums text-slate-700">{item.station_count}</dd></div>
-            <div className="space-y-1"><dt className="text-xs text-slate-500 md:sr-only">Điểm</dt><dd className="text-sm font-semibold tabular-nums text-blue-900">{historyScore(item)}</dd></div>
+        {data.data.map(item => <li key={item.id} className="grid grid-cols-2 items-center gap-x-5 gap-y-4 px-5 py-5 transition-colors hover:bg-slate-50/60 sm:px-8 lg:grid-cols-[180px_minmax(0,1fr)_65px_120px_100px_135px]">
+          <dl className="col-span-2 grid grid-cols-3 gap-x-5 gap-y-4 lg:contents">
+            <div className="col-span-3 space-y-1 lg:col-span-1"><dt className="text-xs text-slate-500 lg:sr-only">Hoàn thành lúc</dt><dd className="text-sm font-semibold leading-6 tabular-nums text-slate-900">{historyDate(item.finished_at)}</dd></div>
+            <div className="col-span-3 min-w-0 space-y-1.5 lg:col-span-1"><dt className="text-xs text-slate-500 lg:sr-only">Các loại trạm</dt><dd className="flex flex-wrap gap-1.5">{item.station_types.length > 0 ? item.station_types.map(kind => <span key={kind} className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800">{stationLabels[kind]}</span>) : <span className="text-sm text-slate-500">—</span>}</dd></div>
+            <div className="space-y-1"><dt className="text-xs text-slate-500 lg:sr-only">Số trạm</dt><dd className="text-sm tabular-nums text-slate-700">{item.station_count}</dd></div>
+            <div className="space-y-1"><dt className="text-xs text-slate-500 lg:sr-only">Thời gian làm</dt><dd className="text-sm tabular-nums text-slate-700">{historyDuration(item.duration_seconds)}</dd></div>
+            <div className="space-y-1"><dt className="text-xs text-slate-500 lg:sr-only">Điểm</dt><dd className="text-sm font-semibold tabular-nums text-blue-900">{historyScore(item)}</dd></div>
           </dl>
-          <Link href={`/chay-tram/${item.id}`} className="col-span-2 inline-flex min-h-10 items-center justify-center gap-2 justify-self-end rounded-lg border border-slate-200 px-3 text-sm font-medium text-blue-700 transition-colors hover:border-blue-200 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 md:col-span-1">Xem kết quả<ArrowRight className="size-4" aria-hidden="true" /></Link>
+          <Link href={`/chay-tram/${item.id}`} className="col-span-2 inline-flex min-h-10 items-center justify-center gap-2 justify-self-end rounded-lg border border-slate-200 px-3 text-sm font-medium text-blue-700 transition-colors hover:border-blue-200 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 lg:col-span-1">Xem kết quả<ArrowRight className="size-4" aria-hidden="true" /></Link>
         </li>)}
       </ul>
       {totalPages > 1 && <nav aria-label="Phân trang lịch sử ôn luyện" className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-8"><p className="text-xs text-slate-500 sm:text-sm">Trang {page} / {totalPages}</p><div className="flex gap-2"><Button variant="outline" aria-label="Trang lịch sử trước" disabled={page === 1} onClick={() => setPage(value => value - 1)}><ChevronLeft className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Trang trước</span></Button><Button variant="outline" aria-label="Trang lịch sử sau" disabled={page === totalPages} onClick={() => setPage(value => value + 1)}><span className="hidden sm:inline">Trang sau</span><ChevronRight className="size-4" aria-hidden="true" /></Button></div></nav>}

@@ -1,6 +1,8 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ArrowLeft, MoreHorizontal, Play, Save, Send } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fetchExam, fetchSourceStation, fetchStationCatalog, newObjectId, previewExam, publishExam, saveExam, StudioError, validateExam } from "../services/studio.api";
@@ -66,7 +68,7 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
       }
       if (mode === "validate") {
         const result = await validateExam(current); setValidation(result);
-        setNotice(result.valid ? "Đề đủ nguồn để phân không lặp trạm tại thời điểm kiểm tra." : "Đề chưa đủ điều kiện. Xem lỗi theo vị trí bên dưới.");
+        setNotice(result.valid ? "Đề đủ nguồn để phân không lặp trạm tại thời điểm kiểm tra." : "Đề chưa đủ điều kiện. Kiểm tra các lỗi được đánh dấu.");
       } else if (mode === "publish") {
         const published = await publishExam(current); setExam(published); setValidation(null); onSaved();
         setNotice(`Đã phát hành bản ${published.published_revision}.`);
@@ -106,8 +108,30 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
   const compatibleBanks = banks.filter(bank => bank.specialty_code === draft.specialty_code);
   const issues = validation?.issues || [];
   return <section className="space-y-4">{confirmationDialog}
-    <h2 className="text-xl font-semibold">{initial ? "Sửa đề OSCE" : "Tạo đề OSCE"}</h2>
-    <p className="text-sm text-slate-600">{code} · Phiên bản sửa {exam?.edit_version || 0} · Bản phát hành {exam?.published_revision || 0} · {exam?.status === "ACTIVE" ? "Đang hoạt động" : "Chưa kích hoạt / Tạm dừng"}</p>
+    <header className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 xl:flex-row xl:items-center">
+      <div className="flex min-w-0 items-start gap-2">
+        <Button variant="ghost" size="icon" className="shrink-0 text-slate-500" aria-label="Quay lại danh sách đề" title="Quay lại danh sách đề" disabled={busy} onClick={async () => {if (!dirty || (await confirm({title: "Quay lại danh sách đề", description: "Bỏ các thay đổi chưa lưu và quay lại danh sách đề?", confirmLabel: "Bỏ thay đổi", destructive: true}))) {onDirtyChange(false); onCancel();}}}><ArrowLeft className="size-4" aria-hidden="true" /></Button>
+        <div className="min-w-0 space-y-1"><h2 className="text-lg font-semibold text-slate-900">{initial ? "Sửa đề OSCE" : "Tạo đề OSCE"}</h2><p className="break-words text-xs leading-5 text-slate-500">{code} · Phiên bản sửa {exam?.edit_version || 0} · Bản phát hành {exam?.published_revision || 0} · {exam?.status === "ACTIVE" ? "Đang hoạt động" : "Chưa kích hoạt / Tạm dừng"}</p></div>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2" role="group" aria-label="Thao tác đề OSCE">
+        <Button variant="outline" className="px-2 text-xs sm:px-2.5 sm:text-sm" disabled={busy || uncertain} onClick={() => void action("save")}><Save className="size-3.5" aria-hidden="true" />Lưu nháp</Button>
+        <Button variant="outline" className="px-2 text-xs sm:px-2.5 sm:text-sm" disabled={busy || uncertain} onClick={() => void preview("DRAFT")}><Play className="size-3.5" aria-hidden="true" />Chạy thử</Button>
+        <Button className="bg-[#0A3268] px-2 text-xs text-white hover:bg-blue-800 sm:px-2.5 sm:text-sm" disabled={busy || uncertain} onClick={async () => {if (await confirm({title: "Phát hành đề OSCE", description: "Lưu nội dung hiện tại và phát hành bản mới của đề?", confirmLabel: "Phát hành đề"})) void action("publish");}}><Send className="size-3.5" aria-hidden="true" />Phát hành</Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Thao tác khác" title="Thao tác khác" disabled={busy}><MoreHorizontal className="size-4" aria-hidden="true" /></Button>} />
+          <DropdownMenuContent align="end" className="w-64 border border-slate-200">
+            <DropdownMenuItem disabled={busy || uncertain} onClick={() => void action("validate")}>Kiểm tra nguồn trạm</DropdownMenuItem>
+            <DropdownMenuItem disabled={busy || uncertain || !exam?.published} onClick={() => void preview("PUBLISHED")}>Chạy thử bản phát hành</DropdownMenuItem>
+            {exam && <><DropdownMenuSeparator /><DropdownMenuItem disabled={busy} onClick={() => void reload()}>Tải lại bản máy chủ</DropdownMenuItem></>}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+    <Problem error={error} />
+    {issues.filter(issue => !/^draft\.positions\.\d+\./.test(issue.path)).map((issue, i) => <p role="alert" key={i} className="text-sm text-red-700">{issue.path}: {issue.message_vi}</p>)}
+    {notice && <p role="status" className={`text-sm ${validation?.valid === false ? "text-amber-800" : "text-emerald-800"}`}>{notice}</p>}
+    {uncertain && <p className="text-sm text-amber-800">Chưa xác nhận được phản hồi. {exam ? "Tải lại bản máy chủ trước khi tiếp tục." : `Quay lại danh sách, tìm mã ${code} trước khi tạo lại.`}</p>}
+    {previewLink && <a href={previewLink} target="_blank" rel="noreferrer" className="inline-block text-sm text-blue-800 underline">Mở lượt chạy thử</a>}
     {exam?.published && <details className="border p-3 text-sm"><summary>Bản phát hành: {exam.published.title} · {exam.published.specialty_code} · {exam.published.positions.length} trạm</summary>
       <ol className="list-decimal pl-5">{exam.published.positions.map(p => <li key={p.id}>{p.station_type ? STATION_LABELS[p.station_type] : "Chưa chọn loại"} · {p.selection_mode === "FIXED" ? `Cố định ${p.station_id}` : `Ngẫu nhiên từ ${p.bank_ids.map(id => banks.find(b => b._id === id)?.title || id).join(", ")}`}</li>)}</ol>
     </details>}
@@ -144,20 +168,6 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
       </section>)}
       <Button variant="outline" onClick={() => change({...draft, positions: [...draft.positions, {id: newObjectId(), station_type: null, selection_mode: "FIXED", station_id: null, bank_ids: [], time_limit_override: null}]})}>Thêm vị trí trạm</Button>
     </fieldset>
-    <Problem error={error} />
-    {issues.filter(issue => !/^draft\.positions\.\d+\./.test(issue.path)).map((issue, i) => <p role="alert" key={i} className="text-sm text-red-700">{issue.path}: {issue.message_vi}</p>)}
-    {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
-    {uncertain && <p className="text-sm text-amber-800">Chưa xác nhận được phản hồi. {exam ? "Tải lại bản máy chủ trước khi tiếp tục." : `Quay lại danh sách, tìm mã ${code} trước khi tạo lại.`}</p>}
-    <div className="flex flex-wrap gap-2 border-t pt-4">
-      <Button disabled={busy || uncertain} onClick={() => void action("save")}>Lưu nháp</Button>
-      <Button variant="outline" disabled={busy || uncertain} onClick={() => void action("validate")}>Kiểm tra khả năng phân trạm</Button>
-      <Button variant="outline" disabled={busy || uncertain} onClick={async () => {if ((await confirm({"title": "Phát hành đề OSCE", "description": "Lưu nội dung hiện tại và phát hành bản mới của đề?", "confirmLabel": "Phát hành đề", "destructive": false}))) void action("publish");}}>Phát hành đề</Button>
-      <Button variant="outline" disabled={busy || uncertain} onClick={() => void preview("DRAFT")}>Chạy thử bản nháp</Button>
-      <Button variant="outline" disabled={busy || uncertain || !exam?.published} onClick={() => void preview("PUBLISHED")}>Chạy thử bản phát hành</Button>
-      {exam && <Button variant="outline" disabled={busy} onClick={() => void reload()}>Tải lại bản máy chủ</Button>}
-      <Button variant="outline" disabled={busy} onClick={async () => {if (!dirty || (await confirm({"title": "Quay lại danh sách đề", "description": "Bỏ các thay đổi chưa lưu và quay lại danh sách đề?", "confirmLabel": "Bỏ thay đổi", "destructive": true}))) {onDirtyChange(false); onCancel();}}}>Quay lại danh sách đề</Button>
-    </div>
-    {previewLink && <a href={previewLink} target="_blank" rel="noreferrer" className="text-sm text-blue-800 underline">Mở lượt chạy thử</a>}
     {picker && <ExamSourcePicker key={picker.id} position={picker} specialty={draft.specialty_code!} banks={compatibleBanks} allBanks={banks} fixed={draft.positions.filter(p => p.id !== picker.id && p.selection_mode === "FIXED")} onClose={() => setPickerId(null)} onSelect={item => {positionChange(picker.id, {station_id: item.station_id}); setPickerId(null);}} onPreview3D={onPreview3D} />}
   </section>;
 }
