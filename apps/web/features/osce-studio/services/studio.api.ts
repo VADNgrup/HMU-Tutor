@@ -15,10 +15,10 @@ export class StudioError extends Error {
   constructor(message: string, public issues: {path: string; message_vi: string}[] = [], public status = 0, public uncertain = false) { super(message); }
 }
 
-export async function studioRequest<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+export async function studioRequest<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${OSCE_BASE_URL}/${path}`, { method, credentials: "include", cache: "no-store",
+    response = await fetch(`${OSCE_BASE_URL}/${path}`, { method, credentials: "include", cache: "no-store", signal,
       ...(body === undefined ? {} : { headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) }) });
   } catch {
     throw new StudioError("Mất phản hồi máy chủ. Nội dung đang nhập được giữ lại; hãy kiểm tra phần đã lưu trước khi tạo lại.", [], 0, method !== "GET");
@@ -38,10 +38,10 @@ export function fetchStationCatalog(filters: {specialty_code?: string; bank_id?:
   }
   return studioRequest<CatalogPage>(`station-library/stations?${query}`);
 }
-export function fetchExams(filters: {specialty_code?: string; status?: string; q?: string; page?: number}) {
+export function fetchExams(filters: {specialty_code?: string; status?: string; q?: string; page?: number}, signal?: AbortSignal) {
   const query = new URLSearchParams({page_size: "20"});
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key, String(value));
-  return studioRequest<ExamPage>(`osce-exams?${query}`);
+  return studioRequest<ExamPage>(`osce-exams?${query}`, "GET", undefined, signal);
 }
 export const fetchExam = (id: string) => studioRequest<OsceExam>(`osce-exams/${id}`);
 export const saveExam = (draft: ExamDefinition, exam: OsceExam | null, code: string) =>

@@ -32,11 +32,14 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
   const [previewLink, setPreviewLink] = useState("");
   const [pickerId, setPickerId] = useState<string | null>(null);
   const [titles, setTitles] = useState<Record<string, string>>({});
-  const fixedKey = JSON.stringify(draft.positions.filter(p => p.selection_mode === "FIXED" && p.station_id && p.station_type).map(p => [p.station_type, p.station_id]));
+  const fixedKey = JSON.stringify([...draft.positions, ...(exam?.published?.positions || [])].filter(p => p.selection_mode === "FIXED" && p.station_id && p.station_type).map(p => [p.station_type, p.station_id]));
   useEffect(() => {
     let live = true;
-    const refs: [StationKind, string][] = JSON.parse(fixedKey);
-    Promise.all(refs.map(async ([kind, id]) => [`${kind}:${id}`, (await fetchSourceStation(kind, id)).title] as const))
+    const refs: [StationKind, string][] = Array.from(new Map<string, [StationKind, string]>(JSON.parse(fixedKey).map(([kind, id]: [StationKind, string]) => [`${kind}:${id}`, [kind, id]])).values());
+    Promise.all(refs.map(async ([kind, id]) => {
+      try {return [`${kind}:${id}`, (await fetchSourceStation(kind, id)).title] as const;}
+      catch {return [`${kind}:${id}`, "Không tải được tên trạm"] as const;}
+    }))
       .then(rows => {if (live) setTitles(Object.fromEntries(rows));}).catch(() => { /* Metadata only; validation reports missing sources. */ });
     return () => {live = false;};
   }, [fixedKey]);
@@ -71,7 +74,7 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
         setNotice(result.valid ? "Đề đủ nguồn để phân không lặp trạm tại thời điểm kiểm tra." : "Đề chưa đủ điều kiện. Kiểm tra các lỗi được đánh dấu.");
       } else if (mode === "publish") {
         const published = await publishExam(current); setExam(published); setValidation(null); onSaved();
-        setNotice(`Đã phát hành bản ${published.published_revision}.`);
+        setNotice("Đã phát hành đề.");
       } else setNotice("Đã lưu nháp. Bản phát hành được giữ riêng.");
     } catch (error) {
       setError(error);
@@ -111,7 +114,7 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
     <header className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 xl:flex-row xl:items-center">
       <div className="flex min-w-0 items-start gap-2">
         <Button variant="ghost" size="icon" className="shrink-0 text-slate-500" aria-label="Quay lại danh sách đề" title="Quay lại danh sách đề" disabled={busy} onClick={async () => {if (!dirty || (await confirm({title: "Quay lại danh sách đề", description: "Bỏ các thay đổi chưa lưu và quay lại danh sách đề?", confirmLabel: "Bỏ thay đổi", destructive: true}))) {onDirtyChange(false); onCancel();}}}><ArrowLeft className="size-4" aria-hidden="true" /></Button>
-        <div className="min-w-0 space-y-1"><h2 className="text-lg font-semibold text-slate-900">{initial ? "Sửa đề OSCE" : "Tạo đề OSCE"}</h2><p className="break-words text-xs leading-5 text-slate-500">{code} · Phiên bản sửa {exam?.edit_version || 0} · Bản phát hành {exam?.published_revision || 0} · {exam?.status === "ACTIVE" ? "Đang hoạt động" : "Chưa kích hoạt / Tạm dừng"}</p></div>
+        <div className="min-w-0 space-y-1"><h2 className="text-lg font-semibold text-slate-900">{initial ? "Sửa đề OSCE" : "Tạo đề OSCE"}</h2><p className="break-words text-xs leading-5 text-slate-500">{dirty ? "Có thay đổi chưa lưu" : exam ? "Đã lưu bản nháp" : "Bản nháp mới"} · {exam?.published ? exam.status === "ACTIVE" ? "Đang hoạt động" : "Đang tạm dừng" : "Chưa phát hành"}</p></div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2" role="group" aria-label="Thao tác đề OSCE">
         <Button variant="outline" className="px-2 text-xs sm:px-2.5 sm:text-sm" disabled={busy || uncertain} onClick={() => void action("save")}><Save className="size-3.5" aria-hidden="true" />Lưu nháp</Button>
@@ -128,12 +131,12 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
       </div>
     </header>
     <Problem error={error} />
-    {issues.filter(issue => !/^draft\.positions\.\d+\./.test(issue.path)).map((issue, i) => <p role="alert" key={i} className="text-sm text-red-700">{issue.path}: {issue.message_vi}</p>)}
+    {issues.filter(issue => !/^draft\.positions\.\d+\./.test(issue.path)).map((issue, i) => <p role="alert" key={i} className="text-sm text-red-700">{issue.message_vi}</p>)}
     {notice && <p role="status" className={`text-sm ${validation?.valid === false ? "text-amber-800" : "text-emerald-800"}`}>{notice}</p>}
-    {uncertain && <p className="text-sm text-amber-800">Chưa xác nhận được phản hồi. {exam ? "Tải lại bản máy chủ trước khi tiếp tục." : `Quay lại danh sách, tìm mã ${code} trước khi tạo lại.`}</p>}
+    {uncertain && <p className="text-sm text-amber-800">Chưa xác nhận được phản hồi. {exam ? "Tải lại bản máy chủ trước khi tiếp tục." : "Quay lại danh sách để kiểm tra đề vừa lưu trước khi tạo lại."}</p>}
     {previewLink && <a href={previewLink} target="_blank" rel="noreferrer" className="inline-block text-sm text-blue-800 underline">Mở lượt chạy thử</a>}
-    {exam?.published && <details className="border p-3 text-sm"><summary>Bản phát hành: {exam.published.title} · {exam.published.specialty_code} · {exam.published.positions.length} trạm</summary>
-      <ol className="list-decimal pl-5">{exam.published.positions.map(p => <li key={p.id}>{p.station_type ? STATION_LABELS[p.station_type] : "Chưa chọn loại"} · {p.selection_mode === "FIXED" ? `Cố định ${p.station_id}` : `Ngẫu nhiên từ ${p.bank_ids.map(id => banks.find(b => b._id === id)?.title || id).join(", ")}`}</li>)}</ol>
+    {exam?.published && <details className="border p-3 text-sm"><summary>Đề đang phát hành: {exam.published.title} · {specialties.find(s => s.code === exam.published?.specialty_code)?.name || "Chưa xác định chuyên ngành"} · {exam.published.positions.length} trạm</summary>
+      <ol className="list-decimal pl-5">{exam.published.positions.map(p => <li key={p.id}>{p.station_type ? STATION_LABELS[p.station_type] : "Chưa chọn loại"} · {p.selection_mode === "FIXED" ? `Cố định: ${titles[`${p.station_type}:${p.station_id}`] || "Đã chọn trạm"}` : `Ngẫu nhiên từ ${p.bank_ids.map(id => banks.find(b => b._id === id)?.title || "Kho không còn tồn tại").join(", ")}`}</li>)}</ol>
     </details>}
     <fieldset disabled={busy || uncertain} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -156,7 +159,7 @@ export function ExamEditor({initial, banks, specialties, onSaved, onCancel, onDi
           <Field label="Cách chọn"><select className={fieldClass} value={position.selection_mode} onChange={e => changeSelector(position, {selection_mode: e.target.value as "FIXED" | "RANDOM"})}><option value="FIXED">Trạm cố định</option><option value="RANDOM">Ngẫu nhiên từ kho</option></select></Field>
           <Field label="Thời lượng riêng (giây, để trống dùng trạm nguồn)"><input type="number" min={1} step={1} className={fieldClass} value={position.time_limit_override ?? ""} onChange={e => {const value = e.target.value; if (!value || (Number.isSafeInteger(Number(value)) && Number(value) > 0)) positionChange(position.id, {time_limit_override: value ? Number(value) : null});}} /></Field>
         </div>
-        {position.selection_mode === "FIXED" ? <div className="flex flex-wrap items-center gap-3"><span className="text-sm">{position.station_id ? titles[`${position.station_type}:${position.station_id}`] || position.station_id : "Chưa chọn trạm cố định"}</span><Button variant="outline" disabled={!draft.specialty_code || !position.station_type} onClick={() => setPickerId(position.id)}>Chọn trạm</Button>{position.station_id && <Button variant="outline" onClick={() => positionChange(position.id, {station_id: null})}>Bỏ chọn trạm</Button>}</div> : <div className="space-y-2">
+        {position.selection_mode === "FIXED" ? <div className="flex flex-wrap items-center gap-3"><span className="text-sm">{position.station_id ? titles[`${position.station_type}:${position.station_id}`] || "Đã chọn trạm" : "Chưa chọn trạm cố định"}</span><Button variant="outline" disabled={!draft.specialty_code || !position.station_type} onClick={() => setPickerId(position.id)}>Chọn trạm</Button>{position.station_id && <Button variant="outline" onClick={() => positionChange(position.id, {station_id: null})}>Bỏ chọn trạm</Button>}</div> : <div className="space-y-2">
           <p className="text-sm font-medium">Kho nguồn (chọn một hoặc nhiều)</p>
           {!draft.specialty_code ? <p className="text-sm">Chọn chuyên ngành trước.</p> : compatibleBanks.length === 0 ? <p className="text-sm">Chưa có kho cho chuyên ngành này. Tạo kho và trạm nguồn trước.</p> : <div className="grid gap-2 sm:grid-cols-2">{compatibleBanks.map(bank => <label key={bank._id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={position.bank_ids.includes(bank._id)} onChange={e => positionChange(position.id, {bank_ids: e.target.checked ? [...position.bank_ids, bank._id] : position.bank_ids.filter(id => id !== bank._id)})} />{bank.title}</label>)}</div>}
           <Button variant="outline" disabled={!position.station_type || !position.bank_ids.length} onClick={() => setPickerId(position.id)}>Xem nguồn ngẫu nhiên</Button>
@@ -217,14 +220,14 @@ function ExamSourcePicker({position, specialty, banks, allBanks, fixed, onClose,
         {!random && <><Field label="Lọc kho"><select className={fieldClass} value={filters.bank_id} onChange={e => setFilters({...filters, bank_id: e.target.value, page: 1})}><option value="">Tất cả kho cùng chuyên ngành</option>{banks.map(b => <option key={b._id} value={b._id}>{b.title}</option>)}</select></Field>
           <Field label="Lọc trạng thái"><select className={fieldClass} value={filters.status} onChange={e => setFilters({...filters, status: e.target.value, page: 1})}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Tạm dừng</option></select></Field></>}
       </div>
-      {!random && position.station_id && <p className="text-sm">Trạm đang chọn: {position.station_id}. Bộ lọc không thay đổi lựa chọn.</p>}
+      {!random && position.station_id && <p className="text-sm">Đã chọn một trạm cố định. Bộ lọc không thay đổi lựa chọn.</p>}
       {!settled ? <p role="status">Đang tải nguồn trạm…</p> : result.error ? <><Problem error={result.error} /><Button variant="outline" onClick={() => setRetry(value => value + 1)}>Tải lại nguồn</Button></> : <>
         <p className="text-sm">{data?.total || 0} trạm {random ? "đủ điều kiện trong nguồn" : "tìm thấy"} · Trang {filters.page}</p>
         {data?.items.length === 0 && <p className="text-sm">Không có trạm phù hợp bộ lọc.</p>}
         {data?.items.map(item => {
           const duplicate = fixed.some(p => p.station_type === item.station_type && p.station_id === item.station_id);
           const disabled = !item.ready_for_exam || duplicate;
-          return <div key={`${item.station_type}:${item.station_id}`} className="flex flex-wrap items-center justify-between gap-3 border p-3"><div className="text-sm"><strong>{item.title}</strong><p>{STATION_LABELS[item.station_type]} · {item.bank_title} · {item.time_limit} giây · {item.max_score ?? "?"} điểm · {item.status}</p><p>{duplicate ? "Đã chọn cố định ở vị trí khác" : item.ready_for_exam ? "Sẵn sàng" : item.issues.map(i => i.message_vi).join("; ")}</p></div><div className="flex gap-2">
+          return <div key={`${item.station_type}:${item.station_id}`} className="flex flex-wrap items-center justify-between gap-3 border p-3"><div className="text-sm"><strong>{item.title}</strong><p>{STATION_LABELS[item.station_type]} · {item.bank_title} · {item.time_limit} giây · {item.max_score ?? "?"} điểm · {item.status === "ACTIVE" ? "Đang hoạt động" : item.status === "INACTIVE" ? "Tạm dừng" : "Đã xóa"}</p><p>{duplicate ? "Đã chọn cố định ở vị trí khác" : item.ready_for_exam ? "Sẵn sàng" : item.issues.map(i => i.message_vi).join("; ")}</p></div><div className="flex gap-2">
             <Button variant="outline" onClick={() => item.station_type === "CLINICAL_3D" ? onPreview3D(item) : setDetail(item)}>Xem nội dung</Button>
             {!random && <Button disabled={disabled} onClick={() => onSelect(item)}>{position.station_id === item.station_id ? "Đang chọn" : "Chọn trạm này"}</Button>}
           </div></div>;

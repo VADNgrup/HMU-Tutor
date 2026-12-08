@@ -28,10 +28,10 @@ class OsceExamService:
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message_vi": "Không tìm thấy đề OSCE."})
         return exam
 
-    async def _view(self, exam, *, cache=None):
+    async def _view(self, exam, *, cache=None, include_availability=True):
         view = exam.model_dump(mode="json", by_alias=True)
         view["id"] = str(exam.id)
-        view["availability"] = (await self.allocator.analyze(exam.published, prefix="published", cache=cache)).public() if exam.published else None
+        view["availability"] = (await self.allocator.analyze(exam.published, prefix="published", cache=cache)).public() if exam.published and include_availability else None
         return view
 
     async def create(self, payload, user_id):
@@ -50,8 +50,9 @@ class OsceExamService:
             text = {"$regex": re.escape(q.strip()), "$options": "i"}
             query = {"$and": [query, {"$or": [{"code": text}, {"draft.title": text}, {"published.title": text}]}]}
         result = await self.helper.get_list_page(query, page, page_size, sort=[("updated_at", -1), ("_id", -1)])
-        cache = {}
-        items = [await self._view(exam, cache=cache) for exam in result["data"]]
+        # Listing metadata must not load the full station/asset catalogue.
+        # Publishing, activation, previews and starting an exam still validate.
+        items = [await self._view(exam, include_availability=False) for exam in result["data"]]
         return {"items": items, "total": result["total_records"], "page": page, "page_size": page_size}
 
     async def _version(self, exam_id, expected):
