@@ -122,10 +122,19 @@ export interface CatalogStation {
   specialty_code: string | null; specialty_name: string | null; major_specialty: string | null;
   title: string; status: "ACTIVE" | "INACTIVE" | "DELETED"; time_limit: number; max_score: number | null;
   ready_for_exam: boolean; issues: { path: string; message_vi: string }[]; preview_asset_id: string | null;
+  preview_text?: string;
   summary: { question_count?: number; rubric_count?: number; checkpoint_count?: number;
     patient?: { name: string; age: number; gender: string } | null; runtime_mode?: string; media_mode?: string | null; interaction_type?: string | null };
 }
 export interface CatalogPage { items: CatalogStation[]; total: number; page: number; page_size: number }
+export interface StationContentPreview {
+  instruction: string; opening_message: string | null; video_asset_id: string | null;
+  patient: {name: string; age: number; gender: string; description: string | null} | null;
+  questions: {question_content: string; score: number; accepted_answers: string[]; explanation: string | null;
+    media_asset_id: string | null; timestamp_seconds: number | null}[];
+  criteria: {title: string; description: string | null; levels: {min_score: number; max_score: number; description: string}[]}[];
+  practice: {prompt: string; activities: string[]; answers: string[]; explanation: string | null} | null;
+}
 export interface ExamPosition {
   id: string; station_type: StationKind | null; selection_mode: "FIXED" | "RANDOM";
   station_id: string | null; bank_ids: string[]; time_limit_override: number | null;

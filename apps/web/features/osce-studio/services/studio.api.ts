@@ -4,7 +4,7 @@ import type {
   TemplateStationDetail,
   TemplateStationUpsertPayload,
   SpecialtyItem, CatalogPage, CatalogStation, StationKind, SourceStation, MediaChoice,
-  ExamDefinition, ExamValidation, ExamPage, OsceExam,
+  ExamDefinition, ExamValidation, ExamPage, OsceExam, StationContentPreview,
 } from "../types/studio.types";
 import { STATION_ROUTES } from "../types/studio.types";
 import type { StartSessionResult } from "@/features/osce/types/osce.types";
@@ -29,15 +29,17 @@ export async function studioRequest<T>(path: string, method = "GET", body?: unkn
 export const fetchSpecialties = () => studioRequest<SpecialtyItem[]>("station-banks/specialties");
 export const updateStationBank = (id: string, body: {title: string; specialty_code?: string; subject: string; description?: string | null}) =>
   studioRequest<StationBankItem & {affected_exam_ids?: string[]}>(`station-banks/${id}`, "PATCH", body);
-export function fetchStationCatalog(filters: {specialty_code?: string; bank_id?: string; bank_ids?: string[]; station_type?: string; status?: string; q?: string; page?: number; eligible_only?: boolean}) {
+export function fetchStationCatalog(filters: {specialty_code?: string; bank_id?: string; bank_ids?: string[]; station_ids?: string[]; station_type?: string; status?: string; q?: string; page?: number; page_size?: number; eligible_only?: boolean}, signal?: AbortSignal) {
   const query = new URLSearchParams({page_size: "20"});
   for (const [key, value] of Object.entries(filters)) {
     if (!value) continue;
-    if (key === "bank_ids" && Array.isArray(value)) value.forEach(id => query.append("bank_ids", id));
+    if ((key === "bank_ids" || key === "station_ids") && Array.isArray(value)) value.forEach(id => query.append(key, id));
     else query.set(key === "bank_id" ? "bank_ids" : key, String(value));
   }
-  return studioRequest<CatalogPage>(`station-library/stations?${query}`);
+  return studioRequest<CatalogPage>(`station-library/stations?${query}`, "GET", undefined, signal);
 }
+export const fetchStationContent = (item: Pick<CatalogStation, "station_type" | "station_id">, signal?: AbortSignal) =>
+  studioRequest<StationContentPreview>(`station-library/stations/${item.station_type}/${item.station_id}/preview`, "GET", undefined, signal);
 export function fetchExams(filters: {specialty_code?: string; status?: string; q?: string; page?: number}, signal?: AbortSignal) {
   const query = new URLSearchParams({page_size: "20"});
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key, String(value));

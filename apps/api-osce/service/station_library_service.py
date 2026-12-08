@@ -125,7 +125,7 @@ class StationLibraryService:
     def _positive(value):
         return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
 
-    async def _station_catalog(self, *, specialty_code=None, bank_ids=None, station_type=None, status_filter=None, q=""):
+    async def _station_catalog(self, *, specialty_code=None, bank_ids=None, station_ids=None, station_type=None, status_filter=None, q=""):
         bank_query = {}
         if specialty_code:
             bank_query["specialty_code"] = specialty_code
@@ -138,6 +138,8 @@ class StationLibraryService:
             if station_type and station_type != kind:
                 continue
             query = {"status": status_filter or {"$ne": RecordStatus.DELETED}}
+            if station_ids is not None:
+                query["_id"] = {"$in": station_ids}
             if specialty_code or bank_ids:
                 query["station_bank_id"] = {"$in": list(banks)}
             if q.strip():
@@ -190,10 +192,12 @@ class StationLibraryService:
         if refs - assets.keys():
             issue("assets", "Có tài nguyên tham chiếu không còn tồn tại.")
         preview = None
+        preview_text = (getattr(station, "instruction", None) or "").strip()
         if kind == StationType.THEORY:
             questions = station.theory_questions
             maximum = sum(q.score for q in questions)
             summary = {"question_count": len(questions)}
+            preview_text = next((q.question_content for q in questions if q.question_content.strip()), "")
             preview = next((q.media_asset_id for q in questions if q.media_asset_id and assets.get(q.media_asset_id) and assets[q.media_asset_id].media_type == MediaType.IMAGE), None)
             if not questions or any(not q.question_content.strip() or not q.accepted_answers or any(not a.strip() for a in q.accepted_answers) or not self._positive(q.score) for q in questions):
                 issue("theory_questions", "Cần câu hỏi, đáp án chấp nhận và điểm hợp lệ.")
@@ -203,6 +207,7 @@ class StationLibraryService:
             maximum = sum(max((level.max_score for level in rubric.levels), default=0) for rubric in criteria)
             summary = {"patient": {"name": patient.name, "age": patient.age, "gender": patient.gender} if patient else None, "rubric_count": len(criteria)}
             preview = patient.avt_id if patient else None
+            preview_text = (patient.description if patient else None) or preview_text or station.opening_message or ""
             if not patient:
                 issue("patient_profile_id", "Chưa có hồ sơ bệnh nhân hợp lệ.")
             if not criteria or any(not r.title.strip() or not r.levels or any(not math.isfinite(l.min_score) or not math.isfinite(l.max_score) or l.min_score < 0 or l.max_score < l.min_score or not l.description.strip() for l in r.levels) for r in criteria):
@@ -213,6 +218,7 @@ class StationLibraryService:
             checkpoints = station.checkpoints
             maximum = sum(cp.score for cp in checkpoints)
             summary = {"checkpoint_count": len(checkpoints)}
+            preview_text = preview_text or next((cp.question_content for cp in checkpoints if cp.question_content.strip()), "")
             video = assets.get(station.video_asset_id)
             if not video or video.media_type != MediaType.VIDEO:
                 issue("video_asset_id", "Chưa có tài nguyên video hợp lệ.")
@@ -224,6 +230,7 @@ class StationLibraryService:
             cfg = station.template_config
             maximum = (cfg.practice_max_score if station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE and cfg else sum(s.weight for s in station.sockets)) + sum(q.max_score for q in station.reasoning_questions)
             summary = {"runtime_mode": station.runtime_mode, "media_mode": cfg.media_mode if cfg else None, "interaction_type": cfg.interaction_type if cfg else None}
+            preview_text = preview_text or (cfg.prompt if cfg else "")
             if station.runtime_mode == StationRuntimeMode.DECLARATIVE_TEMPLATE:
                 if not cfg:
                     issue("template_config", "Thiếu cấu hình tương tác.")
@@ -259,7 +266,51 @@ class StationLibraryService:
             "title": station.title, "status": station.status, "time_limit": station.time_limit,
             "max_score": maximum if self._positive(maximum) else None, "ready_for_exam": not issues,
             "issues": issues, "summary": summary, "preview_asset_id": str(preview) if preview else None, "updated_at": station.updated_at,
+            "preview_text": " ".join(preview_text.split())[:240],
         }
+
+    async def preview_content(self, kind, station_id):
+        """Admin-only content reading; never starts a session or signs model URLs."""
+        station = await self.STATION_MODELS[kind].get(station_id)
+        if not station or station.status == RecordStatus.DELETED:
+            raise HTTPException(status_code=404, detail="Trạm đã bị xóa hoặc không còn tồn tại.")
+        view = {"instruction": getattr(station, "instruction", None) or "", "questions": [], "criteria": [],
+                "patient": None, "opening_message": None, "video_asset_id": None, "practice": None}
+        def question(row, maximum=None):
+            return {"question_content": row.question_content, "score": maximum if maximum is not None else row.score,
+                    "accepted_answers": getattr(row, "accepted_answers", getattr(row, "accepted_keywords", [])),
+                    "explanation": getattr(row, "explanation", None) or getattr(row, "rubric_criteria", None),
+                    "media_asset_id": str(row.media_asset_id) if getattr(row, "media_asset_id", None) else None,
+                    "timestamp_seconds": getattr(row, "timestamp_seconds", None)}
+        if kind == StationType.THEORY:
+            view["questions"] = [question(q) for q in station.theory_questions]
+        elif kind == StationType.PATIENT_INTERVIEW:
+            patient = await PatientProfile.get(station.patient_profile_id)
+            if patient:
+                view["patient"] = {"name": patient.name, "age": patient.age, "gender": patient.gender, "description": patient.description}
+            view["opening_message"] = station.opening_message
+            criteria = await Rubric.find({"station_id": station.id}).sort("display_order").to_list()
+            view["criteria"] = [{"title": r.title, "description": r.description,
+                "levels": [{"min_score": l.min_score, "max_score": l.max_score, "description": l.description} for l in r.levels]} for r in criteria]
+        elif kind == StationType.VIDEO_CHECKPOINT:
+            view["video_asset_id"] = str(station.video_asset_id) if station.video_asset_id else None
+            view["questions"] = [question(q) for q in station.checkpoints]
+        else:
+            view["questions"] = [question(q, q.max_score) for q in station.reasoning_questions]
+            cfg = station.template_config
+            if cfg:
+                activities = ({p.id: p.label for p in cfg.points} or
+                    {p["id"]: p.get("text", "") for p in cfg.sequence_items} or {r.id: r.label for r in cfg.regions})
+                correct_ids = cfg.correct_order_ids or cfg.correct_region_ids
+                answers = [activities[i] for i in correct_ids if i in activities]
+                if cfg.expected_count is not None:
+                    answers.append(f"Số lần cần ghi nhận: {cfg.expected_count}")
+                view["practice"] = {"prompt": cfg.prompt, "activities": list(activities.values()),
+                    "answers": answers, "explanation": cfg.answer_explanation}
+            else:
+                view["practice"] = {"prompt": "", "activities": [s.label for s in station.sockets if s.label],
+                    "answers": [], "explanation": None}
+        return view
 
     async def list_stations(self, *, page=1, page_size=20, eligible_only=False, **filters):
         items = await self._station_catalog(**filters)
