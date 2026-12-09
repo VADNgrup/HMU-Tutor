@@ -4,7 +4,7 @@ import React, { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { saveSourceStation, setSourceStatus, sourceId, StudioError } from "../services/studio.api";
 import type { QuestionDraft, SourceStation } from "../types/studio.types";
-import { AuthoringProps, MediaField, newQuestion, Problem, QuestionFields, StationFooter, StationHeader, useStationForm } from "./StationAuthoringFields";
+import { authoringClass, AuthoringProps, MediaField, newQuestion, Problem, QuestionFields, sectionClass, StationActions, StationHeader, useStationForm } from "./StationAuthoringFields";
 
 export function TheoryStationEditor(props: AuthoringProps) {
   const [questions, setQuestions] = useState<QuestionDraft[]>([]);
@@ -28,18 +28,20 @@ export function TheoryStationEditor(props: AuthoringProps) {
   }
   if (form.loading) return <p>Đang tải trạm lý thuyết…</p>;
   if (props.stationId && !form.detail) return <div className="space-y-3"><Problem error={form.error} /><Button onClick={form.retryLoad}>Tải lại nội dung</Button><Button variant="outline" onClick={props.onCancel}>Quay lại kho</Button></div>;
-  return <form className="space-y-5 border bg-white p-5" onSubmit={event => event.preventDefault()} onChangeCapture={() => form.setDirty(true)}>
-    <h2 className="font-semibold">{props.readOnly ? "Nội dung trạm lý thuyết" : "Soạn trạm lý thuyết"}</h2>
-    <fieldset disabled={props.readOnly || form.saving || form.uploading} className="space-y-5">
+  return <form className={authoringClass} onSubmit={event => event.preventDefault()} onChangeCapture={() => form.setDirty(true)}>
+    <h2 className="text-lg font-semibold text-slate-900">{props.readOnly ? "Nội dung trạm lý thuyết" : "Soạn trạm lý thuyết"}</h2>
+    <StationActions form={form} props={props} save={save} maximum={questions.reduce((sum, question) => sum + question.score, 0)} />
+    <fieldset disabled={props.readOnly || form.saving || form.uploading} className="min-w-0 space-y-5">
       <StationHeader form={form} props={props} />
-      {questions.map((question, index) => <details key={question._id} open className="border border-slate-200 p-3 space-y-3">
-        <summary className="cursor-pointer font-medium text-sm">Câu {index + 1} · {question.score} điểm</summary>
-        <div className="flex gap-2 py-2"><Button type="button" variant="outline" disabled={index === 0} onClick={() => move(index, -1)}>Lên</Button><Button type="button" variant="outline" disabled={index === questions.length - 1} onClick={() => move(index, 1)}>Xuống</Button><Button type="button" variant="outline" onClick={() => {setQuestions(rows => rows.filter((_, i) => i !== index)); form.setDirty(true);}}>Xóa câu</Button></div>
-        <QuestionFields question={question} onChange={row => change(index, row)} />
-        <MediaField label={`Ảnh câu ${index + 1}`} mediaType="IMAGE" value={question.media_asset_id} onBusyChange={form.setUploading} onChange={id => change(index, {...question, media_asset_id: id})} />
+      {questions.map((question, index) => <details key={question._id} open className={sectionClass}>
+        <summary className="cursor-pointer font-semibold text-sm text-[#0A3268]">Câu {index + 1} · {question.score} điểm</summary>
+        {!props.readOnly && <div className="flex flex-wrap justify-end gap-2 border-b border-slate-100 pb-3"><Button type="button" variant="outline" disabled={index === 0} onClick={() => move(index, -1)}>Lên</Button><Button type="button" variant="outline" disabled={index === questions.length - 1} onClick={() => move(index, 1)}>Xuống</Button><Button type="button" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={() => {setQuestions(rows => rows.filter((_, i) => i !== index)); form.setDirty(true);}}>Xóa câu</Button></div>}
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+          <QuestionFields question={question} onChange={row => change(index, row)} />
+          <MediaField label={`Ảnh câu ${index + 1}`} mediaType="IMAGE" value={question.media_asset_id} onBusyChange={form.setUploading} onChange={id => change(index, {...question, media_asset_id: id})} />
+        </div>
       </details>)}
       {!props.readOnly && <Button type="button" variant="outline" onClick={() => {setQuestions(rows => [...rows, newQuestion()]); form.setDirty(true);}}>Thêm câu hỏi</Button>}
     </fieldset>
-    <StationFooter form={form} props={props} save={save} maximum={questions.reduce((sum, question) => sum + question.score, 0)} />
   </form>;
 }

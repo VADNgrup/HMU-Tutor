@@ -20,7 +20,7 @@ import { TemplatePreviewModal } from "./TemplatePreviewModal";
 import { TheoryStationEditor } from "./TheoryStationEditor";
 import { InterviewStationEditor } from "./InterviewStationEditor";
 import { VideoStationEditor } from "./VideoStationEditor";
-import { fieldClass, Problem } from "./StationAuthoringFields";
+import { authoringFieldClass as fieldClass, Field, Problem, StationBankSelect } from "./StationAuthoringFields";
 import { ExamManagementTable } from "./ExamManagementTable";
 
 export function OsceStudioPage() {
@@ -86,10 +86,10 @@ export function OsceStudioPage() {
         {kind === "VIDEO_CHECKPOINT" && <VideoStationEditor key={editing?.station_id || "new-video"} {...editorProps} />}
         {kind === "CLINICAL_3D" && <>
           {!editing && <div className="flex gap-2"><Button variant={!zip ? "default" : "outline"} onClick={async () => {if (await leave()) {setZip(false); setDirty(false);}}}>Thiết kế trực quan</Button><Button variant={zip ? "default" : "outline"} onClick={async () => {if (await leave()) {setZip(true); setDirty(false);}}}>Nhập gói ZIP</Button></div>}
-          {zip ? <div className="space-y-3"><label className="block text-sm font-medium">Kho đích<select className={fieldClass} value={zipBank} onChange={e => setZipBank(e.target.value)}><option value="">Chọn kho đã gán chuyên ngành</option>{banks.map(bank => <option key={bank._id} disabled={!bank.mapped} value={bank._id}>{bank.title} — {bank.specialty_name || "Chưa gán mã"}</option>)}</select></label>
+          {zip ? <div className="space-y-4 rounded-[3px] border border-slate-200 bg-white p-4 sm:p-6"><div className="max-w-xl"><Field label="Kho trạm"><StationBankSelect banks={banks} value={zipBank} onChange={setZipBank} /></Field></div>
             {editing && <p className="text-sm text-amber-800">Nhập gói có cùng mã trạm trong manifest để cập nhật. Các tệp đã nhập trước được giữ theo revision.</p>}
             {banks.find(bank => bank._id === zipBank)?.mapped ? <StationPackageUploader stationBankId={zipBank} onUploadSuccess={() => {setRefresh(value => value + 1); setDirty(false);}} onOpenPreview={(url, title, code, data, id) => setPreview({url, title, code, data, id})} /> : <p className="text-sm text-amber-800">Chọn hoặc cập nhật chuyên ngành cho kho trước khi tải gói.</p>}
-          </div> : <StationEditor key={editing?.station_id || "new-visual"} banks={banks} initialBankId={filters.bank_id} editingStationId={editing?.station_id} onBankCreated={bankSaved} onDirtyChange={setDirty} onSaved={() => {setRefresh(value => value + 1); setEditing(null); setTab("list"); setDirty(false);}} onCancelEdit={() => navigate("list")} />}
+          </div> : <StationEditor key={editing?.station_id || "new-visual"} banks={banks} initialBankId={filters.bank_id} editingStationId={editing?.station_id} onDirtyChange={setDirty} onSaved={() => {setRefresh(value => value + 1); setEditing(null); setTab("list"); setDirty(false);}} onCancelEdit={() => navigate("list")} />}
         </>}
       </div>}
       {tab === "library" && <AssetLibraryTab />}

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { newObjectId, saveSourceStation, setSourceStatus, sourceId, studioRequest, StudioError } from "../services/studio.api";
 import type { PatientDraft, RubricDraft } from "../types/studio.types";
-import { AuthoringProps, Field, fieldClass, MediaField, Problem, StationFooter, StationHeader, useStationForm } from "./StationAuthoringFields";
+import { authoringClass, AuthoringProps, Field, authoringFieldClass as fieldClass, MediaField, Problem, sectionClass, StationActions, StationHeader, useStationForm } from "./StationAuthoringFields";
 
 const EMPTY_PATIENT: PatientDraft = {name: "", age: 30, gender: "MALE", patient_group: "", avt_id: null, description: "", chief_complaint: "", history_of_present_illness: "", personal_history: "", social_history: "", family_history: "", review_of_systems: "", diagnosis: ""};
 const PRIVATE_FIELDS: [keyof PatientDraft, string][] = [["chief_complaint", "Lý do đến khám"], ["history_of_present_illness", "Bệnh sử"], ["personal_history", "Tiền sử bản thân"], ["social_history", "Thói quen / xã hội"], ["family_history", "Tiền sử gia đình"], ["review_of_systems", "Thông tin các cơ quan"], ["diagnosis", "Chẩn đoán nền"]];
@@ -74,7 +74,7 @@ export function InterviewStationEditor(props: AuthoringProps) {
         setRubrics(rows => rows.map(row => row.localKey === rubric.localKey ? {...row, _id: savedId} : row));
       }
       const refreshed = await studioRequest<{max_score: number}>(`interview-stations/${id}`);
-      form.setNotice(`Đã lưu đủ hồ sơ, trạm và tiêu chí. Tổng điểm máy chủ: ${refreshed.max_score}.`); form.setDirty(false);
+      form.setNotice(`Đã lưu đủ hồ sơ, trạm và tiêu chí. Tổng điểm: ${refreshed.max_score}.`); form.setDirty(false);
       if (activate) {await setSourceStatus({station_id: id, station_type: "PATIENT_INTERVIEW"}, true); form.setStatus("ACTIVE"); form.setNotice(`Đã kích hoạt trạm. Tổng điểm: ${refreshed.max_score}.`);}
       props.onSaved();
     } catch (error) {form.setError(error); if (creating && error instanceof StudioError && error.uncertain) form.setUncertain(true);}
@@ -84,16 +84,18 @@ export function InterviewStationEditor(props: AuthoringProps) {
   if (form.loading || (form.detail && dependenciesLoading)) return <p>Đang tải trạm, hồ sơ và tiêu chí chấm…</p>;
   if (dependencyError || (props.stationId && !form.detail)) return <div className="space-y-3"><Problem error={dependencyError || form.error} /><Button onClick={() => {setDependencyError(null); setDependenciesLoading(true); setRetry(v => v + 1); if (!form.detail) form.retryLoad();}}>Tải lại nội dung</Button><Button variant="outline" onClick={props.onCancel}>Quay lại kho</Button></div>;
   const maximum = rubrics.reduce((sum, row) => sum + Math.max(0, ...row.levels.map(level => level.max_score)), 0);
-  return <form className="space-y-5 border bg-white p-5" onSubmit={e => e.preventDefault()} onChangeCapture={() => form.setDirty(true)}>
+  return <form className={authoringClass} onSubmit={e => e.preventDefault()} onChangeCapture={() => form.setDirty(true)}>
     {confirmationDialog}
-    <h2 className="font-semibold">{props.readOnly ? "Nội dung trạm phỏng vấn" : "Soạn trạm phỏng vấn bệnh nhân"}</h2>
-    <fieldset disabled={props.readOnly || form.saving || form.uploading} className="space-y-5">
-      <details open className="space-y-3"><summary className="font-semibold cursor-pointer">1. Thông tin trạm</summary><StationHeader form={form} props={props} />
+    <h2 className="text-lg font-semibold text-slate-900">{props.readOnly ? "Nội dung trạm phỏng vấn" : "Soạn trạm phỏng vấn bệnh nhân"}</h2>
+    <StationActions form={form} props={props} save={save} maximum={maximum} />
+    <fieldset disabled={props.readOnly || form.saving || form.uploading} className="min-w-0 space-y-5">
+      <details open className={sectionClass}><summary className="font-semibold cursor-pointer text-[#0A3268]">1. Thông tin trạm</summary><StationHeader form={form} props={props} />
+        <div className="grid items-start gap-4 lg:grid-cols-2">
         <Field label="Hướng dẫn thí sinh"><textarea className={fieldClass} value={instruction} onChange={e => setInstruction(e.target.value)} /></Field>
-        <Field label="Lời mở đầu bệnh nhân"><textarea className={fieldClass} value={opening} onChange={e => setOpening(e.target.value)} /></Field>
+        <Field label="Lời mở đầu bệnh nhân"><textarea className={fieldClass} value={opening} onChange={e => setOpening(e.target.value)} /></Field></div>
       </details>
-      <details open className="space-y-3 border-t pt-4"><summary className="font-semibold cursor-pointer">2. Hồ sơ bệnh nhân</summary>
-        {!props.readOnly && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setShowProfiles(value => !value)}>Chọn bệnh nhân đã có</Button>
+      <details open className={sectionClass}><summary className="font-semibold cursor-pointer text-[#0A3268]">2. Hồ sơ bệnh nhân</summary>
+        {!props.readOnly && <div className="flex flex-wrap gap-2 rounded-[3px] bg-slate-50 p-3"><Button type="button" variant="outline" onClick={() => setShowProfiles(value => !value)}>Chọn bệnh nhân đã có</Button>
           <Button type="button" variant="outline" onClick={async () => {if (patientTouched && !(await confirm({"title": "Tạo hồ sơ bệnh nhân mới", "description": "Bỏ thay đổi hồ sơ đang nhập để tạo hồ sơ mới?", "confirmLabel": "Tạo hồ sơ mới", "destructive": true}))) return; setPatient({...EMPTY_PATIENT}); setPatientId(undefined); setEditPatient(true); setPatientTouched(true); form.setDirty(true);}}>Tạo hồ sơ mới</Button>
           {patientId && !editPatient && <Button type="button" variant="outline" onClick={async () => {if ((await confirm({"title": "Sửa hồ sơ dùng chung", "description": "Hồ sơ này có thể được nhiều trạm sử dụng. Sửa sẽ ảnh hưởng các lượt tương lai của những trạm đó. Tiếp tục?", "confirmLabel": "Chỉnh sửa hồ sơ", "destructive": false}))) setEditPatient(true);}}>Chỉnh sửa hồ sơ đã chọn</Button>}
         </div>}
@@ -103,36 +105,35 @@ export function InterviewStationEditor(props: AuthoringProps) {
           }}>{row.name} · {row.age} tuổi</button>)}
           <div className="flex gap-3 text-sm"><button type="button" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Trước</button><span>Trang {page} · {profileTotal} hồ sơ</span><button type="button" disabled={page * 20 >= profileTotal} onClick={() => setPage(value => value + 1)}>Sau</button></div>
         </div>}
-        <fieldset disabled={!editPatient} className="space-y-3">
-          <p className="text-sm font-medium">Thông tin hiển thị cho thí sinh</p><div className="grid gap-3 sm:grid-cols-3">
+        <fieldset disabled={!editPatient} className="min-w-0 space-y-4">
+          <p className="text-sm font-medium">Thông tin hiển thị cho thí sinh</p><div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <Field label="Tên bệnh nhân"><input className={fieldClass} value={patient.name} onChange={e => patchPatient({name: e.target.value})} /></Field>
             <Field label="Tuổi"><input className={fieldClass} type="number" min="0" max="130" value={patient.age} onChange={e => patchPatient({age: Number(e.target.value)})} /></Field>
             <Field label="Giới tính"><select className={fieldClass} value={patient.gender} onChange={e => patchPatient({gender: e.target.value as PatientDraft["gender"]})}><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select></Field>
           </div>
-          <Field label="Nhóm bệnh nhân"><input className={fieldClass} value={patient.patient_group} onChange={e => patchPatient({patient_group: e.target.value})} /></Field>
-          <Field label="Mô tả được hiển thị"><textarea className={fieldClass} value={patient.description} onChange={e => patchPatient({description: e.target.value})} /></Field>
-          <MediaField label="Ảnh bệnh nhân (tùy chọn)" mediaType="IMAGE" category="patient_avatar" value={patient.avt_id} onBusyChange={form.setUploading} onChange={id => patchPatient({avt_id: id})} />
-          <p className="text-sm font-medium text-amber-800">Bệnh án riêng dùng cho mô phỏng và chấm — không hiện nguyên văn cho thí sinh</p>
-          {PRIVATE_FIELDS.map(([key, label]) => <Field key={key} label={label}><textarea className={fieldClass} value={String(patient[key] ?? "")} onChange={e => patchPatient({[key]: e.target.value})} /></Field>)}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]"><div className="space-y-4"><Field label="Nhóm bệnh nhân"><input className={fieldClass} value={patient.patient_group} onChange={e => patchPatient({patient_group: e.target.value})} /></Field>
+          <Field label="Mô tả được hiển thị"><textarea className={fieldClass} value={patient.description} onChange={e => patchPatient({description: e.target.value})} /></Field></div>
+          <MediaField label="Ảnh bệnh nhân (tùy chọn)" mediaType="IMAGE" category="patient_avatar" allowExisting={false} value={patient.avt_id} onBusyChange={form.setUploading} onChange={id => patchPatient({avt_id: id})} /></div>
+          <div className="space-y-4 border-t border-slate-200 pt-4"><p className="text-sm font-medium text-amber-800">Bệnh án riêng dùng cho mô phỏng và chấm — không hiện nguyên văn cho thí sinh</p>
+          <div className="space-y-4">{PRIVATE_FIELDS.map(([key, label]) => <Field key={key} label={label}><textarea className={fieldClass} value={String(patient[key] ?? "")} onChange={e => patchPatient({[key]: e.target.value})} /></Field>)}</div></div>
         </fieldset>
       </details>
-      <details open className="space-y-3 border-t pt-4"><summary className="font-semibold cursor-pointer">3. Tiêu chí chấm</summary>
-        {rubrics.map((rubric, index) => <div key={rubric.localKey} className="space-y-3 border p-3">
-          <p className="text-sm font-medium">Tiêu chí {index + 1} · tối đa {Math.max(0, ...rubric.levels.map(level => level.max_score))} điểm</p>
+      <details open className={sectionClass}><summary className="font-semibold cursor-pointer text-[#0A3268]">3. Tiêu chí chấm</summary>
+        {rubrics.map((rubric, index) => <div key={rubric.localKey} className="min-w-0 space-y-4 rounded-[3px] border border-slate-200 p-4">
+          <p className="border-b border-slate-100 pb-3 text-sm font-semibold">Tiêu chí {index + 1} · tối đa {Math.max(0, ...rubric.levels.map(level => level.max_score))} điểm</p>
           <Field label="Tên tiêu chí"><input className={fieldClass} value={rubric.title} onChange={e => patchRubric(rubric.localKey, {title: e.target.value})} /></Field>
           <Field label="Mô tả tiêu chí"><textarea className={fieldClass} value={rubric.description} onChange={e => patchRubric(rubric.localKey, {description: e.target.value})} /></Field>
-          {rubric.levels.map((level, i) => <div key={i} className="grid gap-2 border p-2 sm:grid-cols-[90px_90px_1fr_auto]">
+          {rubric.levels.map((level, i) => <div key={i} className="grid grid-cols-2 items-start gap-3 rounded-[3px] bg-slate-50 p-3 lg:grid-cols-[100px_100px_minmax(0,1fr)_auto]">
             <Field label="Điểm từ"><input className={fieldClass} type="number" min="0" step="any" value={level.min_score} onChange={e => patchRubric(rubric.localKey, {levels: rubric.levels.map((row, j) => j === i ? {...row, min_score: Number(e.target.value)} : row)})} /></Field>
             <Field label="Điểm đến"><input className={fieldClass} type="number" min="0" step="any" value={level.max_score} onChange={e => patchRubric(rubric.localKey, {levels: rubric.levels.map((row, j) => j === i ? {...row, max_score: Number(e.target.value)} : row)})} /></Field>
-            <Field label="Mô tả mức điểm"><textarea className={fieldClass} value={level.description} onChange={e => patchRubric(rubric.localKey, {levels: rubric.levels.map((row, j) => j === i ? {...row, description: e.target.value} : row)})} /></Field>
-            <Button type="button" variant="outline" onClick={() => patchRubric(rubric.localKey, {levels: rubric.levels.filter((_, j) => j !== i)})}>Xóa mức</Button>
+            <div className="col-span-2 lg:col-span-1"><Field label="Mô tả mức điểm"><textarea className={fieldClass} value={level.description} onChange={e => patchRubric(rubric.localKey, {levels: rubric.levels.map((row, j) => j === i ? {...row, description: e.target.value} : row)})} /></Field></div>
+            <Button type="button" variant="ghost" className="justify-self-start text-red-700 hover:bg-red-50 lg:mt-7" onClick={() => patchRubric(rubric.localKey, {levels: rubric.levels.filter((_, j) => j !== i)})}>Xóa mức</Button>
           </div>)}
-          <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => patchRubric(rubric.localKey, {levels: [...rubric.levels, {min_score: 0, max_score: 1, description: ""}]})}>Thêm mức điểm</Button>
+          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3"><Button type="button" variant="outline" onClick={() => patchRubric(rubric.localKey, {levels: [...rubric.levels, {min_score: 0, max_score: 1, description: ""}]})}>Thêm mức điểm</Button>
             <Button type="button" variant="outline" onClick={() => {const id = acknowledged.current.get(rubric.localKey) || rubric._id; if (id) setDeleted(rows => [...rows, id]); setRubrics(rows => rows.filter(row => row.localKey !== rubric.localKey)); form.setDirty(true);}}>Xóa tiêu chí</Button></div>
         </div>)}
         {!props.readOnly && <Button type="button" variant="outline" onClick={() => {setRubrics(rows => [...rows, {localKey: newObjectId(), title: "", description: "", display_order: Math.max(-1, ...rows.map(row => row.display_order)) + 1, levels: [{min_score: 0, max_score: 1, description: ""}]}]); form.setDirty(true);}}>Thêm tiêu chí</Button>}
       </details>
     </fieldset>
-    <StationFooter form={form} props={props} save={save} maximum={maximum} />
   </form>;
 }

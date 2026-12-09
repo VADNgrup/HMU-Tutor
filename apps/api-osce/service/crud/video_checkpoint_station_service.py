@@ -188,7 +188,7 @@ class VideoCheckpointStationService:
         for item in items:
             checkpoints.append(
                 VideoCheckpointItem(
-                    id=item.id or PydanticObjectId(),
+                    _id=item.id or PydanticObjectId(),
                     timestamp_seconds=item.timestamp_seconds,
                     question_content=item.question_content,
                     question_type=item.question_type,

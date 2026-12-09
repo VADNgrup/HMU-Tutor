@@ -64,8 +64,8 @@ export async function setSourceStatus(item: Pick<CatalogStation, "station_type" 
 export const deleteSourceStation = (item: CatalogStation) => studioRequest(`${STATION_ROUTES[item.station_type]}/${item.station_id}`, "DELETE");
 export const sourceId = (item: {_id?: string; id?: string}) => item._id || item.id || "";
 export function newObjectId() { return Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, "0")).join(""); }
-export async function fetchMediaChoices(mediaType: string, q = "", page = 1) {
-  return studioRequest<{items: MediaChoice[]; total: number}>(`media/assets?${new URLSearchParams({media_type: mediaType, q, page: String(page)})}`);
+export async function fetchMediaChoices(mediaType: string, q = "", page = 1, signal?: AbortSignal) {
+  return studioRequest<{items: MediaChoice[]; total: number}>(`media/assets?${new URLSearchParams({media_type: mediaType, q, page: String(page), page_size: "20"})}`, "GET", undefined, signal);
 }
 export async function fetchMediaUrl(id: string) {
   return (await studioRequest<{view_url: string}>(`media/assets/${id}/view-url`)).view_url;

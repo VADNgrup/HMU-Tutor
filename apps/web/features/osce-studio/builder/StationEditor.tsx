@@ -21,10 +21,11 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Model3DCanvas } from "../canvas/Model3DCanvas";
 import { Canvas2DEditor } from "../canvas/Canvas2DEditor";
 import { captureGlbThumbnail } from "../canvas/glbThumbnail";
-import { CreateStationBankModal } from "./CreateStationBankModal";
+import { authoringFieldClass, Field, StationBankSelect } from "./StationAuthoringFields";
 import { StationReasoningEditor } from "./StationReasoningEditor";
 import { TemplatePreviewModal, type TemplatePreviewDraft } from "./TemplatePreviewModal";
 import {
@@ -67,7 +68,6 @@ interface StationEditorProps {
   initialBankId?: string;
   onDirtyChange?: (dirty: boolean) => void;
   editingStationId?: string | null;
-  onBankCreated: (bank: StationBankItem) => void;
   onSaved: () => void;
   onCancelEdit?: () => void;
 }
@@ -77,10 +77,11 @@ export function StationEditor({
   initialBankId,
   onDirtyChange,
   editingStationId = null,
-  onBankCreated,
   onSaved,
   onCancelEdit,
 }: StationEditorProps) {
+  const {confirm, confirmationDialog} = useConfirmDialog();
+  const [originalBankId, setOriginalBankId] = useState<string>();
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -132,7 +133,6 @@ export function StationEditor({
   const [libraryType, setLibraryType] = useState("ALL");
   const [emptyDropHover, setEmptyDropHover] = useState(false);
 
-  const [bankModalOpen, setBankModalOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const loadLibrary = useCallback(async () => {
@@ -172,6 +172,7 @@ export function StationEditor({
       .then((detail) => {
         if (!active) return;
         setStationBankId(detail.station_bank_id);
+        setOriginalBankId(detail.station_bank_id);
         setStationCode(detail.station_code);
         setTitle(detail.title);
         setSpecialty(detail.specialty);
@@ -553,7 +554,7 @@ export function StationEditor({
   const validateBeforeSave = (): string | null => {
     if (!stationBankId) {
       setInfoExpanded(true);
-      return "Vui lòng chọn hoặc tạo ngân hàng đề thi.";
+      return "Vui lòng chọn kho trạm.";
     }
     if (!editingStationId && !banks.find(bank => bank._id === stationBankId)?.mapped) return "Kho cần mã chuyên ngành hợp lệ trước khi thêm trạm.";
     if (!title.trim() || title.trim().length < 2) {
@@ -634,25 +635,26 @@ export function StationEditor({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3">
+    <div className="space-y-4 [&_button]:rounded-[3px]">
+      {confirmationDialog}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[3px] border border-slate-200 bg-white px-4 py-4">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {editingStationId ? `Đang chỉnh sửa · ${stationCode}` : "Phòng thiết kế trạm trực quan"}
+            {editingStationId ? "Chỉnh sửa trạm trực quan" : "Phòng thiết kế trạm trực quan"}
           </p>
           <h2 className="text-base font-bold text-slate-900 truncate">
             {title.trim() || "Trạm thi mô phỏng mới"}
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {onCancelEdit && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onCancelEdit}
-              className="rounded-none text-xs cursor-pointer"
+              className="h-9 cursor-pointer"
             >
               Quay lại
             </Button>
@@ -662,7 +664,7 @@ export function StationEditor({
             variant="outline"
             size="sm"
             onClick={() => setPreviewOpen(true)}
-            className="rounded-none border-blue-200 text-[#0A3268] hover:bg-blue-50 gap-1.5 text-xs cursor-pointer"
+            className="h-9 border-blue-200 text-[#0A3268] hover:bg-blue-50 gap-1.5 cursor-pointer"
           >
             <Eye className="h-3.5 w-3.5" />
             Chạy thử ngay
@@ -670,9 +672,9 @@ export function StationEditor({
           <Button
             type="button"
             size="sm"
-            disabled={saving}
+            disabled={saving || uploadingFile}
             onClick={handleSave}
-            className="rounded-none bg-[#0A3268] text-white hover:bg-blue-900 gap-1.5 text-xs cursor-pointer"
+            className="h-9 bg-[#0A3268] text-white hover:bg-blue-900 gap-1.5 cursor-pointer"
           >
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -684,7 +686,7 @@ export function StationEditor({
         </div>
       </div>
 
-      <section className="border border-slate-200 bg-white">
+      <section className="overflow-hidden rounded-[3px] border border-slate-200 bg-white">
         <button
           type="button"
           onClick={() => setInfoExpanded((v) => !v)}
@@ -712,108 +714,52 @@ export function StationEditor({
 
         {infoExpanded && (
           <div className="border-t border-slate-100 p-4 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Ngân hàng đề thi *</label>
-                <div className="flex gap-1.5">
-                  <select
-                    value={stationBankId}
-                    onChange={(e) => setStationBankId(e.target.value)}
-                    className="h-9 flex-1 min-w-0 border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:border-[#0A3268] focus:outline-none"
-                  >
-                    <option value="">-- Chọn ngân hàng đề --</option>
-                    {banks.map((b) => (
-                      <option key={b._id} value={b._id}>
-                        {b.title} ({b.specialty_name || b.specialty || "Chưa gán mã"})
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setBankModalOpen(true)}
-                    className="h-9 rounded-none px-2.5 text-xs gap-1 shrink-0 cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Mới
-                  </Button>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Tên trạm thi *</label>
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_180px]">
+              <Field label="Tên trạm">
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Ví dụ: Đặt điện cực ECG 12 chuyển đạo"
-                  className="h-9 rounded-none text-xs"
+                  className={authoringFieldClass}
                 />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">
-                  Mã trạm (tự sinh nếu bỏ trống)
-                </label>
-                <Input
-                  value={stationCode}
-                  onChange={(e) => setStationCode(e.target.value.toUpperCase())}
-                  placeholder="OSCE-ECG-01"
-                  disabled={Boolean(editingStationId)}
-                  className="h-9 rounded-none font-mono text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Chuyên khoa</label>
-                <input
-                  readOnly
-                  value={banks.find(bank => bank._id === stationBankId)?.specialty_name || specialty}
-                  className="h-9 w-full border border-slate-200 bg-white px-2.5 text-xs text-slate-800"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">
-                  Thời gian làm bài (giây)
-                </label>
+              </Field>
+              <Field label="Kho trạm"><StationBankSelect banks={banks} value={stationBankId} allowLegacyId={originalBankId} onChange={async value => {
+                if (editingStationId && value !== stationBankId && !(await confirm({title: "Đổi kho của trạm", description: "Đổi kho có thể ảnh hưởng chuyên ngành và các đề đang dùng trạm. Tiếp tục?", confirmLabel: "Đổi kho"}))) return;
+                setStationBankId(value);
+              }} /></Field>
+              <Field label="Thời lượng (giây)">
                 <Input
                   type="number"
                   min={30}
                   max={3600}
                   value={timeLimit}
                   onChange={(e) => setTimeLimit(Number(e.target.value) || 240)}
-                  className="h-9 rounded-none text-xs"
+                  className={authoringFieldClass}
                 />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Trạng thái phát hành</label>
+              </Field>
+            </div>
+            <div className="grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+              <Field label="Trạng thái">
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as "ACTIVE" | "INACTIVE")}
-                  className="h-9 w-full border border-slate-200 bg-white px-2.5 text-xs text-slate-800"
+                  className={authoringFieldClass}
                 >
                   <option value="INACTIVE">Tạm dừng (Bản nháp)</option>
                   <option value="ACTIVE">Đang hoạt động</option>
                 </select>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">
-                Tình huống lâm sàng / Hướng dẫn cho học viên
-              </label>
+              </Field>
+              <Field label="Tình huống lâm sàng / Hướng dẫn cho học viên">
               <textarea
                 rows={2}
                 value={instruction}
                 onChange={(e) => setInstruction(e.target.value)}
                 placeholder="Mô tả ngắn gọn ca bệnh, bối cảnh và nhiệm vụ học viên cần thực hiện..."
-                className="w-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0A3268] focus:outline-none"
+                className={authoringFieldClass}
               />
+              </Field>
             </div>
+            <details className="text-sm text-slate-500"><summary className="cursor-pointer">Mã trạm tùy chọn</summary><div className="mt-3 max-w-sm"><Field label="Mã trạm (tự sinh nếu bỏ trống)"><Input value={stationCode} onChange={e => setStationCode(e.target.value.toUpperCase())} placeholder="OSCE-ECG-01" disabled={Boolean(editingStationId)} className={authoringFieldClass} /></Field></div></details>
           </div>
         )}
       </section>
@@ -1525,15 +1471,6 @@ export function StationEditor({
           </div>
         )}
       </section>
-
-      <CreateStationBankModal
-        open={bankModalOpen}
-        onClose={() => setBankModalOpen(false)}
-        onCreated={(bank) => {
-          onBankCreated(bank);
-          setStationBankId(bank._id);
-        }}
-      />
 
       <TemplatePreviewModal
         open={previewOpen}
