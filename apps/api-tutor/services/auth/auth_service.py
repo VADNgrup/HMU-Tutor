@@ -47,6 +47,44 @@ async def process_sso_callback(db, code: str) -> tuple[User, str]:
     return user, session_token
 
 
+def hash_password(password: str) -> str:
+    import hashlib, os
+    salt = os.urandom(16).hex()
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+    return f"pbkdf2_sha256${salt}${dk}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    import hashlib, hmac
+    parts = stored_hash.split("$")
+    if len(parts) != 3 or parts[0] != "pbkdf2_sha256":
+        return False
+    _, salt, expected = parts
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+    return hmac.compare_digest(dk, expected)
+
+
+async def authenticate_with_password(db, identifier: str, password: str) -> tuple[User, str]:
+    ident = identifier.strip()
+    user = await User.find_one({"$or": [{"username": ident}, {"email": ident}]})
+    if not user or not user.password_hash:
+        raise ValueError("Tài khoản hoặc mật khẩu không chính xác")
+    if not user.is_active:
+        raise ValueError("Tài khoản đã bị vô hiệu hóa")
+
+    if not verify_password(password, user.password_hash):
+        raise ValueError("Tài khoản hoặc mật khẩu không chính xác")
+
+    session_token = generate_session_token()
+    new_token = RefreshToken(
+        token=session_token,
+        user_id=user.id,
+        expires_at=get_session_expiry(),
+    )
+    await new_token.insert()
+    return user, session_token
+
+
 async def revoke_session(db, token_str: str):
     token_record = await RefreshToken.find_one(RefreshToken.token == token_str)
     if token_record:

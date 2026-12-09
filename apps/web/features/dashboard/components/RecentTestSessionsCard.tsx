@@ -11,7 +11,7 @@ interface RecentTestSessionsCardProps {
 
 export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessionsCardProps) {
   return (
-    <Card className="rounded-none border border-slate-200 bg-white shadow-none h-[520px] max-h-[520px] flex flex-col">
+    <Card className="rounded-none border border-slate-200 bg-white shadow-none h-full min-h-[500px] flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between py-4 px-6 border-b border-slate-100">
         <div className="flex items-center gap-3">
           <History className="w-5 h-5 text-[#0A3268] shrink-0" />
@@ -33,7 +33,7 @@ export function RecentTestSessionsCard({ sessions, loading }: RecentTestSessions
           </div>
         ) : sessions.length === 0 ? (
           <div className="h-full p-12 text-center bg-slate-50/50 space-y-3 flex flex-col items-center justify-center">
-            <FileText className="w-10 h-10 text-slate-300" />
+            <img src="/empty.png" alt="Chưa có dữ liệu" className="w-28 h-28 object-contain opacity-90" />
             <div className="space-y-1">
               <p className="text-sm font-bold text-slate-800">
                 Chưa có lịch sử làm bài thi

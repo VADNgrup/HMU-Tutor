@@ -172,6 +172,19 @@ async def start(request, user_id):
     }).to_list()
     if {topic.code for topic in topics} != set(request.topic_codes):
         raise TheoryError("All selected topics must be active and published")
+
+    # Kiểm tra số lượng câu hỏi tối thiểu theo k của từng chủ đề
+    try:
+        from models.web_setting import WebSetting
+        setting = await WebSetting.find_one({"name": "adapt-practice-config"})
+        k_min = int(setting.config.get("min_questions_per_topic", 3)) if setting and setting.config else 3
+    except Exception:
+        k_min = 3
+
+    min_required = len(request.topic_codes) * k_min
+    if request.max_questions < min_required:
+        raise TheoryError(f"Cần tối thiểu {min_required} câu hỏi cho {len(request.topic_codes)} chủ đề đã chọn ({k_min} câu/chủ đề)", 400)
+
     questions = await TheoryQuestion.find({
         "topic_competencies.topic_code": {"$in": request.topic_codes},
         "status": "PUBLISHED", "content.type": "MCQ",

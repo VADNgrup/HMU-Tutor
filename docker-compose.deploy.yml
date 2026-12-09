@@ -3,6 +3,8 @@ name: hmu
 services:
   web:
     image: ghcr.io/vadngrup/hmumedu-web:${WEB_IMAGE_TAG:?Missing WEB_IMAGE_TAG}
+    environment:
+      TUTOR_BACKEND_URL: http://api-tutor:8000
     ports:
       - "3000:3000"
     restart: unless-stopped
@@ -53,6 +55,20 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:8003
     volumes:
       - ./data/advisor-files:/app/data/files
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    networks:
+      - hmu
+
+  api-lecture:
+    image: ghcr.io/vadngrup/hmumedu-api-lecture:${LECTURE_IMAGE_TAG:?Missing LECTURE_IMAGE_TAG}
+    ports:
+      - "8004:8004"
+    env_file:
+      - ./env/api-lecture.env
+    environment:
+      PORT: "8004"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped

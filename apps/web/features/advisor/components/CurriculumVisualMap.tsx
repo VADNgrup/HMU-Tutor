@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import {
   LongTermCurriculumPathResponse,
   TopicInCurriculum,
@@ -9,723 +9,764 @@ import {
 import {
   CheckCircle2,
   Lock,
-  Compass,
-  Flame,
-  ArrowRight,
+  BookOpen,
+  GraduationCap,
+  FileCheck,
+  Stethoscope,
+  MessageSquareQuote,
+  ShieldAlert,
   ZoomIn,
   ZoomOut,
   Maximize2,
-  RotateCcw,
-  Sparkles,
-  GraduationCap,
+  X,
+  Map as MapIcon,
+  List,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
 
 interface CurriculumVisualMapProps {
   roadmap: LongTermCurriculumPathResponse | null;
   loading: boolean;
+  recommendedPaths?: Array<{
+    content?: {
+      topic_codes?: string[];
+      weak_competency?: { competency_code?: string };
+      [key: string]: unknown;
+    } | null;
+  }>;
   onGoToLearningPath?: () => void;
 }
 
-interface MapNode {
-  id: string;
+interface CanvasNode {
+  code: string;
   topic: TopicInCurriculum;
   course: CourseInCurriculum;
-  courseIdx: number;
-  colIdx: number;
-  rowIdx: number;
   x: number;
   y: number;
-  state: "completed" | "current" | "locked";
-  scorePercent: number;
+  state: "completed" | "current" | "ready" | "locked";
 }
 
-interface MapEdge {
-  from: string;
-  to: string;
-  state: "completed" | "current" | "locked";
+interface CanvasEdge {
+  id: string;
+  from: CanvasNode;
+  to: CanvasNode;
+  active: boolean;
 }
 
-const NODE_W = 270;
-const NODE_H = 105;
-const COL_GAP = 70;
-const ROW_GAP = 35;
-const COURSE_GAP = 90;
+interface LaneHeader {
+  key: string;
+  round: number;
+  name: string;
+  completed: number;
+  total: number;
+  x: number;
+  y: number;
+}
+
+const NODE_W = 230;
+const NODE_H = 78;
+const COL_GAP = 56;
+const ROW_GAP = 48;
+const LANE_GAP = 56;
+const LANE_HEADER_H = 38;
+const MAX_COLS = 5;
+const PAD_X = 48;
+const PAD_Y = 76;
 
 export function CurriculumVisualMap({
   roadmap,
   loading,
-  onGoToLearningPath,
+  recommendedPaths = [],
 }: CurriculumVisualMapProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  const [translate, setTranslate] = useState({ x: 50, y: 60 });
-  const [isDragging, setIsDragging] = useState(false);
-  const dragStart = useRef({ x: 0, y: 0 });
+  const [viewMode, setViewMode] = useState<"canvas" | "list">("canvas");
+  const [scale, setScale] = useState(0.85);
+  const [pan, setPan] = useState({ x: 24, y: 20 });
+  const [isPanning, setIsPanning] = useState(false);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const scaleRef = useRef(scale);
+  const panRef = useRef(pan);
+  scaleRef.current = scale;
+  panRef.current = pan;
+  const dragStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+  const [selectedNode, setSelectedNode] = useState<CanvasNode | null>(null);
+  const [collapsedCourses, setCollapsedCourses] = useState<Record<string, boolean>>({});
+  const [expandedTopicCode, setExpandedTopicCode] = useState<string | null>(null);
 
-  const [selectedNode, setSelectedNode] = useState<MapNode | null>(null);
+  const { currentTopicCode, overallStats, nodes, edges, lanes, canvasSize } = useMemo(() => {
+    if (!roadmap?.courses) {
+      return {
+        currentTopicCode: null,
+        overallStats: { total: 0, completed: 0, ready: 0, locked: 0, pct: 0 },
+        nodes: [] as CanvasNode[],
+        edges: [] as CanvasEdge[],
+        lanes: [] as LaneHeader[],
+        canvasSize: { w: 1200, h: 700 },
+      };
+    }
 
-  // Layout tính toán tọa độ (x, y) cho từng chuyên đề
-  const { nodes, edges, chapters, currentNode } = useMemo(() => {
-    if (!roadmap?.courses) return { nodes: [], edges: [], chapters: [], currentNode: null };
-
-    const nodeList: MapNode[] = [];
-    const edgeList: MapEdge[] = [];
-    const chapterList: Array<{ name: string; round: number; x: number; y: number }> = [];
-
-    // Tìm chuyên đề đang học dở đầu tiên, nếu không có lấy chuyên đề chưa hoàn thành đầu tiên
-    let foundCurrentCode: string | null = null;
-    for (const c of roadmap.courses) {
-      const prog = c.topics.find((t) => t.is_in_progress);
-      if (prog) {
-        foundCurrentCode = prog.code;
-        break;
+    const recTopicCodes = new Set<string>();
+    const recCompCodes = new Set<string>();
+    for (const step of recommendedPaths || []) {
+      const tCodes = step.content?.topic_codes;
+      if (Array.isArray(tCodes)) {
+        tCodes.forEach((c) => {
+          if (typeof c === "string") recTopicCodes.add(c);
+        });
+      }
+      const cCode = step.content?.weak_competency?.competency_code;
+      if (typeof cCode === "string" && cCode) {
+        recCompCodes.add(cCode);
       }
     }
-    if (!foundCurrentCode) {
-      for (const c of roadmap.courses) {
-        const notDone = c.topics.find((t) => !t.is_mastered);
-        if (notDone) {
-          foundCurrentCode = notDone.code;
-          break;
+
+    let matchedByRec: string | null = null;
+    let fallbackCode: string | null = null;
+    let totalTopics = 0;
+    let completedTopics = 0;
+    let readyTopics = 0;
+    let lockedTopics = 0;
+
+    for (const c of roadmap.courses) {
+      for (const t of c.topics) {
+        totalTopics++;
+        if (t.is_mastered) completedTopics++;
+        else if (t.is_locked) lockedTopics++;
+        else readyTopics++;
+
+        if (!matchedByRec && !t.is_mastered && !t.is_locked) {
+          const matchesTopic = recTopicCodes.has(t.code);
+          const matchesComp = (t.competency_codes || []).some((code) => recCompCodes.has(code));
+          if (matchesTopic || matchesComp) {
+            matchedByRec = t.code;
+          }
+        }
+        if (!fallbackCode && (t.is_in_progress || (!t.is_mastered && !t.is_locked))) {
+          fallbackCode = t.code;
         }
       }
     }
-    if (!foundCurrentCode && roadmap.courses[0]?.topics[0]) {
-      foundCurrentCode = roadmap.courses[0].topics[0].code;
+
+    let currentCode = matchedByRec || fallbackCode;
+    if (!currentCode && roadmap.courses[0]?.topics[0]) {
+      currentCode = roadmap.courses[0].topics[0].code;
     }
 
-    let currentY = 50;
+    const nodeList: CanvasNode[] = [];
+    const nodeMap = new Map<string, CanvasNode>();
+    const laneList: LaneHeader[] = [];
+    let cursorY = PAD_Y;
+    let maxX = 1100;
 
     roadmap.courses.forEach((course, cIdx) => {
-      const courseNodes = course.topics;
-      if (courseNodes.length === 0) return;
+      if (!course.topics || course.topics.length === 0) return;
 
-      const startX = 60;
-      chapterList.push({
-        name: course.name,
+      const cCompleted = course.topics.filter((t) => t.is_mastered).length;
+      laneList.push({
+        key: `lane-${cIdx}`,
         round: course.round,
-        x: startX,
-        y: currentY,
+        name: course.name,
+        completed: cCompleted,
+        total: course.topics.length,
+        x: PAD_X,
+        y: cursorY,
       });
 
-      // Khoảng cách từ tiêu đề học phần xuống hàng thẻ đầu tiên (tránh bị đè chữ)
-      const topY = currentY + 54;
-      let prevNodeInCourse: MapNode | null = null;
+      const laneTopY = cursorY + LANE_HEADER_H;
+      const rows = Math.ceil(course.topics.length / MAX_COLS);
 
-      // Chia thành các hàng: mỗi hàng tối đa 3 chuyên đề theo hình Snake Flow (U-Turn liên tục)
-      const COLS = 3;
-      courseNodes.forEach((t, tIdx) => {
-        const row = Math.floor(tIdx / COLS);
-        const isReversed = row % 2 === 1; // Hàng lẻ đi từ phải sang trái
-        const col = isReversed ? (COLS - 1) - (tIdx % COLS) : tIdx % COLS;
+      course.topics.forEach((t, tIdx) => {
+        const row = Math.floor(tIdx / MAX_COLS);
+        const col = tIdx % MAX_COLS;
+        const x = PAD_X + col * (NODE_W + COL_GAP);
+        const y = laneTopY + row * (NODE_H + ROW_GAP);
 
-        const nodeX = startX + col * (NODE_W + COL_GAP) + NODE_W / 2;
-        const nodeY = topY + row * (NODE_H + ROW_GAP) + NODE_H / 2;
+        const state: CanvasNode["state"] =
+          t.code === currentCode
+            ? "current"
+            : t.is_mastered
+            ? "completed"
+            : t.is_locked
+            ? "locked"
+            : "ready";
 
-        const isMastered = t.is_mastered;
-        const isCurrent = t.code === foundCurrentCode;
-        const state: "completed" | "current" | "locked" = isCurrent
-          ? "current"
-          : isMastered
-          ? "completed"
-          : "locked";
+        const node: CanvasNode = { code: t.code, topic: t, course, x, y, state };
+        nodeList.push(node);
+        nodeMap.set(t.code, node);
+        maxX = Math.max(maxX, x + NODE_W + PAD_X);
+      });
 
-        const score = t.current_level !== null && t.current_level !== undefined
-          ? Math.round((t.current_level / 5) * 100)
-          : isMastered
-          ? 60
-          : 0;
+      cursorY = laneTopY + rows * NODE_H + Math.max(0, rows - 1) * ROW_GAP + LANE_GAP;
+    });
 
-        const newNode: MapNode = {
-          id: t.code,
-          topic: t,
-          course,
-          courseIdx: cIdx,
-          colIdx: col,
-          rowIdx: row,
-          x: nodeX,
-          y: nodeY,
-          state,
-          scorePercent: score,
-        };
-
-        nodeList.push(newNode);
-
-        if (prevNodeInCourse) {
+    const edgeList: CanvasEdge[] = [];
+    for (const node of nodeList) {
+      const prereqs = node.topic.prerequisite_codes || [];
+      for (const pCode of prereqs) {
+        const fromNode = nodeMap.get(pCode);
+        if (fromNode) {
           edgeList.push({
-            from: prevNodeInCourse.id,
-            to: newNode.id,
-            state: newNode.state,
+            id: `${fromNode.code}->${node.code}`,
+            from: fromNode,
+            to: node,
+            active: fromNode.state === "completed",
           });
         }
-        prevNodeInCourse = newNode;
-      });
-
-      const totalRows = Math.ceil(courseNodes.length / COLS);
-      currentY = topY + totalRows * (NODE_H + ROW_GAP) + COURSE_GAP;
-    });
-
-    const curr = nodeList.find((n) => n.state === "current") || nodeList[0] || null;
-
-    return { nodes: nodeList, edges: edgeList, chapters: chapterList, currentNode: curr };
-  }, [roadmap]);
-
-  const nodeMap = useMemo(() => {
-    const map = new Map<string, MapNode>();
-    nodes.forEach((n) => map.set(n.id, n));
-    return map;
-  }, [nodes]);
-
-  // Pan & Zoom controls
-  const handleWheel = useCallback((e: React.WheelEvent) => {
-    e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-    setScale((prev) => Math.min(2.0, Math.max(0.5, prev * zoomFactor)));
-  }, []);
-
-  const hasMoved = useRef(false);
-
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    if (e.button !== 0) return;
-    setIsDragging(true);
-    hasMoved.current = false;
-    dragStart.current = { x: e.clientX - translate.x, y: e.clientY - translate.y };
-  }, [translate]);
-
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (!isDragging) return;
-    hasMoved.current = true;
-    setTranslate({
-      x: e.clientX - dragStart.current.x,
-      y: e.clientY - dragStart.current.y,
-    });
-  }, [isDragging]);
-
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
-  const handleCanvasClick = useCallback(() => {
-    if (!hasMoved.current) {
-      setSelectedNode(null);
+      }
     }
-  }, []);
 
-  // Tự động căn giữa màn hình vào Node hiện tại
-  const focusOnCurrent = useCallback(() => {
-    if (!currentNode || !containerRef.current) return;
-    const { clientWidth, clientHeight } = containerRef.current;
-    const targetX = clientWidth / 2 - currentNode.x * scale;
-    const targetY = clientHeight / 2 - currentNode.y * scale;
-    setTranslate({ x: targetX, y: targetY });
-  }, [currentNode, scale]);
+    const pct = totalTopics > 0 ? Math.round((completedTopics / totalTopics) * 100) : 0;
+    return {
+      currentTopicCode: currentCode,
+      overallStats: {
+        total: totalTopics,
+        completed: completedTopics,
+        ready: readyTopics,
+        locked: lockedTopics,
+        pct,
+      },
+      nodes: nodeList,
+      edges: edgeList,
+      lanes: laneList,
+      canvasSize: { w: maxX, h: Math.max(600, cursorY + 40) },
+    };
+  }, [roadmap, recommendedPaths]);
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement).closest("[data-canvas-node]")) return;
+      setIsPanning(true);
+      dragStart.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    [pan]
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isPanning) return;
+      setPan({
+        x: dragStart.current.panX + (e.clientX - dragStart.current.x),
+        y: dragStart.current.panY + (e.clientY - dragStart.current.y),
+      });
+    },
+    [isPanning]
+  );
+
+  const handlePointerUp = useCallback(() => {
+    setIsPanning(false);
+  }, []);
 
   useEffect(() => {
-    if (currentNode && containerRef.current) {
-      focusOnCurrent();
-    }
-  }, [currentNode]);
+    const el = canvasRef.current;
+    if (!el || viewMode !== "canvas") return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const prevScale = scaleRef.current;
+      const prevPan = panRef.current;
+      const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+      const nextScale = Math.min(1.8, Math.max(0.35, Number((prevScale * zoomFactor).toFixed(3))));
+      if (nextScale === prevScale) return;
+
+      const ratio = nextScale / prevScale;
+      const nextPanX = mouseX - (mouseX - prevPan.x) * ratio;
+      const nextPanY = mouseY - (mouseY - prevPan.y) * ratio;
+
+      setScale(nextScale);
+      setPan({ x: nextPanX, y: nextPanY });
+    };
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, [viewMode]);
+
+  const handleZoomIn = () => setScale((s) => Math.min(1.8, Number((s + 0.12).toFixed(2))));
+  const handleZoomOut = () => setScale((s) => Math.max(0.35, Number((s - 0.12).toFixed(2))));
+  const handleResetView = () => {
+    setScale(0.85);
+    setPan({ x: 24, y: 20 });
+  };
 
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center p-16 space-y-3 text-center h-full">
-        <div className="w-9 h-9 border-3 border-blue-200 border-t-[#0A3268] rounded-full animate-spin" />
-        <p className="text-xs font-semibold text-slate-600">Đang khởi tạo bản đồ tri thức...</p>
+        <div className="w-8 h-8 border-2 border-blue-200 border-t-[#0A3268] rounded-full animate-spin" />
+        <p className="text-xs text-slate-500 font-medium">Đang tải lộ trình học tập...</p>
       </div>
     );
   }
 
-  if (!roadmap || nodes.length === 0) {
+  if (!roadmap || !roadmap.courses || roadmap.courses.length === 0) {
     return (
-      <div className="p-8 text-center border border-dashed border-slate-200 bg-slate-50/50 m-5 space-y-2">
-        <Compass className="w-8 h-8 text-slate-400 mx-auto" />
-        <h3 className="text-xs font-bold text-slate-800">Chưa có dữ liệu bản đồ tri thức</h3>
-        <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-          Lộ trình sẽ hiển thị khi học viên được gán vào chuyên khoa hoặc lớp học.
-        </p>
+      <div className="p-8 text-center border border-dashed border-slate-200 m-4 space-y-2">
+        <GraduationCap className="w-8 h-8 text-slate-300 mx-auto" />
+        <p className="text-xs font-semibold text-slate-700">Chưa có dữ liệu lộ trình tổng quan</p>
+        <p className="text-[11px] text-slate-400">Lộ trình sẽ hiển thị khi bạn được phân bổ chuyên khoa đào tạo.</p>
+      </div>
+    );
+  }
+
+  if (viewMode === "list") {
+    return (
+      <div className="w-full bg-slate-50/40 p-4 sm:p-6 space-y-5">
+        <div className="bg-white border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs font-bold text-[#0A3268] bg-blue-50 border border-blue-200 px-2 py-0.5">
+                {roadmap.curriculum_code}
+              </span>
+              <h3 className="text-base font-extrabold text-slate-900 truncate">{roadmap.curriculum_name}</h3>
+            </div>
+            <p className="text-xs text-slate-500">
+              Đã hoàn thành {overallStats.completed}/{overallStats.total} chuyên đề ({overallStats.pct}%)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setViewMode("canvas")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A3268] text-white text-xs font-bold cursor-pointer hover:bg-[#104382]"
+          >
+            <MapIcon className="w-3.5 h-3.5" />
+            <span>Xem bản đồ Canvas</span>
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          {roadmap.courses.map((course, cIdx) => {
+            const key = `c-${cIdx}`;
+            const isCollapsed = collapsedCourses[key];
+            const cCompleted = course.topics.filter((t) => t.is_mastered).length;
+            return (
+              <div key={key} className="bg-white border border-slate-200">
+                <div
+                  onClick={() => setCollapsedCourses((p) => ({ ...p, [key]: !p[key] }))}
+                  className="px-5 py-3.5 flex items-center justify-between cursor-pointer bg-slate-50 border-b border-slate-200"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {isCollapsed ? <ChevronRight className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                    <span className="font-mono text-[11px] font-bold text-[#0A3268] bg-blue-50 border border-blue-200 px-2 py-0.5 shrink-0">
+                      HỌC PHẦN {course.round}
+                    </span>
+                    <h4 className="text-sm font-bold text-slate-900 truncate">{course.name}</h4>
+                  </div>
+                  <span className="text-xs font-semibold text-slate-500 shrink-0">
+                    {cCompleted}/{course.topics.length}
+                  </span>
+                </div>
+                {!isCollapsed && (
+                  <div className="divide-y divide-slate-100">
+                    {course.topics.map((topic) => {
+                      const isCurrent = topic.code === currentTopicCode;
+                      const isExpanded = expandedTopicCode === topic.code;
+                      return (
+                        <div key={topic.code}>
+                          <div
+                            onClick={() => setExpandedTopicCode((p) => (p === topic.code ? null : topic.code))}
+                            className={`px-5 py-3.5 flex items-center justify-between gap-3 cursor-pointer ${
+                              isCurrent ? "bg-amber-50/50" : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-[11px] text-slate-400">{topic.code}</span>
+                                <span className="text-sm font-bold text-slate-900 truncate">{topic.name}</span>
+                              </div>
+                            </div>
+                            {isCurrent && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold text-amber-900 bg-amber-100 border border-amber-300 shrink-0">
+                                <BookOpen className="w-3.5 h-3.5" />
+                                Bạn cần học
+                              </span>
+                            )}
+                          </div>
+                          {isExpanded && (
+                            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <Link href="/danh-gia" className="p-3 bg-white border border-slate-200 hover:border-blue-500 flex items-center gap-2.5">
+                                <FileCheck className="w-4 h-4 text-blue-700" />
+                                <span className="text-xs font-bold text-slate-800">Trắc nghiệm lý thuyết</span>
+                              </Link>
+                              <Link href="/danh-gia" className="p-3 bg-white border border-slate-200 hover:border-teal-500 flex items-center gap-2.5">
+                                <Stethoscope className="w-4 h-4 text-teal-700" />
+                                <span className="text-xs font-bold text-slate-800">Khám lâm sàng ảo</span>
+                              </Link>
+                              <Link href="/danh-gia" className="p-3 bg-white border border-slate-200 hover:border-indigo-500 flex items-center gap-2.5">
+                                <MessageSquareQuote className="w-4 h-4 text-indigo-700" />
+                                <span className="text-xs font-bold text-slate-800">Biện luận ca bệnh</span>
+                              </Link>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   }
 
   return (
-    <div
-      ref={containerRef}
-      onWheel={handleWheel}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
-      onClick={handleCanvasClick}
-      className={`relative w-full h-full overflow-hidden bg-[#FAFBFC] select-none ${
-        isDragging ? "cursor-grabbing" : "cursor-grab"
-      }`}
-    >
-      {/* 1. CaStudy Legend & Control Toolbar ở trên cùng */}
-      <div className="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        {/* Thanh chú thích trạng thái chuẩn CaStudy */}
-        <div className="bg-white/95 backdrop-blur-xs border border-slate-200/90 shadow-2xs px-3.5 py-1.5 flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-700 pointer-events-auto">
-          <div className="flex items-center gap-1.5 font-bold text-[#0A3268]">
-            <Compass className="w-3.5 h-3.5" />
-            <span>Bản đồ tri thức</span>
+    <div className="relative w-full h-full min-h-[620px] overflow-hidden bg-[#F8FAFC] select-none">
+      {/* Dot Grid Background */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-60"
+        style={{
+          backgroundImage: "radial-gradient(#CBD5E1 1.25px, transparent 1.25px)",
+          backgroundSize: "24px 24px",
+        }}
+      />
+
+      {/* Top Floating Legend Bar */}
+      <div className="absolute top-3 left-3 right-16 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
+        <div className="pointer-events-auto bg-white/95 backdrop-blur-xs border border-slate-200 shadow-sm rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex items-center gap-1.5 text-slate-600">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+            <span>Hoàn thành {overallStats.completed}/{overallStats.total}</span>
           </div>
-
-          <div className="h-3.5 w-px bg-slate-200 hidden sm:block" />
-
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-            <span>Đã hoàn thành</span>
+          <div className="flex items-center gap-1.5 text-slate-600">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+            <span>Bạn cần học</span>
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#0A3268] inline-block ring-2 ring-blue-300" />
-            <span>Bạn đang ở đây</span>
+          <div className="flex items-center gap-1.5 text-slate-600">
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+            <span>Sẵn sàng {overallStats.ready}</span>
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block" />
-            <span>Đang khóa</span>
+          <div className="flex items-center gap-1.5 text-slate-500">
+            <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+            <span>Đang khóa {overallStats.locked}</span>
           </div>
-        </div>
-
-        {/* Nút Reset & Zoom Controls góc phải */}
-        <div className="bg-white/95 backdrop-blur-xs border border-slate-200/90 shadow-2xs p-1 flex items-center gap-1 text-slate-700 pointer-events-auto">
-          {currentNode && (
-            <button
-              type="button"
-              onClick={focusOnCurrent}
-              className="px-2.5 py-1 bg-blue-50 text-[#0A3268] hover:bg-blue-100 cursor-pointer text-[11px] font-bold border border-blue-200"
-              title="Đưa màn hình về vị trí hiện tại của tôi"
-            >
-              Vị trí của tôi
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setScale((s) => Math.min(2.0, s + 0.15))}
-            className="p-1.5 hover:bg-slate-100 cursor-pointer text-slate-600"
-            title="Phóng to"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
-          <span className="text-[10px] font-mono font-bold px-1 text-slate-500">
-            {Math.round(scale * 100)}%
-          </span>
-          <button
-            type="button"
-            onClick={() => setScale((s) => Math.max(0.5, s - 0.15))}
-            className="p-1.5 hover:bg-slate-100 cursor-pointer text-slate-600"
-            title="Thu nhỏ"
-          >
-            <ZoomOut className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={focusOnCurrent}
-            className="p-1.5 hover:bg-slate-100 cursor-pointer text-slate-600 border-l border-slate-200"
-            title="Căn giữa vị trí hiện tại"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
         </div>
       </div>
 
-      {/* 2. SVG Canvas Không Gian Vô Cực */}
-      <svg width="100%" height="100%" className="w-full h-full">
-        <defs>
-          {/* Lưới chấm bi vô cực CaStudy */}
-          <pattern id="dotGrid" x="0" y="0" width="28" height="28" patternUnits="userSpaceOnUse">
-            <circle cx="2" cy="2" r="1.1" fill="#94A3B8" opacity="0.35" />
-          </pattern>
+      {/* Right Floating Zoom Controls */}
+      <div className="absolute top-3 right-3 z-20 bg-white/95 backdrop-blur-xs border border-slate-200 shadow-sm rounded-xl p-1 flex flex-col items-center gap-1">
+        <button
+          type="button"
+          onClick={handleZoomIn}
+          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+          title="Phóng to"
+        >
+          <ZoomIn className="w-4 h-4" />
+        </button>
+        <span className="text-[10px] font-bold text-slate-500 font-mono">
+          {Math.round(scale * 100)}%
+        </span>
+        <button
+          type="button"
+          onClick={handleZoomOut}
+          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+          title="Thu nhỏ"
+        >
+          <ZoomOut className="w-4 h-4" />
+        </button>
+        <div className="w-5 h-px bg-slate-200 my-0.5" />
+        <button
+          type="button"
+          onClick={handleResetView}
+          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+          title="Đặt lại góc nhìn"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
-          {/* Mũi tên kết nối */}
-          <marker id="arrowCompleted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="#10B981" />
-          </marker>
-          <marker id="arrowCurrent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="#0A3268" />
-          </marker>
-          <marker id="arrowLocked" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8" opacity="0.5" />
-          </marker>
-        </defs>
+      {/* Interactive Pan/Zoom Canvas */}
+      <div
+        ref={canvasRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        className={`w-full h-full overflow-hidden touch-none ${isPanning ? "cursor-grabbing" : "cursor-grab"}`}
+      >
+        <div
+          style={{
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
+            transformOrigin: "0 0",
+            width: canvasSize.w,
+            height: canvasSize.h,
+            willChange: "transform",
+          }}
+          className="relative"
+        >
+          {/* SVG Edges Layer */}
+          <svg
+            width={canvasSize.w}
+            height={canvasSize.h}
+            className="absolute inset-0 pointer-events-none overflow-visible"
+          >
+            <defs>
+              <marker
+                id="arrow-slate"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#CBD5E1" />
+              </marker>
+              <marker
+                id="arrow-active"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#10B981" />
+              </marker>
+            </defs>
 
-        {/* Nền Dot Grid di chuyển theo pan */}
-        <rect
-          x={-5000}
-          y={-5000}
-          width={15000}
-          height={15000}
-          fill="url(#dotGrid)"
-          transform={`translate(${translate.x}, ${translate.y}) scale(${scale})`}
-        />
+            {edges.map((edge) => {
+              const sameRow = Math.abs(edge.from.y - edge.to.y) < 10;
+              let d = "";
+              if (sameRow && edge.to.x > edge.from.x) {
+                const x1 = edge.from.x + NODE_W;
+                const y1 = edge.from.y + NODE_H / 2;
+                const x2 = edge.to.x;
+                const y2 = edge.to.y + NODE_H / 2;
+                const cx = (x1 + x2) / 2;
+                d = `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
+              } else {
+                const x1 = edge.from.x + NODE_W / 2;
+                const y1 = edge.from.y + NODE_H;
+                const x2 = edge.to.x + NODE_W / 2;
+                const y2 = edge.to.y;
+                const midY = y1 + (y2 - y1) / 2;
+                const dir = x2 < x1 ? -1 : 1;
+                const r = Math.min(16, Math.abs(x2 - x1) / 2, Math.abs(midY - y1));
+                d = `M ${x1} ${y1} L ${x1} ${midY - r} Q ${x1} ${midY}, ${x1 + dir * r} ${midY} L ${x2 - dir * r} ${midY} Q ${x2} ${midY}, ${x2} ${midY + r} L ${x2} ${y2}`;
+              }
 
-        {/* Cụm đối tượng di chuyển theo Pan & Zoom */}
-        <g transform={`translate(${translate.x}, ${translate.y}) scale(${scale})`}>
-          {/* Tiêu đề Học phần (Chapter Banners dùng foreignObject và icon thư viện) */}
-          {chapters.map((ch, idx) => (
-            <foreignObject
-              key={idx}
-              x={ch.x}
-              y={ch.y - 10}
-              width={800}
-              height={40}
-              className="select-none pointer-events-none"
+              return (
+                <path
+                  key={edge.id}
+                  d={d}
+                  fill="none"
+                  stroke={edge.active ? "#10B981" : "#CBD5E1"}
+                  strokeWidth={edge.active ? 2 : 1.5}
+                  strokeDasharray={edge.active ? undefined : "4 3"}
+                  markerEnd={edge.active ? "url(#arrow-active)" : "url(#arrow-slate)"}
+                />
+              );
+            })}
+          </svg>
+
+          {/* Lane Headers */}
+          {lanes.map((lane) => (
+            <div
+              key={lane.key}
+              style={{ left: lane.x, top: lane.y }}
+              className="absolute flex items-center gap-2 pointer-events-none"
             >
-              <div className="flex items-center gap-3">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-800 bg-blue-50 px-3 py-1 rounded-full border border-blue-200 shrink-0">
-                  <GraduationCap className="w-3.5 h-3.5" />
-                  <span>HỌC PHẦN {ch.round}</span>
-                </span>
-                <span className="text-sm font-extrabold text-slate-800 truncate">
-                  {ch.name}
-                </span>
-              </div>
-            </foreignObject>
+              <span className="px-2 py-0.5 rounded-md bg-blue-100/90 text-[#0A3268] font-mono text-[10px] font-extrabold uppercase tracking-wider">
+                HỌC PHẦN {lane.round}
+              </span>
+              <span className="text-xs font-extrabold text-slate-800 whitespace-nowrap">
+                {lane.name}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-400">
+                ({lane.completed}/{lane.total})
+              </span>
+            </div>
           ))}
 
-          {/* Đường cong mũi tên nối giữa các Node theo dạng Snake Flow U-Turn */}
-          {edges.map((e, idx) => {
-            const fromN = nodeMap.get(e.from);
-            const toN = nodeMap.get(e.to);
-            if (!fromN || !toN) return null;
-
-            let pathD = "";
-            const isSameRow = fromN.rowIdx === toN.rowIdx && fromN.courseIdx === toN.courseIdx;
-
-            if (isSameRow) {
-              // Đi ngang cùng một hàng
-              if (toN.x > fromN.x) {
-                // Đi từ trái sang phải
-                const sx = fromN.x + NODE_W / 2;
-                const sy = fromN.y;
-                const ex = toN.x - NODE_W / 2;
-                const ey = toN.y;
-                pathD = `M ${sx} ${sy} L ${ex} ${ey}`;
-              } else {
-                // Đi từ phải sang trái (ở hàng đảo ngược)
-                const sx = fromN.x - NODE_W / 2;
-                const sy = fromN.y;
-                const ex = toN.x + NODE_W / 2;
-                const ey = toN.y;
-                pathD = `M ${sx} ${sy} L ${ex} ${ey}`;
-              }
-            } else {
-              // Khác hàng: Cua chữ U (U-Turn) ở mép phải hoặc mép trái
-              if (fromN.colIdx === toN.colIdx) {
-                // Cột ở mép phải (quay đầu từ hàng chẵn xuống hàng lẻ)
-                const isRightEdge = fromN.x > 300;
-                if (isRightEdge) {
-                  const sx = fromN.x + NODE_W / 2;
-                  const sy = fromN.y;
-                  const ex = toN.x + NODE_W / 2;
-                  const ey = toN.y;
-                  const uArc = 50;
-                  pathD = `M ${sx} ${sy} C ${sx + uArc} ${sy}, ${ex + uArc} ${ey}, ${ex} ${ey}`;
-                } else {
-                  // Cột ở mép trái (quay đầu từ hàng lẻ xuống hàng chẵn)
-                  const sx = fromN.x - NODE_W / 2;
-                  const sy = fromN.y;
-                  const ex = toN.x - NODE_W / 2;
-                  const ey = toN.y;
-                  const uArc = 50;
-                  pathD = `M ${sx} ${sy} C ${sx - uArc} ${sy}, ${ex - uArc} ${ey}, ${ex} ${ey}`;
-                }
-              } else {
-                // Chuyển giữa các học phần khác nhau: đi từ dưới node trước xuống trên node sau
-                const sx = fromN.x;
-                const sy = fromN.y + NODE_H / 2;
-                const ex = toN.x;
-                const ey = toN.y - NODE_H / 2;
-                const dy = (ey - sy) * 0.5;
-                pathD = `M ${sx} ${sy} C ${sx} ${sy + dy}, ${ex} ${ey - dy}, ${ex} ${ey}`;
-              }
-            }
-
-            const isDone = e.state === "completed";
-            const isCur = e.state === "current";
+          {/* Topic Nodes */}
+          {nodes.map((node) => {
+            const isSelected = selectedNode?.code === node.code;
+            const borderClass =
+              node.state === "completed"
+                ? "border-emerald-400 bg-white hover:border-emerald-500"
+                : node.state === "current"
+                ? "border-amber-400 ring-2 ring-amber-200/80 bg-amber-50/40"
+                : node.state === "ready"
+                ? "border-blue-300 bg-white hover:border-blue-500"
+                : "border-slate-200 bg-slate-50/90 hover:border-slate-300";
 
             return (
-              <path
-                key={idx}
-                d={pathD}
-                fill="none"
-                stroke={isDone ? "#10B981" : isCur ? "#0A3268" : "#CBD5E1"}
-                strokeWidth={isCur ? 2.5 : 1.8}
-                strokeDasharray={isDone ? "none" : "5,4"}
-                markerEnd={
-                  isDone
-                    ? "url(#arrowCompleted)"
-                    : isCur
-                    ? "url(#arrowCurrent)"
-                    : "url(#arrowLocked)"
-                }
-              />
-            );
-          })}
-
-          {/* Danh sách các Node dạng Thẻ Bo Viền Màu (CaStudy Style với Icon thư viện lucide-react) */}
-          {nodes.map((n) => {
-            const isSelected = selectedNode?.id === n.id;
-            const isCompleted = n.state === "completed";
-            const isCurrent = n.state === "current";
-            const isLocked = n.state === "locked";
-
-            const borderColor = isCompleted
-              ? "#10B981"
-              : isCurrent
-              ? "#0A3268"
-              : n.scorePercent >= 70
-              ? "#10B981"
-              : n.scorePercent >= 40
-              ? "#F59E0B"
-              : n.scorePercent > 0
-              ? "#EF4444"
-              : "#E2E8F0";
-
-            return (
-              <g
-                key={n.id}
-                transform={`translate(${n.x - NODE_W / 2}, ${n.y - NODE_H / 2})`}
+              <div
+                key={node.code}
+                data-canvas-node="true"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSelectedNode(n);
+                  setSelectedNode(node);
                 }}
-                className="cursor-pointer transition-transform"
+                style={{
+                  left: node.x,
+                  top: node.y,
+                  width: NODE_W,
+                  minHeight: NODE_H,
+                }}
+                className={`absolute rounded-xl border p-3 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${borderClass} ${
+                  isSelected ? "ring-2 ring-[#0A3268] shadow-md" : ""
+                }`}
               >
-                {/* Viền ngoài thẻ với bo tròn rx=16 */}
-                {isCurrent && (
-                  <rect
-                    x={-4}
-                    y={-4}
-                    width={NODE_W + 8}
-                    height={NODE_H + 8}
-                    rx={20}
-                    fill="none"
-                    stroke="#3B82F6"
-                    strokeWidth={2}
-                    opacity={0.6}
-                    className="animate-pulse"
-                  />
-                )}
-                <rect
-                  x={0}
-                  y={0}
-                  width={NODE_W}
-                  height={NODE_H}
-                  rx={16}
-                  fill={isCurrent ? "#F0F7FF" : "#FFFFFF"}
-                  stroke={borderColor}
-                  strokeWidth={isCurrent ? 2.5 : isCompleted ? 2 : 1.8}
-                  filter={isSelected ? "drop-shadow(0 4px 12px rgba(10,50,104,0.18))" : "drop-shadow(0 1px 3px rgba(0,0,0,0.04))"}
-                />
-
-                {/* Dùng foreignObject để render trực tiếp HTML & Icon từ thư viện lucide-react */}
-                <foreignObject
-                  x={14}
-                  y={10}
-                  width={NODE_W - 28}
-                  height={NODE_H - 20}
-                  className="select-none pointer-events-none"
-                >
-                  <div className="w-full h-full flex flex-col justify-between">
-                    {/* Hàng 1: Tên chuyên đề tự động xuống dòng đầy đủ (không cắt ...) & Huy hiệu điểm % */}
-                    <div className="flex items-start justify-between gap-2.5 min-w-0">
-                      <span className="text-[12px] font-bold text-slate-800 leading-snug break-words hyphens-auto min-w-0 line-clamp-3">
-                        {n.topic.name}
-                      </span>
-                      <span
-                        className="shrink-0 text-[10.5px] font-mono font-bold px-1.5 py-0.5 rounded-full border shadow-2xs mt-0.5"
-                        style={{
-                          borderColor: borderColor,
-                          color: isLocked ? "#94A3B8" : borderColor,
-                          backgroundColor: isLocked ? "#F8FAFC" : "#FFFFFF",
-                        }}
-                      >
-                        {n.scorePercent}%
-                      </span>
-                    </div>
-
-                    {/* Hàng 2: Nhãn trạng thái viên thuốc kèm icon từ thư viện Lucide */}
-                    <div className="flex items-center pt-1.5">
-                      {isCurrent ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#0A3268] bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 shadow-2xs">
-                          <Flame className="w-3 h-3 text-amber-500 fill-amber-500" />
-                          <span>Bạn đang ở đây</span>
-                        </span>
-                      ) : isCompleted ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>Hoàn thành</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                          <Lock className="w-2.5 h-2.5 text-slate-400" />
-                          <span>Đang khóa</span>
-                        </span>
-                      )}
-                    </div>
+                <div className="flex items-start justify-between gap-2">
+                  <h5
+                    className={`text-xs font-bold leading-snug line-clamp-2 ${
+                      node.state === "locked" ? "text-slate-500" : "text-slate-900"
+                    }`}
+                  >
+                    {node.topic.name}
+                  </h5>
+                  <div className="shrink-0 mt-0.5">
+                    {node.state === "completed" ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    ) : node.state === "current" ? (
+                      <BookOpen className="w-4 h-4 text-amber-600" />
+                    ) : node.state === "locked" ? (
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    ) : (
+                      <span className="inline-block w-2.5 h-2.5 rounded-full bg-blue-500" />
+                    )}
                   </div>
-                </foreignObject>
-              </g>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <span className="font-mono text-[10px] text-slate-400 font-semibold">
+                    {node.code}
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                      node.state === "completed"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : node.state === "current"
+                        ? "bg-amber-100 text-amber-800"
+                        : node.state === "ready"
+                        ? "bg-blue-50 text-blue-700"
+                        : "bg-slate-200/70 text-slate-500"
+                    }`}
+                  >
+                    {node.state === "completed"
+                      ? "Hoàn thành"
+                      : node.state === "current"
+                      ? "Bạn cần học"
+                      : node.state === "ready"
+                      ? "Sẵn sàng học"
+                      : "Đang khóa"}
+                  </span>
+                </div>
+              </div>
             );
           })}
-        </g>
-      </svg>
+        </div>
+      </div>
 
-      {/* 3. Sidebar Detail Drawer Full Height 100% khi click vào Node */}
+      {/* Selected Node Detail Drawer */}
       {selectedNode && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-          className="absolute top-0 right-0 bottom-0 z-30 w-80 sm:w-96 bg-white border-l border-slate-200 shadow-2xl flex flex-col h-full rounded-none animate-in slide-in-from-right duration-200"
-        >
-          {/* Header Drawer */}
-          <div className="p-4 border-b border-slate-200 flex items-start justify-between bg-slate-50/60">
-            <div className="min-w-0 pr-3">
+        <div className="absolute top-3 bottom-3 right-3 z-30 w-80 sm:w-96 bg-white border border-slate-200 shadow-2xl rounded-xl flex flex-col overflow-hidden">
+          <div className="p-4 border-b border-slate-200 bg-slate-50/80 flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] font-bold text-[#0A3268] bg-blue-50 border border-blue-200 px-2 py-0.5">
+                  {selectedNode.code}
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  Học phần {selectedNode.course.round}
+                </span>
+              </div>
               <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
                 {selectedNode.topic.name}
               </h4>
-              <span className="font-mono text-[11px] text-slate-400 block mt-1">
-                Mã chuyên đề: {selectedNode.topic.code}
-              </span>
             </div>
             <button
               type="button"
               onClick={() => setSelectedNode(null)}
-              className="text-slate-400 hover:text-slate-700 hover:bg-slate-200/50 text-sm font-bold w-7 h-7 flex items-center justify-center cursor-pointer transition-colors"
+              className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-lg cursor-pointer"
             >
-              ✕
+              <X className="w-4 h-4" />
             </button>
           </div>
 
-          {/* Body Drawer Cuộn được */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {/* Tiến độ làm chủ */}
-            <div className="p-3 bg-slate-50 border border-slate-200 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-600 font-medium">Mức độ làm chủ:</span>
-                <span className="font-extrabold text-[#0A3268]">
-                  {selectedNode.scorePercent}% (Mức {selectedNode.topic.current_level ?? 0}/5)
-                </span>
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+            {selectedNode.topic.prerequisite_names && selectedNode.topic.prerequisite_names.length > 0 && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-950 space-y-1">
+                <div className="flex items-center gap-1.5 font-bold">
+                  <ShieldAlert className="w-4 h-4 text-amber-700" />
+                  <span>Học trước:</span>
+                </div>
+                <ul className="list-disc pl-5 space-y-0.5">
+                  {selectedNode.topic.prerequisite_names.map((name, i) => (
+                    <li key={i}>{name}</li>
+                  ))}
+                </ul>
               </div>
-              <div className="w-full bg-slate-200 h-2">
-                <div
-                  className={`h-full ${
-                    selectedNode.scorePercent >= 70
-                      ? "bg-emerald-500"
-                      : selectedNode.scorePercent >= 40
-                      ? "bg-amber-500"
-                      : "bg-red-500"
-                  }`}
-                  style={{ width: `${Math.min(100, Math.max(0, selectedNode.scorePercent))}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-xs pt-1">
-                <span className="text-slate-500">Trạng thái:</span>
-                <span
-                  className={`font-bold ${
-                    selectedNode.state === "completed"
-                      ? "text-emerald-700"
-                      : selectedNode.state === "current"
-                      ? "text-[#0A3268]"
-                      : "text-slate-500"
-                  }`}
-                >
-                  {selectedNode.state === "completed"
-                    ? "Đã hoàn thành"
-                    : selectedNode.state === "current"
-                    ? "Bạn đang ở đây"
-                    : "Đang khóa"}
-                </span>
-              </div>
-            </div>
-
-            {/* Mô tả thông tin chuyên đề */}
-            <div className="space-y-3">
-              <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Thông tin học phần
-              </h5>
-              <div className="text-xs text-slate-600 space-y-2 leading-relaxed bg-white p-3 border border-slate-200">
-                <p>
-                  <strong className="text-slate-800">Học phần:</strong> {selectedNode.course.name}
-                </p>
-                <p>
-                  <strong className="text-slate-800">Chuyên đề:</strong> {selectedNode.topic.name}
-                </p>
-                {selectedNode.topic.description && (
-                  <p className="text-slate-500 italic">
-                    {selectedNode.topic.description}
-                  </p>
-                )}
-                {/* Năng lực gắn liền */}
-                {((selectedNode.topic.competencies && selectedNode.topic.competencies.length > 0) ||
-                  (selectedNode.topic.competency_codes && selectedNode.topic.competency_codes.length > 0)) && (
-                  <div className="pt-2 border-t border-slate-100 space-y-2">
-                    <span className="font-semibold text-slate-800 block text-xs">
-                      Năng lực đầu ra gắn liền:
-                    </span>
-                    <div className="space-y-1.5">
-                      {selectedNode.topic.competencies && selectedNode.topic.competencies.length > 0 ? (
-                        selectedNode.topic.competencies.map((comp) => (
-                          <div
-                            key={comp.code}
-                            className="p-2 bg-slate-50 border border-slate-200 text-xs flex flex-col gap-0.5"
-                          >
-                            <span className="font-mono text-[10px] font-bold text-[#0A3268]">
-                              {comp.code}
-                            </span>
-                            {comp.name ? (
-                              <span className="text-slate-700 font-medium leading-snug">
-                                {comp.name}
-                              </span>
-                            ) : null}
-                          </div>
-                        ))
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {selectedNode.topic.competency_codes.map((code) => (
-                            <span
-                              key={code}
-                              className="font-mono text-[10px] font-bold bg-blue-50 text-[#0A3268] border border-blue-200 px-1.5 py-0.5"
-                            >
-                              {code}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Footer Drawer */}
-          <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedNode(null)}
-              className="text-xs h-9 px-4 rounded-none cursor-pointer"
-            >
-              Đóng
-            </Button>
-            {selectedNode.state === "current" && onGoToLearningPath && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  setSelectedNode(null);
-                  onGoToLearningPath();
-                }}
-                className="bg-[#0A3268] hover:bg-[#082852] text-white text-xs font-bold h-9 px-4 rounded-none cursor-pointer flex items-center gap-1.5"
-              >
-                <span>Vào lộ trình học</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Button>
             )}
+
+            <div className="space-y-2">
+              <span className="font-extrabold text-slate-700 text-[11px] uppercase tracking-wider block">
+                Bài kiểm tra & Ca lâm sàng
+              </span>
+
+              <Link
+                href="/danh-gia"
+                className="p-3 bg-white border border-slate-200 hover:border-blue-500 rounded-lg transition-all flex items-center gap-3 group"
+              >
+                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+                  <FileCheck className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-900 group-hover:text-blue-700">
+                    Trắc nghiệm lý thuyết
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {(selectedNode.topic.theory_tests?.length || 0) > 0
+                      ? `${selectedNode.topic.theory_tests?.length} bài thi sẵn sàng`
+                      : "Lượng giá kiến thức nền"}
+                  </div>
+                </div>
+              </Link>
+
+              <Link
+                href="/danh-gia"
+                className="p-3 bg-white border border-slate-200 hover:border-teal-500 rounded-lg transition-all flex items-center gap-3 group"
+              >
+                <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+                  <Stethoscope className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-900 group-hover:text-teal-700">
+                    Khám lâm sàng ảo (Mini-CEX)
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {(selectedNode.topic.minicex_cases?.length || 0) > 0
+                      ? `${selectedNode.topic.minicex_cases?.length} ca Mini-CEX`
+                      : "Hỏi bệnh & thăm khám"}
+                  </div>
+                </div>
+              </Link>
+
+              <Link
+                href="/danh-gia"
+                className="p-3 bg-white border border-slate-200 hover:border-indigo-500 rounded-lg transition-all flex items-center gap-3 group"
+              >
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+                  <MessageSquareQuote className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-900 group-hover:text-indigo-700">
+                    Biện luận ca bệnh (CbD)
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {(selectedNode.topic.cbd_cases?.length || 0) > 0
+                      ? `${selectedNode.topic.cbd_cases?.length} bộ ca bệnh CbD`
+                      : "Vấn đáp chẩn đoán"}
+                  </div>
+                </div>
+              </Link>
+            </div>
           </div>
         </div>
       )}

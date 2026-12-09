@@ -1,7 +1,7 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "API co van hoc tap va hoi dap lam sang",
+        "description": "API cố vấn học tập, giải đáp lâm sàng và tích hợp LMS/Đối tác. Yêu cầu Bearer Token (token từ API Tutor hoặc Partner Key: hmu-advisor).",
         "title": "HMU Advisor API",
         "contact": {},
         "version": "1.0"
@@ -29,7 +29,13 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/agent.MultiAgentConsultationRequest"
+                            "$ref": "#/definitions/agent.MultiAgentConsultationRequest",
+                            "example": {
+                                "question": "Bệnh nhân nam 65 tuổi khó thở cấp, rale ẩm hai đáy phổi. Cần xử trí và chẩn đoán phân biệt gì?",
+                                "mode": "",
+                                "session_id": "",
+                                "stream": false
+                            }
                         }
                     }
                 ],
@@ -222,12 +228,13 @@
         "agent.MultiAgentConsultationRequest": {
             "type": "object",
             "required": [
-                "question",
-                "user_id"
+                "question"
             ],
             "properties": {
                 "mode": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Chế độ: để trống (nhanh) hoặc \"reasoning\" (biện luận ca bệnh sâu)",
+                    "example": ""
                 },
                 "question": {
                     "type": "string",
@@ -235,15 +242,13 @@
                 },
                 "session_id": {
                     "type": "string",
-                    "example": "sess_123"
+                    "example": "",
+                    "description": "Mã phiên chat để AI nhớ ngữ cảnh các câu trước. Để trống nếu muốn bắt đầu phiên mới."
                 },
                 "stream": {
                     "type": "boolean",
-                    "example": false
-                },
-                "user_id": {
-                    "type": "string",
-                    "example": "user_hmu_01"
+                    "example": false,
+                    "description": "true nếu nhận stream SSE, false nếu nhận cả cụm"
                 }
             }
         },
@@ -479,5 +484,27 @@
                 }
             }
         }
-    }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header",
+            "description": "Nhập token theo định dạng: Bearer <token> (hoặc dùng Partner Key: Bearer hmu-advisor)"
+        },
+        "ApiKeyAuth": {
+            "type": "apiKey",
+            "name": "X-API-Key",
+            "in": "header",
+            "description": "Nhập Partner Key trực tiếp (ví dụ: hmu-advisor)"
+        }
+    },
+    "security": [
+        {
+            "BearerAuth": []
+        },
+        {
+            "ApiKeyAuth": []
+        }
+    ]
 }

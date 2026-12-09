@@ -20,7 +20,11 @@ if [ -f docker-compose.deploy.yml ] && [ -f .env.images ] && [ -d env ]; then
   cp docker-compose.deploy.yml "$snapshot/"
   cp -a env "$snapshot/"
   complete=true
-  for entry in 'web WEB_IMAGE_TAG' 'api-tutor TUTOR_IMAGE_TAG' 'api-osce OSCE_IMAGE_TAG' 'api-advisor ADVISOR_IMAGE_TAG'; do
+  entries=('web WEB_IMAGE_TAG' 'api-tutor TUTOR_IMAGE_TAG' 'api-osce OSCE_IMAGE_TAG' 'api-advisor ADVISOR_IMAGE_TAG')
+  if "${compose[@]}" config --services | grep -qx api-lecture; then
+    entries+=('api-lecture LECTURE_IMAGE_TAG')
+  fi
+  for entry in "${entries[@]}"; do
     read -r service variable <<< "$entry"
     if image=$(docker inspect --format '{{.Config.Image}}' "hmu-$service-1"); then
       printf '%s=%s\n' "$variable" "${image##*:}" >> "$snapshot/.env.images"
@@ -43,7 +47,11 @@ fi
 
 check_health() {
   local endpoint
-  for endpoint in http://127.0.0.1:3000 http://127.0.0.1:8000/ http://127.0.0.1:8001/health http://127.0.0.1:8002/healthz; do
+  local endpoints=(http://127.0.0.1:3000 http://127.0.0.1:8000/ http://127.0.0.1:8001/health http://127.0.0.1:8002/healthz)
+  if "${compose[@]}" config --services | grep -qx api-lecture; then
+    endpoints+=(http://127.0.0.1:8004/health)
+  fi
+  for endpoint in "${endpoints[@]}"; do
     echo "Checking $endpoint"
     curl --fail --silent --show-error --output /dev/null --retry 30 --retry-delay 5 \
       --retry-all-errors --connect-timeout 5 --max-time 10 "$endpoint" || return 1
@@ -62,13 +70,13 @@ if "${compose[@]}" config --quiet && "${compose[@]}" pull && "${compose[@]}" up 
 else
   echo 'Deployment failed.'
   "${compose[@]}" ps || true
-  "${compose[@]}" logs --tail 200 api-tutor || true
+  "${compose[@]}" logs --tail 100 || true
   if "$can_rollback"; then
     echo 'Restoring previous images, Compose configuration and backend environment.'
     cp "$backup/docker-compose.deploy.yml" .
     cp "$backup/.env.images" .
     cp "$backup"/env/*.env env/
-    if "${compose[@]}" up -d && check_health; then
+    if "${compose[@]}" up -d --remove-orphans && check_health; then
       echo 'Rollback succeeded.'
     else
       echo 'ERROR: Rollback failed; inspect container logs on the server.'

@@ -5,7 +5,11 @@ from pydantic import BaseModel, Field
 from beanie import PydanticObjectId
 from models.lecture import InteractiveLecture, LectureScene
 from services.context_loader import resolve_topic_context
-from services.slide_generator import answer_scene_question, generate_slide_lecture
+from services.slide_generator import (
+    answer_scene_question,
+    generate_slide_lecture,
+    regenerate_single_scene,
+)
 
 router = APIRouter(prefix="/api/v1/lectures", tags=["Interactive Lectures"])
 
@@ -82,6 +86,35 @@ async def ask_in_lecture(lecture_id: str, req: AskSceneRequest):
         history=req.history,
     )
     return {"answer": answer, "speaker": "Giảng viên lâm sàng"}
+
+
+class RegenerateSceneRequest(BaseModel):
+    feedback: str
+
+
+@router.post("/{lecture_id}/scenes/{scene_id}/regenerate")
+async def regenerate_scene(lecture_id: str, scene_id: str, req: RegenerateSceneRequest):
+    try:
+        oid = PydanticObjectId(lecture_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid lecture id")
+    lecture = await InteractiveLecture.get(oid)
+    if not lecture:
+        raise HTTPException(status_code=404, detail="Lecture not found")
+
+    context_text, _, _, _ = await resolve_topic_context(
+        lecture.topic_code, lecture.topic_name, req.feedback
+    )
+    try:
+        updated = await regenerate_single_scene(
+            lecture=lecture,
+            scene_id=scene_id,
+            feedback=req.feedback,
+            context_text=context_text,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    return _serialize(updated)
 
 
 @router.get("/by-topic/{topic_code}")

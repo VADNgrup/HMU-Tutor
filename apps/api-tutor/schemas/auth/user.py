@@ -11,6 +11,7 @@ class UserResponse(BaseModel):
     avatar_url: Optional[str] = None
     specialty_code: Optional[str] = None
     is_active: bool
+    has_password: bool = False
     created_at: datetime
 
     class Config:
@@ -24,6 +25,13 @@ class UserResponse(BaseModel):
         return v
 
 class UserUpdate(BaseModel):
-    specialty_code: str | None = None
+    full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
+    specialty_code: Optional[str] = None
     role: Optional[UserRole] = None
     is_active: Optional[bool] = None
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
+    specialty_code: Optional[str] = None

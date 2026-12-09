@@ -10,11 +10,34 @@ logger = logging.getLogger(__name__)
 
 
 class PatientAgent:
-    def __init__(self):
+    def __init__(self, function_name: str = "minicex_patient"):
         settings = Settings()
         self.model_name = settings.MODEL_NAME
         self.api_key = settings.MODEL_API_KEY
         self.base_url = settings.MODEL_BASE_URL
+
+        try:
+            import pymongo
+            client = pymongo.MongoClient(settings.DATABASE_URL or settings.MONGO_URI, serverSelectionTimeoutMS=1500)
+            db = client[settings.DB_NAME]
+            doc = db["web_setting"].find_one({"name": "llm-provider-config"})
+            client.close()
+
+            if doc and isinstance(doc.get("config"), dict):
+                cfg = doc["config"]
+                fn_cfg = cfg.get(function_name)
+                if not fn_cfg or fn_cfg.get("inherit_default", False) or function_name == "default":
+                    fn_cfg = cfg.get("default", {})
+
+                if fn_cfg.get("api_key"):
+                    self.api_key = fn_cfg["api_key"]
+                if fn_cfg.get("model_name"):
+                    self.model_name = fn_cfg["model_name"]
+                if fn_cfg.get("base_url"):
+                    self.base_url = fn_cfg["base_url"]
+        except Exception as e:
+            logger.warning(f"Could not load llm-provider-config from DB: {e}")
+
         if self.base_url:
             self.base_url = self.base_url.rstrip("/")
 
@@ -59,7 +82,6 @@ class PatientAgent:
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": True,
-            "chat_template_kwargs": {"enable_thinking": False},
         }
 
         async with httpx.AsyncClient(timeout=timeout) as client:

@@ -61,12 +61,14 @@ func main() {
 		cfg.OpenAIAPIKey,
 		cfg.ModelName,
 	)
+	clinicalAdvisor.SetMongo(mongoStorage)
 
 	moderator := agent.NewQuestionModerationAgent(
 		cfg.OpenAIBaseURL,
 		cfg.OpenAIAPIKey,
 		cfg.ModelName,
 	)
+	moderator.SetMongo(mongoStorage)
 	tutorRouter := agent.NewTutorRouter(
 		cfg.OpenAIBaseURL,
 		cfg.OpenAIAPIKey,

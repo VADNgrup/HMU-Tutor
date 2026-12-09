@@ -32,15 +32,20 @@ export function AdaptiveStartForm() {
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [topicSearch, setTopicSearch] = useState("");
   const [cfg, setCfg] = useState<AdaptivePracticeConfig>({
-    min_questions: 5,
+    min_questions_per_topic: 3,
     max_questions: 30,
     default_questions: 10,
     allow_student_select_count: true,
   });
-  const [max, setMax] = useState(10);
+  const [max, setMax] = useState(0);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
+
+  const kMin = cfg.min_questions_per_topic ?? 3;
+  const numTopics = selectedTopics.length;
+  const dynamicMin = numTopics > 0 ? numTopics * kMin : 0;
+  const ceilingMax = cfg.max_questions ?? 50;
 
   useEffect(() => {
     let cancelled = false;
@@ -52,13 +57,11 @@ export function AdaptiveStartForm() {
       .then(([options, session, configData]) => {
         if (!cancelled) {
           setTopics(options);
-          setSelectedTopics(options.map((t) => t.code));
+          setSelectedTopics([]);
+          setMax(0);
           setActive(session);
           if (configData) {
             setCfg(configData);
-            if (configData.default_questions) {
-              setMax(configData.default_questions);
-            }
           }
         }
       })
@@ -80,13 +83,19 @@ export function AdaptiveStartForm() {
   );
 
   const toggleAll = (check: boolean) => {
-    setSelectedTopics(check ? topics.map((t) => t.code) : []);
+    const next = check ? topics.map((t) => t.code) : [];
+    setSelectedTopics(next);
+    const newCount = next.length * kMin;
+    setMax(newCount);
   };
 
   const toggleTopic = (code: string) => {
-    setSelectedTopics((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
-    );
+    setSelectedTopics((prev) => {
+      const next = prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code];
+      const newCount = next.length * kMin;
+      setMax(newCount);
+      return next;
+    });
   };
 
   if (loading) {
@@ -114,6 +123,10 @@ export function AdaptiveStartForm() {
           setError(
             `Chủ đề này hiện chỉ có ${available} câu hỏi khả dụng. Vui lòng giảm số câu tối đa.`
           );
+          return;
+        }
+        if (max < dynamicMin) {
+          setError(`Số lượng câu hỏi tối thiểu là ${dynamicMin} (${kMin} câu/chủ đề cho ${numTopics} chủ đề đã chọn).`);
           return;
         }
         setStarting(true);
@@ -263,21 +276,24 @@ export function AdaptiveStartForm() {
         <div>
           <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
             <Hash className="w-3.5 h-3.5 text-[#0A3268]" />
-            Số câu hỏi tối đa
+            Số câu hỏi làm bài
           </label>
           <span className="text-[11px] text-slate-400">
-            Hệ thống phân phối từ {cfg.min_questions ?? 5} đến {cfg.max_questions ?? 30} câu
+            Tối đa {ceilingMax} câu
           </span>
         </div>
         <div className="flex items-center gap-2 w-32">
           <input
             type="number"
-            min={cfg.min_questions ?? 5}
-            max={cfg.max_questions ?? 30}
+            min={dynamicMin}
+            max={ceilingMax}
             required
-            disabled={cfg.allow_student_select_count === false}
+            disabled={cfg.allow_student_select_count === false || numTopics === 0}
             value={max}
-            onChange={(e) => setMax(e.target.valueAsNumber || (cfg.default_questions ?? 10))}
+            onChange={(e) => {
+              const val = e.target.valueAsNumber;
+              setMax(isNaN(val) ? dynamicMin : Math.max(dynamicMin, val));
+            }}
             className="w-full text-sm font-semibold rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-center focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#0A3268]/20 focus:border-[#0A3268] disabled:opacity-75 disabled:cursor-not-allowed"
           />
           <span className="text-xs text-slate-500 font-medium shrink-0">câu</span>

@@ -17,14 +17,20 @@ class ClinicalAssessmentCapability:
 
     def __init__(
         self,
-        llm: LLMClient,
+        llm: LLMClient | None = None,
         *,
         handlers: dict[AssessmentType, AssessmentHandler] | None = None,
     ) -> None:
-        self._handlers = dict(handlers) if handlers is not None else {
-            AssessmentType.MINI_CEX: MiniCEXCapability(llm),
-            AssessmentType.CBD: CBDCapability(llm),
-        }
+        if handlers is not None:
+            self._handlers = dict(handlers)
+        else:
+            if llm is None:
+                from services.llm.dependencies import get_llm_client
+                llm = get_llm_client("default")
+            self._handlers = {
+                AssessmentType.MINI_CEX: MiniCEXCapability(llm),
+                AssessmentType.CBD: CBDCapability(llm),
+            }
 
     async def execute(self, context: UnifiedContext, stream: StreamBus) -> PipelineResult:
         session = await assessment_session_service.get_session(context.session_id)

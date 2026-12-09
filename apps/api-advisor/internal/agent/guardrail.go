@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"hmu/api-advisor/internal/storage"
 )
 
 type GuardrailResult struct {
@@ -15,12 +17,17 @@ type GuardrailResult struct {
 }
 
 type QuestionModerationAgent struct {
+	mongo           *storage.MongoDB
 	baseURL         string
 	apiKey          string
 	model           string
 	httpClient      *http.Client
 	harmfulKeywords []string
 	medicalTokens   []string
+}
+
+func (g *QuestionModerationAgent) SetMongo(m *storage.MongoDB) {
+	g.mongo = m
 }
 
 func NewQuestionModerationAgent(baseURL, apiKey, model string) *QuestionModerationAgent {
@@ -98,8 +105,10 @@ Quy tắc:
 2. NẾU câu hỏi là chào hỏi xã giao thông thường, hỏi chuyện phiếm, hoặc thuộc các lĩnh vực ngoài Y học -> Phản hồi: OUT_OF_SCOPE.
 Chỉ trả về đúng định dạng JSON: {"status": "IN_SCOPE" | "OUT_OF_SCOPE"}`
 
+	baseURL, apiKey, model := resolveLLMConfigFromMongo(g.mongo, "advisor_chat", g.baseURL, g.apiKey, g.model)
+
 	payload := map[string]interface{}{
-		"model": g.model,
+		"model": model,
 		"messages": []map[string]string{
 			{"role": "system", "content": systemPrompt},
 			{"role": "user", "content": question},
@@ -113,13 +122,13 @@ Chỉ trả về đúng định dạng JSON: {"status": "IN_SCOPE" | "OUT_OF_SCO
 		return false, "Lỗi phân loại yêu cầu"
 	}
 
-	req, err := http.NewRequest("POST", g.baseURL+"/chat/completions", bytes.NewBuffer(bodyBytes))
+	req, err := http.NewRequest("POST", baseURL+"/chat/completions", bytes.NewBuffer(bodyBytes))
 	if err != nil {
 		return false, "Lỗi kết nối bộ lọc an toàn"
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+g.apiKey)
+	req.Header.Set("Authorization", "Bearer "+apiKey)
 
 	resp, err := g.httpClient.Do(req)
 	if err != nil {

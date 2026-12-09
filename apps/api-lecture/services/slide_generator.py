@@ -244,6 +244,30 @@ def _clean_speech_text(text: Optional[str], is_first_scene: bool, action_idx: in
     return cleaned
 
 
+def _get_lecture_llm_config() -> tuple[str, str, str]:
+    """Lấy config LLM ưu tiên từ MongoDB web_setting 'llm-provider-config'."""
+    api_key = settings.LLM_API_KEY
+    model = settings.LLM_MODEL
+    base_url = settings.LLM_BASE_URL
+    try:
+        import pymongo
+        m_client = pymongo.MongoClient(settings.DATABASE_URL, serverSelectionTimeoutMS=1500)
+        db = m_client[settings.DATABASE_NAME]
+        doc = db["web_setting"].find_one({"name": "llm-provider-config"})
+        m_client.close()
+        if doc and isinstance(doc.get("config"), dict):
+            cfg = doc["config"].get("default", {})
+            if cfg.get("api_key"):
+                api_key = cfg["api_key"]
+            if cfg.get("model_name"):
+                model = cfg["model_name"]
+            if cfg.get("base_url"):
+                base_url = cfg["base_url"]
+    except Exception:
+        pass
+    return api_key, model, base_url
+
+
 async def _call_llm(
     client: httpx.AsyncClient,
     system_prompt: str,
@@ -251,12 +275,13 @@ async def _call_llm(
     json_mode: bool = True,
     temperature: float = 0.3,
 ) -> str:
+    api_key, model, base_url = _get_lecture_llm_config()
     headers = {
-        "Authorization": f"Bearer {settings.LLM_API_KEY}",
+        "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
     payload: Dict[str, Any] = {
-        "model": settings.LLM_MODEL,
+        "model": model,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -266,7 +291,7 @@ async def _call_llm(
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 
-    url = settings.LLM_BASE_URL.rstrip("/") + "/chat/completions"
+    url = base_url.rstrip("/") + "/chat/completions"
     resp = await client.post(url, headers=headers, json=payload)
     resp.raise_for_status()
     data = resp.json()
@@ -527,12 +552,57 @@ async def answer_scene_question(
     if history:
         history_text = "\n".join([f"{m.get('role', 'user')}: {m.get('content', '')}" for m in history[-6:]])
 
+    history_prompt = 'Lịch sử hỏi đáp trước đó:\n' + history_text + '\n\n' if history_text else ''
     user_prompt = (
         f"Bài giảng: {lecture.title} ({lecture.topic_code})\n"
         f"{scene_context}\n\n"
-        f"{'Lịch sử hỏi đáp trước đó:\n' + history_text + '\n\n' if history_text else ''}"
+        f"{history_prompt}"
         f"Câu hỏi của sinh viên: {question}"
     )
 
     async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
         return await _call_llm(client, QA_SYSTEM_PROMPT, user_prompt, json_mode=False, temperature=0.3)
+
+
+async def regenerate_single_scene(
+    lecture: InteractiveLecture,
+    scene_id: str,
+    feedback: str,
+    context_text: str = "",
+) -> InteractiveLecture:
+    idx = next((i for i, s in enumerate(lecture.scenes) if s.scene_id == scene_id), None)
+    if idx is None:
+        raise ValueError("Scene not found")
+
+    old_scene = lecture.scenes[idx]
+    old_summary = "\n".join([f"- {e.content}" for e in old_scene.elements])
+    outline_item = {
+        "scene_id": old_scene.scene_id,
+        "scene_type": old_scene.scene_type or "slide",
+        "title": old_scene.title,
+        "subtitle": old_scene.subtitle or "",
+        "key_focus": f"Biên soạn lại slide này dựa trên phản hồi của học viên: {feedback}",
+        "include_quiz": any(a.type == "quiz_pause" for a in old_scene.actions),
+    }
+    enriched_context = (
+        f"NỘI DUNG SLIDE CŨ (học viên chưa hiểu rõ):\nTiêu đề: {old_scene.title}\n{old_summary}\n\n"
+        f"PHẢN HỒI CỦA HỌC VIÊN (ưu tiên giải thích thật rõ, dễ hiểu, trực quan theo yêu cầu này):\n{feedback}\n\n"
+        f"{context_text}"
+    )
+
+    async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
+        if old_scene.scene_type == "interactive":
+            new_scene = await _generate_interactive_scene(
+                client, idx, outline_item, lecture.topic_name, enriched_context
+            )
+        else:
+            new_scene = await _generate_single_scene(
+                client, idx, outline_item, lecture.topic_name, enriched_context
+            )
+
+    from datetime import datetime, timezone
+    new_scene.scene_id = old_scene.scene_id
+    lecture.scenes[idx] = new_scene
+    lecture.updated_at = datetime.now(timezone.utc)
+    await lecture.save()
+    return lecture

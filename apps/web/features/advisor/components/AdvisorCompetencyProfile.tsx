@@ -1,8 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { LearningProfileResponse } from "@/features/dashboard/types/dashboard.types";
 import { Spinner } from "@/components/common/Spinner";
+import { useAuth } from "@/context/AuthContext";
+import { fetchTheoryTests, fetchMyTheorySessions, startTheorySession } from "@/features/assessment/services/assessment.api";
+import { TheoryTestItem } from "@/features/assessment/types/assessment.types";
+import { toast } from "sonner";
 import {
   Layers,
   BookOpen,
@@ -12,6 +17,9 @@ import {
   TrendingUp,
   Award,
   Activity,
+  ClipboardCheck,
+  ArrowRight,
+  Loader2,
 } from "lucide-react";
 
 const getDomainMeta = (code: string) => {
@@ -89,8 +97,75 @@ export function AdvisorCompetencyProfile({
   borderless?: boolean;
   compact?: boolean;
 }) {
+  const router = useRouter();
+  const { user } = useAuth();
   const frameworks = Array.isArray(profile?.framework_progress) ? profile.framework_progress : [];
   const [activeTab, setActiveTab] = useState<string>("ALL");
+  const [entranceTests, setEntranceTests] = useState<TheoryTestItem[]>([]);
+  const [hasSubmittedTest, setHasSubmittedTest] = useState(false);
+  const [startingTestId, setStartingTestId] = useState<string | null>(null);
+
+  const hasAnyAssessed = useMemo(() => {
+    if (hasSubmittedTest) return true;
+    return frameworks.some((fw) =>
+      (fw.domain_competencies || []).some((dom) =>
+        (dom.competencies || []).some(
+          (comp) =>
+            (comp.level !== null && comp.level !== undefined) ||
+            (Array.isArray((comp as any).topic_progress) &&
+              (comp as any).topic_progress.some((tp: any) => tp.level !== null && tp.level !== undefined))
+        )
+      )
+    );
+  }, [frameworks, hasSubmittedTest]);
+
+  const specialtyCode = (profile?.specialty_code || user?.specialty_code || "").toUpperCase();
+
+  useEffect(() => {
+    if (loading || !user?.id) return;
+    let cancelled = false;
+    Promise.all([
+      fetchTheoryTests(50).catch(() => null),
+      fetchMyTheorySessions().catch(() => null),
+    ]).then(([testsRes, sessionsRes]) => {
+      if (cancelled) return;
+      const sessions = Array.isArray(sessionsRes) ? sessionsRes : sessionsRes?.items || [];
+      const submitted = sessions.some((s: any) => String(s?.status || "").toUpperCase() === "SUBMITTED");
+      if (submitted) {
+        setHasSubmittedTest(true);
+        return;
+      }
+      const all = testsRes?.items || [];
+      const entrance = all.filter((t) =>
+        (t.code || "").toUpperCase().includes("ENTRANCE-TEST")
+      );
+      if (specialtyCode) {
+        const matched = entrance.filter((t) =>
+          (t.code || "").toUpperCase().startsWith(`${specialtyCode}-`)
+        );
+        setEntranceTests(matched.length > 0 ? matched : entrance);
+      } else {
+        setEntranceTests(entrance);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, specialtyCode, user?.id]);
+
+  const handleStartEntranceTest = async (testId: string) => {
+    if (startingTestId) return;
+    try {
+      setStartingTestId(testId);
+      const session = await startTheorySession(testId);
+      router.push(`/danh-gia/${session.id}`);
+    } catch (err) {
+      toast.error("Không thể khởi tạo bài đánh giá đầu vào", {
+        description: err instanceof Error ? err.message : "Vui lòng thử lại sau.",
+      });
+      setStartingTestId(null);
+    }
+  };
 
   const displayedFrameworks =
     activeTab === "ALL"
@@ -119,6 +194,104 @@ export function AdvisorCompetencyProfile({
               Cập nhật: {new Date(profile.updated_at).toLocaleDateString("vi-VN")}
             </span>
           )}
+        </div>
+      )}
+
+      {!loading && !hasAnyAssessed && entranceTests.length > 0 && (
+        <div className="bg-white border border-slate-200 shadow-xs overflow-hidden">
+          <div className="bg-gradient-to-r from-[#0A3268] via-[#124182] to-[#1D5BB0] px-6 py-5 text-white">
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                <ClipboardCheck className="w-6 h-6 text-white" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                  <span>Khởi tạo hồ sơ năng lực</span>
+                </div>
+                <h4 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
+                  Đánh giá năng lực đầu vào
+                </h4>
+                <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed max-w-2xl">
+                  Hoàn thành bài kiểm tra nhanh đầu vào để hệ thống đo lường mức năng lực ban đầu, phát hiện lỗ hổng kiến thức và tự động thiết kế lộ trình học tập dành riêng cho bạn.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-5 sm:p-6 space-y-5">
+            <div className="space-y-3">
+              {entranceTests.map((test) => (
+                <div
+                  key={test.id}
+                  className="bg-slate-50/70 hover:bg-blue-50/40 border border-slate-200 hover:border-blue-300 transition-all p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[11px] font-bold text-[#0A3268] bg-blue-50 border border-blue-200 px-2 py-0.5">
+                        {test.code}
+                      </span>
+                      {test.questions_count > 0 && (
+                        <span className="text-[11px] font-medium text-slate-500">
+                          {test.questions_count} câu hỏi
+                        </span>
+                      )}
+                      {test.time_limit_seconds ? (
+                        <span className="text-[11px] font-medium text-slate-500">
+                          • {Math.round(test.time_limit_seconds / 60)} phút
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                      {test.title}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={startingTestId === test.id}
+                    onClick={() => handleStartEntranceTest(test.id)}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#0A3268] hover:bg-[#104382] text-white text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    {startingTestId === test.id ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Đang khởi tạo...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Làm bài ngay</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">
+              <div className="flex items-start gap-2.5 p-2.5 bg-slate-50/60 border border-slate-100">
+                <Activity className="w-4 h-4 text-[#0A3268] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-slate-800">Đo mức năng lực nền</p>
+                  <p className="text-slate-500 mt-0.5">Xác định điểm xuất phát trên ma trận năng lực.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 p-2.5 bg-slate-50/60 border border-slate-100">
+                <TrendingUp className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-slate-800">Phát hiện lỗ hổng</p>
+                  <p className="text-slate-500 mt-0.5">Chỉ rõ các chuyên đề cần ưu tiên củng cố.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 p-2.5 bg-slate-50/60 border border-slate-100">
+                <BookOpen className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-slate-800">Lộ trình cá nhân hóa</p>
+                  <p className="text-slate-500 mt-0.5">Tự động đề xuất bài giảng và ca lâm sàng phù hợp.</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -167,9 +340,11 @@ export function AdvisorCompetencyProfile({
           {error}
         </p>
       ) : !frameworks.some((framework) => framework.domain_competencies?.length) ? (
-        <div className="py-12 text-center text-sm text-slate-500">
-          Chưa có dữ liệu miền năng lực nào được thiết lập.
-        </div>
+        entranceTests.length > 0 ? null : (
+          <div className="py-12 text-center text-sm text-slate-500">
+            Chưa có dữ liệu miền năng lực nào được thiết lập.
+          </div>
+        )
       ) : (
         <div className="space-y-6">
           {displayedFrameworks.map((framework) => (

@@ -40,7 +40,7 @@ async def list(
     return {"items": items, "total": total, "offset": offset, "limit": limit}
 
 @router.get("/{record_id}", response_model=MRAdminDetailResponse)
-async def get_by_id(record_id: str, current_user: User = Depends(require_role(UserRole.TEACHER))):
+async def get_by_id(record_id: str, current_user: User = Depends(require_record_list_access)):
     try:
         document = await service.get_by_id(record_id)
         return document.model_dump(mode="json")

@@ -59,3 +59,8 @@ async def scenario(resp_api):
             for field in ("theta", "sd"):
                 actual[f"{node}.{field}_change"] = after[f"{node}.{field}"] - report["before"][f"{node}.{field}"]
         check(2, report, expected, actual)
+
+
+# .\.venv\Scripts\python.exe test/restore_resp_baseline.py
+# .\.venv\Scripts\python.exe -m pytest test/test_resp_scenario2.py --run-resp-scenario2 -q
+

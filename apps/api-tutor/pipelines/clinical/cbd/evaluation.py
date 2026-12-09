@@ -54,7 +54,7 @@ async def evaluate_basic(llm, session, config, interactions, case_context):
                           }, ensure_ascii=False))],
                 temperature=0, max_input_tokens=24000, max_tokens=1024, timeout_seconds=360,
                 metadata={"session_id": str(session.id), "pipeline": "cbd_competency", "code": code},
-            ), CompetencyDecision, max_attempts=1)
+            ), CompetencyDecision, max_attempts=3)
             decision = generated.value
         cited = set(decision.evidence_ids)
         scores.append(CompetencyScore(
