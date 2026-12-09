@@ -16,7 +16,7 @@ from helpers import StationAttemptHelper, UserHelper
 from models.enums import SessionStatus, UserRole
 from models.token import RefreshToken
 from models.user import User
-from schemas.session import StartSessionRequest, StartTimerRequest, SubmitStationRequest
+from schemas.session import StartSessionRequest, StartTimerRequest, SubmitStationRequest, VideoCheckpointRequest, CloseVideoCheckpointRequest
 from service.exam.evaluation_service import EvaluationService
 from service.exam.message_service import MessageService
 from service.exam.session_service import SessionService
@@ -100,6 +100,8 @@ async def submit_station(
     if payload.telemetry is not None:
         raw_payload["telemetry"] = payload.telemetry
         raw_payload["answers"] = answers
+    if payload.video_position_seconds is not None:
+        raw_payload["video_position_seconds"] = payload.video_position_seconds
     return await service.submit_station(
         session_id, payload.attempt_id, raw_payload, _owner_filter(user), sync_eval=sync_eval
     )
@@ -132,7 +134,21 @@ async def auto_save(
     if payload.telemetry is not None:
         raw_payload["telemetry"] = payload.telemetry
         raw_payload["answers"] = answers
+    if payload.video_position_seconds is not None:
+        raw_payload["video_position_seconds"] = payload.video_position_seconds
     return await service.auto_save(session_id, payload.attempt_id, raw_payload, _owner_filter(user))
+
+
+@router.post("/{session_id}/current-station/checkpoints/{checkpoint_id}/open")
+async def open_video_checkpoint(session_id: PydanticObjectId, checkpoint_id: PydanticObjectId,
+                                payload: VideoCheckpointRequest, user: User = Depends(get_current_user)):
+    return await service.video_checkpoint(session_id, payload.attempt_id, checkpoint_id, _owner_filter(user))
+
+
+@router.post("/{session_id}/current-station/checkpoints/{checkpoint_id}/close")
+async def close_video_checkpoint(session_id: PydanticObjectId, checkpoint_id: PydanticObjectId,
+                                 payload: CloseVideoCheckpointRequest, user: User = Depends(get_current_user)):
+    return await service.video_checkpoint(session_id, payload.attempt_id, checkpoint_id, _owner_filter(user), action=payload.action, answer_text=payload.answer_text)
 
 
 @router.get("/{session_id}/results")

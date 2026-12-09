@@ -24,13 +24,16 @@ export interface OsceHistoryItem extends SessionMetadata {
   duration_seconds?: number | null;
 }
 export interface OsceHistoryPage {data: OsceHistoryItem[]; total_records: number}
-export interface Submission {attempt_id: string; answers: {question_id: string; answer_text: string}[]; telemetry?: object | null}
+export interface Submission {attempt_id: string; answers: {question_id: string; answer_text: string}[]; telemetry?: object | null; video_position_seconds?: number}
+export interface VideoProgress {version: number; revision: number; position_seconds: number; checkpoints: Record<string, {status: "OPEN" | "SUBMITTED" | "SKIPPED" | "EXPIRED"; opened_at: string; deadline_at: string; closed_at?: string; answer_text: string}>}
+export interface VideoProgressResponse {video_progress: VideoProgress; server_time: string}
 
 export interface VideoCheckpoint {
   id: string;
   timestamp_seconds: number;
   question_content: string;
   question_type?: string;
+  time_limit_seconds?: number | null;
   score?: number;
   explanation?: string;
 }
@@ -67,6 +70,9 @@ export interface CurrentStationData {
   deadline_at?: string | null;
   instruction?: string;
   video_url?: string;
+  video_duration_seconds?: number | null;
+  video_progress?: VideoProgress | null;
+  server_time?: string;
   checkpoints?: VideoCheckpoint[];
   patient_profile?: PatientProfile;
   theory_questions?: TheoryQuestion[];

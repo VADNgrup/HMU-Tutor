@@ -3,7 +3,7 @@ from typing import List, Optional
 
 import pymongo
 from beanie import Document, PydanticObjectId
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PositiveFloat
 
 from models.enums import QuestionType, RecordStatus
 
@@ -26,6 +26,7 @@ class VideoCheckpointStation(Document):
     title: str
     time_limit: int
     video_asset_id: PydanticObjectId
+    video_duration_seconds: Optional[PositiveFloat] = Field(default=None, allow_inf_nan=False)
 
     instruction: Optional[str] = None
     checkpoints: List[VideoCheckpointItem] = Field(default_factory=list)

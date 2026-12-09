@@ -164,7 +164,7 @@ export interface RubricDraft { _id?: string; localKey: string; title: string; de
   levels: { min_score: number; max_score: number; description: string }[] }
 export interface SourceStation {
   _id?: string; id?: string; station_bank_id: string; title: string; time_limit: number; status: string;
-  theory_questions?: QuestionDraft[]; checkpoints?: QuestionDraft[]; video_asset_id?: string;
+  theory_questions?: QuestionDraft[]; checkpoints?: QuestionDraft[]; video_asset_id?: string; video_duration_seconds?: number | null;
   patient_profile_id?: string; instruction?: string | null; opening_message?: string | null; max_score?: number;
 }
 

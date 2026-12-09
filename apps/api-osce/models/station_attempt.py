@@ -71,6 +71,8 @@ class StationAttempt(Document):
     allocation_token: Optional[str] = None
     draft_payload: dict = Field(default_factory=dict)
     submitted_payload: Optional[dict] = None
+    # None keeps attempts created before timed video playback on their original flow.
+    video_progress: Optional[dict] = None
 
     class Settings:
         name = "OSCE_station_attempts"

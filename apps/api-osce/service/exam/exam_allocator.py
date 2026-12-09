@@ -121,7 +121,7 @@ class ExamAllocator:
             return result
         selected = {**fixed, **matched}
         result.assignment = [{**ready[selected[index]], "position_id": position.id, "index": index + 1,
-            "time_limit": position.time_limit_override or ready[selected[index]]["time_limit"]}
+            "time_limit": ready[selected[index]]["time_limit"] if position.station_type == "VIDEO_CHECKPOINT" else position.time_limit_override or ready[selected[index]]["time_limit"]}
             for index, position in enumerate(definition.positions)]
         return result
 

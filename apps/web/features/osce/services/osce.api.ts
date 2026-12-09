@@ -1,4 +1,4 @@
-import type { CurrentStationData, OsceEvaluationResult, OsceEntry, OsceHistoryPage, SessionMetadata, StartSessionResult, Submission } from "../types/osce.types";
+import type { CurrentStationData, OsceEvaluationResult, OsceEntry, OsceHistoryPage, SessionMetadata, StartSessionResult, Submission, VideoProgressResponse } from "../types/osce.types";
 
 const BASE = "/api/osce";
 export class OsceError extends Error {
@@ -24,7 +24,7 @@ export const fetchQuestionMedia = async (id: string, signal?: AbortSignal) => (a
 
 interface RawCurrent extends Omit<CurrentStationData, "station_index" | "total_stations"> {
   index?: number; total?: number; station?: {title?: string; time_limit?: number; instruction?: string; video_url?: string;
-    checkpoints?: CurrentStationData["checkpoints"]; patient_profile?: CurrentStationData["patient_profile"];
+    checkpoints?: CurrentStationData["checkpoints"]; patient_profile?: CurrentStationData["patient_profile"]; video_duration_seconds?: number;
     questions?: CurrentStationData["theory_questions"]} & CurrentStationData["clinical_3d"];
 }
 export async function fetchCurrentStation(sessionId: string, signal?: AbortSignal): Promise<CurrentStationData> {
@@ -32,12 +32,14 @@ export async function fetchCurrentStation(sessionId: string, signal?: AbortSigna
   const st = data.station;
   return {...data, session_id: sessionId, station_index: data.index || 1, total_stations: data.total || 1,
     title: st?.title || "Trạm OSCE", time_limit_seconds: st?.time_limit || 300,
-    instruction: st?.instruction || "", video_url: st?.video_url || "", checkpoints: st?.checkpoints || [],
+    instruction: st?.instruction || "", video_url: st?.video_url || "", video_duration_seconds: st?.video_duration_seconds, checkpoints: st?.checkpoints || [],
     patient_profile: st?.patient_profile, theory_questions: st?.questions || [],
     clinical_3d: data.station_type === "CLINICAL_3D" ? st : undefined};
 }
 export const startStationTimer = (id: string, attemptId: string) => request<{attempt_id: string; timer_started: boolean; deadline_at: string | null; time_limit: number}>(`sessions/${id}/current-station/start-timer`, "POST", {attempt_id: attemptId});
-export const saveStationDraft = (id: string, body: Submission) => request(`sessions/${id}/current-station/auto-save`, "POST", body);
+export const saveStationDraft = (id: string, body: Submission) => request<Partial<VideoProgressResponse>>(`sessions/${id}/current-station/auto-save`, "POST", body);
+export const openVideoCheckpoint = (sessionId: string, attemptId: string, checkpointId: string) => request<VideoProgressResponse>(`sessions/${sessionId}/current-station/checkpoints/${checkpointId}/open`, "POST", {attempt_id: attemptId});
+export const closeVideoCheckpoint = (sessionId: string, attemptId: string, checkpointId: string, action: "SUBMIT" | "SKIP" | "TIMEOUT", answerText = "") => request<VideoProgressResponse>(`sessions/${sessionId}/current-station/checkpoints/${checkpointId}/close`, "POST", {attempt_id: attemptId, action, answer_text: answerText});
 export const submitStation = (id: string, body: Submission) => request<{status: string; session_status: string}>(`sessions/${id}/current-station/submit`, "POST", body);
 export const finishOsceSession = (id: string) => request<{status: string}>(`sessions/${id}/finish`, "POST");
 export const cancelOsceSession = (id: string) => request<{status: string; message: string}>(`sessions/${id}/cancel`, "POST");

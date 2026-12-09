@@ -222,6 +222,12 @@ class StationLibraryService:
             video = assets.get(station.video_asset_id)
             if not video or video.media_type != MediaType.VIDEO:
                 issue("video_asset_id", "Chưa có tài nguyên video hợp lệ.")
+            if not self._positive(station.video_duration_seconds):
+                issue("video_duration_seconds", "Mở video trong Studio và lưu lại để xác định thời lượng.")
+            if any(not self._positive(cp.time_limit_seconds) for cp in checkpoints):
+                issue("checkpoints", "Nhập thời gian trả lời cho từng mốc câu hỏi.")
+            if station.video_duration_seconds and any(cp.timestamp_seconds > station.video_duration_seconds for cp in checkpoints):
+                issue("checkpoints", "Mốc câu hỏi vượt quá thời lượng video.")
             if not checkpoints or any(not cp.question_content.strip() or not cp.accepted_answers or any(not a.strip() for a in cp.accepted_answers) or not self._positive(cp.score) for cp in checkpoints):
                 issue("checkpoints", "Cần checkpoint, đáp án và điểm hợp lệ.")
             if [cp.timestamp_seconds for cp in checkpoints] != sorted(cp.timestamp_seconds for cp in checkpoints):

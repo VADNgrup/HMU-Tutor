@@ -82,7 +82,7 @@ export function StationBankSelect({banks, value, onChange, allowLegacyId, id}: {
     </p>}
   </div>;
 }
-export function StationHeader({form, props}: {form: StationFormState; props: AuthoringProps}) {
+export function StationHeader({form, props, computedTime}: {form: StationFormState; props: AuthoringProps; computedTime?: string}) {
   const {confirm, confirmationDialog} = useConfirmDialog();
   return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_180px]">{confirmationDialog}
     <Field label="Tên trạm"><input required className={authoringFieldClass} value={form.title} onChange={e => form.setTitle(e.target.value)} /></Field>
@@ -91,7 +91,7 @@ export function StationHeader({form, props}: {form: StationFormState; props: Aut
       if (form.id && nextBank !== form.bankId && !(await confirm({"title": "Đổi kho của trạm", "description": "Đổi kho có thể ảnh hưởng chuyên ngành và các đề đang dùng trạm. Tiếp tục?", "confirmLabel": "Đổi kho", "destructive": false}))) {form.setDirty(wasDirty); return;}
       form.setBankId(nextBank); form.setDirty(true);
     }} /></Field>
-    <Field label="Thời lượng (phút:giây)"><input required pattern="[0-9]+:[0-5][0-9]" className={authoringFieldClass} value={form.time} onChange={e => form.setTime(e.target.value)} /></Field>
+    <Field label="Thời lượng (phút:giây)"><input required readOnly={computedTime !== undefined} pattern="[0-9]+:[0-5][0-9]" className={authoringFieldClass} value={computedTime ?? form.time} onChange={e => form.setTime(e.target.value)} /></Field>
   </div>;
 }
 export function StationActions({form, props, save, maximum}: {form: StationFormState; props: AuthoringProps; save: (activate: boolean) => void; maximum: number}) {

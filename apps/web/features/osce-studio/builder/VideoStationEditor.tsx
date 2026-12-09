@@ -20,6 +20,8 @@ export function VideoStationEditor(props: AuthoringProps) {
     if (form.saving) return; let id = form.id; form.setSaving(true); form.setError(null); form.setNotice("");
     try {
       if (!videoId) throw new Error("Chọn hoặc tải video trước khi lưu.");
+      if (videoDuration === null || videoDuration <= 0) throw new Error("Chưa đọc được thời lượng video. Hãy mở lại hoặc chọn video có thời lượng hợp lệ.");
+      if (activate && questions.some(row => !row.time_limit_seconds || row.time_limit_seconds <= 0)) throw new Error("Nhập thời gian trả lời cho từng mốc câu hỏi trước khi kích hoạt.");
       if (review === "pending") throw new Error("Bạn đã đổi video. Kiểm tra các mốc và xác nhận đã rà lại trước khi lưu.");
       const checkpoints = [...questions].sort((a, b) => (a.timestamp_seconds || 0) - (b.timestamp_seconds || 0)).map(row => ({
         _id: row._id, timestamp_seconds: durationSeconds(timestampEdits[row._id] ?? durationText(row.timestamp_seconds || 0), true), question_content: row.question_content, question_type: "SHORT_ANSWER",
@@ -27,7 +29,7 @@ export function VideoStationEditor(props: AuthoringProps) {
       })).sort((a, b) => a.timestamp_seconds - b.timestamp_seconds);
       const duration = player.current?.duration;
       if (duration && Number.isFinite(duration) && checkpoints.some(row => row.timestamp_seconds > duration)) throw new Error("Có mốc câu hỏi vượt quá thời lượng video.");
-      const station = await saveSourceStation("VIDEO_CHECKPOINT", id, {...form.commonPayload(), instruction, video_asset_id: videoId, checkpoints});
+      const station = await saveSourceStation("VIDEO_CHECKPOINT", id, {...form.commonPayload(), time_limit: totalTime, video_duration_seconds: videoDuration, instruction, video_asset_id: videoId, checkpoints});
       id = sourceId(station); form.setId(id); setQuestions(station.checkpoints || []); setTimestampEdits({}); setReview("none"); form.setStatus(station.status); form.setDirty(false); form.setNotice("Đã lưu video và mốc câu hỏi.");
       if (activate) {await setSourceStatus({station_id: id, station_type: "VIDEO_CHECKPOINT"}, true); form.setStatus("ACTIVE"); form.setNotice("Đã lưu và kích hoạt trạm video.");}
       props.onSaved();
@@ -51,13 +53,15 @@ export function VideoStationEditor(props: AuthoringProps) {
   const ordered = [...questions].sort((a, b) => (a.timestamp_seconds || 0) - (b.timestamp_seconds || 0));
   const active = questions.find(question => question._id === activeId) || ordered[0];
   const disabled = props.readOnly || form.saving || form.uploading;
+  const totalTime = Math.ceil(videoDuration || 0) + questions.reduce((sum, row) => sum + (row.time_limit_seconds || 0), 0);
   if (form.loading) return <p>Đang tải trạm video…</p>;
   if (props.stationId && !form.detail) return <div className="space-y-3"><Problem error={form.error} /><Button onClick={form.retryLoad}>Tải lại nội dung</Button><Button variant="outline" onClick={props.onCancel}>Quay lại kho</Button></div>;
   return <form className={authoringClass} onSubmit={event => event.preventDefault()} onChangeCapture={event => {if (event.currentTarget.contains(event.target as Node)) form.setDirty(true);}}>
     <h2 className="text-lg font-semibold text-slate-900">{props.readOnly ? "Nội dung trạm video" : "Soạn trạm video"}</h2>
     <StationActions form={form} props={props} save={save} maximum={questions.reduce((sum, row) => sum + row.score, 0)} />
     <fieldset disabled={disabled} className="min-w-0 space-y-4">
-      <StationHeader form={form} props={props} />
+      <StationHeader form={form} props={props} computedTime={videoDuration === null ? "Chưa đọc được video" : durationText(totalTime)} />
+      <p className="text-xs text-slate-500">Thời lượng trạm tự tính bằng thời lượng video cộng thời gian trả lời các câu. Mỗi câu cần có thời gian trước khi kích hoạt.</p>
       <Field label="Hướng dẫn thí sinh"><textarea className={fieldClass} value={instruction} onChange={e => setInstruction(e.target.value)} /></Field>
     </fieldset>
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -66,8 +70,9 @@ export function VideoStationEditor(props: AuthoringProps) {
           <MediaField label="Video" mediaType="VIDEO" value={videoId} onUrl={setUrl} onBusyChange={form.setUploading} onChange={id => {if (id === videoId) return; setVideoId(id); setReady(false); setVideoDuration(null); setUrl(""); setReview(questions.length > 0 ? "pending" : "none"); form.setDirty(true);}} />
         </fieldset>
         <div className="aspect-video overflow-hidden rounded-[3px] bg-slate-900">
-          {url ? <video ref={player} src={url} controls preload="metadata" className="h-full w-full object-contain" onLoadedMetadata={() => {setReady(true); setVideoDuration(Number.isFinite(player.current?.duration) ? player.current!.duration : null);}} onError={() => {setReady(false); form.setError(new Error("Không tải được video. Kiểm tra tài nguyên hoặc thử mở lại."));}} /> : <p className="flex h-full items-center justify-center px-4 text-center text-sm text-slate-300">Chọn hoặc tải video để đặt mốc câu hỏi.</p>}
+          {url ? <video ref={player} src={url} controls preload="metadata" className="h-full w-full object-contain" onDurationChange={event => {const duration = event.currentTarget.duration; setVideoDuration(Number.isFinite(duration) && duration > 0 ? duration : null);}} onLoadedMetadata={() => {setReady(true); setVideoDuration(Number.isFinite(player.current?.duration) && player.current!.duration > 0 ? player.current!.duration : null);}} onError={() => {setReady(false); setVideoDuration(null); form.setError(new Error("Không tải được video. Kiểm tra tài nguyên hoặc thử mở lại."));}} /> : <p className="flex h-full items-center justify-center px-4 text-center text-sm text-slate-300">Chọn hoặc tải video để đặt mốc câu hỏi.</p>}
         </div>
+        {url && ready && videoDuration === null && <p role="alert" className="border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Không đọc được thời lượng video. Hãy mở lại hoặc chọn tệp video có metadata thời lượng hợp lệ để lưu trạm.</p>}
         <div className={sectionClass}>
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Mốc câu hỏi <span className="font-normal text-slate-500">({questions.length})</span></h3>
             {!props.readOnly && <Button type="button" variant="outline" className="h-auto min-h-9 whitespace-normal text-left" disabled={!ready || disabled} onClick={() => {
@@ -101,7 +106,7 @@ export function VideoStationEditor(props: AuthoringProps) {
               <div className="space-y-1"><Field label="Mốc video (phút:giây)"><input className={fieldClass} aria-invalid={Boolean(timestampProblem(active))} value={timestamp(active)} onChange={e => setTimestampEdits(values => ({...values, [active._id]: e.target.value}))} onBlur={() => {if (!timestampProblem(active)) change({...active, timestamp_seconds: durationSeconds(timestamp(active), true)});}} /></Field>
                 {timestampProblem(active) && <p role="alert" className="text-xs text-red-700">{timestampProblem(active)}</p>}
               </div>
-              <div className="space-y-1"><Field label="Giới hạn trả lời (giây)"><input type="number" min="1" className={fieldClass} value={active.time_limit_seconds ?? ""} onChange={e => change({...active, time_limit_seconds: e.target.value ? Number(e.target.value) : null})} /></Field><p className="text-xs text-slate-500">Để trống nếu không dùng.</p></div>
+              <div className="space-y-1"><Field label="Giới hạn trả lời (giây)"><input type="number" min="1" step="1" className={fieldClass} value={active.time_limit_seconds ?? ""} onChange={e => change({...active, time_limit_seconds: e.target.value ? Number(e.target.value) : null})} /></Field><p className="text-xs text-slate-500">Bắt buộc trước khi kích hoạt trạm.</p></div>
             </div>
             <QuestionFields question={active} onChange={change} />
           </fieldset>

@@ -24,6 +24,7 @@ from service.exam.interview_station_handler import InterviewStationHandler
 from service.exam.station_type_handler import StationTypeHandler
 from service.exam.theory_station_handler import TheoryStationHandler
 from service.exam.video_checkpoint_station_handler import VideoCheckpointStationHandler
+from service.exam.video_checkpoint_progress import VideoCheckpointProgress
 from service.simulation_3d.clinical_3d_handler import Clinical3DStationHandler
 from service.exam.exam_allocator import ExamAllocator
 from service.exam.station_snapshot import StationSnapshotService, SourceChanged
@@ -44,6 +45,7 @@ class SessionService:
         self.evaluation_service = EvaluationService()
         self.allocator = ExamAllocator()
         self.snapshots = StationSnapshotService()
+        self.video_progress = VideoCheckpointProgress()
 
         self.handlers: Dict[StationType, StationTypeHandler] = {
             StationType.THEORY: TheoryStationHandler(),
@@ -254,14 +256,14 @@ class SessionService:
 
     @staticmethod
     def _deadline_of(attempt: StationAttempt) -> Optional[datetime]:
-        if attempt.station_type == StationType.CLINICAL_3D and not attempt.timer_started:
+        if (attempt.station_type == StationType.CLINICAL_3D or attempt.video_progress is not None) and not attempt.timer_started:
             return None
         if not attempt.started_at:
             return None
         return attempt.started_at + timedelta(seconds=attempt.time_limit)
 
     def _is_overdue(self, attempt: StationAttempt) -> bool:
-        if attempt.station_type == StationType.CLINICAL_3D and not attempt.timer_started:
+        if (attempt.station_type == StationType.CLINICAL_3D or attempt.video_progress is not None) and not attempt.timer_started:
             if attempt.activated_at:
                 load_deadline = attempt.activated_at + timedelta(seconds=120 + attempt.time_limit)
                 return datetime.utcnow() >= load_deadline
@@ -309,7 +311,7 @@ class SessionService:
 
         for index, s in enumerate(stations, start=1):
             snapshot = handler.attempt_snapshot(s)
-            if osce_time_limit and isinstance(osce_time_limit, (int, float)) and osce_time_limit > 0:
+            if station_type != StationType.VIDEO_CHECKPOINT and osce_time_limit and isinstance(osce_time_limit, (int, float)) and osce_time_limit > 0:
                 snapshot["time_limit"] = int(osce_time_limit)
             attempts.append(StationAttempt(
                 session_id=session.id, station_id=s.id, station_type=station_type, index=index,
@@ -382,6 +384,11 @@ class SessionService:
             return await self._finalize(session_id)
 
         exam_view = await self._build_exam_view(attempt)
+        if attempt.video_progress is not None:
+            station = await self._handler_for(attempt.station_type).resolve_station(attempt)
+            attempt, _ = await self.video_progress.change(attempt, station)
+            if attempt.status != AttemptStatus.ACTIVE:
+                return await self.current_station(session_id, owner_id)
         total = await self.attempt_helper.count({"session_id": session_id})
 
         return {
@@ -396,7 +403,19 @@ class SessionService:
             "deadline_at": self._deadline_of(attempt),
             "station": exam_view,
             "draft_answers": self._draft_answers(attempt),
+            **(self.video_progress.view(attempt) if attempt.video_progress is not None else {}),
         }
+
+    async def video_checkpoint(self, session_id, attempt_id, checkpoint_id, owner_id=None, *, action="open", answer_text=""):
+        session = await self._get_session_or_404(session_id, owner_id)
+        if session.status not in (SessionStatus.CREATED, SessionStatus.IN_PROGRESS):
+            self._error("VIDEO_ATTEMPT_CLOSED", "Phiên thi đã kết thúc.")
+        attempt = await self.attempt_helper.get_by_id(attempt_id)
+        if not attempt or attempt.session_id != session_id or attempt.station_type != StationType.VIDEO_CHECKPOINT:
+            raise HTTPException(status_code=404, detail="Không tìm thấy trạm video trong phiên thi.")
+        station = await self._handler_for(attempt.station_type).resolve_station(attempt)
+        updated, _ = await self.video_progress.change(attempt, station, action, checkpoint_id=checkpoint_id, answer_text=answer_text)
+        return self.video_progress.view(updated)
 
     async def start_station_timer(
         self,
@@ -546,6 +565,9 @@ class SessionService:
         if not station:
             raise HTTPException(status_code=404, detail="Station content not found")
 
+        if attempt.video_progress is not None:
+            updated, _ = await self.video_progress.change(attempt, station, "draft", payload=payload)
+            return {"saved": True, **self.video_progress.view(updated)}
         if attempt.content_snapshot:
             self._validate_answers(station, payload)
             # A late autosave cannot mutate a submitted result.
@@ -610,6 +632,7 @@ class SessionService:
                 "deadline_at": self._deadline_of(next_attempt),
                 "station": exam_view,
                 "draft_answers": self._draft_answers(next_attempt),
+                **(self.video_progress.view(next_attempt) if next_attempt.video_progress is not None else {}),
             }
             if timed_out:
                 result["note"] = "Previous station timed out and was auto-submitted"
@@ -669,6 +692,18 @@ class SessionService:
         if not station:
             raise HTTPException(status_code=404, detail="Station content not found")
 
+        if attempt.video_progress is not None:
+            attempt, claimed = await self.video_progress.change(attempt, station, "final", payload=payload)
+            if not claimed:
+                return await self.result_helper.get_by_attempt(attempt.id)
+            submission = attempt.submitted_payload
+            try:
+                result = await handler.grade_submission(attempt, station, submission)
+            except DuplicateKeyError:
+                result = await self.result_helper.get_by_attempt(attempt.id)
+            if result and handler.result_score(result) is not None:
+                await self.attempt_helper.transition(attempt.id, AttemptStatus.PENDING_GRADING, AttemptStatus.COMPLETED)
+            return result
         if attempt.content_snapshot:
             self._validate_answers(station, payload)
             submission = self._merge_payload(attempt.draft_payload, payload)
@@ -730,7 +765,11 @@ class SessionService:
                 if session.status != SessionStatus.IN_PROGRESS: return attempt
             now = datetime.utcnow()
             extra: Dict[str, Any] = {"activated_at": now}
-            if attempt.station_type == StationType.CLINICAL_3D:
+            video_station = await self._handler_for(attempt.station_type).resolve_station(attempt) if attempt.station_type == StationType.VIDEO_CHECKPOINT else None
+            timed_video = video_station is not None and self.video_progress.enabled(video_station)
+            if timed_video:
+                extra.update(video_progress=self.video_progress.initial())
+            if attempt.station_type == StationType.CLINICAL_3D or timed_video:
                 extra["timer_started"] = False
                 extra["started_at"] = None
                 attempt.timer_started = False

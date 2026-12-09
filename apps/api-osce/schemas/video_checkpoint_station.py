@@ -35,6 +35,7 @@ class VideoCheckpointStationCreate(BaseModel):
     station_bank_id: PydanticObjectId
     time_limit: int = Field(gt=0)
     video_asset_id: PydanticObjectId
+    video_duration_seconds: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     instruction: Optional[str] = None
     checkpoints: List[VideoCheckpointItemIn] = Field(default_factory=list)
 
@@ -61,6 +62,7 @@ class VideoCheckpointStationDetailView(BaseModel):
     title: str
     time_limit: int
     video_asset_id: PydanticObjectId
+    video_duration_seconds: Optional[float] = None
     instruction: Optional[str] = None
     checkpoints: List[VideoCheckpointItemIn]
     max_score: float
@@ -101,6 +103,7 @@ class VideoCheckpointStationExamView(BaseModel):
     time_limit: int
     video_asset_id: PydanticObjectId
     video_url: str
+    video_duration_seconds: Optional[float] = None
     instruction: Optional[str] = None
     checkpoints: List[VideoCheckpointItemExamView]
 

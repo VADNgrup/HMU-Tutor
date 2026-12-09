@@ -13,6 +13,14 @@ from service.exam.exam_allocator import ExamAllocator
 
 
 class OsceExamService:
+    @staticmethod
+    def normalize_video_times(definition):
+        result = definition.model_copy(deep=True)
+        for position in result.positions:
+            if position.station_type == "VIDEO_CHECKPOINT":
+                position.time_limit_override = None
+        return result
+
     def __init__(self):
         self.helper = OsceExamHelper()
         self.allocator = ExamAllocator()
@@ -35,7 +43,7 @@ class OsceExamService:
         return view
 
     async def create(self, payload, user_id):
-        exam = OsceExam(code=payload.code or f"OSCE-{uuid.uuid4().hex[:12].upper()}", draft=payload.draft, created_by=user_id)
+        exam = OsceExam(code=payload.code or f"OSCE-{uuid.uuid4().hex[:12].upper()}", draft=self.normalize_video_times(payload.draft), created_by=user_id)
         try:
             await self.helper.create(exam)
         except DuplicateKeyError as error:
@@ -69,7 +77,7 @@ class OsceExamService:
 
     async def update(self, exam_id, payload):
         exam = await self._version(exam_id, payload.expected_edit_version)
-        return await self._save(exam, payload.expected_edit_version, {"draft": Encoder(to_db=True).encode(payload.draft)})
+        return await self._save(exam, payload.expected_edit_version, {"draft": Encoder(to_db=True).encode(self.normalize_video_times(payload.draft))})
 
     async def validate(self, exam_id, version):
         exam = await self._version(exam_id, version)

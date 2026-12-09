@@ -11,6 +11,7 @@ import { fetchCurrentStation, fetchOsceSession, fetchOsceResult, startStationTim
 import type { CurrentStationData, OsceEvaluationResult, SessionMetadata, Submission } from "../types/osce.types";
 import { SandboxedSimulationHost, type SandboxedSimulationHostHandle } from "../3d_simulation/components/SandboxedSimulationHost";
 import type { ExamTemplateConfig } from "@/features/osce-studio";
+import { TimedVideoStation, type TimedVideoHandle } from "./TimedVideoStation";
 
 const TemplateStationPlayer = dynamic(() => import("@/features/osce-studio").then(mod => mod.TemplateStationPlayer), {ssr: false});
 const inputClass = "w-full resize-none border border-slate-300 bg-white p-3 text-sm leading-relaxed text-slate-900 focus:border-[#0A3268] focus:outline-none";
@@ -84,6 +85,8 @@ function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; da
   const {confirm, confirmationDialog} = useConfirmDialog();
   const chatEnd = useRef<HTMLDivElement>(null);
   const [selectedQuestion, setSelectedQuestion] = useState(0);
+  const timedVideo = data.station_type === "VIDEO_CHECKPOINT" && Boolean(data.video_progress);
+  const timedPlayer = useRef<TimedVideoHandle>(null);
   const [videoDuration, setVideoDuration] = useState(0);
   const [videoTime, setVideoTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -95,7 +98,7 @@ function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; da
   const live = useRef(true); const busyRef = useRef(false); const timerRequest = useRef(false); const timeoutSent = useRef(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [draftError, setDraftError] = useState("");
   const [deadline, setDeadline] = useState(data.deadline_at);
-  const [ready, setReady] = useState(data.station_type !== "CLINICAL_3D" || Boolean(data.timer_started));
+  const [ready, setReady] = useState((data.station_type !== "CLINICAL_3D" && !timedVideo) || Boolean(data.timer_started));
   const [timerError, setTimerError] = useState(""); const [timeLeft, setTimeLeft] = useState(() => remaining(data.deadline_at, data.time_limit_seconds));
   const [checkpoint, setCheckpoint] = useState<string | null>(null); const [done, setDone] = useState<string[]>([]);
   const [videoError, setVideoError] = useState(false); const [videoRetry, setVideoRetry] = useState(0);
@@ -134,19 +137,20 @@ function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; da
     answers: Object.entries(answers).map(([question_id, answer_text]) => ({question_id, answer_text})),
     ...(data.station_type === "CLINICAL_3D" ? {telemetry: telemetryRef.current} : {})}), [answers, data.attempt_id, data.station_type]);
   useEffect(() => {
-    if (busy || (!Object.keys(answers).length && !telemetry)) return;
+    if (timedVideo || busy || (!Object.keys(answers).length && !telemetry)) return;
     const timer = setTimeout(() => {
       const body = payload();
       saveQueue.current = saveQueue.current.catch(() => {}).then(() => live.current && !busyRef.current ? saveStationDraft(sessionId, body) : undefined)
         .then(() => {if (live.current) setDraftError("");}).catch(() => {if (live.current) setDraftError("Chưa lưu được bản nháp. Nội dung đang nhập vẫn được giữ trên màn hình.");});
     }, 750);
     return () => clearTimeout(timer);
-  }, [answers, telemetry, busy, payload, sessionId]);
+  }, [answers, telemetry, busy, payload, sessionId, timedVideo]);
   const perform = useCallback(async (mode: "next" | "finish" | "cancel") => {
     if (busyRef.current || !live.current) return;
     busyRef.current = true; setBusy(true); setError("");
     try {
       await saveQueue.current.catch(() => {});
+      if (timedVideo && mode !== "cancel") await timedPlayer.current?.flush();
       if (!live.current) return;
       if (mode === "cancel") await cancelOsceSession(sessionId);
       else {
@@ -159,7 +163,7 @@ function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; da
       if (live.current) onChanged();
     } catch (error) {if (live.current) setError(messageOf(error));}
     finally {busyRef.current = false; if (live.current) setBusy(false);}
-  }, [sessionId, data.station_type, payload, onChanged]);
+  }, [sessionId, data.station_type, payload, onChanged, timedVideo]);
   useEffect(() => {
     if (ready && timeLeft === 0 && !timeoutSent.current) {timeoutSent.current = true; void perform("next");}
   }, [ready, timeLeft, perform]);
@@ -191,6 +195,11 @@ function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; da
   const theoryQuestion = data.theory_questions?.[selectedQuestion];
   async function requestAction(mode: "next" | "finish" | "cancel") {
     if (busyRef.current) return;
+    if (timedVideo && mode !== "cancel") {
+      const accepted = await confirm({title: mode === "finish" ? "Nộp bài sớm" : "Nộp trạm video sớm", description: "Các mốc chưa trả lời sẽ không được tính điểm. Những câu đã trả lời vẫn được chấm. Bạn có muốn nộp sớm?", confirmLabel: "Xác nhận nộp sớm", cancelLabel: "Tiếp tục làm bài", destructive: true});
+      if (accepted) void perform(mode);
+      return;
+    }
     if (mode === "next" && data.station_index < data.total_stations) {void perform(mode); return;}
     const accepted = await confirm(mode === "cancel"
       ? {title: "Xác nhận hủy lượt thi", description: "Lượt thi sẽ bị hủy. Bạn có muốn rời phòng thi?", confirmLabel: "Hủy lượt thi", cancelLabel: "Ở lại làm tiếp", destructive: true}
@@ -239,7 +248,8 @@ function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; da
         </div>
       </div>}
       {data.station_type === "THEORY" && <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-12"><aside className="space-y-3 border border-slate-200 bg-white p-4 md:col-span-4"><h3 className="border-b border-slate-100 pb-2 text-xs font-bold uppercase tracking-wide text-slate-900">Danh sách câu hỏi trạm thi ({data.theory_questions?.length || 0})</h3><div className="space-y-2">{data.theory_questions?.map((question, index) => <button type="button" key={question.id} onClick={() => setSelectedQuestion(index)} aria-current={selectedQuestion === index ? "step" : undefined} className={`flex w-full items-center justify-between gap-2 border p-2.5 text-left text-xs font-semibold ${selectedQuestion === index ? "border-blue-600 bg-blue-50 text-blue-900" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}><span className="truncate">Câu {index + 1}: {question.question_content}</span><span className={`shrink-0 px-1.5 py-0.5 text-[10px] ${answers[question.id]?.trim() ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-400"}`}>{answers[question.id]?.trim() ? "Đã ghi nhận" : "Chưa trả lời"}</span></button>)}</div>{data.instruction && <p className="border-t border-slate-100 pt-3 text-xs leading-6 text-slate-500">{data.instruction}</p>}</aside><article className="flex min-w-0 flex-col gap-4 border border-slate-200 bg-white p-5 md:col-span-8">{theoryQuestion ? <><div className="space-y-1"><span className="text-xs font-bold uppercase text-blue-700">Câu hỏi {selectedQuestion + 1} / {data.theory_questions!.length}</span><p className="text-sm font-bold leading-relaxed text-slate-900">{theoryQuestion.question_content}</p></div>{(theoryQuestion.media_url || theoryQuestion.media_asset_id) && <QuestionMedia key={theoryQuestion.id} url={theoryQuestion.media_url} assetId={theoryQuestion.media_asset_id} />}<div className="flex-1 space-y-2"><label className="text-xs font-semibold text-slate-600" htmlFor={`answer-${theoryQuestion.id}`}>Câu trả lời tự luận của bạn:</label><textarea id={`answer-${theoryQuestion.id}`} aria-label={theoryQuestion.question_content} rows={8} placeholder="Nhập lập luận và câu trả lời chuyên môn…" className={inputClass} value={answers[theoryQuestion.id] || ""} onChange={event => setAnswers(rows => ({...rows, [theoryQuestion.id]: event.target.value}))} /></div><div className="flex items-center justify-between border-t border-slate-100 pt-3"><Button variant="outline" className="rounded-none text-xs" disabled={selectedQuestion === 0} onClick={() => setSelectedQuestion(value => Math.max(0, value - 1))}>Câu trước</Button><Button className="rounded-none bg-[#0A3268] text-xs text-white hover:bg-blue-800" disabled={selectedQuestion >= (data.theory_questions?.length || 0) - 1} onClick={() => setSelectedQuestion(value => value + 1)}>Câu tiếp theo</Button></div></> : <p className="py-10 text-center text-xs text-slate-400">Không có câu hỏi lý thuyết.</p>}</article></div>}
-      {data.station_type === "VIDEO_CHECKPOINT" && <div className="space-y-3">{data.instruction && <p className="border border-slate-200 bg-white p-3 text-xs leading-6 text-slate-600">{data.instruction}</p>}<div className="relative flex aspect-video min-h-[420px] w-full items-center justify-center overflow-hidden border border-slate-300 bg-black shadow-md sm:min-h-0">
+      {timedVideo && <TimedVideoStation ref={timedPlayer} data={data} sessionId={sessionId} ready={ready} busy={busy} onStart={startTimer} onComplete={() => void perform("next")} onReload={onChanged} onAnswers={setAnswers} />}
+      {data.station_type === "VIDEO_CHECKPOINT" && !timedVideo && <div className="space-y-3">{data.instruction && <p className="border border-slate-200 bg-white p-3 text-xs leading-6 text-slate-600">{data.instruction}</p>}<div className="relative flex aspect-video min-h-[420px] w-full items-center justify-center overflow-hidden border border-slate-300 bg-black shadow-md sm:min-h-0">
         <video key={videoRetry} ref={video} src={data.video_url} playsInline className="size-full object-contain" onError={() => setVideoError(true)} onLoadedMetadata={event => setVideoDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={event => {setVideoTime(event.currentTarget.currentTime); if (checkpoint) return; const cp = data.checkpoints?.find(item => event.currentTarget.currentTime >= item.timestamp_seconds && !done.includes(item.id)); if (cp) {event.currentTarget.pause(); setCheckpoint(cp.id);}}} />
         {(videoError || !data.video_url) && <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-900/95 p-6 text-center"><AlertCircle className="size-8 text-amber-400" aria-hidden="true" /><p role="alert" className="text-sm font-bold text-white">Chưa tải được video.</p><Button variant="outline" onClick={() => {setVideoError(false); setVideoRetry(value => value + 1);}}>Tải lại video</Button></div>}
         <div className="absolute inset-x-0 bottom-0 space-y-2 bg-linear-to-t from-black/90 to-transparent p-4 text-white"><div className="relative"><input type="range" aria-label="Vị trí phát video" className="w-full accent-blue-500" min={0} max={videoDuration || 1} step={0.1} value={Math.min(videoTime, videoDuration || 1)} disabled={!videoDuration || Boolean(checkpoint)} onChange={event => {if (video.current) video.current.currentTime = Number(event.target.value);}} />{videoDuration > 0 && data.checkpoints?.map(cp => <span key={cp.id} title={`Checkpoint ${clock(cp.timestamp_seconds)}`} className={`pointer-events-none absolute top-1/2 size-2 -translate-y-1/2 border border-white ${done.includes(cp.id) ? "bg-emerald-500" : "bg-amber-400"}`} style={{left: `${Math.min(100, 100 * cp.timestamp_seconds / videoDuration)}%`}} />)}</div><div className="flex items-center justify-between gap-3 text-xs"><div className="flex items-center gap-3"><button type="button" aria-label={playing ? "Tạm dừng video" : "Phát video"} disabled={Boolean(checkpoint)} onClick={() => {if (!video.current) return; if (playing) video.current.pause(); else void video.current.play().catch(() => setVideoError(true));}}>{playing ? <Pause className="size-4" /> : <Play className="size-4" />}</button><button type="button" aria-label={muted ? "Bật âm thanh" : "Tắt âm thanh"} onClick={() => {if (video.current) {video.current.muted = !muted; setMuted(!muted);}}}>{muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}</button><span className="font-mono">{clock(videoTime)} / {videoDuration ? clock(videoDuration) : "—"}</span></div><button type="button" aria-label="Toàn màn hình" onClick={() => void video.current?.parentElement?.requestFullscreen?.().catch(() => {})}><Maximize2 className="size-4" /></button></div></div>

@@ -1,4 +1,5 @@
 from typing import Any, Dict, List, Optional
+import math
 
 from beanie import PydanticObjectId
 from fastapi import HTTPException
@@ -22,6 +23,14 @@ from service.station_library_service import StationLibraryService
 
 
 class VideoCheckpointStationService:
+    @staticmethod
+    def duration(payload):
+        if payload.video_duration_seconds is None:
+            raise HTTPException(status_code=422, detail="Chưa đọc được thời lượng video. Mở video trong Studio rồi lưu lại.")
+        if any(cp.timestamp_seconds > payload.video_duration_seconds for cp in payload.checkpoints):
+            raise HTTPException(status_code=422, detail="Mốc câu hỏi vượt quá thời lượng video.")
+        return math.ceil(payload.video_duration_seconds) + sum(cp.time_limit_seconds or 0 for cp in payload.checkpoints)
+
     def __init__(self):
         self.helper = VideoCheckpointStationHelper()
         self.bank_helper = StationBankHelper()
@@ -36,8 +45,9 @@ class VideoCheckpointStationService:
         station = VideoCheckpointStation(
             station_bank_id=payload.station_bank_id,
             title=payload.title,
-            time_limit=payload.time_limit,
+            time_limit=self.duration(payload),
             video_asset_id=payload.video_asset_id,
+            video_duration_seconds=payload.video_duration_seconds,
             instruction=payload.instruction,
             checkpoints=self._build_checkpoints(payload.checkpoints),
             created_by=current_user_id,
@@ -58,7 +68,8 @@ class VideoCheckpointStationService:
         update_data = {
             "title": payload.title,
             "station_bank_id": payload.station_bank_id,
-            "time_limit": payload.time_limit,
+            "time_limit": self.duration(payload),
+            "video_duration_seconds": payload.video_duration_seconds,
             "video_asset_id": payload.video_asset_id,
             "instruction": payload.instruction,
             "checkpoints": [cp.model_dump(by_alias=True) for cp in checkpoints],
@@ -107,6 +118,7 @@ class VideoCheckpointStationService:
             time_limit=station.time_limit,
             video_asset_id=station.video_asset_id,
             video_url=video_url,
+            video_duration_seconds=station.video_duration_seconds,
             instruction=station.instruction,
             checkpoints=[
                 VideoCheckpointItemExamView(
