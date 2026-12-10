@@ -738,28 +738,30 @@ export function StationEditor({
                 />
               </Field>
             </div>
-            <div className="grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-              <Field label="Trạng thái">
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as "ACTIVE" | "INACTIVE")}
-                  className={authoringFieldClass}
-                >
-                  <option value="INACTIVE">Tạm dừng (Bản nháp)</option>
-                  <option value="ACTIVE">Đang hoạt động</option>
-                </select>
-              </Field>
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
               <Field label="Tình huống lâm sàng / Hướng dẫn cho học viên">
-              <textarea
-                rows={2}
-                value={instruction}
-                onChange={(e) => setInstruction(e.target.value)}
-                placeholder="Mô tả ngắn gọn ca bệnh, bối cảnh và nhiệm vụ học viên cần thực hiện..."
-                className={authoringFieldClass}
-              />
+                <textarea
+                  rows={5}
+                  value={instruction}
+                  onChange={(e) => setInstruction(e.target.value)}
+                  placeholder="Mô tả ngắn gọn ca bệnh, bối cảnh và nhiệm vụ học viên cần thực hiện..."
+                  className={`${authoringFieldClass} [&:is(textarea)]:min-h-36`}
+                />
               </Field>
+              <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-1">
+                <Field label="Trạng thái">
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as "ACTIVE" | "INACTIVE")}
+                    className="h-8 w-full min-w-0 rounded-[3px] border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="INACTIVE">Tạm dừng</option>
+                    <option value="ACTIVE">Đang hoạt động</option>
+                  </select>
+                </Field>
+                <Field label="Mã trạm"><Input value={stationCode} onChange={e => setStationCode(e.target.value.toUpperCase())} placeholder="Tự sinh nếu bỏ trống" disabled={Boolean(editingStationId)} className={authoringFieldClass} /></Field>
+              </div>
             </div>
-            <details className="text-sm text-slate-500"><summary className="cursor-pointer">Mã trạm tùy chọn</summary><div className="mt-3 max-w-sm"><Field label="Mã trạm (tự sinh nếu bỏ trống)"><Input value={stationCode} onChange={e => setStationCode(e.target.value.toUpperCase())} placeholder="OSCE-ECG-01" disabled={Boolean(editingStationId)} className={authoringFieldClass} /></Field></div></details>
           </div>
         )}
       </section>

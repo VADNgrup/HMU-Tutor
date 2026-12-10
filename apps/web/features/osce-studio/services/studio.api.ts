@@ -40,7 +40,7 @@ export function fetchStationCatalog(filters: {specialty_code?: string; bank_id?:
 }
 export const fetchStationContent = (item: Pick<CatalogStation, "station_type" | "station_id">, signal?: AbortSignal) =>
   studioRequest<StationContentPreview>(`station-library/stations/${item.station_type}/${item.station_id}/preview`, "GET", undefined, signal);
-export function fetchExams(filters: {specialty_code?: string; status?: string; q?: string; page?: number}, signal?: AbortSignal) {
+export function fetchExams(filters: {specialty_code?: string; status?: string; q?: string; page?: number; page_size?: number}, signal?: AbortSignal) {
   const query = new URLSearchParams({page_size: "20"});
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key, String(value));
   return studioRequest<ExamPage>(`osce-exams?${query}`, "GET", undefined, signal);

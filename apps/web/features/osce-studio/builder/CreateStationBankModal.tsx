@@ -6,6 +6,7 @@ import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createStationBank, fetchSpecialties, updateStationBank } from "../services/studio.api";
 import type { SpecialtyItem, StationBankItem } from "../types/studio.types";
+import { authoringFieldClass, Field } from "./StationAuthoringFields";
 interface Props { open: boolean; defaultSpecialty?: string; bank?: StationBankItem | null; onClose: () => void; onCreated: (bank: StationBankItem) => void }
 export function CreateStationBankModal({open, defaultSpecialty = "", bank, onClose, onCreated}: Props) {
   return open ? <BankModalBody open={open} defaultSpecialty={defaultSpecialty} bank={bank} onClose={onClose} onCreated={onCreated} /> : null;
@@ -39,20 +40,21 @@ function BankModalBody({open, defaultSpecialty = "", bank, onClose, onCreated}: 
     } catch (error) { setError(error instanceof Error ? error.message : "Không lưu được kho."); }
     finally { setSaving(false); }
   }
-  const input = "w-full border border-slate-200 bg-white p-2 text-sm rounded-none";
   return <>{confirmationDialog}<Dialog open={open} onOpenChange={value => !value && !saving && onClose()}>
-    <DialogContent className="max-w-md rounded-none bg-white"><DialogHeader><DialogTitle>{bank ? "Sửa kho trạm" : "Tạo kho trạm"}</DialogTitle></DialogHeader>
-      <form onSubmit={submit} className="space-y-4">
+    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-none bg-white sm:max-w-3xl"><DialogHeader className="border-b border-slate-100 pb-4"><DialogTitle className="text-lg font-semibold">{bank ? "Sửa kho trạm" : "Tạo kho trạm"}</DialogTitle></DialogHeader>
+      <form onSubmit={submit} className="space-y-5">
         {error && <div role="alert" className="text-sm text-red-700">{error}{!loading && specialties.length === 0 && <button type="button" className="underline ml-2" onClick={() => {setError(""); setLoading(true); setAttempt(v => v + 1);}}>Tải lại danh mục</button>}</div>}
-        <label className="block text-sm">Tên kho<input className={input} required value={title} onChange={e => setTitle(e.target.value)} /></label>
-        <label className="block text-sm">Chuyên ngành<select className={input} disabled={loading || saving} value={code} onChange={e => setCode(e.target.value)} required={!bank}>
-          <option value="">{loading ? "Đang tải…" : bank ? "Chưa gán mã chuyên ngành" : "Chọn chuyên ngành"}</option>
-          {specialties.map(item => <option key={item.code} value={item.code}>{item.name} — {item.major_specialty}</option>)}
-        </select></label>
-        {!loading && specialties.length === 0 && <p className="text-sm text-amber-700">Chưa có danh mục chuyên ngành.</p>}
-        <label className="block text-sm">Chủ đề / Bộ môn<input className={input} value={subject} onChange={e => setSubject(e.target.value)} /></label>
-        <label className="block text-sm">Mô tả<textarea className={input} value={description} onChange={e => setDescription(e.target.value)} /></label>
-        <DialogFooter><Button type="button" variant="outline" disabled={saving} onClick={onClose}>Hủy</Button><Button type="submit" disabled={saving || loading}>{saving ? "Đang lưu…" : "Lưu kho"}</Button></DialogFooter>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><Field label="Tên kho"><input className={authoringFieldClass} required value={title} onChange={e => setTitle(e.target.value)} /></Field></div>
+          <Field label="Chuyên ngành"><select className={authoringFieldClass} disabled={loading || saving} value={code} onChange={e => setCode(e.target.value)} required={!bank}>
+            <option value="">{loading ? "Đang tải…" : bank ? "Chưa gán mã chuyên ngành" : "Chọn chuyên ngành"}</option>
+            {specialties.map(item => <option key={item.code} value={item.code}>{item.name} — {item.major_specialty}</option>)}
+          </select></Field>
+          <Field label="Chủ đề / Bộ môn"><input className={authoringFieldClass} value={subject} onChange={e => setSubject(e.target.value)} /></Field>
+          {!loading && specialties.length === 0 && <p className="text-sm text-amber-700 sm:col-span-2">Chưa có danh mục chuyên ngành.</p>}
+          <div className="sm:col-span-2"><Field label="Mô tả"><textarea rows={5} className={`${authoringFieldClass} [&:is(textarea)]:min-h-32`} value={description} onChange={e => setDescription(e.target.value)} /></Field></div>
+        </div>
+        <DialogFooter className="rounded-none"><Button type="button" variant="outline" className="rounded-[3px]" disabled={saving} onClick={onClose}>Hủy</Button><Button type="submit" className="rounded-[3px] bg-[#0A3268] text-white hover:bg-blue-800" disabled={saving || loading}>{saving ? "Đang lưu…" : "Lưu kho"}</Button></DialogFooter>
       </form>
     </DialogContent>
   </Dialog></>;
