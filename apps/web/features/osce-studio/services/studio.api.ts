@@ -29,6 +29,8 @@ export async function studioRequest<T>(path: string, method = "GET", body?: unkn
 export const fetchSpecialties = () => studioRequest<SpecialtyItem[]>("station-banks/specialties");
 export const updateStationBank = (id: string, body: {title: string; specialty_code?: string; subject: string; description?: string | null}) =>
   studioRequest<StationBankItem & {affected_exam_ids?: string[]}>(`station-banks/${id}`, "PATCH", body);
+export const deleteStationBank = (id: string) =>
+  studioRequest<{deleted: boolean}>(`station-banks/${id}`, "DELETE");
 export function fetchStationCatalog(filters: {specialty_code?: string; bank_id?: string; bank_ids?: string[]; station_ids?: string[]; station_type?: string; status?: string; q?: string; page?: number; page_size?: number; eligible_only?: boolean}, signal?: AbortSignal) {
   const query = new URLSearchParams({page_size: "20"});
   for (const [key, value] of Object.entries(filters)) {

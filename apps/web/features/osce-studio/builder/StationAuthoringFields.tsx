@@ -58,11 +58,12 @@ export function useStationForm(props: AuthoringProps, kind: StationKind, onLoade
     const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", guard); return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
+  const selectedBankId = props.banks.some(bank => bank._id === bankId) ? bankId : "";
   function commonPayload() {
-    if (!title.trim() || !(bankId || props.bankId)) throw new Error("Nhập tên trạm và chọn kho.");
-    return {title: title.trim(), station_bank_id: bankId || props.bankId, time_limit: durationSeconds(time)};
+    if (!title.trim() || !selectedBankId) throw new Error("Nhập tên trạm và chọn kho.");
+    return {title: title.trim(), station_bank_id: selectedBankId, time_limit: durationSeconds(time)};
   }
-  return {id, setId, title, setTitle, bankId: bankId || props.bankId || "", setBankId, time, setTime, status, setStatus, detail, loading, saving, setSaving, uploading, setUploading, error, setError,
+  return {id, setId, title, setTitle, bankId: selectedBankId, setBankId, time, setTime, status, setStatus, detail, loading, saving, setSaving, uploading, setUploading, error, setError,
     notice, setNotice, dirty, setDirty, uncertain, setUncertain, commonPayload, retryLoad: () => {setLoading(true); setError(null); setReload(value => value + 1);}};
 }
 export type StationFormState = ReturnType<typeof useStationForm>;

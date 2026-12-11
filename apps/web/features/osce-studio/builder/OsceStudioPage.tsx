@@ -2,8 +2,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
-import { Box, ChevronDown, ClipboardList, FolderPlus, Folders, Images, Pencil } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Box, ClipboardList, Folders, Images } from "lucide-react";
 import { StationManagementTable } from "@/features/admin/components/StationManagementTable";
 import type { StationFilters } from "@/features/admin/components/StationManagementTable";
 import { StationPackageUploader } from "@/features/admin/components/StationPackageUploader";
@@ -14,7 +13,7 @@ import { fetchSpecialties, fetchStationBanks } from "../services/studio.api";
 import { STATION_LABELS } from "../types/studio.types";
 import type { CatalogStation, SpecialtyItem, StationBankItem, StationKind } from "../types/studio.types";
 import { AssetLibraryTab } from "./AssetLibraryTab";
-import { CreateStationBankModal } from "./CreateStationBankModal";
+import { StationBankManagementModal } from "./StationBankManagementModal";
 import { StationEditor } from "./StationEditor";
 import { TemplatePreviewModal } from "./TemplatePreviewModal";
 import { TheoryStationEditor } from "./TheoryStationEditor";
@@ -33,7 +32,7 @@ export function OsceStudioPage() {
   const [editing, setEditing] = useState<CatalogStation | null>(null); const [readOnly, setReadOnly] = useState(false);
   const [dirty, setDirty] = useState(false); const [refresh, setRefresh] = useState(0);
   const [error, setError] = useState<unknown>(null); const [loading, setLoading] = useState(true);
-  const [bankModal, setBankModal] = useState(false); const [editBank, setEditBank] = useState<StationBankItem | null>(null);
+  const [bankModal, setBankModal] = useState(false);
   const [zipBank, setZipBank] = useState(""); const [templatePreview, setTemplatePreview] = useState<string | null>(null);
   const [preview, setPreview] = useState<{url: string; title: string; code?: string; id?: string; data?: StationPreviewResponse}>();
   const load = useCallback(() => Promise.all([fetchStationBanks(), fetchSpecialties()])
@@ -59,13 +58,22 @@ export function OsceStudioPage() {
   }
   function bankSaved(bank: StationBankItem) {
     setBanks(rows => [...rows.filter(row => row._id !== bank._id), bank]);
-    setFilters(value => ({...value, bank_id: bank._id, specialty_code: bank.specialty_code || "", page: 1}));
-    setZipBank(bank._id); setRefresh(value => value + 1);
+    setFilters(value => value.bank_id === bank._id ? {...value, specialty_code: bank.specialty_code || "", page: 1} : value);
+    setRefresh(value => value + 1);
   }
-  const selectedBank = banks.find(bank => bank._id === filters.bank_id);
-  const bankActions = <DropdownMenu><DropdownMenuTrigger render={<Button variant="outline" aria-label="Quản lý kho" title="Quản lý kho" className="h-9 gap-1.5 rounded-none border-slate-200 text-xs text-slate-600"><Folders className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Quản lý kho</span><ChevronDown className="size-3.5" aria-hidden="true" /></Button>} />
-    <DropdownMenuContent align="end" className="w-52 rounded-none border border-slate-200"><DropdownMenuItem onClick={() => {setEditBank(null); setBankModal(true);}}><FolderPlus className="size-4" aria-hidden="true" />Tạo kho</DropdownMenuItem><DropdownMenuItem disabled={!selectedBank} onClick={() => {setEditBank(selectedBank || null); setBankModal(true);}}><Pencil className="size-4" aria-hidden="true" />Sửa kho đang chọn</DropdownMenuItem></DropdownMenuContent>
-  </DropdownMenu>;
+  const banksLoaded = useCallback((rows: StationBankItem[], catalog: SpecialtyItem[]) => {
+    setBanks(rows); setSpecialties(catalog);
+    setFilters(value => value.bank_id && !rows.some(bank => bank._id === value.bank_id) ? {...value, bank_id: "", page: 1} : value);
+    setZipBank(value => rows.some(bank => bank._id === value) ? value : "");
+    setRefresh(value => value + 1);
+  }, []);
+  function bankDeleted(id: string) {
+    setBanks(rows => rows.filter(bank => bank._id !== id));
+    setFilters(value => value.bank_id === id ? {...value, bank_id: "", page: 1} : value);
+    setZipBank(value => value === id ? "" : value);
+    setRefresh(value => value + 1);
+  }
+  const bankActions = <Button variant="outline" aria-label="Quản lý kho" title="Quản lý kho" onClick={() => setBankModal(true)} className="h-9 gap-1.5 rounded-none border-slate-200 text-xs text-slate-600"><Folders className="size-4" aria-hidden="true" />Quản lý kho</Button>;
   const editorProps = {banks, bankId: filters.bank_id, stationId: editing?.station_id, readOnly, onSaved: () => setRefresh(value => value + 1), onCancel: () => navigate("list"), onDirtyChange: setDirty};
   return <div className="space-y-5 pb-12">{confirmationDialog}
     <header className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-center"><div><h1 className="text-2xl font-bold tracking-tight text-slate-900">OSCE Studio</h1><p className="mt-1 text-sm text-slate-500">Quản lý đề thi và các trạm.</p></div>
@@ -97,7 +105,7 @@ export function OsceStudioPage() {
       {tab === "library" && <AssetLibraryTab />}
       {tab === "exams" && <ExamManagementTable banks={banks} specialties={specialties} filters={examFilters} onFiltersChange={setExamFilters} onDirtyChange={setDirty} onPreview3D={preview3D} />}
     </>}
-    <CreateStationBankModal open={bankModal} bank={editBank} defaultSpecialty={filters.specialty_code} onClose={() => setBankModal(false)} onCreated={bankSaved} />
+    {bankModal && <StationBankManagementModal defaultSpecialty={filters.specialty_code} onClose={() => setBankModal(false)} onLoaded={banksLoaded} onSaved={bankSaved} onDeleted={bankDeleted} />}
     <TemplatePreviewModal open={Boolean(templatePreview)} onClose={() => setTemplatePreview(null)} stationId={templatePreview} />
     <StationPreviewModal isOpen={Boolean(preview)} onClose={() => setPreview(undefined)} previewUrl={preview?.url || ""} stationTitle={preview?.title || ""} stationCode={preview?.code} stationId={preview?.id} previewData={preview?.data} />
   </div>;

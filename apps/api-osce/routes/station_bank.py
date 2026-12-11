@@ -49,3 +49,8 @@ async def get_bank(bank_id: PydanticObjectId):
 @router.patch("/{bank_id}", dependencies=[Depends(edit_role)])
 async def update_bank(bank_id: PydanticObjectId, payload: StationBankUpdate):
     return await service.update(bank_id, payload)
+
+
+@router.delete("/{bank_id}", dependencies=[Depends(edit_role)])
+async def delete_bank(bank_id: PydanticObjectId):
+    return await service.delete(bank_id)

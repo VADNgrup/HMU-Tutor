@@ -89,7 +89,8 @@ export function StationEditor({
   const [infoExpanded, setInfoExpanded] = useState(!editingStationId);
   const [reasoningExpanded, setReasoningExpanded] = useState(false);
 
-  const [stationBankId, setStationBankId] = useState(initialBankId || "");
+  const [selectedBankId, setStationBankId] = useState(initialBankId || "");
+  const stationBankId = banks.some(bank => bank._id === selectedBankId) ? selectedBankId : "";
   const [stationCode, setStationCode] = useState("");
   const [title, setTitle] = useState("");
   const [specialty, setSpecialty] = useState("Tim mạch");
@@ -155,10 +156,10 @@ export function StationEditor({
   }, [loadLibrary]);
 
   useEffect(() => {
-    if (!stationBankId && initialBankId && !editingStationId) {
+    if (!stationBankId && initialBankId && banks.some(bank => bank._id === initialBankId) && !editingStationId) {
       setStationBankId(initialBankId);
     }
-  }, [initialBankId, stationBankId, editingStationId]);
+  }, [initialBankId, stationBankId, editingStationId, banks]);
 
   useEffect(() => {
     if (!editingStationId) {

@@ -87,6 +87,32 @@ class StationBankService:
     async def get_detail(self, bank_id: PydanticObjectId) -> Dict[str, Any]:
         return (await self._views([await self._get_or_404(bank_id)]))[0]
 
+    async def delete(self, bank_id: PydanticObjectId) -> Dict[str, bool]:
+        bank = await self._get_or_404(bank_id)
+        # Include deleted records: historical stations must keep their bank.
+        for model in (TheoryStation, InterviewStation, VideoCheckpointStation, Clinical3DStation):
+            station = await model.get_motor_collection().find_one(
+                {"station_bank_id": bank.id}, {"_id": 1}
+            )
+            if station:
+                raise HTTPException(status_code=409, detail={
+                    "code": "BANK_NOT_EMPTY",
+                    "message_vi": "Không thể xóa kho còn trạm hoặc bản ghi trạm được giữ cho lịch sử. Chỉ có thể xóa kho rỗng.",
+                })
+        collection = StationBank.get_motor_collection().database["OSCE_exams"]
+        exam = await collection.find_one({
+            "status": {"$ne": RecordStatus.DELETED.value},
+            "$or": [{f"{version}.positions.bank_ids": bank.id} for version in ("draft", "published")],
+        }, {"_id": 1})
+        if exam:
+            raise HTTPException(status_code=409, detail={
+                "code": "BANK_IN_USE",
+                "message_vi": "Không thể xóa kho đang được đề thi sử dụng. Hãy bỏ kho khỏi bản nháp và bản phát hành của đề trước.",
+            })
+        if not await self.helper.delete(bank.id):
+            raise HTTPException(status_code=404, detail="Kho không còn tồn tại.")
+        return {"deleted": True}
+
     async def list_banks(
         self,
         search_text: str = "",
