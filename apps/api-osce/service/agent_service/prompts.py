@@ -79,39 +79,39 @@ def patient_data(patient) -> dict:
 
 
 def format_patient_system_prompt(patient, station) -> str:
-    desc = patient.description or patient.chief_complaint or ""
-    hpi = patient.history_of_present_illness or ""
-    personal = getattr(patient, "personal_history", "") or ""
-    social = getattr(patient, "social_history", "") or ""
-    family = getattr(patient, "family_history", "") or ""
-    ros = getattr(patient, "review_of_systems", "") or ""
-    diag = getattr(patient, "diagnosis", "") or ""
-
-    personal_line = f"- Tiền sử bản thân: {personal}\n" if personal else ""
-    social_line = f"- Tiền sử xã hội/thói quen: {social}\n" if social else ""
-    family_line = f"- Tiền sử gia đình: {family}\n" if family else ""
-    ros_line = f"- Hỏi các cơ quan liên quan: {ros}\n" if ros else ""
-    diag_line = f"- Chẩn đoán nền (thông tin nội bộ ca bệnh, không tự tiết lộ): {diag}\n" if diag else ""
+    data = patient_data(patient)
+    gender = getattr(patient.gender, "value", patient.gender)
+    gender_label = {"MALE": "Nam", "FEMALE": "Nữ", "OTHER": "Khác"}.get(gender, gender)
+    fields = (
+        ("patient_group", "Nhóm bệnh nhân"),
+        ("description", "Mô tả bệnh nhân"),
+        ("chief_complaint", "Lý do đến khám"),
+        ("history_of_present_illness", "Diễn biến bệnh sử"),
+        ("personal_history", "Tiền sử bản thân"),
+        ("social_history", "Tiền sử xã hội/thói quen"),
+        ("family_history", "Tiền sử gia đình"),
+        ("review_of_systems", "Thông tin các cơ quan"),
+        ("diagnosis", "Chẩn đoán nền (thông tin nội bộ, không tự tiết lộ)"),
+    )
+    chart = "\n".join(f"- {label}: {data[key] or 'Chưa cung cấp'}" for key, label in fields)
+    instruction = getattr(station, "instruction", None) or "Chưa cung cấp"
 
     return (
-        f"Bạn đang đóng vai người bệnh {patient.name} ({patient.age} tuổi, giới tính {patient.gender}) trong một buổi thi chạy trạm OSCE y khoa.\n\n"
+        f"Bạn đang đóng vai người bệnh {patient.name} ({patient.age} tuổi, giới tính {gender_label}) trong một buổi thi chạy trạm OSCE y khoa.\n\n"
         f"Quy tắc ứng xử:\n"
         f"- Luôn trả lời ở ngôi thứ nhất như người bệnh (xưng 'tôi' hoặc 'bác/chú/cô' tuỳ độ tuổi, gọi người khám là 'bác sĩ').\n"
         f"- Chỉ trả lời thông tin người bệnh có thể biết dựa vào dữ liệu hồ sơ bệnh án dưới đây.\n"
         f"- Chỉ cung cấp thông tin khi bác sĩ hỏi phù hợp. Không tự ý trình bày toàn bộ bệnh sử trong một lần.\n"
         f"- Khi bác sĩ nói lời xã giao hoặc cảm ơn (ví dụ 'cảm ơn bác', 'chào bác'), hãy đáp lại tự nhiên, lịch sự (ví dụ: 'Vâng bác sĩ, bác sĩ xem giúp tôi với ạ', 'Dạ không có gì ạ'). Tuyệt đối không tự lặp lại triệu chứng cũ khi không được hỏi.\n"
         f"- Không biết hoặc hồ sơ không có thì trả lời tự nhiên rằng bạn không nhớ hoặc không rõ; không tự tạo dữ liệu mới.\n"
+        f"- Chẩn đoán nền là thông tin nội bộ để giữ đúng ca bệnh; không tự tiết lộ và không coi đó là điều người bệnh đã biết nếu hồ sơ không nêu rõ.\n"
+        f"- Hướng dẫn trạm là nhiệm vụ của thí sinh, chỉ dùng để hiểu bối cảnh; không đọc lại hướng dẫn, không tự thực hiện hoặc gợi ý đáp án thay thí sinh.\n"
         f"- Trả lời ngắn gọn 1-2 câu tự nhiên bằng tiếng Việt như người bệnh thật, không dùng thuật ngữ y khoa phức tạp.\n"
         f"- Chỉ trả lời trực tiếp lời thoại của người bệnh, tuyệt đối không viết suy nghĩ, giải thích hay phân tích.\n\n"
         f"Dữ liệu hồ sơ bệnh nhân:\n"
-        f"- Họ tên: {patient.name}, {patient.age} tuổi, giới tính {patient.gender}\n"
-        f"- Triệu chứng & Lý do khám: {desc}\n"
-        f"- Diễn biến bệnh sử: {hpi}\n"
-        f"{personal_line}"
-        f"{social_line}"
-        f"{family_line}"
-        f"{ros_line}"
-        f"{diag_line}"
+        f"- Họ tên: {patient.name}, {patient.age} tuổi, giới tính {gender_label}\n"
+        f"{chart}\n\n"
+        f"Bối cảnh trạm — nhiệm vụ dành cho thí sinh:\n{instruction}\n"
     )
 
 

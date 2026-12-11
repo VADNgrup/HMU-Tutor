@@ -76,7 +76,7 @@ class SessionService:
     def public_session(session):
         view = {key: getattr(session, key) for key in ("user_id", "status", "started_at", "finished_at", "max_total_score", "purpose", "initialization_state", "created_at")}
         view.update(id=str(session.id), _id=str(session.id), total_score=session.total_score if session.status == SessionStatus.COMPLETED else None)
-        view["exam"] = ({"title": session.exam_snapshot.title, "revision": session.exam_revision, "specialty_code": session.specialty_code, "source": session.exam_snapshot.source} if session.exam_snapshot else None)
+        view["exam"] = ({"title": session.exam_snapshot.title, "instruction": getattr(session.exam_snapshot, "instruction", "") or "", "revision": session.exam_revision, "specialty_code": session.specialty_code, "source": session.exam_snapshot.source} if session.exam_snapshot else None)
         return view
 
     async def entry(self, user):

@@ -300,9 +300,8 @@ class MessageService:
             dialog.append({"role": "assistant" if m.sender == MessageSender.PATIENT_AGENT else "user", "content": content})
         dialog.append({"role": "user", "content": text})
 
-        context = prompts.format_interview_context(patient, station, dialog)
         llm_messages = prompts.format_interview_messages(patient, station, dialog)
-        reply_stream = self.patient_agent.stream_reply(llm_messages, context=context)
+        reply_stream = self.patient_agent.stream_reply(llm_messages)
 
         return student_message, reply_stream
 

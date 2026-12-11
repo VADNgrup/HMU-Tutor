@@ -226,6 +226,10 @@ function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; da
         <Button variant="ghost" className="text-xs text-slate-500" disabled={busy} onClick={() => void requestAction("cancel")}><LogOut className="size-3.5" aria-hidden="true" />Hủy lượt thi</Button>
       </div>
     </div>
+    {data.exam?.instruction?.trim() && <details open={data.station_index === 1} className="border border-slate-200 bg-white px-4 py-3 text-sm">
+      <summary className="cursor-pointer font-semibold text-[#0A3268]">Hướng dẫn chung</summary>
+      <p className="mt-3 whitespace-pre-wrap leading-relaxed text-slate-600">{data.exam.instruction}</p>
+    </details>}
     {error && <div className="space-y-2 border border-red-200 bg-red-50 p-3"><p role="alert" className="text-sm text-red-800">{error}</p><Button variant="outline" onClick={onChanged}>Tải lại trạng thái trạm</Button></div>}
     {draftError && <p role="status" className="text-xs text-amber-800">{draftError}</p>}
     {timerError && <div className="space-y-2 border border-red-200 bg-red-50 p-3"><p role="alert">Chưa bắt đầu tính giờ: {timerError}</p><Button variant="outline" onClick={() => void startTimer()}>Thử bắt đầu tính giờ lại</Button></div>}
@@ -233,7 +237,11 @@ function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; da
       {data.station_type === "PATIENT_INTERVIEW" && <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-12">
         <div className="space-y-4 md:col-span-4">
           {data.instruction && <div className="space-y-2 border border-amber-200 bg-amber-50/60 p-4 text-sm"><h3 className="flex items-center gap-1.5 font-bold text-amber-900"><AlertCircle className="size-4 text-amber-700" aria-hidden="true" />Hướng dẫn trạm thi</h3><p className="whitespace-pre-wrap leading-relaxed text-amber-800">{data.instruction}</p></div>}
-          {data.patient_profile && <div className="space-y-3 border border-slate-200 bg-white p-4 text-sm"><div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2"><h3 className="font-bold text-slate-900">Hồ sơ người bệnh ảo</h3><span className={`border px-2 py-0.5 text-[10px] font-bold ${connected ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}>{connected ? "Trực tuyến" : "Chưa kết nối"}</span></div><div className="space-y-1"><p className="text-sm font-bold text-slate-900">{data.patient_profile.name}</p><p className="text-slate-500">{data.patient_profile.age} tuổi · {data.patient_profile.gender === "MALE" ? "Nam" : data.patient_profile.gender === "FEMALE" ? "Nữ" : "Khác"}{data.patient_profile.patient_group ? ` · ${data.patient_profile.patient_group}` : ""}</p>{data.patient_profile.description && <p className="pt-2 leading-relaxed text-slate-600"><strong>Mô tả bệnh cảnh: </strong>{data.patient_profile.description}</p>}</div></div>}
+          {data.patient_profile && <div className="space-y-3 border border-slate-200 bg-white p-4 text-sm">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2"><h3 className="font-bold text-slate-900">Hồ sơ người bệnh ảo</h3><span className={`border px-2 py-0.5 text-[10px] font-bold ${connected ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}>{connected ? "Trực tuyến" : "Chưa kết nối"}</span></div>
+            {(data.patient_profile.avt_id || data.patient_profile.avatar_url) && <QuestionMedia key={data.patient_profile.avt_id || data.patient_profile.avatar_url} assetId={data.patient_profile.avt_id} url={data.patient_profile.avatar_url} portrait />}
+            <div className="space-y-1"><p className="text-sm font-bold text-slate-900">{data.patient_profile.name}</p><p className="text-slate-500">{data.patient_profile.age} tuổi · {data.patient_profile.gender === "MALE" ? "Nam" : data.patient_profile.gender === "FEMALE" ? "Nữ" : "Khác"}{data.patient_profile.patient_group ? ` · ${data.patient_profile.patient_group}` : ""}</p>{data.patient_profile.description && <p className="pt-2 leading-relaxed text-slate-600"><strong>Mô tả bệnh cảnh: </strong>{data.patient_profile.description}</p>}</div>
+          </div>}
         </div>
         <div className="flex h-[520px] min-w-0 flex-col border border-slate-200 bg-white md:col-span-8 md:h-[calc(100dvh-240px)] md:min-h-[560px] md:max-h-[800px]"><div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 p-3"><span className="text-xs font-bold text-slate-800">Hội thoại khám bệnh với người bệnh ảo</span></div>
           <div role="log" aria-label="Hội thoại với người bệnh" className="flex-1 space-y-3 overflow-y-auto p-4">
@@ -260,7 +268,7 @@ function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; da
   </section>;
 }
 
-function QuestionMedia({url, assetId}: {url?: string; assetId?: string | null}) {
+function QuestionMedia({url, assetId, portrait = false}: {url?: string; assetId?: string | null; portrait?: boolean}) {
   const [source, setSource] = useState(url || ""); const [error, setError] = useState(false); const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (url || !assetId) return;
@@ -268,7 +276,7 @@ function QuestionMedia({url, assetId}: {url?: string; assetId?: string | null}) 
     fetchQuestionMedia(assetId, controller.signal).then(value => {if (active) {setSource(value); setError(false);}}).catch(() => {if (active) setError(true);});
     return () => {active = false; controller.abort();};
   }, [url, assetId, retry]);
-  return error ? <div><p role="alert">Chưa tải được hình minh họa.</p><Button variant="outline" onClick={() => {setError(false); setRetry(value => value + 1);}}>Tải lại hình</Button></div> : source ? <Image src={source} alt="Hình minh họa câu hỏi" width={800} height={500} unoptimized className="max-h-80 w-auto object-contain" onError={() => setError(true)} /> : <p role="status">Đang tải hình…</p>;
+  return error ? <div><p role="alert">{portrait ? "Chưa tải được ảnh bệnh nhân." : "Chưa tải được hình minh họa."}</p><Button variant="outline" onClick={() => {setError(false); setSource(url || ""); setRetry(value => value + 1);}}>Tải lại hình</Button></div> : source ? <Image src={source} alt={portrait ? "Ảnh bệnh nhân" : "Hình minh họa câu hỏi"} width={portrait ? 120 : 800} height={portrait ? 120 : 500} unoptimized className={portrait ? "size-28 border border-slate-200 bg-slate-50 object-contain" : "max-h-80 w-auto object-contain"} onError={() => setError(true)} /> : <p role="status">{portrait ? "Đang tải ảnh bệnh nhân…" : "Đang tải hình…"}</p>;
 }
 
 function Results({result}: {result: OsceEvaluationResult}) {

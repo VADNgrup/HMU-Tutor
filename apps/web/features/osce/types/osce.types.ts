@@ -3,7 +3,7 @@ import { Clinical3DStationExamView } from "../3d_simulation/types/simulation.typ
 export type OsceStationType = "VIDEO_CHECKPOINT" | "PATIENT_INTERVIEW" | "THEORY" | "CLINICAL_3D";
 export type SessionStatus = "CREATED" | "IN_PROGRESS" | "FINALIZING" | "COMPLETED" | "CANCELLED";
 export type SessionPurpose = "STANDARD" | "PREVIEW";
-export interface ExamSummary {title: string; revision: number; specialty_code: string; source?: "DRAFT" | "PUBLISHED"}
+export interface ExamSummary {title: string; instruction?: string; revision: number; specialty_code: string; source?: "DRAFT" | "PUBLISHED"}
 export interface SessionMetadata {
   id: string; _id: string; status: SessionStatus; initialization_state: "PREPARING" | "READY" | "FAILED";
   purpose: SessionPurpose; exam: ExamSummary | null; finished_at: string | null;
@@ -53,6 +53,7 @@ export interface PatientProfile {
   gender: "MALE" | "FEMALE" | "OTHER";
   patient_group?: string;
   description?: string;
+  avt_id?: string | null;
   avatar_url?: string;
 }
 
