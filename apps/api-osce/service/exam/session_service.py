@@ -12,7 +12,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, DocumentTooLarge
 from pydantic import ValidationError
 
-from helpers import ResultHelper, SessionHelper, StationAttemptHelper, StationBankHelper
+from helpers import ResultHelper, SessionHelper, StationAttemptHelper
 from models.enums import AttemptStatus, SessionStatus, StationType
 from models.result import BaseResult
 from models.session import Session, ExamSessionSnapshot
@@ -40,7 +40,6 @@ class SessionService:
     def __init__(self):
         self.session_helper = SessionHelper()
         self.attempt_helper = StationAttemptHelper()
-        self.bank_helper = StationBankHelper()
         self.result_helper = ResultHelper()
         self.evaluation_service = EvaluationService()
         self.allocator = ExamAllocator()
@@ -173,7 +172,7 @@ class SessionService:
                         exam_revision=exam.published_revision, positions=exam.published.positions, captured_at=datetime.utcnow(),
                         source=preview[0] if preview else "PUBLISHED", edit_version=preview[1] if preview and preview[0] == "DRAFT" else None)
                     prepared = {"exam_id": exam.id, "exam_revision": exam.published_revision, "specialty_code": code,
-                        "exam_snapshot": Encoder(to_db=True).encode(exam_snapshot), "max_total_score": sum(a.max_score_snapshot for a in attempts)}
+                        "exam_snapshot": Encoder(to_db=True).encode(exam_snapshot.model_dump()), "max_total_score": sum(a.max_score_snapshot for a in attempts)}
                     changed = await Session.get_motor_collection().update_one({"_id": session.id, "initialization_state": "PREPARING",
                         "allocation_token": token, "allocation_lease_until": {"$gt": datetime.utcnow()}}, {"$set": prepared})
                     if changed.matched_count != 1: raise RuntimeError("Preparation claim lost")
@@ -270,56 +269,6 @@ class SessionService:
             return False
         deadline = self._deadline_of(attempt)
         return deadline is not None and datetime.utcnow() >= deadline
-
-    async def start_session(
-        self, user_id: PydanticObjectId, specialty: str, subject: Optional[str],
-        station_type: StationType, station_count: int,
-    ) -> Session:
-        bank_ids = await self.bank_helper.find_ids(specialty, subject, station_type)
-        if not bank_ids:
-            raise HTTPException(status_code=404, detail="No station bank matches this specialty/subject")
-
-        handler = self._handler_for(station_type)
-        stations = await handler.sample_stations(bank_ids, station_count)
-        if len(stations) < station_count:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Only {len(stations)} ACTIVE station(s) available, need {station_count}",
-            )
-
-        session = await self.session_helper.create(
-            Session(
-                user_id=user_id,
-                total_score=0.0,
-                max_total_score=sum(handler.max_score(s) for s in stations),
-                status=SessionStatus.CREATED,
-            )
-        )
-
-        attempts = []
-        # Kiểm tra cấu hình thời gian trạm từ web_setting nếu có
-        osce_time_limit = None
-        try:
-            from core.database import get_database
-            db_conn = get_database()
-            if db_conn is not None:
-                doc = await db_conn["web_setting"].find_one({"name": "osce-exam-config"})
-                if doc and isinstance(doc.get("config"), dict):
-                    osce_time_limit = doc["config"].get("station_time_limit_seconds")
-        except Exception as e:
-            logger.warning(f"Failed to fetch osce-exam-config: {e}")
-
-        for index, s in enumerate(stations, start=1):
-            snapshot = handler.attempt_snapshot(s)
-            if station_type != StationType.VIDEO_CHECKPOINT and osce_time_limit and isinstance(osce_time_limit, (int, float)) and osce_time_limit > 0:
-                snapshot["time_limit"] = int(osce_time_limit)
-            attempts.append(StationAttempt(
-                session_id=session.id, station_id=s.id, station_type=station_type, index=index,
-                status=AttemptStatus.NOT_STARTED, **snapshot,
-            ))
-        await self.attempt_helper.create_many(attempts)
-
-        return session
 
     async def get_session(self, session_id: PydanticObjectId, owner_id: Optional[PydanticObjectId] = None) -> Dict[str, Any]:
         return self.public_session(await self._get_session_or_404(session_id, owner_id, require_ready=False))

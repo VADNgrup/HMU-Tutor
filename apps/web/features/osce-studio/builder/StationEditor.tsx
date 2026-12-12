@@ -25,7 +25,7 @@ import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Model3DCanvas } from "../canvas/Model3DCanvas";
 import { Canvas2DEditor } from "../canvas/Canvas2DEditor";
 import { captureGlbThumbnail } from "../canvas/glbThumbnail";
-import { authoringFieldClass, Field, StationBankSelect } from "./StationAuthoringFields";
+import { authoringFieldClass, Field, SpecialtySelect } from "./StationAuthoringFields";
 import { StationReasoningEditor } from "./StationReasoningEditor";
 import { TemplatePreviewModal, type TemplatePreviewDraft } from "./TemplatePreviewModal";
 import {
@@ -42,7 +42,7 @@ import type {
   Position3D,
   ReasoningQuestionDraft,
   SequenceStepItem,
-  StationBankItem,
+  SpecialtyItem,
   TemplateAnchorItem,
   TemplateInteractionType,
   TemplatePointItem,
@@ -64,8 +64,8 @@ const DEFAULT_PROMPTS: Record<TemplateInteractionType, string> = {
 };
 
 interface StationEditorProps {
-  banks: StationBankItem[];
-  initialBankId?: string;
+  specialties: SpecialtyItem[];
+  initialSpecialtyCode?: string;
   onDirtyChange?: (dirty: boolean) => void;
   editingStationId?: string | null;
   onSaved: () => void;
@@ -73,15 +73,14 @@ interface StationEditorProps {
 }
 
 export function StationEditor({
-  banks,
-  initialBankId,
+  specialties,
+  initialSpecialtyCode,
   onDirtyChange,
   editingStationId = null,
   onSaved,
   onCancelEdit,
 }: StationEditorProps) {
   const {confirm, confirmationDialog} = useConfirmDialog();
-  const [originalBankId, setOriginalBankId] = useState<string>();
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -89,11 +88,11 @@ export function StationEditor({
   const [infoExpanded, setInfoExpanded] = useState(!editingStationId);
   const [reasoningExpanded, setReasoningExpanded] = useState(false);
 
-  const [selectedBankId, setStationBankId] = useState(initialBankId || "");
-  const stationBankId = banks.some(bank => bank._id === selectedBankId) ? selectedBankId : "";
+  const [selectedSpecialtyCode, setSpecialtyCode] = useState(initialSpecialtyCode || "");
+  const specialtyCode = specialties.some(item => item.code === selectedSpecialtyCode) ? selectedSpecialtyCode : "";
   const [stationCode, setStationCode] = useState("");
   const [title, setTitle] = useState("");
-  const [specialty, setSpecialty] = useState("Tim mạch");
+  const specialty = specialties.find(item => item.code === specialtyCode)?.name || "";
   const [timeLimit, setTimeLimit] = useState(240);
   const [instruction, setInstruction] = useState("");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("INACTIVE");
@@ -155,11 +154,6 @@ export function StationEditor({
     loadLibrary();
   }, [loadLibrary]);
 
-  useEffect(() => {
-    if (!stationBankId && initialBankId && banks.some(bank => bank._id === initialBankId) && !editingStationId) {
-      setStationBankId(initialBankId);
-    }
-  }, [initialBankId, stationBankId, editingStationId, banks]);
 
   useEffect(() => {
     if (!editingStationId) {
@@ -172,11 +166,9 @@ export function StationEditor({
     fetchTemplateStation(editingStationId)
       .then((detail) => {
         if (!active) return;
-        setStationBankId(detail.station_bank_id);
-        setOriginalBankId(detail.station_bank_id);
+        setSpecialtyCode(detail.specialty_code || "");
         setStationCode(detail.station_code);
         setTitle(detail.title);
-        setSpecialty(detail.specialty);
         setTimeLimit(detail.time_limit);
         setInstruction(detail.instruction || "");
         setStatus(detail.status === "ACTIVE" ? "ACTIVE" : "INACTIVE");
@@ -553,11 +545,10 @@ export function StationEditor({
   );
 
   const validateBeforeSave = (): string | null => {
-    if (!stationBankId) {
+    if (!specialtyCode) {
       setInfoExpanded(true);
-      return "Vui lòng chọn kho trạm.";
+      return "Vui lòng chọn chuyên ngành.";
     }
-    if (!editingStationId && !banks.find(bank => bank._id === stationBankId)?.mapped) return "Kho cần mã chuyên ngành hợp lệ trước khi thêm trạm.";
     if (!title.trim() || title.trim().length < 2) {
       setInfoExpanded(true);
       return "Vui lòng nhập tên trạm thi.";
@@ -582,7 +573,7 @@ export function StationEditor({
     return null;
   };
 
-  const signature = JSON.stringify({stationBankId, title, stationCode, timeLimit, instruction, status, previewDraft, reasoningQuestions});
+  const signature = JSON.stringify({specialtyCode, title, stationCode, timeLimit, instruction, status, previewDraft, reasoningQuestions});
   const savedSignature = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (loadingDetail) {savedSignature.current = undefined; return;}
@@ -600,10 +591,9 @@ export function StationEditor({
     setSaving(true);
     try {
       const payload = {
-        station_bank_id: stationBankId,
+        specialty_code: specialtyCode,
         station_code: stationCode.trim() || undefined,
         title: title.trim(),
-        specialty,
         time_limit: timeLimit,
         instruction: instruction.trim(),
         status,
@@ -724,9 +714,9 @@ export function StationEditor({
                   className={authoringFieldClass}
                 />
               </Field>
-              <Field label="Kho trạm"><StationBankSelect banks={banks} value={stationBankId} allowLegacyId={originalBankId} onChange={async value => {
-                if (editingStationId && value !== stationBankId && !(await confirm({title: "Đổi kho của trạm", description: "Đổi kho có thể ảnh hưởng chuyên ngành và các đề đang dùng trạm. Tiếp tục?", confirmLabel: "Đổi kho"}))) return;
-                setStationBankId(value);
+              <Field label="Chuyên ngành"><SpecialtySelect specialties={specialties} value={specialtyCode} onChange={async value => {
+                if (editingStationId && value !== specialtyCode && !(await confirm({title: "Đổi chuyên ngành của trạm", description: "Các đề đang dùng trạm có thể cần kiểm tra lại sau khi đổi chuyên ngành. Tiếp tục?", confirmLabel: "Đổi chuyên ngành"}))) return;
+                setSpecialtyCode(value);
               }} /></Field>
               <Field label="Thời lượng (giây)">
                 <Input

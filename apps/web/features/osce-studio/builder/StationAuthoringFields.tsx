@@ -8,13 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { fetchMediaChoices, fetchMediaDetail, fetchMediaUrl, fetchSourceStation, newObjectId, resumeMediaUpload, StudioError } from "../services/studio.api";
 import type { PendingMediaUpload } from "../services/studio.api";
-import type { MediaChoice, QuestionDraft, SourceStation, StationBankItem, StationKind } from "../types/studio.types";
+import type { MediaChoice, QuestionDraft, SourceStation, SpecialtyItem, StationKind } from "../types/studio.types";
 
 export const fieldClass = "w-full border border-slate-200 bg-white p-2 text-sm rounded-none disabled:bg-slate-50";
 export const authoringFieldClass = "min-h-10 w-full min-w-0 rounded-[3px] border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-500 [&:is(textarea)]:min-h-24 [&:is(textarea)]:resize-y";
 export const authoringClass = "min-w-0 space-y-5 rounded-[3px] border border-slate-200 bg-white p-4 sm:p-6 [&_button]:rounded-[3px]";
 export const sectionClass = "min-w-0 space-y-4 rounded-[3px] border border-slate-200 p-4 sm:p-5";
-export interface AuthoringProps { banks: StationBankItem[]; bankId?: string; stationId?: string; readOnly?: boolean; onSaved: () => void; onCancel: () => void; onDirtyChange?: (dirty: boolean) => void }
+export interface AuthoringProps { specialties: SpecialtyItem[]; specialtyCode?: string; stationId?: string; readOnly?: boolean; onSaved: () => void; onCancel: () => void; onDirtyChange?: (dirty: boolean) => void }
 export function Field({label, children}: {label: string; children: React.ReactNode}) {
   const id = useId();
   return <div className="min-w-0 space-y-1.5 text-sm font-medium text-slate-700"><label htmlFor={id}>{label}</label>{React.isValidElement<{id?: string}>(children) ? React.cloneElement(children, {id}) : children}</div>;
@@ -36,7 +36,7 @@ export function durationSeconds(text: string, allowZero = false) {
 export function useStationForm(props: AuthoringProps, kind: StationKind, onLoaded?: (row: SourceStation) => void) {
   const onDirtyChange = props.onDirtyChange;
   const [id, setId] = useState(props.stationId);
-  const [title, setTitle] = useState(""); const [bankId, setBankId] = useState(props.bankId || "");
+  const [title, setTitle] = useState(""); const [specialtyCode, setSpecialtyCode] = useState(props.specialtyCode || "");
   const [time, setTime] = useState("04:00"); const [status, setStatus] = useState("INACTIVE");
   const [detail, setDetail] = useState<SourceStation | null>(null);
   const [loading, setLoading] = useState(Boolean(props.stationId)); const [saving, setSaving] = useState(false);
@@ -47,7 +47,7 @@ export function useStationForm(props: AuthoringProps, kind: StationKind, onLoade
     if (!props.stationId) return;
     let live = true;
     fetchSourceStation(kind, props.stationId).then(row => {
-      if (!live) return; setDetail(row); setTitle(row.title); setBankId(row.station_bank_id); setTime(durationText(row.time_limit)); setStatus(row.status);
+      if (!live) return; setDetail(row); setTitle(row.title); setSpecialtyCode(row.specialty_code || ""); setTime(durationText(row.time_limit)); setStatus(row.status);
       onLoaded?.(row);
     }).catch(error => live && setError(error)).finally(() => live && setLoading(false));
     return () => { live = false; };
@@ -58,39 +58,31 @@ export function useStationForm(props: AuthoringProps, kind: StationKind, onLoade
     const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", guard); return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
-  const selectedBankId = props.banks.some(bank => bank._id === bankId) ? bankId : "";
+  const selectedSpecialtyCode = props.specialties.some(item => item.code === specialtyCode) ? specialtyCode : "";
   function commonPayload() {
-    if (!title.trim() || !selectedBankId) throw new Error("Nhập tên trạm và chọn kho.");
-    return {title: title.trim(), station_bank_id: selectedBankId, time_limit: durationSeconds(time)};
+    if (!title.trim() || !selectedSpecialtyCode) throw new Error("Nhập tên trạm và chọn chuyên ngành.");
+    return {title: title.trim(), specialty_code: selectedSpecialtyCode, time_limit: durationSeconds(time)};
   }
-  return {id, setId, title, setTitle, bankId: selectedBankId, setBankId, time, setTime, status, setStatus, detail, loading, saving, setSaving, uploading, setUploading, error, setError,
+  return {id, setId, title, setTitle, specialtyCode: selectedSpecialtyCode, setSpecialtyCode, time, setTime, status, setStatus, detail, loading, saving, setSaving, uploading, setUploading, error, setError,
     notice, setNotice, dirty, setDirty, uncertain, setUncertain, commonPayload, retryLoad: () => {setLoading(true); setError(null); setReload(value => value + 1);}};
 }
 export type StationFormState = ReturnType<typeof useStationForm>;
-export function StationBankSelect({banks, value, onChange, allowLegacyId, id}: {
-  banks: StationBankItem[]; value: string; onChange: (value: string) => void; allowLegacyId?: string; id?: string;
+export function SpecialtySelect({specialties, value, onChange, id}: {
+  specialties: SpecialtyItem[]; value: string; onChange: (value: string) => void; id?: string;
 }) {
-  const selected = banks.find(bank => bank._id === value);
-  return <div className="min-w-0 space-y-1.5">
-    <select id={id} required className={authoringFieldClass} value={value} onChange={event => onChange(event.target.value)}>
-      <option value="">Chọn kho trạm</option>
-      {banks.map(bank => <option key={bank._id} value={bank._id} disabled={!bank.mapped && bank._id !== allowLegacyId}>
-        {bank.title}{banks.some(other => other._id !== bank._id && other.title === bank.title) ? ` — ${bank.specialty_name || bank.specialty || "Chưa gán chuyên ngành"}` : ""}
-      </option>)}
-    </select>
-    {selected && <p className={`break-words text-xs font-normal ${selected.mapped ? "text-slate-500" : "text-amber-700"}`}>
-      {selected.mapped ? `Chuyên ngành: ${selected.specialty_name || selected.specialty}` : "Kho chưa được gán chuyên ngành hợp lệ."}
-    </p>}
-  </div>;
+  return <select id={id} required className={authoringFieldClass} value={value} onChange={event => onChange(event.target.value)}>
+    <option value="">Chọn chuyên ngành</option>
+    {specialties.map(item => <option key={item.code} value={item.code}>{item.name} — {item.major_specialty}</option>)}
+  </select>;
 }
 export function StationHeader({form, props, computedTime}: {form: StationFormState; props: AuthoringProps; computedTime?: string}) {
   const {confirm, confirmationDialog} = useConfirmDialog();
   return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_180px]">{confirmationDialog}
     <Field label="Tên trạm"><input required className={authoringFieldClass} value={form.title} onChange={e => form.setTitle(e.target.value)} /></Field>
-    <Field label="Kho trạm"><StationBankSelect banks={props.banks} value={form.bankId} allowLegacyId={props.stationId ? form.detail?.station_bank_id : undefined} onChange={async nextBank => {
+    <Field label="Chuyên ngành"><SpecialtySelect specialties={props.specialties} value={form.specialtyCode} onChange={async nextCode => {
       const wasDirty = form.dirty;
-      if (form.id && nextBank !== form.bankId && !(await confirm({"title": "Đổi kho của trạm", "description": "Đổi kho có thể ảnh hưởng chuyên ngành và các đề đang dùng trạm. Tiếp tục?", "confirmLabel": "Đổi kho", "destructive": false}))) {form.setDirty(wasDirty); return;}
-      form.setBankId(nextBank); form.setDirty(true);
+      if (form.id && nextCode !== form.specialtyCode && !(await confirm({"title": "Đổi chuyên ngành của trạm", "description": "Các đề đang dùng trạm có thể cần kiểm tra lại sau khi đổi chuyên ngành. Tiếp tục?", "confirmLabel": "Đổi chuyên ngành", "destructive": false}))) {form.setDirty(wasDirty); return;}
+      form.setSpecialtyCode(nextCode); form.setDirty(true);
     }} /></Field>
     <Field label="Thời lượng (phút:giây)"><input required readOnly={computedTime !== undefined} pattern="[0-9]+:[0-5][0-9]" className={authoringFieldClass} value={computedTime ?? form.time} onChange={e => form.setTime(e.target.value)} /></Field>
   </div>;
@@ -102,13 +94,13 @@ export function StationActions({form, props, save, maximum}: {form: StationFormS
     <div className="flex flex-wrap gap-2">
       {!props.readOnly && <><Button type="button" className="h-9 bg-[#0A3268] text-white hover:bg-blue-900" disabled={form.saving || form.uploading || form.loading || form.uncertain} onClick={() => save(false)}>{form.saving ? "Đang lưu…" : "Lưu nội dung"}</Button>
         <Button type="button" className="h-9" variant="outline" disabled={form.saving || form.uploading || form.loading || form.uncertain} onClick={() => save(true)}>Lưu và kích hoạt</Button></>}
-      <Button type="button" className="h-9" variant="outline" disabled={form.saving} onClick={props.onCancel}>Quay lại kho</Button>
+      <Button type="button" className="h-9" variant="outline" disabled={form.saving} onClick={props.onCancel}>Quay lại danh sách trạm</Button>
       {Boolean(form.error) && !form.detail && props.stationId && <Button type="button" variant="outline" onClick={form.retryLoad}>Tải lại nội dung</Button>}
     </div>
     </div>
     <Problem error={form.error} />
     {form.notice && <p role="status" className="text-sm text-emerald-800">{form.notice}</p>}
-    {form.uncertain && <p className="text-sm text-amber-800">Chưa xác nhận được thao tác tạo. Mở kho kiểm tra trước khi tạo lại để tránh trùng dữ liệu.</p>}
+    {form.uncertain && <p className="text-sm text-amber-800">Chưa xác nhận được thao tác tạo. Mở danh sách kiểm tra trước khi tạo lại để tránh trùng dữ liệu.</p>}
   </div>;
 }
 function VideoMediaPicker({value, onSelect, onClose}: {value?: string | null; onSelect: (item: MediaChoice) => void; onClose: () => void}) {

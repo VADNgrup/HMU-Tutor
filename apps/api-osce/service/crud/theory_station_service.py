@@ -3,7 +3,7 @@ from typing import Any, Dict, Optional
 from beanie import PydanticObjectId
 from fastapi import HTTPException
 
-from helpers import MediaAssetHelper, StationBankHelper, TheoryStationHelper
+from helpers import MediaAssetHelper, TheoryStationHelper
 from models.enums import RecordStatus, ResultStatus, StationType
 from models.media_asset import MediaAsset
 from models.result import TheoryResult
@@ -20,22 +20,21 @@ from schemas.theory_station import (
     TheoryStationPut,
 )
 from schemas.media_asset import MediaAssetView
-from service.crud.station_bank_service import StationBankService
+from service.specialty_service import require_specialty
 from service.station_library_service import StationLibraryService
 
 
 class TheoryStationService:
     def __init__(self):
         self.helper = TheoryStationHelper()
-        self.bank_helper = StationBankHelper()
         self.media_helper = MediaAssetHelper()
 
     async def create(self, payload: TheoryStationCreate, current_user_id: PydanticObjectId) -> TheoryStation:
-        await self._check_bank(payload.station_bank_id)
+        await require_specialty(payload.specialty_code)
         await self._check_media_exists(payload.theory_questions)
 
         station = TheoryStation(
-            station_bank_id=payload.station_bank_id,
+            specialty_code=payload.specialty_code,
             title=payload.title,
             time_limit=payload.time_limit,
             theory_questions=self._build_questions(payload.theory_questions),
@@ -46,14 +45,14 @@ class TheoryStationService:
     async def put_content(self, station_id: PydanticObjectId, payload: TheoryStationPut) -> TheoryStation:
         station = await self._get_or_404(station_id)
 
-        await self._check_bank(payload.station_bank_id, allow_unmapped=payload.station_bank_id == station.station_bank_id)
+        await require_specialty(payload.specialty_code)
 
         await self._check_media_exists(payload.theory_questions)
 
         questions = self._build_questions(payload.theory_questions)
         update_data = {
             "title": payload.title,
-            "station_bank_id": payload.station_bank_id,
+            "specialty_code": payload.specialty_code,
             "time_limit": payload.time_limit,
             "theory_questions": [q.model_dump(by_alias=True) for q in questions],
         }
@@ -61,7 +60,7 @@ class TheoryStationService:
 
     async def publish(self, station_id: PydanticObjectId) -> TheoryStation:
         station = await self._get_or_404(station_id)
-        await self._check_bank(station.station_bank_id)
+        await require_specialty(station.specialty_code)
         await StationLibraryService().assert_ready(station, StationType.THEORY)
         if not station.theory_questions:
             raise HTTPException(status_code=400, detail="Cannot publish a station with no questions")
@@ -81,14 +80,14 @@ class TheoryStationService:
     async def list_stations(
         self,
         search_text: str = "",
-        station_bank_id: Optional[PydanticObjectId] = None,
+        specialty_code: Optional[str] = None,
         status: Optional[RecordStatus] = None,
         page: int = 1,
         page_size: int = 20,
     ) -> Dict[str, Any]:
         return await self.helper.list_stations(
             search_text=search_text,
-            station_bank_id=station_bank_id,
+            specialty_code=specialty_code,
             status=status,
             page=page,
             page_size=page_size,
@@ -218,12 +217,6 @@ class TheoryStationService:
                 for q in station.theory_questions
             ],
         )
-
-    async def _check_bank(self, station_bank_id: PydanticObjectId, *, allow_unmapped: bool = False) -> None:
-        bank = await self.bank_helper.get_by_id(station_bank_id)
-        if not bank:
-            raise HTTPException(status_code=404, detail="Station bank not found")
-        await StationBankService.check_bank_specialty(bank, allow_unmapped=allow_unmapped)
 
     def _build_questions(self, questions_in) -> list:
         return [

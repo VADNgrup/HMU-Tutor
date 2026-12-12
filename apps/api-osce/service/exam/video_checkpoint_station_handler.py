@@ -35,14 +35,6 @@ class VideoCheckpointStationHandler(StationTypeHandler):
         self.media_service = MediaAssetService()
         self.theory_grader = TheoryGrader()
 
-    async def sample_stations(
-        self, station_bank_ids: List[PydanticObjectId], count: int
-    ) -> List[VideoCheckpointStation]:
-        return await self.helper.sample_random(
-            {"station_bank_id": {"$in": station_bank_ids}, "status": RecordStatus.ACTIVE},
-            size=count,
-        )
-
     def attempt_snapshot(self, station: VideoCheckpointStation) -> Dict[str, Any]:
         return {"time_limit": station.time_limit}
 

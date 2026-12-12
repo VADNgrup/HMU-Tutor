@@ -1,6 +1,5 @@
 from .user.helper_user import UserHelper
 from ._mongo_base import BeanieBaseHelper
-from .helper_station_bank import StationBankHelper
 from .helper_theory_station import TheoryStationHelper
 from .helper_media_asset import MediaAssetHelper
 from .helper_session import SessionHelper
@@ -16,7 +15,6 @@ from .helper_rubric import RubricHelper
 __all__ = [
     "UserHelper",
     "BeanieBaseHelper",
-    "StationBankHelper",
     "TheoryStationHelper",
     "MediaAssetHelper",
     "SessionHelper",

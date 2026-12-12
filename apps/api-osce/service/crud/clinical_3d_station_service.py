@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional
 from beanie import PydanticObjectId
 from fastapi import HTTPException
 from core.minio_client import MinioClient
-from helpers import Clinical3DStationHelper, MediaAssetHelper, StationBankHelper
+from helpers import Clinical3DStationHelper, MediaAssetHelper
 from models.clinical_3d_station import Clinical3DStation
 from models.enums import AssetScope, RecordStatus, StationRuntimeMode, StationType
 from models.media_asset import MediaAsset
@@ -25,7 +25,6 @@ from schemas.clinical_3d_station import (
 class Clinical3DStationService:
     def __init__(self):
         self.helper = Clinical3DStationHelper()
-        self.bank_helper = StationBankHelper()
         self.media_helper = MediaAssetHelper()
 
     def max_score(self, station: Clinical3DStation) -> float:

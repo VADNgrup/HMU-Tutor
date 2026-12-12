@@ -13,7 +13,6 @@ from auth.current_user import require_role
 from models.clinical_3d_station import Clinical3DStation, ReasoningQuestionItem, TemplateConfig
 from models.enums import AssetScope, MediaType, RecordStatus, StationRuntimeMode, StationType, UserRole
 from models.media_asset import MediaAsset
-from models.station_bank import StationBank
 from schemas.clinical_3d_station import (
     StationAdminItemView,
     StationAdminListResponse,
@@ -26,7 +25,7 @@ from schemas.clinical_3d_station import (
     TemplateStationUpsertRequest,
 )
 from service.crud.clinical_3d_station_service import Clinical3DStationService
-from service.crud.station_bank_service import StationBankService
+from service.specialty_service import require_specialty
 from service.simulation_3d.ingestion.importer import StationIngestionImporter
 from service.simulation_3d.ingestion.validator import StationIngestionValidator
 from service.station_library_service import (
@@ -169,16 +168,7 @@ async def create_template_station(
     payload: TemplateStationUpsertRequest,
     user=Depends(admin_role),
 ):
-    try:
-        bank_oid = PydanticObjectId(payload.station_bank_id)
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã ngân hàng đề thi không hợp lệ")
-
-    bank = await StationBank.get(bank_oid)
-    if not bank:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ngân hàng đề thi")
-
-    specialty = await StationBankService.check_bank_specialty(bank)
+    specialty = await require_specialty(payload.specialty_code)
 
     code = (payload.station_code or "").strip() or f"STUDIO-{uuid.uuid4().hex[:8].upper()}"
     existing = await Clinical3DStation.find_one(
@@ -199,7 +189,7 @@ async def create_template_station(
         target_status = RecordStatus(payload.status.upper())
 
     station = Clinical3DStation(
-        station_bank_id=bank_oid,
+        specialty_code=specialty.code,
         status=target_status,
         runtime_mode=StationRuntimeMode.DECLARATIVE_TEMPLATE,
         station_code=code,
@@ -232,7 +222,7 @@ async def create_template_station(
 @router.post("/upload-package", response_model=StationUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_station_package(
     file: UploadFile = File(...),
-    station_bank_id: Optional[str] = Form(None),
+    specialty_code: str = Form(...),
     user=Depends(admin_role),
 ):
     if not file.filename or not file.filename.lower().endswith(".zip"):
@@ -241,22 +231,7 @@ async def upload_station_package(
             detail="Tệp tải lên bắt buộc phải có định dạng .zip",
         )
 
-    bank_oid: Optional[PydanticObjectId] = None
-    if not station_bank_id:
-        raise HTTPException(status_code=422, detail="Chọn bank có chuyên ngành trước khi nhập gói ZIP.")
-    if station_bank_id:
-        try:
-            bank_oid = PydanticObjectId(station_bank_id)
-        except Exception:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Mã ngân hàng đề thi station_bank_id không hợp lệ",
-            )
-
-    bank = await StationBank.get(bank_oid)
-    if not bank:
-        raise HTTPException(status_code=404, detail="Không tìm thấy kho đích.")
-    await StationBankService.check_bank_specialty(bank)
+    specialty = await require_specialty(specialty_code)
 
     with tempfile.TemporaryDirectory() as temp_dir:
         try:
@@ -288,7 +263,7 @@ async def upload_station_package(
         try:
             import_result = await importer.import_package(
                 validation_result=validation_result,
-                station_bank_id=bank_oid,
+                specialty_code=specialty.code,
                 created_by=user.id if hasattr(user, "id") else None,
             )
         except ValueError as error:
@@ -576,7 +551,7 @@ async def get_template_station(
 
     return {
         "id": str(station.id),
-        "station_bank_id": str(station.station_bank_id),
+        "specialty_code": station.specialty_code,
         "station_code": station.station_code or "",
         "title": station.title,
         "specialty": station.specialty,
@@ -608,26 +583,17 @@ async def update_template_station(
 ):
     try:
         oid = PydanticObjectId(station_id)
-        bank_oid = PydanticObjectId(payload.station_bank_id)
     except Exception:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã định danh không hợp lệ")
-
+        raise HTTPException(status_code=400, detail="Mã định danh không hợp lệ")
     station = await Clinical3DStation.get(oid)
     if not station or station.status == RecordStatus.DELETED:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy trạm thi")
-
-    bank = await StationBank.get(bank_oid)
-    if not bank:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ngân hàng đề thi")
-
-    specialty = await StationBankService.check_bank_specialty(
-        bank, allow_unmapped=station.station_bank_id == bank_oid,
-    )
+        raise HTTPException(status_code=404, detail="Không tìm thấy trạm thi")
+    specialty = await require_specialty(payload.specialty_code)
 
     ref_ids, owned_ids = await _classify_template_assets(payload.template_config)
-    station.station_bank_id = bank_oid
+    station.specialty_code = specialty.code
     station.title = payload.title.strip()
-    station.specialty = specialty.name if specialty else station.specialty
+    station.specialty = specialty.name
     station.time_limit = payload.time_limit
     station.instruction = payload.instruction
     station.runtime_mode = StationRuntimeMode.DECLARATIVE_TEMPLATE

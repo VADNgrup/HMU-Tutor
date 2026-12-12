@@ -41,11 +41,6 @@ class InterviewStationHandler(StationTypeHandler):
         self.interview_grader = InterviewGrader()
         self.station_service = InterviewStationService()
 
-    async def sample_stations(self, station_bank_ids: List[PydanticObjectId], count: int) -> List[InterviewStation]:
-        return await self.helper.sample_random(
-            {"station_bank_id": {"$in": station_bank_ids}, "status": RecordStatus.ACTIVE}, size=count
-        )
-
     def attempt_snapshot(self, station: InterviewStation) -> Dict[str, Any]:
         return {"time_limit": station.time_limit}
 

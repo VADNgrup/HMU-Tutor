@@ -1,6 +1,23 @@
 from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
-from models.osce_exam import ExamDefinition
+from beanie import PydanticObjectId
+from models.enums import StationType
+
+
+class FixedPositionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    id: str = Field(min_length=1)
+    station_type: Optional[StationType] = None
+    station_id: Optional[PydanticObjectId] = None
+    time_limit_override: Optional[StrictInt] = Field(default=None, gt=0)
+
+
+class ExamDefinition(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = ""
+    specialty_code: Optional[str] = None
+    instruction: str = ""
+    positions: list[FixedPositionIn] = Field(default_factory=list)
 
 
 class ExamCreate(BaseModel):

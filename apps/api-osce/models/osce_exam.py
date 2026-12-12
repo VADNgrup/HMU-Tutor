@@ -12,9 +12,9 @@ class ExamPosition(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     id: str = Field(min_length=1)
     station_type: Optional[StationType] = None
-    selection_mode: Literal["FIXED", "RANDOM"]
+    selection_mode: Literal["FIXED", "RANDOM"] = Field(default="FIXED", exclude=True)
     station_id: Optional[PydanticObjectId] = None
-    bank_ids: list[PydanticObjectId] = Field(default_factory=list)
+    bank_ids: list[PydanticObjectId] = Field(default_factory=list, exclude=True)
     time_limit_override: Optional[StrictInt] = Field(default=None, gt=0)
 
 
@@ -40,6 +40,7 @@ class OsceExam(Document):
 
     class Settings:
         name = "OSCE_exams"
+        bson_encoders = {ExamPosition: lambda position: position.model_dump()}
         indexes = [
             pymongo.IndexModel([("code", 1)], unique=True),
             pymongo.IndexModel([("status", 1), ("published.specialty_code", 1)]),

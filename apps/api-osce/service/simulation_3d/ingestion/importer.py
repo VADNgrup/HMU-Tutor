@@ -17,9 +17,8 @@ from models.clinical_3d_station import (
 )
 from models.enums import MediaType, RecordStatus, StationRuntimeMode
 from models.media_asset import MediaAsset
-from models.station_bank import StationBank
 from service.simulation_3d.ingestion.validator import ValidationResult
-from service.crud.station_bank_service import StationBankService
+from service.specialty_service import require_specialty
 
 
 @dataclass
@@ -111,11 +110,8 @@ class StationIngestionImporter:
         await asset.save()
         return asset
 
-    async def import_package(self, validation_result: ValidationResult, station_bank_id=None, created_by=None) -> ImportResult:
-        bank = await StationBank.get(station_bank_id) if station_bank_id else None
-        if not bank:
-            raise ValueError("Chọn kho đích hợp lệ trước khi nhập ZIP.")
-        specialty = await StationBankService.check_bank_specialty(bank)
+    async def import_package(self, validation_result: ValidationResult, specialty_code=None, created_by=None) -> ImportResult:
+        specialty = await require_specialty(specialty_code)
         code = validation_result.manifest.get("station_code", "") if validation_result.manifest else ""
         if not isinstance(code, str) or not code.strip() or code in (".", "..") or any(character in code for character in ("/", "\\", "\x00")):
             raise ValueError("Mã trạm trong ZIP không hợp lệ.")
@@ -123,7 +119,7 @@ class StationIngestionImporter:
         failure = ImportResult(False, "", code, "", specialty.name, 0, [], 0,
             validation_result.total_size_bytes, "", "FAILED")
         try:
-            result = await self._import_revision(validation_result, bank, specialty.name, prefix, created_by)
+            result = await self._import_revision(validation_result, specialty.code, specialty.name, prefix, created_by)
             if result.success:
                 return result
             failure = result
@@ -143,7 +139,7 @@ class StationIngestionImporter:
     async def _import_revision(
         self,
         validation_result: ValidationResult,
-        bank: StationBank,
+        specialty_code: str,
         specialty_name: str,
         prefix: str,
         created_by: Optional[PydanticObjectId] = None,
@@ -311,7 +307,7 @@ class StationIngestionImporter:
 
         if not station:
             station = Clinical3DStation(
-                station_bank_id=bank.id,
+                specialty_code=specialty_code,
                 station_code=station_code,
                 title=manifest["title"],
                 specialty=specialty_name,
@@ -331,7 +327,7 @@ class StationIngestionImporter:
             station.title = manifest["title"]
             if station.runtime_mode != StationRuntimeMode.CUSTOM_BUNDLE or station.status == RecordStatus.DELETED:
                 raise ValueError("Mã trạm đã thuộc nguồn khác hoặc đã xóa; hãy dùng mã khác.")
-            station.station_bank_id = bank.id
+            station.specialty_code = specialty_code
             station.specialty = specialty_name
             station.time_limit = int(manifest.get("time_limit_seconds", 300))
             station.instruction = manifest.get("instruction")

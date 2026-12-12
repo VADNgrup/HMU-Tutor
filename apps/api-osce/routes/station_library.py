@@ -26,15 +26,14 @@ class LibraryAssetUpdateRequest(BaseModel):
 @router.get("/stations")
 async def list_station_catalog(
     specialty_code: Optional[str] = None,
-    bank_ids: Optional[list[PydanticObjectId]] = Query(None),
     station_ids: Optional[list[PydanticObjectId]] = Query(None, max_length=50),
     station_type: Optional[StationType] = None,
     status: Optional[RecordStatus] = None,
     q: str = "", page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
-    eligible_only: bool = False, user=Depends(admin_role),
+    user=Depends(admin_role),
 ):
-    return await service.list_stations(specialty_code=specialty_code, bank_ids=bank_ids,
-        station_ids=station_ids, station_type=station_type, status_filter=status, q=q, page=page, page_size=page_size, eligible_only=eligible_only)
+    return await service.list_stations(specialty_code=specialty_code,
+        station_ids=station_ids, station_type=station_type, status_filter=status, q=q, page=page, page_size=page_size)
 
 
 @router.get("/stations/{station_type}/{station_id}/preview")

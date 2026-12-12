@@ -8,7 +8,7 @@ from routes.media.api_media import router as media_router
 from routes.patient_profile import router as patient_profile_router
 from routes.rubric import router as rubric_router
 from routes.session import router as session_router
-from routes.station_bank import router as station_bank_router
+from routes.specialty import router as specialty_router
 from routes.theory_station import router as theory_station_router
 from routes.video_checkpoint_station import router as video_checkpoint_station_router
 from routes.clinical_3d_station import router as clinical_3d_station_router
@@ -51,7 +51,7 @@ async def health_check():
 app.include_router(auth_router, tags=["Auth"], prefix="/auth")
 app.include_router(auth_router, tags=["Auth"], prefix="/api/v1/auth")
 app.include_router(auth_router, tags=["Users"], prefix="/api/v1/users")
-app.include_router(station_bank_router, tags=["Station Bank"], prefix="/station-banks")
+app.include_router(specialty_router, tags=["Specialties"], prefix="/specialties")
 app.include_router(theory_station_router, tags=["Theory Station"], prefix="/theory-stations")
 app.include_router(video_checkpoint_station_router, tags=["Video Checkpoint Station"], prefix="/video-checkpoint-stations")
 app.include_router(patient_profile_router, tags=["Patient Profile"], prefix="/patient-profiles")

@@ -103,7 +103,7 @@ class TemplateConfig(BaseModel):
 
 
 class Clinical3DStation(Document):
-    station_bank_id: PydanticObjectId
+    specialty_code: Optional[str] = None
     status: RecordStatus = RecordStatus.INACTIVE
     runtime_mode: StationRuntimeMode = StationRuntimeMode.CUSTOM_BUNDLE
     station_code: Optional[str] = None
@@ -134,6 +134,6 @@ class Clinical3DStation(Document):
     class Settings:
         name = "OSCE_clinical_3d_stations"
         indexes = [
-            pymongo.IndexModel([("station_bank_id", 1), ("status", 1)]),
+            pymongo.IndexModel([("specialty_code", 1), ("status", 1), ("updated_at", -1), ("_id", -1)]),
             pymongo.IndexModel([("model_asset_id", 1)]),
         ]

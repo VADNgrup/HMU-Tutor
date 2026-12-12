@@ -16,10 +16,6 @@ class StationTypeHandler(ABC):
         return await resolve_station(attempt, self)
 
     @abstractmethod
-    async def sample_stations(self, station_bank_ids: List[PydanticObjectId], count: int) -> List[Any]:
-        ...
-
-    @abstractmethod
     def attempt_snapshot(self, station: Any) -> Dict[str, Any]:
         ...
 

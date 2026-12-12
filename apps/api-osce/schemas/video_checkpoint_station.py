@@ -32,7 +32,7 @@ class VideoCheckpointStationCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     title: str = Field(min_length=1)
-    station_bank_id: PydanticObjectId
+    specialty_code: str = Field(min_length=1)
     time_limit: int = Field(gt=0)
     video_asset_id: PydanticObjectId
     video_duration_seconds: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
@@ -57,7 +57,7 @@ class VideoCheckpointStationPut(VideoCheckpointStationCreate):
 
 class VideoCheckpointStationDetailView(BaseModel):
     id: PydanticObjectId
-    station_bank_id: PydanticObjectId
+    specialty_code: Optional[str] = None
     status: RecordStatus
     title: str
     time_limit: int

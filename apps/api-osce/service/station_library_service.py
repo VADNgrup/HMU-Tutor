@@ -13,7 +13,6 @@ from core.minio_client import MinioClient
 from models.clinical_3d_station import Clinical3DStation
 from models.enums import AssetScope, MediaType, RecordStatus, StationType, StationRuntimeMode
 from models.media_asset import MediaAsset
-from models.station_bank import StationBank
 from models.specialty import Specialty
 from models.theory_station import TheoryStation
 from models.interview_station import InterviewStation
@@ -125,13 +124,7 @@ class StationLibraryService:
     def _positive(value):
         return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
 
-    async def _station_catalog(self, *, specialty_code=None, bank_ids=None, station_ids=None, station_type=None, status_filter=None, q=""):
-        bank_query = {}
-        if specialty_code:
-            bank_query["specialty_code"] = specialty_code
-        if bank_ids:
-            bank_query["_id"] = {"$in": bank_ids}
-        banks = {bank.id: bank for bank in await StationBank.find(bank_query).to_list()}
+    async def _station_catalog(self, *, specialty_code=None, station_ids=None, station_type=None, status_filter=None, q=""):
         specialties = {row.code: row for row in await Specialty.find_all().to_list()}
         entries = []
         for kind, model in self.STATION_MODELS.items():
@@ -140,8 +133,8 @@ class StationLibraryService:
             query = {"status": status_filter or {"$ne": RecordStatus.DELETED}}
             if station_ids is not None:
                 query["_id"] = {"$in": station_ids}
-            if specialty_code or bank_ids:
-                query["station_bank_id"] = {"$in": list(banks)}
+            if specialty_code:
+                query["specialty_code"] = specialty_code
             if q.strip():
                 query["title"] = {"$regex": re.escape(q.strip()), "$options": "i"}
             entries.extend((kind, station) for station in await model.find(query).to_list())
@@ -156,7 +149,7 @@ class StationLibraryService:
         for kind, station in entries:
             asset_ids.update(self._asset_refs(kind, station, patients))
         assets = {row.id: row for row in await MediaAsset.find({"_id": {"$in": list(asset_ids)}}).to_list()} if asset_ids else {}
-        return [self._catalog_item(kind, station, banks, specialties, patients, rubrics, assets) for kind, station in entries]
+        return [self._catalog_item(kind, station, specialties, patients, rubrics, assets) for kind, station in entries]
 
     @staticmethod
     def _asset_refs(kind, station, patients):
@@ -176,14 +169,13 @@ class StationLibraryService:
             refs.update((station.template_config.visual_asset_id, station.template_config.audio_asset_id))
         return refs - {None}
 
-    def _catalog_item(self, kind, station, banks, specialties, patients, rubrics, assets):
+    def _catalog_item(self, kind, station, specialties, patients, rubrics, assets):
         issues = []
         def issue(path, message):
             issues.append({"path": path, "message_vi": message})
-        bank = banks.get(station.station_bank_id)
-        specialty = specialties.get(bank.specialty_code) if bank else None
+        specialty = specialties.get(station.specialty_code)
         if not specialty:
-            issue("station_bank_id", "Kho chưa có mã chuyên ngành hợp lệ.")
+            issue("specialty_code", "Trạm chưa được gán chuyên ngành hợp lệ.")
         if station.status != RecordStatus.ACTIVE:
             issue("status", "Trạm chưa được kích hoạt.")
         if not station.title.strip() or not self._positive(station.time_limit):
@@ -266,8 +258,7 @@ class StationLibraryService:
         if not self._positive(maximum):
             issue("max_score", "Điểm tối đa phải hữu hạn và lớn hơn 0.")
         return {
-            "station_id": str(station.id), "station_type": kind, "station_bank_id": str(station.station_bank_id),
-            "bank_title": bank.title if bank else "Kho không còn tồn tại", "specialty_code": bank.specialty_code if bank else None,
+            "station_id": str(station.id), "station_type": kind, "specialty_code": station.specialty_code,
             "specialty_name": specialty.name if specialty else None, "major_specialty": specialty.major_specialty if specialty else None,
             "title": station.title, "status": station.status, "time_limit": station.time_limit,
             "max_score": maximum if self._positive(maximum) else None, "ready_for_exam": not issues,
@@ -318,16 +309,40 @@ class StationLibraryService:
                     "answers": [], "explanation": None}
         return view
 
-    async def list_stations(self, *, page=1, page_size=20, eligible_only=False, **filters):
-        items = await self._station_catalog(**filters)
-        if eligible_only:
-            items = [item for item in items if item["ready_for_exam"]]
-        items.sort(key=lambda item: (item["updated_at"], item["station_type"], item["station_id"]), reverse=True)
-        offset = (page - 1) * page_size
-        return {"items": items[offset:offset + page_size], "total": len(items), "page": page, "page_size": page_size}
+    async def list_stations(self, *, page=1, page_size=20, specialty_code=None, station_ids=None, station_type=None, status_filter=None, q=""):
+        # Union only lightweight references. Full content/dependencies are loaded for this page.
+        stages = []
+        sources = []
+        for kind, model in self.STATION_MODELS.items():
+            if station_type and kind != station_type:
+                continue
+            query = {"status": status_filter or {"$ne": RecordStatus.DELETED}}
+            if specialty_code:
+                query["specialty_code"] = specialty_code
+            if station_ids is not None:
+                query["_id"] = {"$in": station_ids}
+            if q.strip():
+                query["title"] = {"$regex": re.escape(q.strip()), "$options": "i"}
+            sources.append((model, [{"$match": query}, {"$project": {"_id": 1, "updated_at": 1, "kind": {"$literal": kind.value}}}]))
+        model, first = sources[0]
+        stages.extend(first)
+        for other, pipeline in sources[1:]:
+            stages.append({"$unionWith": {"coll": other.Settings.name, "pipeline": pipeline}})
+        stages.append({"$facet": {
+            "count": [{"$count": "total"}],
+            "page": [{"$sort": {"updated_at": -1, "kind": -1, "_id": -1}}, {"$skip": (page - 1) * page_size}, {"$limit": page_size}],
+        }})
+        result = (await model.get_motor_collection().aggregate(stages).to_list(length=1))[0]
+        refs, items = result["page"], {}
+        for kind in self.STATION_MODELS:
+            ids = [ref["_id"] for ref in refs if ref["kind"] == kind.value]
+            if ids:
+                rows = await self._station_catalog(station_ids=ids, station_type=kind, specialty_code=specialty_code, status_filter=status_filter)
+                items.update({(row["station_type"], row["station_id"]): row for row in rows})
+        ordered = [items[(StationType(ref["kind"]), str(ref["_id"]))] for ref in refs if (StationType(ref["kind"]), str(ref["_id"])) in items]
+        return {"items": ordered, "total": result["count"][0]["total"] if result["count"] else 0, "page": page, "page_size": page_size}
 
     async def assert_ready(self, station, kind):
-        bank = await StationBank.get(station.station_bank_id)
         specialties = {row.code: row for row in await Specialty.find_all().to_list()}
         patients, rubrics = {}, {}
         if kind == StationType.PATIENT_INTERVIEW:
@@ -337,7 +352,7 @@ class StationLibraryService:
             rubrics[station.id] = await Rubric.find({"station_id": station.id}).to_list() if station.id else []
         refs = self._asset_refs(kind, station, patients)
         assets = {row.id: row for row in await MediaAsset.find({"_id": {"$in": list(refs)}}).to_list()} if refs else {}
-        item = self._catalog_item(kind, station, {bank.id: bank} if bank else {}, specialties, patients, rubrics, assets)
+        item = self._catalog_item(kind, station, specialties, patients, rubrics, assets)
         issues = [issue for issue in item["issues"] if issue["path"] != "status"]
         if issues:
             raise HTTPException(status_code=422, detail={"code": "STATION_NOT_READY", "message_vi": "Trạm chưa đủ dữ liệu để kích hoạt.", "issues": issues})

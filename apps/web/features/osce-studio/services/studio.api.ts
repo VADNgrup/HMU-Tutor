@@ -1,6 +1,5 @@
 import type {
   LibraryAssetItem,
-  StationBankItem,
   TemplateStationDetail,
   TemplateStationUpsertPayload,
   SpecialtyItem, CatalogPage, CatalogStation, StationKind, SourceStation, MediaChoice,
@@ -26,17 +25,13 @@ export async function studioRequest<T>(path: string, method = "GET", body?: unkn
   return parseJsonOrThrow<T>(response, "Không thực hiện được thao tác. Hãy thử lại.");
 }
 
-export const fetchSpecialties = () => studioRequest<SpecialtyItem[]>("station-banks/specialties");
-export const updateStationBank = (id: string, body: {title: string; specialty_code?: string; subject: string; description?: string | null}) =>
-  studioRequest<StationBankItem & {affected_exam_ids?: string[]}>(`station-banks/${id}`, "PATCH", body);
-export const deleteStationBank = (id: string) =>
-  studioRequest<{deleted: boolean}>(`station-banks/${id}`, "DELETE");
-export function fetchStationCatalog(filters: {specialty_code?: string; bank_id?: string; bank_ids?: string[]; station_ids?: string[]; station_type?: string; status?: string; q?: string; page?: number; page_size?: number; eligible_only?: boolean}, signal?: AbortSignal) {
+export const fetchSpecialties = () => studioRequest<SpecialtyItem[]>("specialties");
+export function fetchStationCatalog(filters: {specialty_code?: string; station_ids?: string[]; station_type?: string; status?: string; q?: string; page?: number; page_size?: number;}, signal?: AbortSignal) {
   const query = new URLSearchParams({page_size: "20"});
   for (const [key, value] of Object.entries(filters)) {
     if (!value) continue;
-    if ((key === "bank_ids" || key === "station_ids") && Array.isArray(value)) value.forEach(id => query.append(key, id));
-    else query.set(key === "bank_id" ? "bank_ids" : key, String(value));
+    if ((key === "station_ids") && Array.isArray(value)) value.forEach(id => query.append(key, id));
+    else query.set(key, String(value));
   }
   return studioRequest<CatalogPage>(`station-library/stations?${query}`, "GET", undefined, signal);
 }
@@ -108,54 +103,6 @@ async function parseJsonOrThrow<T>(res: Response, fallbackMessage: string): Prom
     throw new StudioError(typeof detail === "string" ? detail : detail?.message_vi || data.message || fallbackMessage, issues, res.status, res.status >= 500);
   }
   return data as T;
-}
-
-export async function fetchClinical3DBanks(): Promise<StationBankItem[]> {
-  return fetchStationBanks();
-}
-
-export async function fetchStationBanks(): Promise<StationBankItem[]> {
-  const all: StationBankItem[] = [];
-  for (let page = 1; ; page++) {
-  const res = await fetch(
-    `${OSCE_BASE_URL}/station-banks?page=${page}&page_size=100`,
-    {
-      method: "GET",
-      credentials: "include",
-    }
-  );
-  const data = await parseJsonOrThrow<{ items?: StationBankItem[]; data?: StationBankItem[]; total_records?: number }>(
-    res,
-    "Không thể tải danh sách ngân hàng đề"
-  );
-  const rawList = Array.isArray(data) ? data : data.items || data.data || [];
-  all.push(...rawList.map((item) => ({
-    ...item,
-    _id: item._id || item.id || "",
-  })));
-  if (rawList.length < 100 || (data.total_records !== undefined && all.length >= data.total_records)) return all;
-  }
-}
-
-export async function createStationBank(payload: {
-  title: string;
-  specialty_code: string;
-  subject: string;
-  description?: string;
-}): Promise<StationBankItem> {
-  const res = await fetch(`${OSCE_BASE_URL}/station-banks`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({
-      ...payload,
-    }),
-  });
-  const created = await parseJsonOrThrow<StationBankItem>(res, "Không thể tạo ngân hàng đề");
-  return {
-    ...created,
-    _id: created._id || created.id || "",
-  };
 }
 
 export async function createTemplateStation(

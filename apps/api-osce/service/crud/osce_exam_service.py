@@ -8,14 +8,14 @@ from pymongo.errors import DuplicateKeyError
 
 from helpers.helper_osce_exam import OsceExamHelper
 from models.enums import RecordStatus
-from models.osce_exam import OsceExam
+from models.osce_exam import OsceExam, ExamDefinition
 from service.exam.exam_allocator import ExamAllocator
 
 
 class OsceExamService:
     @staticmethod
     def normalize_video_times(definition):
-        result = definition.model_copy(deep=True)
+        result = ExamDefinition.model_validate(definition.model_dump())
         for position in result.positions:
             if position.station_type == "VIDEO_CHECKPOINT":
                 position.time_limit_override = None
@@ -77,7 +77,7 @@ class OsceExamService:
 
     async def update(self, exam_id, payload):
         exam = await self._version(exam_id, payload.expected_edit_version)
-        return await self._save(exam, payload.expected_edit_version, {"draft": Encoder(to_db=True).encode(self.normalize_video_times(payload.draft))})
+        return await self._save(exam, payload.expected_edit_version, {"draft": Encoder(to_db=True).encode(self.normalize_video_times(payload.draft).model_dump())})
 
     async def validate(self, exam_id, version):
         exam = await self._version(exam_id, version)
@@ -95,7 +95,7 @@ class OsceExamService:
         exam = await self._version(exam_id, version)
         analysis = await self.allocator.analyze(exam.draft)
         self.require_valid(analysis)
-        return await self._save(exam, version, {"published": Encoder(to_db=True).encode(exam.draft),
+        return await self._save(exam, version, {"published": Encoder(to_db=True).encode(exam.draft.model_dump()),
             "published_at": datetime.now(timezone.utc), "status": RecordStatus.ACTIVE}, publish=True)
 
     async def status(self, exam_id, payload):

@@ -9,7 +9,6 @@ from models.media_asset import MediaAsset
 from models.patient_profile import PatientProfile
 from models.rubric import Rubric
 from models.specialty import Specialty
-from models.station_bank import StationBank
 from models.station_attempt import StationContentSnapshot
 from service.station_library_service import StationLibraryService
 
@@ -25,8 +24,7 @@ class StationSnapshotService:
     async def capture(self, kind, station_id, specialty_code, time_limit):
         kind = StationType(kind)
         station = await self.catalog.STATION_MODELS[kind].get(station_id)
-        bank = await StationBank.get(station.station_bank_id) if station else None
-        if not station or not bank or bank.specialty_code != specialty_code:
+        if not station or station.specialty_code != specialty_code:
             raise SourceChanged()
         if station.status != "ACTIVE":
             raise SourceChanged()
@@ -46,12 +44,12 @@ class StationSnapshotService:
         assets = await MediaAsset.find({"_id": {"$in": list(refs)}}).sort("_id").to_list() if refs else []
         specialty = await Specialty.find_one({"code": specialty_code})
         # Validate the SAME dependency objects that go into this snapshot.
-        item = self.catalog._catalog_item(kind, station, {bank.id: bank}, {specialty_code: specialty} if specialty else {}, patients, rubrics, {asset.id: asset for asset in assets})
+        item = self.catalog._catalog_item(kind, station, {specialty_code: specialty} if specialty else {}, patients, rubrics, {asset.id: asset for asset in assets})
         if not item["ready_for_exam"] or len(assets) != len(refs):
             raise SourceChanged()
         source_time_limit = station.time_limit
         station.time_limit = time_limit
-        snapshot = StationContentSnapshot(station_type=kind, source_station_id=station.id, source_bank_id=bank.id,
+        snapshot = StationContentSnapshot(station_type=kind, source_station_id=station.id,
             specialty_code=specialty_code, source_time_limit=source_time_limit, content_hash="", captured_at=datetime.utcnow(), assets=assets, payload=payload)
         content = snapshot.model_dump(mode="json", by_alias=True, exclude={"captured_at", "content_hash"})
         snapshot.content_hash = hashlib.sha256(json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()

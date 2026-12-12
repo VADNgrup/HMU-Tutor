@@ -5,7 +5,7 @@ import { AlertCircle, ClipboardList, Pause, Pencil, Play, Plus, RefreshCw, Searc
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { deleteExam, fetchExams, setExamStatus } from "../services/studio.api";
-import type { CatalogStation, ExamPage, OsceExam, SpecialtyItem, StationBankItem, StationKind } from "../types/studio.types";
+import type { CatalogStation, ExamPage, OsceExam, SpecialtyItem, StationKind } from "../types/studio.types";
 import { Problem } from "./StationAuthoringFields";
 import { ExamEditor } from "./ExamEditor";
 import { CatalogPagination, CatalogViewToggle, SpecialtyLabel, STUDIO_PAGE_SIZE, studioButtonClass, studioInputClass } from "./StudioCatalogControls";
@@ -17,11 +17,10 @@ function examSummary(exam: OsceExam, specialties: SpecialtyItem[]) {
   const definition = exam.published || exam.draft;
   const specialty = specialties.find(item => item.code === definition.specialty_code);
   const kinds = (Object.keys(kindNames) as StationKind[]).map(kind => ({kind, count: definition.positions.filter(position => position.station_type === kind).length})).filter(item => item.count);
-  const fixed = definition.positions.filter(position => position.selection_mode === "FIXED").length;
   return {
     definition, title: definition.title || "Đề chưa đặt tên", specialty,
     specialtyName: specialty?.name || (definition.specialty_code ? "Chuyên ngành không còn trong danh mục" : "Chưa chọn chuyên ngành"),
-    kinds, fixed, random: definition.positions.length - fixed,
+    kinds,
     changed: Boolean(exam.published && JSON.stringify(exam.draft) !== JSON.stringify(exam.published)),
   };
 }
@@ -47,8 +46,8 @@ function ExamActions({exam, title, busy, onEdit, onAction, compact = false}: {
   </div>;
 }
 
-export function ExamManagementTable({banks, specialties, filters, onFiltersChange, onDirtyChange, onPreview3D}: {
-  banks: StationBankItem[]; specialties: SpecialtyItem[]; filters: ExamFilters;
+export function ExamManagementTable({specialties, filters, onFiltersChange, onDirtyChange, onPreview3D}: {
+  specialties: SpecialtyItem[]; filters: ExamFilters;
   onFiltersChange: React.Dispatch<React.SetStateAction<ExamFilters>>;
   onDirtyChange: (dirty: boolean) => void; onPreview3D: (item: CatalogStation) => void;
 }) {
@@ -84,7 +83,7 @@ export function ExamManagementTable({banks, specialties, filters, onFiltersChang
     try {if (remove) await deleteExam(exam); else await setExamStatus(exam, exam.status === "ACTIVE" ? "INACTIVE" : "ACTIVE");}
     catch (error) {setError(error);} finally {setBusy(false); setRefresh(value => value + 1);}
   }
-  if (editing) return <ExamEditor initial={editing === "new" ? null : editing} banks={banks} specialties={specialties} onDirtyChange={onDirtyChange} onSaved={() => setRefresh(value => value + 1)} onCancel={() => {onDirtyChange(false); setEditing(null); setRefresh(value => value + 1);}} onPreview3D={onPreview3D} />;
+  if (editing) return <ExamEditor initial={editing === "new" ? null : editing} specialties={specialties} onDirtyChange={onDirtyChange} onSaved={() => setRefresh(value => value + 1)} onCancel={() => {onDirtyChange(false); setEditing(null); setRefresh(value => value + 1);}} onPreview3D={onPreview3D} />;
   const settled = result?.key === requestKey && search === filters.q;
   const data = settled ? result?.data : undefined;
   const listView = filters.view === "list";
@@ -109,13 +108,13 @@ export function ExamManagementTable({banks, specialties, filters, onFiltersChang
       : !data?.items.length ? <div className="flex flex-col items-center gap-3 border border-slate-200 bg-white p-10 text-center"><ClipboardList className="size-8 text-slate-300" aria-hidden="true" /><p className="text-sm font-medium text-slate-700">Chưa có đề phù hợp</p><p className="text-xs text-slate-500">Tạo đề mới hoặc điều chỉnh bộ lọc để xem các đề đã lưu.</p></div>
       : listView ? <div className="overflow-x-auto border border-slate-200 bg-white"><table className="w-full min-w-[960px] table-fixed text-sm" aria-label="Danh sách đề OSCE"><colgroup><col className="w-[35%]" /><col className="w-[18%]" /><col className="w-[15%]" /><col className="w-[32%]" /></colgroup><thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-500"><tr><th className="px-4 py-3">Đề thi</th><th className="px-4 py-3">Chuyên ngành</th><th className="px-4 py-3">Trạng thái</th><th className="px-4 py-3 text-right">Thao tác</th></tr></thead><tbody className="divide-y divide-slate-100">{data.items.map(exam => {
         const summary = examSummary(exam, specialties);
-        return <tr key={exam.id} data-testid="exam-card" className="hover:bg-slate-50/60"><td className="space-y-1.5 px-4 py-3"><h3 className="break-words text-sm font-semibold text-slate-900">{summary.title}</h3><p className="text-xs leading-5 text-slate-500">{summary.definition.positions.length} trạm · {summary.fixed} cố định · {summary.random} ngẫu nhiên</p><p className="text-xs leading-5 text-slate-500">{summary.kinds.map(item => `${kindNames[item.kind]} (${item.count})`).join(" · ") || "Chưa chọn loại trạm"}</p>{summary.changed && <p className="text-xs text-amber-700">Có thay đổi chưa phát hành</p>}</td><td className="px-4 py-3"><SpecialtyLabel name={summary.specialtyName} code={summary.specialty?.code} /></td><td className="px-4 py-3"><ExamStatus exam={exam} /></td><td className="px-4 py-3"><ExamActions exam={exam} title={summary.title} busy={busy} onEdit={() => edit(exam)} onAction={action} compact /></td></tr>;
+        return <tr key={exam.id} data-testid="exam-card" className="hover:bg-slate-50/60"><td className="space-y-1.5 px-4 py-3"><h3 className="break-words text-sm font-semibold text-slate-900">{summary.title}</h3><p className="text-xs leading-5 text-slate-500">{summary.definition.positions.length} trạm</p><p className="text-xs leading-5 text-slate-500">{summary.kinds.map(item => `${kindNames[item.kind]} (${item.count})`).join(" · ") || "Chưa chọn loại trạm"}</p>{summary.changed && <p className="text-xs text-amber-700">Có thay đổi chưa phát hành</p>}</td><td className="px-4 py-3"><SpecialtyLabel name={summary.specialtyName} code={summary.specialty?.code} /></td><td className="px-4 py-3"><ExamStatus exam={exam} /></td><td className="px-4 py-3"><ExamActions exam={exam} title={summary.title} busy={busy} onEdit={() => edit(exam)} onAction={action} compact /></td></tr>;
       })}</tbody></table></div>
       : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.items.map(exam => {
         const summary = examSummary(exam, specialties);
         return <article key={exam.id} data-testid="exam-card" className="flex min-w-0 flex-col border border-slate-200 bg-white transition-colors hover:border-[#0A3268]/50">
           <div className="flex items-start justify-between gap-3 px-4 pt-4"><SpecialtyLabel name={summary.specialtyName} code={summary.specialty?.code} /><ExamStatus exam={exam} /></div>
-          <div className="flex flex-1 flex-col gap-3 p-4"><h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-slate-900" title={summary.title}>{summary.title}</h3><p className="inline-flex items-center gap-1.5 text-xs text-slate-600"><ClipboardList className="size-3.5 text-slate-400" aria-hidden="true" /><span><strong className="font-semibold text-[#0A3268]">{summary.definition.positions.length}</strong> trạm</span><span className="text-slate-300" aria-hidden="true">·</span><span>{summary.fixed} cố định · {summary.random} ngẫu nhiên</span></p><div className="flex min-h-6 flex-wrap content-start gap-1.5">{summary.kinds.map(item => <span key={item.kind} className="h-fit border border-slate-200 bg-slate-50/50 px-2 py-0.5 text-[11px] text-[#0A3268]">{kindNames[item.kind]} <span className="ml-1 text-slate-500">{item.count}</span></span>)}{!summary.kinds.length && <span className="text-xs text-slate-500">Chưa chọn loại trạm</span>}</div><div className="mt-auto min-h-4">{summary.changed && <p className="flex items-center gap-1.5 text-[11px] text-amber-700"><AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />Có thay đổi chưa phát hành</p>}</div></div>
+          <div className="flex flex-1 flex-col gap-3 p-4"><h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-slate-900" title={summary.title}>{summary.title}</h3><p className="inline-flex items-center gap-1.5 text-xs text-slate-600"><ClipboardList className="size-3.5 text-slate-400" aria-hidden="true" /><span><strong className="font-semibold text-[#0A3268]">{summary.definition.positions.length}</strong> trạm</span></p><div className="flex min-h-6 flex-wrap content-start gap-1.5">{summary.kinds.map(item => <span key={item.kind} className="h-fit border border-slate-200 bg-slate-50/50 px-2 py-0.5 text-[11px] text-[#0A3268]">{kindNames[item.kind]} <span className="ml-1 text-slate-500">{item.count}</span></span>)}{!summary.kinds.length && <span className="text-xs text-slate-500">Chưa chọn loại trạm</span>}</div><div className="mt-auto min-h-4">{summary.changed && <p className="flex items-center gap-1.5 text-[11px] text-amber-700"><AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />Có thay đổi chưa phát hành</p>}</div></div>
           <div className="mt-auto flex min-h-14 items-center border-t border-slate-100 bg-slate-50/40 px-3 py-3"><ExamActions exam={exam} title={summary.title} busy={busy} onEdit={() => edit(exam)} onAction={action} /></div>
         </article>;
       })}</div>}

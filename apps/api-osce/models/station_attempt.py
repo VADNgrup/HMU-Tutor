@@ -38,15 +38,13 @@ class ClinicalSnapshot(BaseModel):
 
 
 class StationContentSnapshot(BaseModel):
-    version: Literal[1] = 1
+    version: Literal[1, 2] = 2
     station_type: StationType
     source_station_id: PydanticObjectId
-    source_bank_id: PydanticObjectId
     source_time_limit: int
     specialty_code: str
     content_hash: str
     captured_at: datetime
-    # MediaAsset contains storage metadata only, never signed URLs/credentials.
     assets: list[MediaAsset] = Field(default_factory=list)
     payload: Annotated[Union[TheorySnapshot, InterviewSnapshot, VideoSnapshot, ClinicalSnapshot], Field(discriminator="station_type")]
 
@@ -71,7 +69,6 @@ class StationAttempt(Document):
     allocation_token: Optional[str] = None
     draft_payload: dict = Field(default_factory=dict)
     submitted_payload: Optional[dict] = None
-    # None keeps attempts created before timed video playback on their original flow.
     video_progress: Optional[dict] = None
 
     class Settings:

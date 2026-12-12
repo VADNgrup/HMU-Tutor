@@ -3,7 +3,7 @@ from typing import Any, Dict, Optional
 from beanie import PydanticObjectId
 from fastapi import HTTPException
 
-from helpers import InterviewStationHelper, MediaAssetHelper, PatientProfileHelper, RubricHelper, StationBankHelper
+from helpers import InterviewStationHelper, MediaAssetHelper, PatientProfileHelper, RubricHelper
 from models.enums import RecordStatus, StationType
 from models.interview_station import InterviewStation
 from models.media_asset import MediaAsset
@@ -17,7 +17,7 @@ from schemas.interview_station import (
     PatientProfileResultView,
 )
 from schemas.media_asset import MediaAssetView
-from service.crud.station_bank_service import StationBankService
+from service.specialty_service import require_specialty
 from service.station_library_service import StationLibraryService
 from service.exam.station_snapshot import resolve_patient, resolve_rubrics, resolve_asset
 
@@ -25,13 +25,12 @@ from service.exam.station_snapshot import resolve_patient, resolve_rubrics, reso
 class InterviewStationService:
     def __init__(self):
         self.helper = InterviewStationHelper()
-        self.bank_helper = StationBankHelper()
         self.patient_helper = PatientProfileHelper()
         self.rubric_helper = RubricHelper()
         self.media_helper = MediaAssetHelper()
 
     async def create(self, payload: InterviewStationCreate, current_user_id: PydanticObjectId) -> InterviewStation:
-        await self._check_bank(payload.station_bank_id)
+        await require_specialty(payload.specialty_code)
         await self._check_patient(payload.patient_profile_id)
 
         station = InterviewStation(**payload.model_dump(), max_score=0, created_by=current_user_id)
@@ -39,11 +38,11 @@ class InterviewStationService:
 
     async def put_content(self, station_id: PydanticObjectId, payload: InterviewStationPut) -> InterviewStation:
         station = await self._get_or_404(station_id)
-        await self._check_bank(payload.station_bank_id, allow_unmapped=payload.station_bank_id == station.station_bank_id)
+        await require_specialty(payload.specialty_code)
         await self._check_patient(payload.patient_profile_id)
 
         update_data = payload.model_dump()
-        update_data["station_bank_id"] = payload.station_bank_id
+        update_data["specialty_code"] = payload.specialty_code
         update_data["patient_profile_id"] = payload.patient_profile_id
         rubrics = await resolve_rubrics(station, self.rubric_helper)
         if rubrics:
@@ -52,7 +51,7 @@ class InterviewStationService:
 
     async def publish(self, station_id: PydanticObjectId) -> InterviewStation:
         station = await self._get_or_404(station_id)
-        await self._check_bank(station.station_bank_id)
+        await require_specialty(station.specialty_code)
         await StationLibraryService().assert_ready(station, StationType.PATIENT_INTERVIEW)
         update_data = {"status": RecordStatus.ACTIVE}
         rubrics = await resolve_rubrics(station, self.rubric_helper)
@@ -74,14 +73,14 @@ class InterviewStationService:
     async def list_stations(
         self,
         search_text: str = "",
-        station_bank_id: Optional[PydanticObjectId] = None,
+        specialty_code: Optional[str] = None,
         status: Optional[RecordStatus] = None,
         page: int = 1,
         page_size: int = 20,
     ) -> Dict[str, Any]:
         return await self.helper.list_stations(
             search_text=search_text,
-            station_bank_id=station_bank_id,
+            specialty_code=specialty_code,
             status=status,
             page=page,
             page_size=page_size,
@@ -164,12 +163,6 @@ class InterviewStationService:
     @staticmethod
     def _rubric_max_score(rubrics) -> float:
         return sum(max((level.max_score for level in rubric.levels), default=0.0) for rubric in rubrics)
-
-    async def _check_bank(self, station_bank_id: PydanticObjectId, *, allow_unmapped: bool = False) -> None:
-        bank = await self.bank_helper.get_by_id(station_bank_id)
-        if not bank:
-            raise HTTPException(status_code=404, detail="Station bank not found")
-        await StationBankService.check_bank_specialty(bank, allow_unmapped=allow_unmapped)
 
     async def _check_patient(self, patient_profile_id: PydanticObjectId) -> None:
         patient = await self.patient_helper.get_by_id(patient_profile_id)

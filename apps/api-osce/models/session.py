@@ -10,7 +10,7 @@ from models.osce_exam import ExamPosition
 
 
 class ExamSessionSnapshot(BaseModel):
-    version: Literal[1] = 1
+    version: Literal[1, 2] = 2
     code: str
     title: str
     instruction: str
@@ -45,6 +45,7 @@ class Session(Document):
 
     class Settings:
         name = "OSCE_sessions"
+        bson_encoders = {ExamPosition: lambda position: position.model_dump()}
         indexes = [
             pymongo.IndexModel([("user_id", 1), ("started_at", -1)]),
             pymongo.IndexModel([("active_user_id", 1)], unique=True,

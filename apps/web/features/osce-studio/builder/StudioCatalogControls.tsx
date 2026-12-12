@@ -34,7 +34,7 @@ export function CatalogPagination({page, pageSize, total, noun, disabled = false
   const numbers = [...selected].filter(value => value >= 1 && value <= pages).sort((a, b) => a - b);
   return <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3">
     <p className="text-xs tabular-nums text-slate-500">{total ? `Hiển thị ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} / ${total} ${noun}` : `0 ${noun}`}</p>
-    {total > 0 && <nav aria-label={`Phân trang ${noun === "đề" ? "đề OSCE" : "kho trạm"}`} className="flex flex-wrap items-center gap-1">
+    {total > 0 && <nav aria-label={`Phân trang ${noun === "đề" ? "đề OSCE" : "danh sách trạm"}`} className="flex flex-wrap items-center gap-1">
       <Button variant="outline" aria-label="Trang trước" disabled={disabled || page <= 1} onClick={() => onChange(page - 1)} className={`${studioButtonClass} w-8 px-0`}><ChevronLeft className="size-4" aria-hidden="true" /></Button>
       {numbers.map((number, index) => <span key={number} className="inline-flex items-center gap-1">
         {index > 0 && number - numbers[index - 1] > 1 && <span className="px-1 text-xs text-slate-400" aria-hidden="true">…</span>}

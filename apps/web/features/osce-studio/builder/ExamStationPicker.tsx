@@ -6,7 +6,7 @@ import { AlertCircle, ArrowLeft, Box, Check, Clock3, FileText, Film, ImageOff, L
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fetchMediaDetail, fetchStationCatalog, fetchStationContent, studioRequest } from "../services/studio.api";
-import { STATION_LABELS, type CatalogPage, type CatalogStation, type ExamPosition, type StationBankItem, type StationContentPreview, type StationKind } from "../types/studio.types";
+import { STATION_LABELS, type CatalogPage, type CatalogStation, type ExamPosition, type StationContentPreview, type StationKind } from "../types/studio.types";
 import { durationText } from "./StationAuthoringFields";
 
 export const stationKey = (item: Pick<CatalogStation, "station_type" | "station_id">) => `${item.station_type}:${item.station_id}`;
@@ -25,7 +25,7 @@ export function useExamStationMetadata(positions: ExamPosition[]) {
   const [items, setItems] = useState<Record<string, CatalogStation | null>>({});
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const refsKey = JSON.stringify([...new Map(positions.filter(p => p.selection_mode === "FIXED" && p.station_type && p.station_id)
+  const refsKey = JSON.stringify([...new Map(positions.filter(p => p.station_type && p.station_id)
     .map(p => [`${p.station_type}:${p.station_id}`, {station_type: p.station_type!, station_id: p.station_id!}])).values()]);
   useEffect(() => {
     const refs: Pick<CatalogStation, "station_type" | "station_id">[] = JSON.parse(refsKey);
@@ -99,7 +99,7 @@ export function StationSummaryCard({item, children, timeOverride}: {item: Catalo
   return <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4" data-testid="attached-station">
     <div className="flex items-start gap-3"><StationImage key={item.preview_asset_id || item.station_id} item={item} /><div className="min-w-0 flex-1 space-y-1.5"><span className="text-[11px] font-medium text-blue-700">{STATION_LABELS[item.station_type]}</span><h4 className="break-words text-sm font-semibold text-slate-900">{item.title}</h4><p className="line-clamp-2 text-xs leading-5 text-slate-600">{item.preview_text || "Chưa có mô tả nội dung. Xem nội dung trạm để kiểm tra."}</p></div></div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600"><span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" aria-hidden="true" />{durationText(timeOverride || item.time_limit)}</span><span>{item.max_score ?? "—"} điểm</span><span>{taskSummary(item)}</span></div>
-    <p className="text-xs text-slate-500">{item.bank_title}</p>
+    <p className="text-xs text-slate-500">{item.specialty_name}</p>
     {!item.ready_for_exam && <p className="text-xs leading-5 text-amber-800">{item.issues.map(issue => issue.message_vi).join(" ")}</p>}
     {children && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">{children}</div>}
   </div>;
@@ -164,34 +164,31 @@ function ContentPreview({item, onReady, onPreview3D}: {item: CatalogStation; onR
 
 interface PickerProps {
   position: ExamPosition; positionIndex: number; specialty: string; specialtyName: string;
-  banks: StationBankItem[]; positions: ExamPosition[]; initialItem?: CatalogStation | null;
+  positions: ExamPosition[]; initialItem?: CatalogStation | null;
   onClose: () => void; onSelect: (item: CatalogStation) => void; onPreview3D: (item: CatalogStation) => void;
 }
 
-export function ExamStationPicker({position, positionIndex, specialty, specialtyName, banks, positions, initialItem, onClose, onSelect, onPreview3D}: PickerProps) {
-  const random = position.selection_mode === "RANDOM";
-  const [filters, setFilters] = useState({q: "", bank_id: "", status: "", page: 1});
+export function ExamStationPicker({position, positionIndex, specialty, specialtyName, positions, initialItem, onClose, onSelect, onPreview3D}: PickerProps) {
+  const [filters, setFilters] = useState({q: "", status: "", page: 1});
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{key: string; data?: CatalogPage; error?: boolean} | null>(null);
   const [active, setActive] = useState<CatalogStation | null>(initialItem || null);
   const [readyKey, setReadyKey] = useState(""); const [retry, setRetry] = useState(0);
   const [mobileDetail, setMobileDetail] = useState(Boolean(initialItem));
   const notifyReady = useCallback((key: string) => setReadyKey(key), []);
-  const requestKey = JSON.stringify({filters: {...filters, q: query}, specialty, type: position.station_type, bank_ids: random ? position.bank_ids : [], retry});
+  const requestKey = JSON.stringify({filters: {...filters, q: query}, specialty, type: position.station_type, retry});
   useEffect(() => {const timer = setTimeout(() => setQuery(filters.q), 250); return () => clearTimeout(timer);}, [filters.q]);
   useEffect(() => {
     if (filters.q !== query) return;
     let live = true; const controller = new AbortController(); const state = JSON.parse(requestKey);
-    fetchStationCatalog({...state.filters, specialty_code: state.specialty, station_type: state.type,
-      ...(random ? {bank_id: undefined, bank_ids: state.bank_ids, eligible_only: true} : {})}, controller.signal)
+    fetchStationCatalog({...state.filters, specialty_code: state.specialty, station_type: state.type}, controller.signal)
       .then(data => {if (live) setResult({key: requestKey, data});})
       .catch(() => {if (live) setResult({key: requestKey, error: true});});
     return () => {live = false; controller.abort();};
-  }, [requestKey, random, filters.q, query]);
+  }, [requestKey, filters.q, query]);
   const settled = result?.key === requestKey && filters.q === query;
   const data = settled ? result?.data : undefined;
-  const compatibleBanks = banks.filter(bank => bank.specialty_code === specialty);
-  const duplicateAt = (item: CatalogStation) => positions.findIndex(p => p.id !== position.id && p.selection_mode === "FIXED" && p.station_type === item.station_type && p.station_id === item.station_id);
+  const duplicateAt = (item: CatalogStation) => positions.findIndex(p => p.id !== position.id && p.station_type === item.station_type && p.station_id === item.station_id);
   const reason = (item: CatalogStation) => duplicateAt(item) >= 0 ? `Đã chọn cố định ở trạm ${duplicateAt(item) + 1}` : item.specialty_code !== specialty ? "Trạm không thuộc chuyên ngành của đề." : !item.ready_for_exam ? item.issues.map(issue => issue.message_vi).join(" ") : "";
   const chooseDisabled = !active || !settled || !data || Boolean(reason(active)) || readyKey !== stationKey(active);
   function inspect(item: CatalogStation) {
@@ -200,18 +197,18 @@ export function ExamStationPicker({position, positionIndex, specialty, specialty
   }
   function filter(patch: Partial<typeof filters>) {setFilters(value => ({...value, ...patch, page: 1})); setActive(null); setReadyKey("");}
   return <Dialog open onOpenChange={open => {if (!open) onClose();}}><DialogContent className="flex h-[88dvh] max-h-[900px] w-[calc(100vw-24px)] max-w-[1280px] flex-col gap-0 overflow-hidden bg-white p-0 transition-none sm:max-w-[1280px]">
-    <DialogHeader className="shrink-0 border-b border-slate-200 p-4 pr-12"><DialogTitle>{random ? "Xem nguồn trạm ngẫu nhiên" : "Chọn trạm cho đề"}</DialogTitle><DialogDescription>Trạm {positionIndex + 1} · {position.station_type ? STATION_LABELS[position.station_type] : "Chưa chọn loại"} · {specialtyName}</DialogDescription></DialogHeader>
+    <DialogHeader className="shrink-0 border-b border-slate-200 p-4 pr-12"><DialogTitle>Chọn trạm cho đề</DialogTitle><DialogDescription>Trạm {positionIndex + 1} · {position.station_type ? STATION_LABELS[position.station_type] : "Chưa chọn loại"} · {specialtyName}</DialogDescription></DialogHeader>
     <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[42%_58%]">
       <div className={`${mobileDetail ? "hidden lg:flex" : "flex"} min-h-0 flex-col border-slate-200 lg:border-r`}>
-        <div className="shrink-0 space-y-3 border-b border-slate-200 bg-slate-50/60 p-4"><label className="relative block"><span className="sr-only">Tìm trạm</span><Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input className={`${inputClass} pl-9`} placeholder="Tìm theo tên trạm" value={filters.q} onChange={event => filter({q: event.target.value})} /></label><div className="grid grid-cols-2 gap-2">{!random && <label><span className="sr-only">Lọc kho</span><select aria-label="Lọc kho" className={inputClass} value={filters.bank_id} onChange={event => filter({bank_id: event.target.value})}><option value="">Tất cả kho</option>{compatibleBanks.map(bank => <option key={bank._id} value={bank._id}>{bank.title}</option>)}</select></label>}<label className={random ? "col-span-2" : ""}><span className="sr-only">Lọc trạng thái</span><select aria-label="Lọc trạng thái" className={inputClass} value={filters.status} onChange={event => filter({status: event.target.value})}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Tạm dừng</option></select></label></div>{random && <p className="text-xs leading-5 text-slate-600">{position.bank_ids.map(id => banks.find(bank => bank._id === id)?.title || "Kho không còn tồn tại").join(" · ")}</p>}</div>
+        <div className="shrink-0 space-y-3 border-b border-slate-200 bg-slate-50/60 p-4"><label className="relative block"><span className="sr-only">Tìm trạm</span><Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input className={`${inputClass} pl-9`} placeholder="Tìm theo tên trạm" value={filters.q} onChange={event => filter({q: event.target.value})} /></label><div className="grid grid-cols-2 gap-2"><label className="col-span-2"><span className="sr-only">Lọc trạng thái</span><select aria-label="Lọc trạng thái" className={inputClass} value={filters.status} onChange={event => filter({status: event.target.value})}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Tạm dừng</option></select></label></div></div>
         <div className="min-h-0 flex-1 overflow-y-auto p-3" aria-label="Nguồn trạm">
-          {!settled ? <p role="status" className="flex items-center gap-2 p-3 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" aria-hidden="true" />Đang tải nguồn trạm…</p> : result?.error ? <div className="space-y-3 p-3"><p role="alert" className="text-sm text-amber-800">Chưa tải được danh sách trạm.</p><Button variant="outline" onClick={() => setRetry(value => value + 1)}>Tải lại nguồn</Button></div> : <><p className="px-2 pb-2 text-xs text-slate-500">{data?.total || 0} trạm {random ? "phù hợp trong nguồn" : "tìm thấy"}</p>{data?.items.length === 0 && <p className="p-3 text-sm text-slate-500">Không có trạm phù hợp bộ lọc.</p>}<ul className="space-y-2">{data?.items.map(item => <li key={stationKey(item)}><div role="button" tabIndex={0} aria-label={`Xem trạm ${item.title}`} aria-pressed={active ? stationKey(active) === stationKey(item) : false} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 ${active && stationKey(active) === stationKey(item) ? "border-blue-300 bg-blue-50/70" : "border-slate-200 hover:bg-slate-50"}`} onClick={() => inspect(item)} onKeyDown={event => {if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {event.preventDefault(); inspect(item);}}}><StationImage key={item.preview_asset_id || item.station_id} item={item} /><div className="min-w-0 flex-1 space-y-1.5"><h4 className="break-words text-sm font-semibold leading-5 text-slate-900">{item.title}</h4><p className="line-clamp-2 text-xs leading-5 text-slate-600">{item.preview_text || "Chưa có mô tả nội dung"}</p><p className="text-xs text-slate-500">{durationText(item.time_limit)} · {item.max_score ?? "—"} điểm · {taskSummary(item)}</p>{reason(item) ? <p className="text-xs leading-5 text-amber-800">{reason(item)}</p> : position.station_id === item.station_id && position.station_type === item.station_type ? <p className="inline-flex items-center gap-1 text-xs text-blue-700"><Check className="size-3" aria-hidden="true" />Đang gắn vào vị trí này</p> : null}</div></div></li>)}</ul></>}
+          {!settled ? <p role="status" className="flex items-center gap-2 p-3 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" aria-hidden="true" />Đang tải nguồn trạm…</p> : result?.error ? <div className="space-y-3 p-3"><p role="alert" className="text-sm text-amber-800">Chưa tải được danh sách trạm.</p><Button variant="outline" onClick={() => setRetry(value => value + 1)}>Tải lại nguồn</Button></div> : <><p className="px-2 pb-2 text-xs text-slate-500">{data?.total || 0} trạm tìm thấy</p>{data?.items.length === 0 && <p className="p-3 text-sm text-slate-500">Không có trạm phù hợp bộ lọc.</p>}<ul className="space-y-2">{data?.items.map(item => <li key={stationKey(item)}><div role="button" tabIndex={0} aria-label={`Xem trạm ${item.title}`} aria-pressed={active ? stationKey(active) === stationKey(item) : false} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 ${active && stationKey(active) === stationKey(item) ? "border-blue-300 bg-blue-50/70" : "border-slate-200 hover:bg-slate-50"}`} onClick={() => inspect(item)} onKeyDown={event => {if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {event.preventDefault(); inspect(item);}}}><StationImage key={item.preview_asset_id || item.station_id} item={item} /><div className="min-w-0 flex-1 space-y-1.5"><h4 className="break-words text-sm font-semibold leading-5 text-slate-900">{item.title}</h4><p className="line-clamp-2 text-xs leading-5 text-slate-600">{item.preview_text || "Chưa có mô tả nội dung"}</p><p className="text-xs text-slate-500">{durationText(item.time_limit)} · {item.max_score ?? "—"} điểm · {taskSummary(item)}</p>{reason(item) ? <p className="text-xs leading-5 text-amber-800">{reason(item)}</p> : position.station_id === item.station_id && position.station_type === item.station_type ? <p className="inline-flex items-center gap-1 text-xs text-blue-700"><Check className="size-3" aria-hidden="true" />Đang gắn vào vị trí này</p> : null}</div></div></li>)}</ul></>}
         </div>
         {data && data.total > data.page_size && <nav aria-label="Phân trang nguồn trạm" className="flex shrink-0 items-center justify-between border-t border-slate-200 p-3 text-xs text-slate-500"><span>Trang {filters.page} / {Math.ceil(data.total / data.page_size)}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={filters.page <= 1} onClick={() => {setFilters(value => ({...value, page: value.page - 1})); setActive(null); setReadyKey("");}}>Trang trước</Button><Button size="sm" variant="outline" disabled={filters.page * data.page_size >= data.total} onClick={() => {setFilters(value => ({...value, page: value.page + 1})); setActive(null); setReadyKey("");}}>Trang sau</Button></div></nav>}
       </div>
       <div className={`${mobileDetail ? "flex" : "hidden lg:flex"} min-h-0 flex-col`}>
-        {active ? <><div className="shrink-0 space-y-2 border-b border-slate-200 p-4"><Button size="sm" variant="ghost" className="-ml-2 lg:hidden" onClick={() => setMobileDetail(false)}><ArrowLeft className="size-4" aria-hidden="true" />Quay lại danh sách</Button><h3 className="text-base font-semibold text-slate-900">{active.title}</h3><p className="text-xs leading-5 text-slate-500">{active.bank_title} · {durationText(active.time_limit)} · {active.max_score ?? "—"} điểm</p>{reason(active) && <p className="flex items-start gap-2 text-xs leading-5 text-amber-800"><AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{reason(active)}</p>}</div><div className="min-h-0 flex-1 overflow-y-auto p-4"><ContentPreview key={stationKey(active)} item={active} onReady={notifyReady} onPreview3D={onPreview3D} /></div></> : <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-slate-400"><FileText className="size-10" aria-hidden="true" /><p className="text-sm">Chọn một trạm để đọc nội dung trước khi gắn vào đề.</p></div>}
-        <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50/50 p-3"><Button variant="outline" onClick={onClose}>Đóng</Button>{!random && <Button className="bg-[#0A3268] text-white hover:bg-blue-800" disabled={chooseDisabled} onClick={() => {if (active && !chooseDisabled) onSelect(active);}}>{active && position.station_id === active.station_id ? "Giữ trạm này" : "Chọn trạm này"}</Button>}</div>
+        {active ? <><div className="shrink-0 space-y-2 border-b border-slate-200 p-4"><Button size="sm" variant="ghost" className="-ml-2 lg:hidden" onClick={() => setMobileDetail(false)}><ArrowLeft className="size-4" aria-hidden="true" />Quay lại danh sách</Button><h3 className="text-base font-semibold text-slate-900">{active.title}</h3><p className="text-xs leading-5 text-slate-500">{active.specialty_name} · {durationText(active.time_limit)} · {active.max_score ?? "—"} điểm</p>{reason(active) && <p className="flex items-start gap-2 text-xs leading-5 text-amber-800"><AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{reason(active)}</p>}</div><div className="min-h-0 flex-1 overflow-y-auto p-4"><ContentPreview key={stationKey(active)} item={active} onReady={notifyReady} onPreview3D={onPreview3D} /></div></> : <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-slate-400"><FileText className="size-10" aria-hidden="true" /><p className="text-sm">Chọn một trạm để đọc nội dung trước khi gắn vào đề.</p></div>}
+        <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50/50 p-3"><Button variant="outline" onClick={onClose}>Đóng</Button><Button className="bg-[#0A3268] text-white hover:bg-blue-800" disabled={chooseDisabled} onClick={() => {if (active && !chooseDisabled) onSelect(active);}}>{active && position.station_id === active.station_id ? "Giữ trạm này" : "Chọn trạm này"}</Button></div>
       </div>
     </div>
   </DialogContent></Dialog>;

@@ -9,7 +9,7 @@ from models.enums import RecordStatus
 
 
 class InterviewStation(Document):
-    station_bank_id: PydanticObjectId
+    specialty_code: Optional[str] = None
 
     status: RecordStatus = RecordStatus.INACTIVE
 
@@ -28,5 +28,5 @@ class InterviewStation(Document):
     class Settings:
         name = "OSCE_interview_stations"
         indexes = [
-            pymongo.IndexModel([("station_bank_id", 1), ("status", 1)]),
+            pymongo.IndexModel([("specialty_code", 1), ("status", 1), ("updated_at", -1), ("_id", -1)]),
         ]
