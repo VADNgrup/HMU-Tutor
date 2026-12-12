@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MoreHorizontal, Play, Save, Send } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -7,7 +7,7 @@ import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { fetchExam, newObjectId, previewExam, publishExam, saveExam, StudioError, validateExam } from "../services/studio.api";
 import { STATION_LABELS } from "../types/studio.types";
 import type { CatalogStation, ExamDefinition, ExamPosition, ExamValidation, OsceExam, SpecialtyItem, StationKind } from "../types/studio.types";
-import { Field, fieldClass, Problem } from "./StationAuthoringFields";
+import { Field, fieldClass, NumberInput, Problem, reportNumberValidity } from "./StationAuthoringFields";
 
 interface Props {
   initial: OsceExam | null; specialties: SpecialtyItem[];
@@ -19,6 +19,7 @@ import { ExamStationPicker, StationMediaProvider, StationSummaryCard, useExamSta
 const emptyDraft = (): ExamDefinition => ({title: "", specialty_code: null, instruction: "", positions: []});
 
 export function ExamEditor({initial, specialties, onSaved, onCancel, onDirtyChange, onPreview3D}: Props) {
+  const editorRoot = useRef<HTMLElement>(null);
   const {confirm, confirmationDialog} = useConfirmDialog();
   const [exam, setExam] = useState(initial);
   const [draft, setDraft] = useState<ExamDefinition>(() => initial?.draft || emptyDraft());
@@ -51,6 +52,7 @@ export function ExamEditor({initial, specialties, onSaved, onCancel, onDirtyChan
     change({...draft, positions});
   }
   async function action(mode: "save" | "validate" | "publish") {
+    if (!reportNumberValidity(editorRoot.current)) return;
     setBusy(true); setError(null); setNotice("");
     try {
       let current = exam;
@@ -77,6 +79,7 @@ export function ExamEditor({initial, specialties, onSaved, onCancel, onDirtyChan
     catch (error) {setError(error);} finally {setBusy(false);}
   }
   async function preview(source: "DRAFT" | "PUBLISHED") {
+    if (source === "DRAFT" && !reportNumberValidity(editorRoot.current)) return;
     const tab = window.open("about:blank", "_blank");
     if (tab) tab.opener = null;
     setBusy(true); setError(null); setPreviewLink("");
@@ -98,7 +101,7 @@ export function ExamEditor({initial, specialties, onSaved, onCancel, onDirtyChan
   }
   const picker = draft.positions.find(p => p.id === pickerId);
   const issues = validation?.issues || [];
-  return <StationMediaProvider><section className="space-y-4">{confirmationDialog}
+  return <StationMediaProvider><section ref={editorRoot} className="space-y-4">{confirmationDialog}
     <header className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 xl:flex-row xl:items-center">
       <div className="flex min-w-0 items-start gap-2">
         <Button variant="ghost" size="icon" className="shrink-0 text-slate-500" aria-label="Quay lại danh sách đề" title="Quay lại danh sách đề" disabled={busy} onClick={async () => {if (!dirty || (await confirm({title: "Quay lại danh sách đề", description: "Bỏ các thay đổi chưa lưu và quay lại danh sách đề?", confirmLabel: "Bỏ thay đổi", destructive: true}))) {onDirtyChange(false); onCancel();}}}><ArrowLeft className="size-4" aria-hidden="true" /></Button>
@@ -144,7 +147,7 @@ export function ExamEditor({initial, specialties, onSaved, onCancel, onDirtyChan
         </div></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Loại trạm"><select className={fieldClass} value={position.station_type || ""} onChange={e => changeSelector(position, {station_type: (e.target.value || null) as StationKind | null})}><option value="">Chọn loại</option>{Object.entries(STATION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
-          {position.station_type === "VIDEO_CHECKPOINT" ? <p className="self-end border border-slate-200 bg-slate-50 p-2 text-sm text-slate-600">Thời lượng tự tính từ video và các câu hỏi.</p> : <Field label="Thời lượng riêng (giây, để trống dùng trạm nguồn)"><input type="number" min={1} step={1} className={fieldClass} value={position.time_limit_override ?? ""} onChange={e => {const value = e.target.value; if (!value || (Number.isSafeInteger(Number(value)) && Number(value) > 0)) positionChange(position.id, {time_limit_override: value ? Number(value) : null});}} /></Field>}
+          {position.station_type === "VIDEO_CHECKPOINT" ? <p className="self-end border border-slate-200 bg-slate-50 p-2 text-sm text-slate-600">Thời lượng tự tính từ video và các câu hỏi.</p> : <Field label="Thời lượng riêng (giây, để trống dùng trạm nguồn)"><NumberInput min={1} step={1} required={false} className={fieldClass} value={position.time_limit_override} onValueChange={value => positionChange(position.id, {time_limit_override: Number.isFinite(value) ? value : null})} /></Field>}
         </div>
         <>
           {position.station_id ? (() => {

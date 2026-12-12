@@ -25,7 +25,7 @@ import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Model3DCanvas } from "../canvas/Model3DCanvas";
 import { Canvas2DEditor } from "../canvas/Canvas2DEditor";
 import { captureGlbThumbnail } from "../canvas/glbThumbnail";
-import { authoringFieldClass, Field, SpecialtySelect } from "./StationAuthoringFields";
+import { authoringFieldClass, Field, NumberInput, SpecialtySelect } from "./StationAuthoringFields";
 import { StationReasoningEditor } from "./StationReasoningEditor";
 import { TemplatePreviewModal, type TemplatePreviewDraft } from "./TemplatePreviewModal";
 import {
@@ -545,6 +545,15 @@ export function StationEditor({
   );
 
   const validateBeforeSave = (): string | null => {
+    if (!Number.isInteger(timeLimit) || timeLimit < 30 || timeLimit > 3600) {
+      setInfoExpanded(true);
+      return "Nhập thời lượng là số nguyên từ 30 đến 3600 giây.";
+    }
+    if (!Number.isFinite(practiceMaxScore) || practiceMaxScore < 0 || reasoningQuestions.some(q => q.question_content.trim() && (!Number.isFinite(q.max_score) || q.max_score < 0 || q.max_score > 10))) {
+      setReasoningExpanded(true);
+      return "Nhập điểm hợp lệ cho phần thực hành và câu hỏi lập luận.";
+    }
+    if (interactionType === "audio-count" && (!Number.isInteger(expectedCount) || expectedCount < 1 || !Number.isInteger(countTolerance) || countTolerance < 0 || !Number.isInteger(durationSeconds) || durationSeconds < 5)) return "Nhập số nhịp, sai số và thời lượng âm thanh hợp lệ.";
     if (!specialtyCode) {
       setInfoExpanded(true);
       return "Vui lòng chọn chuyên ngành.";
@@ -626,9 +635,9 @@ export function StationEditor({
   }
 
   return (
-    <div className="space-y-4 [&_button]:rounded-[3px]">
+    <div className="space-y-4 [&_button]:rounded-none [&_input]:rounded-none [&_select]:rounded-none [&_textarea]:rounded-none">
       {confirmationDialog}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[3px] border border-slate-200 bg-white px-4 py-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-none border border-slate-200 bg-white px-4 py-4">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             {editingStationId ? "Chỉnh sửa trạm trực quan" : "Phòng thiết kế trạm trực quan"}
@@ -677,7 +686,7 @@ export function StationEditor({
         </div>
       </div>
 
-      <section className="overflow-hidden rounded-[3px] border border-slate-200 bg-white">
+      <section className="overflow-hidden rounded-none border border-slate-200 bg-white">
         <button
           type="button"
           onClick={() => setInfoExpanded((v) => !v)}
@@ -719,12 +728,12 @@ export function StationEditor({
                 setSpecialtyCode(value);
               }} /></Field>
               <Field label="Thời lượng (giây)">
-                <Input
-                  type="number"
+                <NumberInput
                   min={30}
                   max={3600}
+                  step={1}
                   value={timeLimit}
-                  onChange={(e) => setTimeLimit(Number(e.target.value) || 240)}
+                  onValueChange={setTimeLimit}
                   className={authoringFieldClass}
                 />
               </Field>
@@ -744,7 +753,7 @@ export function StationEditor({
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as "ACTIVE" | "INACTIVE")}
-                    className="h-8 w-full min-w-0 rounded-[3px] border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-8 w-full min-w-0 rounded-none border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   >
                     <option value="INACTIVE">Tạm dừng</option>
                     <option value="ACTIVE">Đang hoạt động</option>
@@ -1369,32 +1378,32 @@ export function StationEditor({
             <div className="space-y-3 pt-2 border-t border-slate-100">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700">Số nhịp đáp án chuẩn</label>
-                <Input
-                  type="number"
+                <NumberInput
                   min={1}
+                  step={1}
                   value={expectedCount}
-                  onChange={(e) => setExpectedCount(Number(e.target.value) || 0)}
+                  onValueChange={setExpectedCount}
                   className="h-8 rounded-none text-xs"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">Sai số cho phép (±)</label>
-                  <Input
-                    type="number"
+                  <NumberInput
                     min={0}
+                    step={1}
                     value={countTolerance}
-                    onChange={(e) => setCountTolerance(Number(e.target.value) || 0)}
+                    onValueChange={setCountTolerance}
                     className="h-8 rounded-none text-xs"
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">Thời lượng (giây)</label>
-                  <Input
-                    type="number"
+                  <NumberInput
                     min={5}
+                    step={1}
                     value={durationSeconds}
-                    onChange={(e) => setDurationSeconds(Number(e.target.value) || 30)}
+                    onValueChange={setDurationSeconds}
                     className="h-8 rounded-none text-xs"
                   />
                 </div>
@@ -1432,12 +1441,11 @@ export function StationEditor({
                 <label className="block text-xs font-semibold text-slate-700">
                   Điểm tối đa phần thực hành
                 </label>
-                <Input
-                  type="number"
+                <NumberInput
                   min={0}
                   step={0.5}
                   value={practiceMaxScore}
-                  onChange={(e) => setPracticeMaxScore(Number(e.target.value) || 0)}
+                  onValueChange={setPracticeMaxScore}
                   className="h-10 rounded-none text-xs"
                 />
               </div>

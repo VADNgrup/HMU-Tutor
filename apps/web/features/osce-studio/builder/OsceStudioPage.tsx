@@ -66,7 +66,7 @@ export function OsceStudioPage() {
     <Problem error={error} />{Boolean(error) && <Button variant="outline" onClick={() => {setLoading(true); setError(null); void load();}}>Tải lại danh mục</Button>}
     {loading ? <p role="status">Đang tải danh mục chuyên ngành…</p> : <>
       {tab === "list" && <StationManagementTable specialties={specialties} filters={filters} onFiltersChange={setFilters} onView={item => open(item, true)} onEdit={item => open(item, false)} onCreate={() => navigate("create")} refreshTrigger={refresh} />}
-      {tab === "create" && <div className="space-y-4">
+      {tab === "create" && <div className="space-y-4 [&_button]:rounded-none [&_input]:rounded-none [&_select]:rounded-none [&_textarea]:rounded-none">
         <div className="flex items-center justify-between gap-3"><Button variant="outline" className="rounded-none" onClick={() => navigate("list")}>Quay lại danh sách trạm</Button></div>
         {!editing && <label className="block max-w-md text-sm font-medium">Loại trạm<select aria-label="Loại trạm" className={fieldClass} value={kind} onChange={async event => {const nextKind = event.target.value as StationKind; if (!(await leave())) return; setDirty(false); setKind(nextKind); setZip(false);}}>{Object.entries(STATION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
         {editing && <p className="text-sm font-medium">{readOnly ? "Xem nội dung" : "Chỉnh sửa"}: {editing.title} · {STATION_LABELS[editing.station_type]}</p>}
@@ -75,7 +75,7 @@ export function OsceStudioPage() {
         {kind === "VIDEO_CHECKPOINT" && <VideoStationEditor key={editing?.station_id || "new-video"} {...editorProps} />}
         {kind === "CLINICAL_3D" && <>
           {!editing && <div className="flex gap-2"><Button variant={!zip ? "default" : "outline"} onClick={async () => {if (await leave()) {setZip(false); setDirty(false);}}}>Thiết kế trực quan</Button><Button variant={zip ? "default" : "outline"} onClick={async () => {if (await leave()) {setZip(true); setDirty(false);}}}>Nhập gói ZIP</Button></div>}
-          {zip ? <div className="space-y-4 rounded-[3px] border border-slate-200 bg-white p-4 sm:p-6"><div className="max-w-xl"><Field label="Chuyên ngành"><SpecialtySelect specialties={specialties} value={zipSpecialty} onChange={setZipSpecialty} /></Field></div>
+          {zip ? <div className="space-y-4 rounded-none border border-slate-200 bg-white p-4 sm:p-6 [&_*]:rounded-none"><div className="max-w-xl"><Field label="Chuyên ngành"><SpecialtySelect specialties={specialties} value={zipSpecialty} onChange={setZipSpecialty} /></Field></div>
             {editing && <p className="text-sm text-amber-800">Nhập gói có cùng mã trạm trong manifest để cập nhật. Các tệp đã nhập trước được giữ theo revision.</p>}
             {specialties.some(item => item.code === zipSpecialty) ? <StationPackageUploader specialtyCode={zipSpecialty} onUploadSuccess={() => {setRefresh(value => value + 1); setDirty(false);}} onOpenPreview={(url, title, code, data, id) => setPreview({url, title, code, data, id})} /> : <p className="text-sm text-amber-800">Chọn chuyên ngành trước khi tải gói.</p>}
           </div> : <StationEditor key={editing?.station_id || "new-visual"} specialties={specialties} initialSpecialtyCode={filters.specialty_code} editingStationId={editing?.station_id} onDirtyChange={setDirty} onSaved={() => {setRefresh(value => value + 1); setEditing(null); setTab("list"); setDirty(false);}} onCancelEdit={() => navigate("list")} />}
