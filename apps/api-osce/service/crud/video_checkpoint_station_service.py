@@ -1,9 +1,10 @@
 from typing import Any, Dict, List, Optional
+import math
 
 from beanie import PydanticObjectId
 from fastapi import HTTPException
 
-from helpers import MediaAssetHelper, StationBankHelper, VideoCheckpointStationHelper
+from helpers import MediaAssetHelper, VideoCheckpointStationHelper
 from models.enums import MediaType, QuestionType, RecordStatus, ResultStatus, StationType
 from models.result import VideoCheckpointResult
 from models.station_attempt import StationAttempt
@@ -17,25 +18,35 @@ from schemas.video_checkpoint_station import (
     VideoCheckpointStationExamView,
     VideoCheckpointStationPut,
 )
+from service.specialty_service import require_specialty
+from service.station_library_service import StationLibraryService
 
 
 class VideoCheckpointStationService:
+    @staticmethod
+    def duration(payload):
+        if payload.video_duration_seconds is None:
+            raise HTTPException(status_code=422, detail="Chưa đọc được thời lượng video. Mở video trong Studio rồi lưu lại.")
+        if any(cp.timestamp_seconds > payload.video_duration_seconds for cp in payload.checkpoints):
+            raise HTTPException(status_code=422, detail="Mốc câu hỏi vượt quá thời lượng video.")
+        return math.ceil(payload.video_duration_seconds) + sum(cp.time_limit_seconds or 0 for cp in payload.checkpoints)
+
     def __init__(self):
         self.helper = VideoCheckpointStationHelper()
-        self.bank_helper = StationBankHelper()
         self.media_helper = MediaAssetHelper()
 
     async def create(
         self, payload: VideoCheckpointStationCreate, current_user_id: PydanticObjectId
     ) -> VideoCheckpointStation:
-        await self._check_bank(payload.station_bank_id)
+        await require_specialty(payload.specialty_code)
         await self._check_video_asset(payload.video_asset_id)
 
         station = VideoCheckpointStation(
-            station_bank_id=payload.station_bank_id,
+            specialty_code=payload.specialty_code,
             title=payload.title,
-            time_limit=payload.time_limit,
+            time_limit=self.duration(payload),
             video_asset_id=payload.video_asset_id,
+            video_duration_seconds=payload.video_duration_seconds,
             instruction=payload.instruction,
             checkpoints=self._build_checkpoints(payload.checkpoints),
             created_by=current_user_id,
@@ -47,8 +58,7 @@ class VideoCheckpointStationService:
     ) -> VideoCheckpointStation:
         station = await self._get_or_404(station_id)
 
-        if payload.station_bank_id != station.station_bank_id:
-            await self._check_bank(payload.station_bank_id)
+        await require_specialty(payload.specialty_code)
 
         if payload.video_asset_id != station.video_asset_id:
             await self._check_video_asset(payload.video_asset_id)
@@ -56,8 +66,9 @@ class VideoCheckpointStationService:
         checkpoints = self._build_checkpoints(payload.checkpoints)
         update_data = {
             "title": payload.title,
-            "station_bank_id": payload.station_bank_id,
-            "time_limit": payload.time_limit,
+            "specialty_code": payload.specialty_code,
+            "time_limit": self.duration(payload),
+            "video_duration_seconds": payload.video_duration_seconds,
             "video_asset_id": payload.video_asset_id,
             "instruction": payload.instruction,
             "checkpoints": [cp.model_dump(by_alias=True) for cp in checkpoints],
@@ -66,6 +77,8 @@ class VideoCheckpointStationService:
 
     async def publish(self, station_id: PydanticObjectId) -> VideoCheckpointStation:
         station = await self._get_or_404(station_id)
+        await require_specialty(station.specialty_code)
+        await StationLibraryService().assert_ready(station, StationType.VIDEO_CHECKPOINT)
         if not station.checkpoints:
             raise HTTPException(status_code=400, detail="Cannot publish a station with no checkpoints")
         return await self.helper.update(station.id, {"status": RecordStatus.ACTIVE})
@@ -84,14 +97,14 @@ class VideoCheckpointStationService:
     async def list_stations(
         self,
         search_text: str = "",
-        station_bank_id: Optional[PydanticObjectId] = None,
+        specialty_code: Optional[str] = None,
         status: Optional[RecordStatus] = None,
         page: int = 1,
         page_size: int = 20,
     ) -> Dict[str, Any]:
         return await self.helper.list_stations(
             search_text=search_text,
-            station_bank_id=station_bank_id,
+            specialty_code=specialty_code,
             status=status,
             page=page,
             page_size=page_size,
@@ -104,6 +117,7 @@ class VideoCheckpointStationService:
             time_limit=station.time_limit,
             video_asset_id=station.video_asset_id,
             video_url=video_url,
+            video_duration_seconds=station.video_duration_seconds,
             instruction=station.instruction,
             checkpoints=[
                 VideoCheckpointItemExamView(
@@ -185,7 +199,7 @@ class VideoCheckpointStationService:
         for item in items:
             checkpoints.append(
                 VideoCheckpointItem(
-                    id=item.id or PydanticObjectId(),
+                    _id=item.id or PydanticObjectId(),
                     timestamp_seconds=item.timestamp_seconds,
                     question_content=item.question_content,
                     question_type=item.question_type,
@@ -202,16 +216,6 @@ class VideoCheckpointStationService:
         if not station:
             raise HTTPException(status_code=404, detail="Video checkpoint station not found")
         return station
-
-    async def _check_bank(self, bank_id: PydanticObjectId) -> None:
-        bank = await self.bank_helper.get_by_id(bank_id)
-        if not bank:
-            raise HTTPException(status_code=404, detail="Station bank not found")
-        if bank.type != StationType.VIDEO_CHECKPOINT:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Station bank type must be VIDEO_CHECKPOINT, got {bank.type}",
-            )
 
     async def _check_video_asset(self, asset_id: PydanticObjectId) -> None:
         asset = await self.media_helper.get_by_id(asset_id)

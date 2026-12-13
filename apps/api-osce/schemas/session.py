@@ -1,26 +1,11 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from beanie import PydanticObjectId
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-
-from models.enums import StationType
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class StartSessionRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-    specialty: str = Field(min_length=1)
-    subject: Optional[str] = None
-    station_type: StationType
-    station_count: int = Field(ge=1)
-
-    @field_validator("subject", mode="before")
-    @classmethod
-    def normalize_subject(cls, v):
-        if isinstance(v, str):
-            v = v.strip()
-            return v if v else None
-        return v
 
 
 class AnswerItem(BaseModel):
@@ -36,6 +21,17 @@ class SubmitStationRequest(BaseModel):
     attempt_id: PydanticObjectId
     answers: List[AnswerItem] = Field(default_factory=list)
     telemetry: Optional[Dict[str, Any]] = None
+    video_position_seconds: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
+
+
+class VideoCheckpointRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attempt_id: PydanticObjectId
+
+
+class CloseVideoCheckpointRequest(VideoCheckpointRequest):
+    action: Literal["SUBMIT", "SKIP", "TIMEOUT"]
+    answer_text: str = ""
 
 
 class StartTimerRequest(BaseModel):

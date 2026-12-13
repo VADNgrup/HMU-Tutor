@@ -7,16 +7,16 @@ from typing import Optional
 from uuid import uuid4
 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
 
 from auth.current_user import get_current_user, require_role
 from auth.jwt_handler import decode_jwt
 from config.config import Settings
 from helpers import StationAttemptHelper, UserHelper
-from models.enums import UserRole
+from models.enums import SessionStatus, UserRole
 from models.token import RefreshToken
 from models.user import User
-from schemas.session import StartSessionRequest, StartTimerRequest, SubmitStationRequest
+from schemas.session import StartSessionRequest, StartTimerRequest, SubmitStationRequest, VideoCheckpointRequest, CloseVideoCheckpointRequest
 from service.exam.evaluation_service import EvaluationService
 from service.exam.message_service import MessageService
 from service.exam.session_service import SessionService
@@ -46,15 +46,26 @@ def _owner_filter(user: User) -> Optional[PydanticObjectId]:
 
 
 @router.post("")
-async def start_session(payload: StartSessionRequest, user: User = Depends(get_current_user)):
-    return await service.start_session(
-        user.id, payload.specialty, payload.subject, payload.station_type, payload.station_count
-    )
+async def start_session(response: Response, payload: Optional[StartSessionRequest] = None, user: User = Depends(get_current_user)):
+    result = await service.start_exam_session(user)
+    response.status_code = 202 if result["initialization_state"] == "PREPARING" else 200 if result["resumed"] else 201
+    if response.status_code == 202: response.headers["Retry-After"] = "2"
+    return result
+
+
+@router.get("/entry")
+async def session_entry(user: User = Depends(get_current_user)):
+    return await service.entry(user)
 
 
 @router.get("")
-async def list_sessions(page: int = 1, page_size: int = 20, user: User = Depends(get_current_user)):
-    return await service.list_sessions(user.id, page, page_size)
+async def list_sessions(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    status: Optional[SessionStatus] = None,
+    user: User = Depends(get_current_user),
+):
+    return await service.list_sessions(user.id, page, page_size, status=status)
 
 
 @router.get("/{session_id}")
@@ -89,6 +100,8 @@ async def submit_station(
     if payload.telemetry is not None:
         raw_payload["telemetry"] = payload.telemetry
         raw_payload["answers"] = answers
+    if payload.video_position_seconds is not None:
+        raw_payload["video_position_seconds"] = payload.video_position_seconds
     return await service.submit_station(
         session_id, payload.attempt_id, raw_payload, _owner_filter(user), sync_eval=sync_eval
     )
@@ -121,7 +134,21 @@ async def auto_save(
     if payload.telemetry is not None:
         raw_payload["telemetry"] = payload.telemetry
         raw_payload["answers"] = answers
+    if payload.video_position_seconds is not None:
+        raw_payload["video_position_seconds"] = payload.video_position_seconds
     return await service.auto_save(session_id, payload.attempt_id, raw_payload, _owner_filter(user))
+
+
+@router.post("/{session_id}/current-station/checkpoints/{checkpoint_id}/open")
+async def open_video_checkpoint(session_id: PydanticObjectId, checkpoint_id: PydanticObjectId,
+                                payload: VideoCheckpointRequest, user: User = Depends(get_current_user)):
+    return await service.video_checkpoint(session_id, payload.attempt_id, checkpoint_id, _owner_filter(user))
+
+
+@router.post("/{session_id}/current-station/checkpoints/{checkpoint_id}/close")
+async def close_video_checkpoint(session_id: PydanticObjectId, checkpoint_id: PydanticObjectId,
+                                 payload: CloseVideoCheckpointRequest, user: User = Depends(get_current_user)):
+    return await service.video_checkpoint(session_id, payload.attempt_id, checkpoint_id, _owner_filter(user), action=payload.action, answer_text=payload.answer_text)
 
 
 @router.get("/{session_id}/results")
@@ -255,7 +282,7 @@ async def chat_websocket(websocket: WebSocket, session_id: str):
         return
 
     try:
-        session_doc = await service.get_session(session_obj_id, _owner_filter(user))
+        session_doc = await service._get_session_or_404(session_obj_id, _owner_filter(user))
     except HTTPException as e:
         await websocket.send_json({"event": "error", "detail": e.detail})
         await websocket.close(code=1008)

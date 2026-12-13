@@ -1,1525 +1,301 @@
 "use client";
-
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
-import {
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  HelpCircle,
-  LogOut,
-  Send,
-  User,
-  Activity,
-  Play,
-  Pause,
-  RotateCcw,
-  Volume2,
-  VolumeX,
-  Maximize2,
-  ArrowRight,
-  ShieldAlert,
-  Loader2,
-} from "lucide-react";
-import {
-  fetchCurrentStation,
-  submitStation,
-  finishOsceSession,
-  fetchOsceResult,
-  getWebSocketToken,
-  cancelOsceSession,
-  startStationTimer,
-} from "../services/osce.api";
-import {
-  CurrentStationData,
-  OsceEvaluationResult,
-  VideoCheckpoint,
-} from "../types/osce.types";
-import {
-  SandboxedSimulationHost,
-  SandboxedSimulationHostHandle,
-} from "../3d_simulation/components/SandboxedSimulationHost";
-import { SimBridgeTelemetryPayload } from "../3d_simulation/types/simulation.types";
+import Image from "next/image";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { AlertCircle, ArrowRight, CheckCircle2, Clock, Loader2, LogOut, Maximize2, Pause, Play, Send, Volume2, VolumeX } from "lucide-react";
+import { fetchCurrentStation, fetchOsceSession, fetchOsceResult, startStationTimer, submitStation, finishOsceSession,
+  saveStationDraft, cancelOsceSession, getWebSocketToken, fetchQuestionMedia, OsceError } from "../services/osce.api";
+import type { CurrentStationData, OsceEvaluationResult, SessionMetadata, Submission } from "../types/osce.types";
+import { SandboxedSimulationHost, type SandboxedSimulationHostHandle } from "../3d_simulation/components/SandboxedSimulationHost";
 import type { ExamTemplateConfig } from "@/features/osce-studio";
+import { TimedVideoStation, type TimedVideoHandle } from "./TimedVideoStation";
 
-const TemplateStationPlayer = dynamic(
-  () =>
-    import("@/features/osce-studio").then((mod) => ({
-      default: mod.TemplateStationPlayer,
-    })),
-  { ssr: false }
-);
-
-function parseUtcRemainingSeconds(deadlineAt: string | null | undefined, fallbackSeconds: number): number {
-  if (!deadlineAt) return fallbackSeconds;
-  const normalized = /([zZ]|[+-]\d{2}:\d{2})$/.test(deadlineAt) ? deadlineAt : `${deadlineAt}Z`;
-  const targetMs = Date.parse(normalized);
-  if (Number.isNaN(targetMs)) return fallbackSeconds;
-  return Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+const TemplateStationPlayer = dynamic(() => import("@/features/osce-studio").then(mod => mod.TemplateStationPlayer), {ssr: false});
+const inputClass = "w-full resize-none border border-slate-300 bg-white p-3 text-sm leading-relaxed text-slate-900 focus:border-[#0A3268] focus:outline-none";
+const labels = {THEORY: "Lý thuyết", PATIENT_INTERVIEW: "Phỏng vấn bệnh nhân", VIDEO_CHECKPOINT: "Video checkpoint", CLINICAL_3D: "Trực quan 2D/3D"};
+const messageOf = (error: unknown) => error instanceof Error ? error.message : "Không thực hiện được thao tác. Hãy thử lại.";
+function remaining(deadline: string | null | undefined, fallback: number) {
+  if (!deadline) return fallback;
+  const date = Date.parse(/(Z|[+-]\d\d:\d\d)$/i.test(deadline) ? deadline : `${deadline}Z`);
+  return Number.isFinite(date) ? Math.max(0, Math.ceil((date - Date.now()) / 1000)) : fallback;
 }
+const clock = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${Math.floor(seconds % 60).toString().padStart(2, "0")}`;
+type RoomState = {phase: "loading" | "loading_result" | "preparing" | "finalizing" | "active" | "complete" | "cancelled" | "error";
+  meta?: SessionMetadata; station?: CurrentStationData; result?: OsceEvaluationResult; error?: string};
 
-export function OsceExamRoomContent({ sessionId }: { sessionId: string }) {
-  const router = useRouter();
-
-  const [loading, setLoading] = useState(true);
-  const [stationData, setStationData] = useState<CurrentStationData | null>(null);
-  const [timeLeft, setTimeLeft] = useState<number>(300);
-  const [checkpointTexts, setCheckpointTexts] = useState<Record<string, string>>({});
-  const [isFinished, setIsFinished] = useState(false);
-  const [resultData, setResultData] = useState<OsceEvaluationResult | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [isFinalizing, setIsFinalizing] = useState(false);
-  const [earlySubmitOpen, setEarlySubmitOpen] = useState(false);
-  const [finishSubmitOpen, setFinishSubmitOpen] = useState(false);
-  const [cancelModalOpen, setCancelModalOpen] = useState(false);
-  const [isCancelling, setIsCancelling] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(276);
-  const [isMuted, setIsMuted] = useState(false);
-  const [activeCheckpoint, setActiveCheckpoint] = useState<VideoCheckpoint | null>(null);
-  const [answeredCheckpoints, setAnsweredCheckpoints] = useState<string[]>([]);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-
-  const [messages, setMessages] = useState<Array<{ sender: "AI" | "USER"; text: string }>>([]);
-  const [chatInput, setChatInput] = useState("");
-  const [chatStreaming, setChatStreaming] = useState(false);
-  const [chatError, setChatError] = useState<string | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
-
-  const [theoryAnswers, setTheoryAnswers] = useState<Record<string, string>>({});
-  const [selectedTheoryQIndex, setSelectedTheoryQIndex] = useState(0);
-
-  const [clinical3DAnswers, setClinical3DAnswers] = useState<Record<string, string>>({});
-  const [clinical3DTelemetry, setClinical3DTelemetry] = useState<SimBridgeTelemetryPayload | null>(null);
-  const sandboxedSimRef = useRef<SandboxedSimulationHostHandle>(null);
-  const clinical3DTelemetryRef = useRef<any>(null);
-  const [is3DReady, setIs3DReady] = useState<boolean>(true);
-  const timerSyncedAttemptRef = useRef<string | null>(null);
-
-  const isLastStation = !!(stationData && stationData.station_index >= stationData.total_stations);
-
-  const stopStationResources = () => {
-    if (sandboxedSimRef.current) {
-      try {
-        sandboxedSimRef.current.dispose();
-      } catch {}
-    }
-    if (videoRef.current) {
-      try {
-        videoRef.current.pause();
-        videoRef.current.removeAttribute("src");
-        videoRef.current.load();
-      } catch {}
-    }
-    if (wsRef.current) {
-      try {
-        wsRef.current.close();
-        wsRef.current = null;
-      } catch {}
-    }
-  };
-
+export function OsceExamRoomContent({sessionId}: {sessionId: string}) {
+  const [state, setState] = useState<RoomState>({phase: "loading"}); const [refresh, setRefresh] = useState(0);
+  const reload = useCallback(() => {setState({phase: "loading"}); setRefresh(value => value + 1);}, []);
   useEffect(() => {
-    return () => {
-      stopStationResources();
-    };
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
+    let live = true; let timer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
     async function load() {
-      setLoading(true);
-      setErrorMsg(null);
       try {
-        const data = await fetchCurrentStation(sessionId);
-        if (!isMounted) return;
-        setStationData(data);
-        if (data.session_status === "COMPLETED" || data.session_status === "FINALIZING") {
-          if (data.session_status === "FINALIZING") {
-            try {
-              await finishOsceSession(sessionId);
-            } catch {}
-          }
-          const res = await fetchOsceResult(sessionId);
-          if (isMounted) {
-            setResultData(res);
-            setIsFinished(true);
-            setIs3DReady(true);
+        const meta = await fetchOsceSession(sessionId, controller.signal);
+        if (!live) return;
+        if (meta.initialization_state === "FAILED") throw new Error("Không chuẩn bị được lượt thi. Quay về sảnh để kiểm tra lại.");
+        if (meta.initialization_state === "PREPARING") {setState({phase: "preparing", meta}); timer = setTimeout(() => void load(), 2000); return;}
+        if (meta.status === "CANCELLED") {setState({phase: "cancelled", meta}); return;}
+        if (meta.status === "FINALIZING" || meta.status === "COMPLETED") {
+          setState({phase: meta.status === "COMPLETED" ? "loading_result" : "finalizing", meta});
+          try {
+            const result = await fetchOsceResult(sessionId, controller.signal);
+            if (live) setState({phase: "complete", meta, result});
+          } catch (error) {
+            if (error instanceof OsceError && error.status === 409) {if (live) timer = setTimeout(() => void load(), 1500);}
+            else throw error;
           }
           return;
         }
-        if (data.station_type === "CLINICAL_3D") {
-          if (data.timer_started) {
-            timerSyncedAttemptRef.current = data.attempt_id;
-            setIs3DReady(true);
-            setTimeLeft(parseUtcRemainingSeconds(data.deadline_at, data.time_limit_seconds || 300));
-          } else {
-            timerSyncedAttemptRef.current = null;
-            setIs3DReady(false);
-            setTimeLeft(data.time_limit_seconds || 300);
-          }
-        } else {
-          setIs3DReady(true);
-          setTimeLeft(parseUtcRemainingSeconds(data.deadline_at, data.time_limit_seconds || 300));
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          setErrorMsg(err.message || "Không thể tải dữ liệu trạm thi");
-        }
-      } finally {
-        if (isMounted) setLoading(false);
-      }
+        const station = await fetchCurrentStation(sessionId, controller.signal);
+        if (!live) return;
+        if (["COMPLETED", "FINALIZING", "CANCELLED"].includes(station.session_status || "")) {timer = setTimeout(() => void load(), 0); return;}
+        setState({phase: "active", meta, station});
+      } catch (error) {if (live) setState({phase: "error", error: messageOf(error)});}
     }
-    load();
+    void load(); return () => {live = false; controller.abort(); if (timer) clearTimeout(timer);};
+  }, [sessionId, refresh]);
+  const back = state.meta?.purpose === "PREVIEW" ? "/quan-tri/tram-osce" : "/chay-tram";
+  const wide = state.phase === "active" && state.station?.station_type === "CLINICAL_3D";
+  const report = state.phase === "complete" || state.phase === "loading_result";
+  const loadingMessage = {
+    loading: "Đang tải lượt thi…",
+    loading_result: "Đang tải kết quả…",
+    preparing: "Đang chuẩn bị đầy đủ các trạm…",
+    finalizing: "Đã nộp bài. Đang chấm và tổng hợp kết quả…",
+  };
+  return <div className="flex min-h-screen flex-col bg-slate-50 antialiased">
+    <header className="flex min-h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6"><div className="flex items-center gap-2.5"><span className="flex size-6 shrink-0 items-center justify-center bg-[#0A3268] text-xs font-bold text-white">H</span><h1 className="text-xs font-bold text-slate-900 sm:text-sm">{report ? "HMU OSCE · Báo cáo kết quả lượng giá" : "HMU OSCE · Phòng thi chạy trạm"}</h1></div><Link href={back} className="shrink-0 text-xs font-semibold text-slate-600 hover:text-slate-900">{state.meta?.purpose === "PREVIEW" ? "Về OSCE Studio" : "Về sảnh ôn luyện"}</Link></header>
+    <main className={`mx-auto flex w-full flex-1 flex-col gap-4 p-3 sm:p-6 ${wide ? "max-w-[1680px]" : "max-w-[1440px]"}`}>
+      {state.meta?.purpose === "PREVIEW" && <p role="status" className="border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">Chạy thử đề · {state.meta.exam?.source === "DRAFT" ? "Bản nháp" : "Bản phát hành"} · Không tính vào lịch sử ôn luyện</p>}
+      {state.meta?.exam && state.phase !== "complete" && <p className="text-xs text-slate-500">{state.meta.exam.title} · {state.meta.exam.specialty_code}</p>}
+      {state.phase === "active" && state.station && <StationAttemptRoom key={state.station.attempt_id} sessionId={sessionId} data={state.station} onChanged={reload} />}
+      {state.phase === "complete" && state.result && <Results result={state.result} />}
+      {state.phase in loadingMessage && <section className="flex min-h-80 flex-col items-center justify-center gap-4 border border-slate-200 bg-white p-6 text-center"><Loader2 className="size-8 animate-spin text-[#0A3268]" aria-hidden="true" /><p role="status" className="text-sm font-semibold text-slate-800">{loadingMessage[state.phase as keyof typeof loadingMessage]}</p>{(state.phase === "preparing" || state.phase === "finalizing") && <p className="text-xs text-slate-500">Bạn có thể tải lại trang hoặc quay lại sau để xem trạng thái.</p>}</section>}
+      {state.phase === "cancelled" && <p role="status" className="border border-slate-200 bg-white p-6 text-sm text-slate-700">Phiên ôn luyện đã hủy.</p>}
+      {state.phase === "error" && <section className="space-y-3 border border-red-200 bg-white p-6"><p role="alert" className="text-sm text-red-800">{state.error}</p><Button variant="outline" onClick={reload}>Tải lại trạng thái phiên</Button></section>}
+    </main>
+  </div>;
+}
 
-    return () => {
-      isMounted = false;
-    };
-  }, [sessionId]);
-
+function StationAttemptRoom({sessionId, data, onChanged}: {sessionId: string; data: CurrentStationData; onChanged: () => void}) {
+  const {confirm, confirmationDialog} = useConfirmDialog();
+  const chatEnd = useRef<HTMLDivElement>(null);
+  const [selectedQuestion, setSelectedQuestion] = useState(0);
+  const timedVideo = data.station_type === "VIDEO_CHECKPOINT" && Boolean(data.video_progress);
+  const timedPlayer = useRef<TimedVideoHandle>(null);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [videoTime, setVideoTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string>>(data.draft_answers || {});
+  const [telemetry, setTelemetry] = useState<object | null>(null);
+  const telemetryRef = useRef<object | null>(null); const sim = useRef<SandboxedSimulationHostHandle>(null);
+  const video = useRef<HTMLVideoElement>(null); const socket = useRef<WebSocket | null>(null);
+  const live = useRef(true); const busyRef = useRef(false); const timerRequest = useRef(false); const timeoutSent = useRef(false);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [draftError, setDraftError] = useState("");
+  const [deadline, setDeadline] = useState(data.deadline_at);
+  const [ready, setReady] = useState((data.station_type !== "CLINICAL_3D" && !timedVideo) || Boolean(data.timer_started));
+  const [timerError, setTimerError] = useState(""); const [timeLeft, setTimeLeft] = useState(() => remaining(data.deadline_at, data.time_limit_seconds));
+  const [checkpoint, setCheckpoint] = useState<string | null>(null); const [done, setDone] = useState<string[]>([]);
+  const [videoError, setVideoError] = useState(false); const [videoRetry, setVideoRetry] = useState(0);
+  const [messages, setMessages] = useState<{sender: "AI" | "USER"; text: string}[]>([]);
+  const [chatInput, setChatInput] = useState(""); const [chatError, setChatError] = useState(""); const [streaming, setStreaming] = useState(false);
+  const [connected, setConnected] = useState(false); const [chatRetry, setChatRetry] = useState(0);
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => {chatEnd.current?.scrollIntoView({block: "nearest"});}, [messages, streaming]);
   useEffect(() => {
-    if (stationData?.station_type === "VIDEO_CHECKPOINT" && stationData.video_url && videoRef.current) {
-      const p = videoRef.current.play();
-      if (p !== undefined) {
-        p.then(() => setIsPlaying(true)).catch(() => {});
-      }
-    }
-  }, [stationData?.video_url, stationData?.station_type]);
-
-  useEffect(() => {
-    if (stationData?.station_type !== "PATIENT_INTERVIEW" || !stationData?.attempt_id) {
-      return;
-    }
-
-    let isMounted = true;
-    let ws: WebSocket | null = null;
-
-    async function initWs() {
-      try {
-        setChatError(null);
-        const wsToken = await getWebSocketToken();
-        if (!isMounted) return;
-        const wsBaseUrl = process.env.NEXT_PUBLIC_OSCE_WS_URL || "ws://127.0.0.1:8001";
-        const wsUrl = `${wsBaseUrl}/sessions/${sessionId}/current-station/chat?token=${wsToken}&enable_voice=false&attempt_id=${stationData!.attempt_id}`;
-        ws = new WebSocket(wsUrl);
-
-        ws.onopen = () => {
-          if (isMounted) setChatError(null);
-        };
-
-        ws.onmessage = (event) => {
-          try {
-            const payload = JSON.parse(event.data);
-            if (payload.event === "history" && Array.isArray(payload.messages)) {
-              const formatted = payload.messages.map((m: any) => ({
-                sender: m.sender === "STUDENT" || m.sender === "USER" ? "USER" : "AI",
-                text: m.text,
-              }));
-              setMessages(formatted);
-            } else if (payload.event === "reply_start") {
-              setChatError(null);
-              setChatStreaming(true);
-            } else if (payload.event === "reply_end" && payload.message) {
-              setMessages((prev) => [
-                ...prev,
-                { sender: "AI", text: payload.message.text },
-              ]);
-              setChatStreaming(false);
-            } else if (payload.event === "reply_error" || payload.event === "error") {
-              setChatStreaming(false);
-              setChatError(payload.detail || "Không thể nhận phản hồi từ người bệnh ảo. Vui lòng thử gửi lại.");
-            }
-          } catch {
-            setChatStreaming(false);
-          }
-        };
-
-        ws.onerror = () => {
-          if (isMounted) {
-            setChatStreaming(false);
-            setChatError("Kết nối hội thoại gặp sự cố. Vui lòng thử lại hoặc tải lại trang.");
-          }
-        };
-
-        ws.onclose = () => {
-          if (isMounted) {
-            setChatStreaming(false);
-          }
-        };
-
-        wsRef.current = ws;
-      } catch {
-        if (isMounted) {
-          setChatStreaming(false);
-          setChatError("Không thể kết nối tới người bệnh ảo.");
-        }
-      }
-    }
-
-    initWs();
-
+    live.current = true;
+    const player = sim.current; const element = video.current;
     return () => {
-      isMounted = false;
-      if (ws) {
-        ws.close();
-      }
-      if (wsRef.current === ws) {
-        wsRef.current = null;
-      }
+      live.current = false; socket.current?.close(); element?.pause();
+      // React StrictMode immediately sets the same mounted instance up again.
+      queueMicrotask(() => {if (!live.current) {player?.dispose(); if (element) {element.removeAttribute("src"); element.load();}}});
     };
-  }, [sessionId, stationData?.attempt_id, stationData?.station_type]);
-
-  const handle3DStationReady = useCallback(async () => {
-    if (!stationData || stationData.station_type !== "CLINICAL_3D") return;
-    const attemptId = stationData.attempt_id;
-    if (timerSyncedAttemptRef.current === attemptId) {
-      setIs3DReady(true);
-      return;
-    }
-    timerSyncedAttemptRef.current = attemptId;
-    try {
-      const res = await startStationTimer(sessionId, attemptId);
-      setTimeLeft(parseUtcRemainingSeconds(res.deadline_at, res.time_limit || stationData.time_limit_seconds || 300));
-    } catch {
-      setTimeLeft(stationData.time_limit_seconds || 300);
-    } finally {
-      setIs3DReady(true);
-    }
-  }, [sessionId, stationData]);
-
-  const handleTemplateTelemetryChange = useCallback((payload: Record<string, any>) => {
-    clinical3DTelemetryRef.current = payload;
   }, []);
-
+  const startTimer = useCallback(async () => {
+    if (ready || timerRequest.current || !live.current) return;
+    timerRequest.current = true; setTimerError("");
+    try {
+      const result = await startStationTimer(sessionId, data.attempt_id);
+      if (!live.current) return;
+      if (result.attempt_id !== data.attempt_id || !result.timer_started || !result.deadline_at) throw new Error("Máy chủ chưa xác nhận bắt đầu đồng hồ.");
+      setDeadline(result.deadline_at); setTimeLeft(remaining(result.deadline_at, result.time_limit)); setReady(true);
+    } catch (error) {if (live.current) setTimerError(messageOf(error));}
+    finally {timerRequest.current = false;}
+  }, [ready, sessionId, data.attempt_id]);
+  const updateTelemetry = useCallback((value: object) => {if (live.current) {telemetryRef.current = value; setTelemetry(value);}}, []);
   useEffect(() => {
-    if (isFinished || timeLeft <= 0 || stationData?.session_status === "CANCELLED") return;
-    if (stationData?.station_type === "CLINICAL_3D" && !is3DReady) return;
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => Math.max(0, prev - 1));
-    }, 1000);
+    if (!ready) return;
+    const timer = setInterval(() => setTimeLeft(value => deadline ? remaining(deadline, data.time_limit_seconds) : Math.max(0, value - 1)), 1000);
     return () => clearInterval(timer);
-  }, [isFinished, timeLeft, stationData?.station_type, stationData?.session_status, is3DReady]);
-
+  }, [ready, deadline, data.time_limit_seconds]);
+  const payload = useCallback((): Submission => ({attempt_id: data.attempt_id,
+    answers: Object.entries(answers).map(([question_id, answer_text]) => ({question_id, answer_text})),
+    ...(data.station_type === "CLINICAL_3D" ? {telemetry: telemetryRef.current} : {})}), [answers, data.attempt_id, data.station_type]);
   useEffect(() => {
-    if (
-      timeLeft === 0 &&
-      !isFinished &&
-      !loading &&
-      stationData &&
-      stationData.session_status !== "CANCELLED"
-    ) {
-      const isLast = stationData.station_index >= stationData.total_stations;
-      if (isLast) {
-        handleSubmitExam();
-      } else {
-        handleNextStation();
+    if (timedVideo || busy || (!Object.keys(answers).length && !telemetry)) return;
+    const timer = setTimeout(() => {
+      const body = payload();
+      saveQueue.current = saveQueue.current.catch(() => {}).then(() => live.current && !busyRef.current ? saveStationDraft(sessionId, body) : undefined)
+        .then(() => {if (live.current) setDraftError("");}).catch(() => {if (live.current) setDraftError("Chưa lưu được bản nháp. Nội dung đang nhập vẫn được giữ trên màn hình.");});
+    }, 750);
+    return () => clearTimeout(timer);
+  }, [answers, telemetry, busy, payload, sessionId, timedVideo]);
+  const perform = useCallback(async (mode: "next" | "finish" | "cancel") => {
+    if (busyRef.current || !live.current) return;
+    busyRef.current = true; setBusy(true); setError("");
+    try {
+      await saveQueue.current.catch(() => {});
+      if (timedVideo && mode !== "cancel") await timedPlayer.current?.flush();
+      if (!live.current) return;
+      if (mode === "cancel") await cancelOsceSession(sessionId);
+      else {
+        const final = data.station_type === "CLINICAL_3D" && sim.current ? await sim.current.requestFinalTelemetry() : telemetryRef.current;
+        if (!live.current) return;
+        const body = {...payload(), ...(data.station_type === "CLINICAL_3D" ? {telemetry: final} : {})};
+        if (mode === "finish") {await saveStationDraft(sessionId, body); await finishOsceSession(sessionId);}
+        else await submitStation(sessionId, body);
       }
-    }
-  }, [timeLeft, isFinished, loading, stationData]);
-
-  const formatTimer = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-  };
-
+      if (live.current) onChanged();
+    } catch (error) {if (live.current) setError(messageOf(error));}
+    finally {busyRef.current = false; if (live.current) setBusy(false);}
+  }, [sessionId, data.station_type, payload, onChanged, timedVideo]);
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, chatStreaming]);
-
-  const handleTimeUpdate = () => {
-    if (!videoRef.current || !stationData?.checkpoints || activeCheckpoint) return;
-    const cur = videoRef.current.currentTime;
-    setCurrentTime(cur);
-
-    for (const cp of stationData.checkpoints) {
-      if (
-        cur >= cp.timestamp_seconds &&
-        !answeredCheckpoints.includes(cp.id)
-      ) {
-        videoRef.current.pause();
-        setIsPlaying(false);
-        setActiveCheckpoint(cp);
-        break;
-      }
-    }
-  };
-
-  const handleCheckpointTextChange = (checkpointId: string, text: string) => {
-    setCheckpointTexts((prev) => ({ ...prev, [checkpointId]: text }));
-  };
-
-  const handleConfirmCheckpointAnswer = () => {
-    if (!activeCheckpoint) return;
-    setAnsweredCheckpoints((prev) => [...prev, activeCheckpoint.id]);
-    setActiveCheckpoint(null);
-    if (videoRef.current) {
-      videoRef.current.play();
-      setIsPlaying(true);
-    }
-  };
-
-  const handleSendChat = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim() || chatStreaming) return;
-    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
-      setChatError("Kết nối hội thoại chưa sẵn sàng. Vui lòng chờ giây lát hoặc tải lại trang.");
+    if (ready && timeLeft === 0 && !timeoutSent.current) {timeoutSent.current = true; void perform("next");}
+  }, [ready, timeLeft, perform]);
+  useEffect(() => {
+    if (data.station_type !== "PATIENT_INTERVIEW") return;
+    let active = true; let ws: WebSocket | undefined;
+    getWebSocketToken().then(token => {
+      if (!active) return;
+      const base = process.env.NEXT_PUBLIC_OSCE_WS_URL || `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.hostname}:8001`;
+      ws = new WebSocket(`${base}/sessions/${sessionId}/current-station/chat?token=${encodeURIComponent(token)}&enable_voice=false&attempt_id=${data.attempt_id}`);
+      socket.current = ws;
+      ws.onopen = () => {if (active) {setConnected(true); setChatError("");}};
+      ws.onmessage = event => {
+        if (!active) return;
+        try {
+          const value = JSON.parse(event.data);
+          if (value.event === "history") setMessages((value.messages || []).map((m: {sender: string; text?: string}) => ({sender: m.sender === "STUDENT" ? "USER" : "AI", text: m.text || ""})));
+          if (value.event === "reply_start") setStreaming(true);
+          if (value.event === "reply_end") {setMessages(rows => [...rows, {sender: "AI", text: value.message?.text || ""}]); setStreaming(false);}
+          if (value.event === "reply_error" || value.event === "error") {setStreaming(false); setChatError(typeof value.detail === "string" ? value.detail : "Không nhận được phản hồi.");}
+        } catch {setChatError("Phản hồi hội thoại không hợp lệ."); setStreaming(false);}
+      };
+      ws.onerror = () => {if (active) setChatError("Không kết nối được người bệnh ảo. Hãy kết nối lại.");};
+      ws.onclose = () => {if (active) {setConnected(false); setStreaming(false);}};
+    }).catch(error => {if (active) setChatError(messageOf(error));});
+    return () => {active = false; if (ws) {ws.onmessage = null; ws.onopen = null; ws.onerror = null; ws.onclose = null; ws.close();} if (socket.current === ws) socket.current = null;};
+  }, [sessionId, data.attempt_id, data.station_type, chatRetry]);
+  const currentCheckpoint = data.checkpoints?.find(cp => cp.id === checkpoint);
+  const theoryQuestion = data.theory_questions?.[selectedQuestion];
+  async function requestAction(mode: "next" | "finish" | "cancel") {
+    if (busyRef.current) return;
+    if (timedVideo && mode !== "cancel") {
+      const accepted = await confirm({title: mode === "finish" ? "Nộp bài sớm" : "Nộp trạm video sớm", description: "Các mốc chưa trả lời sẽ không được tính điểm. Những câu đã trả lời vẫn được chấm. Bạn có muốn nộp sớm?", confirmLabel: "Xác nhận nộp sớm", cancelLabel: "Tiếp tục làm bài", destructive: true});
+      if (accepted) void perform(mode);
       return;
     }
-    const userMsg = chatInput.trim();
-    setChatError(null);
-    setMessages((prev) => [...prev, { sender: "USER", text: userMsg }]);
-    setChatInput("");
-    wsRef.current.send(JSON.stringify({ type: "text", text: userMsg }));
-    setChatStreaming(true);
-  };
-
-  const collectAnswersPayload = () => {
-    let answersPayload: Array<{ question_id: string; answer_text: string }> = [];
-    if (stationData?.station_type === "VIDEO_CHECKPOINT") {
-      answersPayload = Object.entries(checkpointTexts).map(([qid, text]) => ({
-        question_id: qid,
-        answer_text: text.trim(),
-      }));
-    } else if (stationData?.station_type === "THEORY") {
-      answersPayload = Object.entries(theoryAnswers).map(([qid, ans]) => ({
-        question_id: qid,
-        answer_text: ans,
-      }));
-    } else if (stationData?.station_type === "CLINICAL_3D") {
-      answersPayload = Object.entries(clinical3DAnswers)
-        .filter(([qid]) => /^[0-9a-fA-F]{24}$/.test(qid))
-        .map(([qid, ans]) => ({
-          question_id: qid,
-          answer_text: ans,
-        }));
-    }
-    return answersPayload;
-  };
-
-  const handleFinishExam = async (alreadyCompleted = false) => {
-    if (isFinished) return;
-    setIsFinalizing(true);
-    setSubmitting(true);
-    stopStationResources();
-    try {
-      if (!alreadyCompleted) {
-        try {
-          await finishOsceSession(sessionId);
-        } catch (err: any) {
-          if (!err.message || !err.message.includes("Session already submitted")) {
-            throw err;
-          }
-        }
-      }
-      const res = await fetchOsceResult(sessionId);
-      setResultData(res);
-      setIsFinished(true);
-    } catch (err: any) {
-      setErrorMsg(err.message || "Không thể chấm kết quả bài thi");
-    } finally {
-      setIsFinalizing(false);
-      setSubmitting(false);
-    }
-  };
-
-  const handleNextStation = async () => {
-    if (!stationData || submitting || isFinished || isFinalizing) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-    stopStationResources();
-    try {
-      let currentTelemetry: any = clinical3DTelemetryRef.current;
-      if (stationData.station_type === "CLINICAL_3D" && sandboxedSimRef.current) {
-        try {
-          const finalTel = await sandboxedSimRef.current.requestFinalTelemetry();
-          if (finalTel) {
-            currentTelemetry = finalTel;
-          }
-        } catch {}
-      }
-
-      const answersPayload = collectAnswersPayload();
-      const res = await submitStation(sessionId, {
-        attempt_id: stationData.attempt_id,
-        answers: answersPayload,
-        telemetry: currentTelemetry,
-      });
-
-      if (res.is_finished) {
-        await handleFinishExam(res.status === "COMPLETED");
-        return;
-      }
-
-      const nextData = await fetchCurrentStation(sessionId);
-      setCheckpointTexts({});
-      setTheoryAnswers({});
-      setClinical3DAnswers({});
-      setClinical3DTelemetry(null);
-      clinical3DTelemetryRef.current = null;
-      setMessages([]);
-      setSelectedTheoryQIndex(0);
-      setActiveCheckpoint(null);
-      setAnsweredCheckpoints([]);
-      setIsPlaying(false);
-      setCurrentTime(0);
-
-      setStationData(nextData);
-      if (nextData.station_type === "CLINICAL_3D" && !nextData.timer_started) {
-        timerSyncedAttemptRef.current = null;
-        setIs3DReady(false);
-        setTimeLeft(nextData.time_limit_seconds || 300);
-      } else {
-        setIs3DReady(true);
-        setTimeLeft(parseUtcRemainingSeconds(nextData.deadline_at, nextData.time_limit_seconds || 300));
-      }
-    } catch (err: any) {
-      if (err.message && err.message.includes("Session already submitted")) {
-        await handleFinishExam(true);
-      } else {
-        setErrorMsg(err.message || "Lỗi khi chuyển trạm thi");
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSubmitExam = async () => {
-    if (!stationData || submitting || isFinished || isFinalizing) return;
-    setSubmitting(true);
-    setIsFinalizing(true);
-    setErrorMsg(null);
-    try {
-      let currentTelemetry: any = clinical3DTelemetryRef.current;
-      if (stationData.station_type === "CLINICAL_3D" && sandboxedSimRef.current) {
-        try {
-          const finalTel = await sandboxedSimRef.current.requestFinalTelemetry();
-          if (finalTel) {
-            currentTelemetry = finalTel;
-          }
-        } catch {}
-      }
-
-      const answersPayload = collectAnswersPayload();
-      let submitCompleted = false;
-      try {
-        const subRes = await submitStation(sessionId, {
-          attempt_id: stationData.attempt_id,
-          answers: answersPayload,
-          telemetry: currentTelemetry,
-        });
-        submitCompleted = subRes.status === "COMPLETED";
-      } catch (err: any) {
-        if (!err.message || !err.message.includes("Session already submitted")) {
-          throw err;
-        }
-        submitCompleted = true;
-      }
-      await handleFinishExam(submitCompleted);
-    } catch (err: any) {
-      setErrorMsg(err.message || "Không thể chấm kết quả bài thi");
-      setIsFinalizing(false);
-      setSubmitting(false);
-    }
-  };
-
-  const handleEarlySubmit = async () => {
-    if (!stationData || submitting || isFinished || isFinalizing) return;
-    setSubmitting(true);
-    setIsFinalizing(true);
-    setErrorMsg(null);
-    try {
-      let currentTelemetry: any = clinical3DTelemetryRef.current;
-      if (stationData.station_type === "CLINICAL_3D" && sandboxedSimRef.current) {
-        try {
-          const finalTel = await sandboxedSimRef.current.requestFinalTelemetry();
-          if (finalTel) {
-            currentTelemetry = finalTel;
-          }
-        } catch {}
-      }
-
-      const answersPayload = collectAnswersPayload();
-      try {
-        await submitStation(sessionId, {
-          attempt_id: stationData.attempt_id,
-          answers: answersPayload,
-          telemetry: currentTelemetry,
-        });
-      } catch {}
-      await handleFinishExam();
-    } catch (err: any) {
-      setErrorMsg(err.message || "Không thể nộp bài sớm");
-      setIsFinalizing(false);
-      setSubmitting(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="w-10 h-10 border-4 border-[#0A3268] border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    if (mode === "next" && data.station_index < data.total_stations) {void perform(mode); return;}
+    const accepted = await confirm(mode === "cancel"
+      ? {title: "Xác nhận hủy lượt thi", description: "Lượt thi sẽ bị hủy. Bạn có muốn rời phòng thi?", confirmLabel: "Hủy lượt thi", cancelLabel: "Ở lại làm tiếp", destructive: true}
+      : mode === "finish"
+        ? {title: "Xác nhận nộp bài sớm", description: `Bạn đang ở trạm ${data.station_index}/${data.total_stations}. Các trạm chưa làm được ghi nhận chưa thực hiện và vẫn tính vào điểm tối đa.`, confirmLabel: "Xác nhận nộp bài sớm", cancelLabel: "Làm bài tiếp", destructive: true}
+        : {title: "Xác nhận nộp bài thi", description: "Bạn đang ở trạm cuối cùng. Nộp bài để kết thúc lượt thi và tổng hợp kết quả?", confirmLabel: "Xác nhận nộp bài", cancelLabel: "Xem lại bài"});
+    if (accepted) void perform(mode);
   }
-
-  if (errorMsg && !stationData) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-        <div className="bg-white border border-red-200 p-6 max-w-md w-full space-y-4 text-center">
-          <AlertCircle className="w-10 h-10 text-red-500 mx-auto" />
-          <h2 className="text-base font-bold text-slate-900">Không thể vào phòng thi</h2>
-          <p className="text-xs text-slate-600">{errorMsg}</p>
-          <button
-            onClick={() => router.push("/chay-tram")}
-            className="w-full py-2 bg-[#0A3268] text-white text-xs font-bold"
-          >
-            Quay về danh sách trạm
-          </button>
-        </div>
-      </div>
-    );
+  function sendChat(event: FormEvent) {
+    event.preventDefault();
+    if (!chatInput.trim() || !connected || streaming || busy || socket.current?.readyState !== WebSocket.OPEN) return;
+    const text = chatInput.trim();
+    socket.current.send(JSON.stringify({type: "text", text}));
+    setMessages(rows => [...rows, {sender: "USER", text}]); setChatInput(""); setStreaming(true);
   }
-
-  if (stationData?.session_status === "CANCELLED") {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-        <div className="bg-white border border-slate-200 p-6 max-w-md w-full space-y-4 text-center shadow-sm">
-          <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto" />
-          <h2 className="text-base font-bold text-slate-900">Phiên thi đã bị hủy bỏ</h2>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Phiên thi này đã được ghi nhận hủy bỏ và không được chấm điểm. Bạn có thể quay lại sảnh thi để bắt đầu phiên luyện tập mới.
-          </p>
-          <button
-            type="button"
-            onClick={() => router.push("/chay-tram")}
-            className="w-full py-2 bg-[#0A3268] text-white text-xs font-bold hover:bg-blue-800 transition-colors cursor-pointer"
-          >
-            Quay về sảnh thi
-          </button>
-        </div>
+  return <section className="flex flex-1 flex-col gap-4" aria-label={`Trạm ${data.station_index}`}>
+    {confirmationDialog}
+    <div className="flex flex-col justify-between gap-3 border border-slate-200 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center">
+      <div className="min-w-0 space-y-1"><div className="flex flex-wrap items-center gap-2"><span className="border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">Trạm {data.station_index} / {data.total_stations}</span><span className="bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{labels[data.station_type]}</span></div><h2 className="text-base font-bold text-slate-900 sm:text-lg">{data.title}</h2></div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 border border-slate-200 bg-slate-50 px-3 py-2"><Clock className={`size-4 ${ready && timeLeft < 60 ? "text-red-600" : "text-blue-700"}`} aria-hidden="true" /><span aria-label="Thời gian còn lại" className={`font-mono text-sm font-bold ${ready && timeLeft < 60 ? "text-red-600" : "text-slate-800"}`}>{ready ? clock(timeLeft) : "Chờ bắt đầu tính giờ"}</span></div>
+        {data.station_index < data.total_stations && <Button variant="outline" className="rounded-none text-xs" disabled={busy} onClick={() => void requestAction("finish")}>Nộp bài sớm</Button>}
+        <Button className={`rounded-none px-4 text-xs font-bold text-white ${data.station_index === data.total_stations ? "bg-emerald-700 hover:bg-emerald-800" : "bg-[#0A3268] hover:bg-blue-800"}`} disabled={busy || !ready} onClick={() => void requestAction("next")}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : data.station_index === data.total_stations ? <CheckCircle2 className="size-3.5" aria-hidden="true" /> : <ArrowRight className="size-3.5" aria-hidden="true" />}{data.station_index < data.total_stations ? "Chuyển trạm tiếp theo" : "Nộp bài thi"}</Button>
+        <Button variant="ghost" className="text-xs text-slate-500" disabled={busy} onClick={() => void requestAction("cancel")}><LogOut className="size-3.5" aria-hidden="true" />Hủy lượt thi</Button>
       </div>
-    );
-  }
-
-  if (isFinished && resultData) {
-    const isPassed = resultData.pass_status === "PASSED";
-    const percent = Math.round((resultData.total_score / (resultData.max_score || 1)) * 100);
-
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col antialiased">
-        <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 bg-[#0A3268] text-white flex items-center justify-center font-bold text-xs">
-              H
-            </div>
-            <span className="font-bold text-slate-900 text-xs sm:text-sm">
-              HMU OSCE • Báo Cáo Kết Quả Lượng Giá
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => router.push("/chay-tram")}
-            className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-semibold"
-          >
-            <span>Thoát phòng thi</span>
-          </button>
-        </header>
-
-        <main className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 space-y-6">
-          <div className={`bg-white border-t-4 ${isPassed ? "border-t-emerald-600" : "border-t-rose-600"} border border-slate-200 p-6 shadow-sm space-y-6`}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <span className={`text-[11px] font-bold uppercase px-2.5 py-0.5 border ${
-                  isPassed
-                    ? "text-emerald-700 bg-emerald-50 border-emerald-200"
-                    : "text-rose-700 bg-rose-50 border-rose-200"
-                }`}>
-                  {isPassed ? "Đạt chuẩn đánh giá" : "Chưa đạt chuẩn đánh giá"}
-                </span>
-                <h2 className="text-xl font-bold text-slate-900">
-                  Bảng Kết Quả & Đánh Giá Năng Lực Lâm Sàng
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Hệ thống chấm điểm chuẩn hóa Y khoa tích hợp Giám khảo AI OSCE
-                </p>
-              </div>
-
-              <div className="flex items-center gap-6 bg-slate-50 p-4 border border-slate-200 shrink-0">
-                <div className="text-center">
-                  <div className="text-xs text-slate-400 font-medium">Tổng điểm</div>
-                  <div className="text-2xl font-bold text-slate-900">
-                    {resultData.total_score} <span className="text-sm font-normal text-slate-400">/ {resultData.max_score}</span>
-                  </div>
-                </div>
-                <div className="w-px h-8 bg-slate-200" />
-                <div className="text-center">
-                  <div className="text-xs text-slate-400 font-medium">Tỷ lệ</div>
-                  <div className={`text-2xl font-bold ${isPassed ? "text-emerald-600" : "text-rose-600"}`}>
-                    {percent}%
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => router.push("/chay-tram")}
-                className="px-4 py-2 bg-[#0A3268] text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
-              >
-                Luyện tập phiên mới
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <h3 className="font-bold text-slate-900 text-sm">
-              Chi tiết điểm số từng trạm thi ({resultData.station_results.length} trạm)
-            </h3>
-
-            {resultData.station_results.map((st, idx) => (
-              <div key={idx} className="bg-white border border-slate-200 p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div className="space-y-0.5">
-                    <span className="text-[11px] font-bold text-blue-700 uppercase">
-                      Trạm {st.station_index} • {st.station_type}
-                    </span>
-                    <h4 className="text-sm font-bold text-slate-900">{st.title}</h4>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-base font-bold text-slate-900">
-                      {st.score} <span className="text-xs text-slate-400">/ {st.max_score}đ</span>
-                    </div>
-                  </div>
-                </div>
-
-                {st.feedback && (
-                  <div className="p-3 bg-blue-50/60 border border-blue-200 text-xs text-blue-900 space-y-1">
-                    <span className="font-bold">Nhận xét của Hội đồng giám khảo:</span>
-                    <p className="leading-relaxed">{st.feedback}</p>
-                  </div>
-                )}
-
-                {st.checkpoints && st.checkpoints.length > 0 && (
-                  <div className="space-y-3 pt-1">
-                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                      Danh sách tiêu chí / câu hỏi lượng giá:
-                    </span>
-                    <div className="space-y-2">
-                      {st.checkpoints.map((cp, cIdx) => (
-                        <div
-                          key={cIdx}
-                          className={`p-3 border text-xs space-y-1.5 ${
-                            cp.is_correct ? "border-emerald-200 bg-emerald-50/30" : "border-slate-200 bg-slate-50/50"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-800">
-                              {cp.timestamp ? `[${cp.timestamp}] ` : ""}{cp.question}
-                            </span>
-                            <span className={`font-bold ${cp.is_correct ? "text-emerald-700" : "text-slate-500"}`}>
-                              +{cp.score}đ
-                            </span>
-                          </div>
-                          <div className="text-slate-600">
-                            <strong>Đáp án của bạn: </strong>
-                            <span className={cp.is_correct ? "text-emerald-800 font-semibold" : "text-rose-700"}>
-                              {cp.user_answer}
-                            </span>
-                          </div>
-                          {cp.correct_answer && (
-                            <div className="text-slate-600">
-                              <strong>Đáp án đúng: </strong>
-                              <span className="text-emerald-800 font-semibold">{cp.correct_answer}</span>
-                            </div>
-                          )}
-                          {cp.explanation && (
-                            <p className="text-[11px] text-slate-500 pt-1 italic">
-                              {cp.explanation}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col antialiased">
-      {isFinalizing && (
-        <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center animate-in fade-in duration-200">
-          <div className="bg-white border border-slate-200 max-w-md w-full p-8 shadow-2xl space-y-6 flex flex-col items-center">
-            <div className="relative flex items-center justify-center">
-              <div className="w-16 h-16 rounded-full border-4 border-slate-100 border-t-[#0A3268] animate-spin" />
-              <Activity className="w-7 h-7 text-[#0A3268] absolute animate-pulse" />
-            </div>
-
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 uppercase tracking-wide">
-                Hệ thống OSCE AI đang xử lý
-              </span>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                Đang nộp bài & Tổng hợp kết quả
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-                Hội đồng giám khảo AI đang phân tích dữ liệu lượng giá lâm sàng và tính toán điểm số chuẩn hóa. Quá trình này có thể mất từ 5 – 15 giây, vui lòng không tắt hoặc tải lại trang.
-              </p>
-            </div>
-
-            <div className="w-full bg-slate-50 border border-slate-200 p-3.5 space-y-2.5 text-left">
-              <div className="flex items-center gap-2.5 text-xs text-slate-700">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Ghi nhận dữ liệu các trạm thi</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-700 font-semibold">
-                <Loader2 className="w-4 h-4 text-blue-600 animate-spin shrink-0" />
-                <span>AI đối chiếu tiêu chí và chuẩn năng lực chuyên môn</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-400">
-                <div className="w-4 h-4 rounded-full border border-slate-300 shrink-0 flex items-center justify-center text-[9px] font-mono">3</div>
-                <span>Hoàn tất bảng điểm và nhận xét chi tiết</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 bg-[#0A3268] text-white flex items-center justify-center font-bold text-xs">
-            H
-          </div>
-          <div>
-            <span className="font-bold text-slate-900 text-xs sm:text-sm">
-              HMU OSCE • Phòng Thi Chạy Trạm Lâm Sàng
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setCancelModalOpen(true)}
-          className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1.5 font-medium cursor-pointer"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Thoát phòng thi</span>
-        </button>
-      </header>
-
-      <main
-        className={`flex-1 w-full mx-auto p-3 sm:p-5 space-y-3 flex flex-col ${
-          stationData?.station_type === "CLINICAL_3D" ? "max-w-[1680px]" : "max-w-5xl"
-        }`}
-      >
-        <div className="bg-white border border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5">
-                Trạm {stationData?.station_index} / {stationData?.total_stations}
-              </span>
-              <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5">
-                {stationData?.station_type === "VIDEO_CHECKPOINT" && "Video Checkpoint"}
-                {stationData?.station_type === "PATIENT_INTERVIEW" && "Hỏi bệnh AI"}
-                {stationData?.station_type === "THEORY" && "Lý thuyết lâm sàng"}
-                {stationData?.station_type === "CLINICAL_3D" && "Mô phỏng 3D"}
-              </span>
-            </div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
-              {stationData?.title}
-            </h2>
-            {stationData?.instruction &&
-              stationData.station_type !== "CLINICAL_3D" &&
-              stationData.station_type !== "PATIENT_INTERVIEW" && (
-                <p className="text-xs text-slate-500 line-clamp-1">{stationData.instruction}</p>
-              )}
-          </div>
-
-          <div className="flex items-center gap-4 shrink-0">
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5">
-              <Clock className={`w-4 h-4 ${timeLeft < 60 ? "text-red-600 animate-pulse" : "text-blue-700"}`} />
-              <span className={`font-mono text-sm font-bold ${timeLeft < 60 ? "text-red-600" : "text-slate-800"}`}>
-                {formatTimer(timeLeft)}
-              </span>
-            </div>
-
-            {!isLastStation ? (
-              <>
-                <button
-                  type="button"
-                  disabled={submitting || isFinalizing}
-                  onClick={() => setEarlySubmitOpen(true)}
-                  className="px-3 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                >
-                  <LogOut className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Nộp bài sớm</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={submitting || isFinalizing}
-                  onClick={handleNextStation}
-                  className="px-4 py-2 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                >
-                  {submitting && !isFinalizing ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <span>Chuyển trạm tiếp theo</span>
-                  )}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                disabled={submitting || isFinalizing}
-                onClick={() => setFinishSubmitOpen(true)}
-                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-              >
-                {isFinalizing ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Nộp bài thi</span>
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {cancelModalOpen && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
-            <div className="bg-white border border-slate-300 max-w-sm w-full p-5 space-y-4 shadow-2xl rounded-xl">
-              <div className="space-y-1">
-                <h3 className="font-bold text-slate-900 text-base">Xác nhận hủy bài thi & rời phòng</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Bạn đang trong phòng thi. Nếu thoát về màn hình chính bây giờ, phiên thi sẽ bị hủy bỏ và hoàn toàn không được chấm điểm. Bạn có chắc chắn muốn thoát?
-                </p>
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  disabled={isCancelling}
-                  onClick={() => setCancelModalOpen(false)}
-                  className="px-3.5 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Ở lại làm tiếp
-                </button>
-                <button
-                  type="button"
-                  disabled={isCancelling}
-                  onClick={async () => {
-                    setIsCancelling(true);
-                    stopStationResources();
-                    try {
-                      await cancelOsceSession(sessionId);
-                    } catch (e) {
-                      console.error("Failed to cancel session:", e);
-                    } finally {
-                      setCancelModalOpen(false);
-                      router.push("/chay-tram");
-                    }
-                  }}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  {isCancelling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>{isCancelling ? "Đang hủy..." : "Hủy bài thi & Rời phòng"}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {earlySubmitOpen && !isFinalizing && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
-            <div className="bg-white border border-slate-300 max-w-sm w-full p-5 space-y-4 shadow-2xl rounded-xl">
-              <div className="space-y-1">
-                <h3 className="font-bold text-slate-900 text-base">Xác nhận nộp bài sớm</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Bạn đang ở trạm {stationData?.station_index}/{stationData?.total_stations}. Bạn có chắc chắn muốn nộp bài sớm và kết thúc toàn bộ bài thi ngay bây giờ? Các trạm chưa hoàn thành sẽ không được tính điểm.
-                </p>
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setEarlySubmitOpen(false)}
-                  className="px-3.5 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                >
-                  Làm bài tiếp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEarlySubmitOpen(false);
-                    handleEarlySubmit();
-                  }}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
-                >
-                  Xác nhận nộp bài sớm
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {finishSubmitOpen && !isFinalizing && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
-            <div className="bg-white border border-slate-300 max-w-sm w-full p-5 space-y-4 shadow-2xl rounded-xl">
-              <div className="space-y-1">
-                <h3 className="font-bold text-slate-900 text-base">Xác nhận nộp bài thi</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Bạn đang ở trạm thi cuối cùng. Bạn có chắc chắn muốn nộp bài và hoàn thành đánh giá OSCE?
-                </p>
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setFinishSubmitOpen(false)}
-                  className="px-3.5 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                >
-                  Xem lại bài
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFinishSubmitOpen(false);
-                    handleSubmitExam();
-                  }}
-                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
-                >
-                  Xác nhận nộp bài
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {stationData?.station_type === "VIDEO_CHECKPOINT" && (
-          <div className="relative bg-black border border-slate-300 w-full aspect-video overflow-hidden shadow-md flex items-center justify-center">
-            <video
-              ref={videoRef}
-              src={stationData.video_url}
-              className="w-full h-full object-contain"
-              autoPlay
-              playsInline
-              onPlay={() => setIsPlaying(true)}
-              onPause={() => setIsPlaying(false)}
-              onTimeUpdate={handleTimeUpdate}
-              onLoadedMetadata={(e) => {
-                setDuration(e.currentTarget.duration || 276);
-                if (videoRef.current) {
-                  videoRef.current.play().catch(() => {});
-                }
-              }}
-            />
-
-            {!stationData.video_url && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-slate-300 bg-slate-900/90 z-20">
-                <AlertCircle className="w-10 h-10 text-amber-400 mb-2" />
-                <p className="text-sm font-bold text-white">Chưa thể tải video trạm thi</p>
-                <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                  Đường dẫn video rỗng hoặc không thể kết nối tới máy chủ lưu trữ tài nguyên MinIO.
-                </p>
-              </div>
-            )}
-
-            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 flex flex-col gap-2">
-              <div className="relative w-full h-2 bg-slate-600 cursor-pointer">
-                <div
-                  className="absolute left-0 top-0 bottom-0 bg-blue-500"
-                  style={{ width: `${(currentTime / (duration || 1)) * 100}%` }}
-                />
-                {stationData.checkpoints?.map((cp) => {
-                  const pct = (cp.timestamp_seconds / (duration || 1)) * 100;
-                  const isDone = answeredCheckpoints.includes(cp.id);
-                  return (
-                    <div
-                      key={cp.id}
-                      className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full flex items-center justify-center cursor-pointer border border-white text-[9px] font-bold ${
-                        isDone ? "bg-emerald-500 text-white" : "bg-amber-400 text-slate-900"
-                      }`}
-                      style={{ left: `${pct}%` }}
-                      title={`Checkpoint ${formatTimer(cp.timestamp_seconds)}`}
-                    >
-                      ?
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center justify-between text-white text-xs pt-1">
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!videoRef.current) return;
-                      if (isPlaying) {
-                        videoRef.current.pause();
-                        setIsPlaying(false);
-                      } else {
-                        videoRef.current.play();
-                        setIsPlaying(true);
-                      }
-                    }}
-                    className="hover:text-blue-400 cursor-pointer"
-                  >
-                    {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!videoRef.current) return;
-                      videoRef.current.muted = !isMuted;
-                      setIsMuted(!isMuted);
-                    }}
-                    className="hover:text-blue-400 cursor-pointer"
-                  >
-                    {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                  </button>
-                  <span className="font-mono text-[11px] text-slate-300">
-                    {formatTimer(currentTime)} / {formatTimer(duration)}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-amber-300 font-semibold uppercase bg-black/40 px-2 py-0.5 border border-amber-300/40">
-                    Chế độ giám sát thi
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {activeCheckpoint && (() => {
-              const currentText = checkpointTexts[activeCheckpoint.id] || "";
-              const canConfirm = currentText.trim().length > 0;
-
-              return (
-                <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-                  <div className="bg-white border border-slate-300 max-w-lg w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-amber-700 uppercase bg-amber-50 px-2 py-0.5 border border-amber-200">
-                          Checkpoint {formatTimer(activeCheckpoint.timestamp_seconds)} • {activeCheckpoint.score} Điểm
-                        </span>
-                        <span className="text-[11px] font-bold text-amber-800 bg-amber-100/70 border border-amber-300 px-2 py-0.5">
-                          Tự luận ngắn
-                        </span>
-                      </div>
-                      <span className="text-xs text-slate-400">Dừng bắt buộc</span>
-                    </div>
-
-                    <p className="text-sm font-bold text-slate-900 leading-snug">
-                      {activeCheckpoint.question_content}
-                    </p>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-600">
-                        Nhập câu trả lời chuyên môn của bạn:
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={currentText}
-                        onChange={(e) => handleCheckpointTextChange(activeCheckpoint.id, e.target.value)}
-                        placeholder="Nhập câu trả lời chuyên môn..."
-                        className="w-full p-3 border border-slate-300 text-xs focus:outline-none focus:border-[#0A3268] resize-none"
-                        autoFocus
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={!canConfirm}
-                      onClick={handleConfirmCheckpointAnswer}
-                      className="w-full py-2.5 bg-[#0A3268] hover:bg-blue-800 disabled:opacity-50 text-white font-bold text-xs uppercase cursor-pointer transition-colors"
-                    >
-                      Xác nhận đáp án & Tiếp tục video
-                    </button>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        )}
-
-        {stationData?.station_type === "PATIENT_INTERVIEW" && (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 flex-1">
-            <div className="md:col-span-4 space-y-4">
-              <div className="bg-amber-50/60 border border-amber-200 p-4 space-y-2 text-xs">
-                <h3 className="font-bold text-amber-900 flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4 text-amber-700" />
-                  Hướng dẫn trạm thi
-                </h3>
-                <p className="text-amber-800 leading-relaxed">
-                  {stationData.instruction || "Bạn là bác sĩ khám ban đầu. Hãy khai thác bệnh sử của người bệnh ảo để định hướng chẩn đoán."}
-                </p>
-              </div>
-
-              {stationData.patient_profile && (
-                <div className="bg-white border border-slate-200 p-4 space-y-3 text-xs">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                    <h4 className="font-bold text-slate-900">Hồ sơ người bệnh ảo</h4>
-                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 border border-emerald-200">
-                      Trực tuyến
-                    </span>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900 text-sm">{stationData.patient_profile.name}</p>
-                    <p className="text-slate-500">
-                      {stationData.patient_profile.age} tuổi • {stationData.patient_profile.gender === "MALE" ? "Nam" : "Nữ"}
-                      {stationData.patient_profile.patient_group ? ` • Khoa ${stationData.patient_profile.patient_group}` : ""}
-                    </p>
-                    {stationData.patient_profile.description && (
-                      <p className="text-slate-600 pt-2 leading-relaxed">
-                        <strong>Mô tả bệnh cảnh: </strong>
-                        {stationData.patient_profile.description}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="md:col-span-8 bg-white border border-slate-200 flex flex-col h-[520px]">
-              <div className="p-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-                <span className="text-xs font-bold text-slate-800">
-                  Hội thoại khám bệnh trực tiếp với AI Patient
-                </span>
-              </div>
-
-              <div className="flex-1 p-4 overflow-y-auto space-y-3">
-                {messages.length === 0 && (
-                  <div className="text-center text-slate-400 text-xs py-10">
-                    Bắt đầu đặt câu hỏi cho người bệnh...
-                  </div>
-                )}
-                {messages.map((m, idx) => (
-                  <div
-                    key={idx}
-                    className={`flex items-start gap-2.5 ${m.sender === "USER" ? "justify-end" : "justify-start"}`}
-                  >
-                    {m.sender === "AI" && (
-                      <div className="w-7 h-7 bg-teal-600 text-white font-bold flex items-center justify-center text-xs shrink-0">
-                        BN
-                      </div>
-                    )}
-                    <div
-                      className={`max-w-[75%] p-3 text-xs leading-relaxed ${
-                        m.sender === "USER"
-                          ? "bg-[#0A3268] text-white"
-                          : "bg-slate-100 text-slate-800"
-                      }`}
-                    >
-                      {m.text}
-                    </div>
-                  </div>
-                ))}
-                {chatStreaming && (
-                  <div className="flex items-center gap-2 text-slate-400 text-xs italic">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Người bệnh đang trả lời...</span>
-                  </div>
-                )}
-                {chatError && (
-                  <div className="p-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
-                    <span>{chatError}</span>
-                  </div>
-                )}
-                <div ref={chatEndRef} />
-              </div>
-
-              <form onSubmit={handleSendChat} className="p-3 border-t border-slate-200 flex items-center gap-2">
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Nhập câu hỏi khám bệnh cho người bệnh..."
-                  className="flex-1 h-10 px-3 border border-slate-300 text-xs focus:outline-none focus:border-[#0A3268]"
-                />
-                <button
-                  type="submit"
-                  disabled={!chatInput.trim() || chatStreaming}
-                  className="h-10 px-4 bg-[#0A3268] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Gửi</span>
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {stationData?.station_type === "THEORY" && (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 flex-1">
-            <div className="md:col-span-4 bg-white border border-slate-200 p-4 space-y-3">
-              <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider border-b border-slate-100 pb-2">
-                Danh sách câu hỏi trạm thi ({stationData.theory_questions?.length || 0})
-              </h3>
-              <div className="space-y-2">
-                {(stationData.theory_questions || []).map((q, i) => {
-                  const hasAnswer = !!theoryAnswers[q.id]?.trim();
-                  return (
-                    <button
-                      key={q.id}
-                      onClick={() => setSelectedTheoryQIndex(i)}
-                      className={`w-full p-2.5 text-left border text-xs font-semibold flex items-center justify-between cursor-pointer ${
-                        selectedTheoryQIndex === i
-                          ? "bg-blue-50 border-blue-600 text-blue-900"
-                          : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span className="truncate pr-2">Câu {i + 1}: {q.question_content}</span>
-                      <span className={`text-[10px] px-1.5 py-0.5 shrink-0 ${
-                        hasAnswer ? "text-emerald-700 bg-emerald-50" : "text-slate-400 bg-slate-100"
-                      }`}>
-                        {hasAnswer ? "Đã ghi nhận" : "Chưa trả lời"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="md:col-span-8 bg-white border border-slate-200 p-5 space-y-4 flex flex-col">
-              {stationData.theory_questions && stationData.theory_questions[selectedTheoryQIndex] ? (
-                <>
-                  <div className="space-y-1">
-                    <span className="text-xs font-bold text-blue-700 uppercase">
-                      Câu hỏi {selectedTheoryQIndex + 1} / {stationData.theory_questions.length}
-                    </span>
-                    <p className="text-sm font-bold text-slate-900 leading-relaxed">
-                      {stationData.theory_questions[selectedTheoryQIndex].question_content}
-                    </p>
-                  </div>
-
-                  <div className="flex-1 space-y-2">
-                    <label className="text-xs font-semibold text-slate-600">Câu trả lời tự luận của bạn:</label>
-                    <textarea
-                      rows={8}
-                      placeholder="Nhập lập luận và câu trả lời chuyên môn..."
-                      value={theoryAnswers[stationData.theory_questions[selectedTheoryQIndex].id] || ""}
-                      onChange={(e) =>
-                        setTheoryAnswers({
-                          ...theoryAnswers,
-                          [stationData.theory_questions![selectedTheoryQIndex].id]: e.target.value,
-                        })
-                      }
-                      className="w-full p-3 border border-slate-300 text-xs focus:outline-none focus:border-[#0A3268] resize-none"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      disabled={selectedTheoryQIndex === 0}
-                      onClick={() => setSelectedTheoryQIndex((prev) => Math.max(0, prev - 1))}
-                      className="px-3 py-1.5 border border-slate-200 text-xs font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-                    >
-                      Câu trước
-                    </button>
-                    <button
-                      type="button"
-                      disabled={selectedTheoryQIndex >= stationData.theory_questions.length - 1}
-                      onClick={() => setSelectedTheoryQIndex((prev) => Math.min(stationData.theory_questions!.length - 1, prev + 1))}
-                      className="px-3 py-1.5 bg-[#0A3268] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
-                    >
-                      Câu tiếp theo
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="text-center text-slate-400 text-xs py-10">Không có câu hỏi lý thuyết.</div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {stationData?.station_type === "CLINICAL_3D" && (
-          <div className="relative grid grid-cols-1 md:grid-cols-12 gap-4 flex-1 min-h-[calc(100vh-156px)]">
-            {!is3DReady && (
-              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-white/95 border border-slate-200 gap-3">
-                <Loader2 className="h-8 w-8 animate-spin text-[#0A3268]" />
-                <p className="text-sm font-semibold text-slate-800">
-                  Đang chuẩn bị không gian trạm thi...
-                </p>
-                <p className="text-xs text-slate-500">
-                  Thời gian làm bài sẽ tự động bắt đầu ngay khi mô hình sẵn sàng.
-                </p>
-              </div>
-            )}
-
-            <div className="md:col-span-8 bg-slate-950 border border-slate-300 overflow-hidden flex flex-col relative shadow-sm h-[calc(100vh-156px)] min-h-[640px]">
-              {stationData.clinical_3d?.runtime_mode === "DECLARATIVE_TEMPLATE" &&
-              stationData.clinical_3d?.template_config ? (
-                <TemplateStationPlayer
-                  key={stationData.attempt_id}
-                  config={stationData.clinical_3d.template_config as ExamTemplateConfig}
-                  onTelemetryChange={handleTemplateTelemetryChange}
-                  onReady={handle3DStationReady}
-                />
-              ) : (
-                <SandboxedSimulationHost
-                  key={stationData.attempt_id}
-                  ref={sandboxedSimRef}
-                  bundleUrl={stationData.clinical_3d?.bundle_url}
-                  stationCode={stationData.clinical_3d?.station_code}
-                  sessionId={sessionId}
-                  stationId={stationData.clinical_3d?.id || stationData.attempt_id}
-                  timeLimitSeconds={stationData.time_limit_seconds || 300}
-                  onTelemetryUpdate={(tel) => {
-                    clinical3DTelemetryRef.current = tel;
-                    setClinical3DTelemetry(tel);
-                  }}
-                  onSimulationReady={handle3DStationReady}
-                  onExitRequest={() => setCancelModalOpen(true)}
-                />
-              )}
-            </div>
-
-            <div className="md:col-span-4 bg-white border border-slate-200 flex flex-col h-[calc(100vh-156px)] min-h-[640px] overflow-hidden shadow-2xs">
-              <div className="p-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-blue-700 uppercase bg-blue-50 border border-blue-200 px-2 py-0.5">
-                    {stationData.clinical_3d?.specialty || "Lâm sàng"}
-                  </span>
-                  <span className="text-xs font-bold text-slate-900">
-                    Bệnh cảnh & Biện luận lâm sàng
-                  </span>
-                </div>
-                {clinical3DTelemetry?.score !== undefined && (
-                  <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 border border-emerald-200">
-                    Thao tác: {clinical3DTelemetry.score}/{clinical3DTelemetry.max_score || 10}đ
-                  </span>
-                )}
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                {(stationData.instruction || stationData.clinical_3d?.instruction) && (
-                  <div className="p-3.5 bg-amber-50/70 border border-amber-200 text-xs text-amber-900 space-y-1.5">
-                    <div className="font-bold flex items-center gap-1.5 text-amber-900">
-                      <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                      <span>Thông tin bệnh nhân & Chỉ dẫn trạm thi</span>
-                    </div>
-                    <p className="leading-relaxed text-amber-950">
-                      {stationData.instruction || stationData.clinical_3d?.instruction}
-                    </p>
-                  </div>
-                )}
-
-                <div className="space-y-3.5">
-                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wide block border-b border-slate-200 pb-1.5">
-                    Danh sách câu hỏi lượng giá ({stationData.clinical_3d?.reasoning_questions?.length || 0})
-                  </span>
-
-                  {stationData.clinical_3d?.reasoning_questions && stationData.clinical_3d.reasoning_questions.length > 0 ? (
-                    stationData.clinical_3d.reasoning_questions.map((q, idx) => (
-                      <div key={q.id || idx} className="space-y-1.5 bg-slate-50/60 border border-slate-200 p-3">
-                        <label className="text-xs font-bold text-slate-900 block leading-relaxed">
-                          <span className="text-blue-700 mr-1.5">Câu {idx + 1}:</span>
-                          {q.question_content}
-                          <span className="text-slate-500 font-semibold text-[11px] ml-1.5">({q.max_score}đ)</span>
-                        </label>
-                        <textarea
-                          rows={4}
-                          placeholder="Nhập nhận định triệu chứng, chẩn đoán sơ bộ và hướng xử trí..."
-                          value={clinical3DAnswers[q.id] || ""}
-                          onChange={(e) =>
-                            setClinical3DAnswers((prev) => ({
-                              ...prev,
-                              [q.id]: e.target.value,
-                            }))
-                          }
-                          className="w-full p-2.5 bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-[#0A3268] resize-none"
-                        />
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-center text-slate-500 text-xs py-6 border border-dashed border-slate-200 bg-slate-50/50 px-4">
-                      Trạm này chỉ đánh giá thao tác thực hành (không có câu hỏi biện luận).
-                    </div>
-                  )}
-                </div>
-
-                {clinical3DTelemetry?.details && clinical3DTelemetry.details.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-slate-200">
-                    <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wide block">
-                      Tiến độ thao tác kỹ thuật:
-                    </span>
-                    <div className="space-y-1.5">
-                      {clinical3DTelemetry.details.map((item, dIdx) => (
-                        <div
-                          key={dIdx}
-                          className="flex items-center justify-between text-xs p-2 bg-slate-50 border border-slate-200"
-                        >
-                          <span className="font-medium text-slate-700">{item.label || item.socket_id}</span>
-                          <span className={`text-[11px] font-bold px-1.5 py-0.5 ${item.is_passed ? "text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-amber-700 bg-amber-50 border border-amber-200"}`}>
-                            {item.is_passed ? "Đạt chuẩn" : `${(item.dwell_time || 0).toFixed(1)}s`}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={submitting || isFinalizing}
-                  onClick={() => setCancelModalOpen(true)}
-                  className="px-3 py-2 border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Thoát phòng thi</span>
-                </button>
-
-                {!isLastStation ? (
-                  <button
-                    type="button"
-                    disabled={submitting || isFinalizing}
-                    onClick={handleNextStation}
-                    className="flex-1 py-2 px-4 bg-[#0A3268] hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                  >
-                    {submitting && !isFinalizing ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <span>Chuyển trạm tiếp theo</span>
-                    )}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={submitting || isFinalizing}
-                    onClick={() => setFinishSubmitOpen(true)}
-                    className="flex-1 py-2 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                  >
-                    {isFinalizing ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Nộp bài thi</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-      </main>
     </div>
-  );
+    {data.exam?.instruction?.trim() && <details open={data.station_index === 1} className="border border-slate-200 bg-white px-4 py-3 text-sm">
+      <summary className="cursor-pointer font-semibold text-[#0A3268]">Hướng dẫn chung</summary>
+      <p className="mt-3 whitespace-pre-wrap leading-relaxed text-slate-600">{data.exam.instruction}</p>
+    </details>}
+    {error && <div className="space-y-2 border border-red-200 bg-red-50 p-3"><p role="alert" className="text-sm text-red-800">{error}</p><Button variant="outline" onClick={onChanged}>Tải lại trạng thái trạm</Button></div>}
+    {draftError && <p role="status" className="text-xs text-amber-800">{draftError}</p>}
+    {timerError && <div className="space-y-2 border border-red-200 bg-red-50 p-3"><p role="alert">Chưa bắt đầu tính giờ: {timerError}</p><Button variant="outline" onClick={() => void startTimer()}>Thử bắt đầu tính giờ lại</Button></div>}
+    <fieldset disabled={busy} className="min-w-0 flex-1 space-y-4">
+      {data.station_type === "PATIENT_INTERVIEW" && <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-12">
+        <div className="space-y-4 md:col-span-4">
+          {data.instruction && <div className="space-y-2 border border-amber-200 bg-amber-50/60 p-4 text-sm"><h3 className="flex items-center gap-1.5 font-bold text-amber-900"><AlertCircle className="size-4 text-amber-700" aria-hidden="true" />Hướng dẫn trạm thi</h3><p className="whitespace-pre-wrap leading-relaxed text-amber-800">{data.instruction}</p></div>}
+          {data.patient_profile && <div className="space-y-3 border border-slate-200 bg-white p-4 text-sm">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2"><h3 className="font-bold text-slate-900">Hồ sơ người bệnh ảo</h3><span className={`border px-2 py-0.5 text-[10px] font-bold ${connected ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}>{connected ? "Trực tuyến" : "Chưa kết nối"}</span></div>
+            {(data.patient_profile.avt_id || data.patient_profile.avatar_url) && <QuestionMedia key={data.patient_profile.avt_id || data.patient_profile.avatar_url} assetId={data.patient_profile.avt_id} url={data.patient_profile.avatar_url} portrait />}
+            <div className="space-y-1"><p className="text-sm font-bold text-slate-900">{data.patient_profile.name}</p><p className="text-slate-500">{data.patient_profile.age} tuổi · {data.patient_profile.gender === "MALE" ? "Nam" : data.patient_profile.gender === "FEMALE" ? "Nữ" : "Khác"}{data.patient_profile.patient_group ? ` · ${data.patient_profile.patient_group}` : ""}</p>{data.patient_profile.description && <p className="pt-2 leading-relaxed text-slate-600"><strong>Mô tả bệnh cảnh: </strong>{data.patient_profile.description}</p>}</div>
+          </div>}
+        </div>
+        <div className="flex h-[520px] min-w-0 flex-col border border-slate-200 bg-white md:col-span-8 md:h-[calc(100dvh-240px)] md:min-h-[560px] md:max-h-[800px]"><div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 p-3"><span className="text-xs font-bold text-slate-800">Hội thoại khám bệnh với người bệnh ảo</span></div>
+          <div role="log" aria-label="Hội thoại với người bệnh" className="flex-1 space-y-3 overflow-y-auto p-4">
+            {messages.length === 0 && <div className="py-10 text-center text-xs text-slate-400">{connected ? "Bắt đầu đặt câu hỏi cho người bệnh…" : "Đang kết nối người bệnh ảo…"}</div>}
+            {messages.map((message, index) => <div key={index} className={`flex items-start gap-2.5 ${message.sender === "USER" ? "justify-end" : "justify-start"}`}>{message.sender === "AI" && <div className="flex size-7 shrink-0 items-center justify-center bg-teal-600 text-xs font-bold text-white" aria-label="Người bệnh">BN</div>}<div className={`max-w-[80%] whitespace-pre-wrap break-words p-3 text-sm leading-relaxed ${message.sender === "USER" ? "bg-[#0A3268] text-white" : "bg-slate-100 text-slate-800"}`}><span className="sr-only">{message.sender === "USER" ? "Bạn: " : "Người bệnh: "}</span>{message.text}</div></div>)}
+            {streaming && <p role="status" className="flex items-center gap-2 text-xs text-slate-400"><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />Người bệnh đang trả lời…</p>}
+            <div ref={chatEnd} />
+          </div>
+          {chatError && <p role="alert" className="mx-3 mb-2 border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">{chatError}</p>}
+          {!connected && <Button variant="outline" className="mx-3 mb-2 self-start text-xs" onClick={() => {setConnected(false); setChatRetry(value => value + 1);}}>Kết nối lại hội thoại</Button>}
+          <form onSubmit={sendChat} className="flex items-center gap-2 border-t border-slate-200 p-3"><input aria-label="Câu hỏi cho người bệnh" placeholder="Nhập câu hỏi khám bệnh cho người bệnh…" className="h-10 min-w-0 flex-1 border border-slate-300 px-3 text-xs outline-none focus:border-[#0A3268]" value={chatInput} onChange={event => setChatInput(event.target.value)} /><Button type="submit" aria-label="Gửi câu hỏi" disabled={!connected || streaming || !chatInput.trim()} className="h-10 rounded-none bg-[#0A3268] px-4 text-xs font-bold text-white hover:bg-blue-800"><Send className="size-3.5" aria-hidden="true" />Gửi</Button></form>
+        </div>
+      </div>}
+      {data.station_type === "THEORY" && <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-12"><aside className="space-y-3 border border-slate-200 bg-white p-4 md:col-span-4"><h3 className="border-b border-slate-100 pb-2 text-xs font-bold uppercase tracking-wide text-slate-900">Danh sách câu hỏi trạm thi ({data.theory_questions?.length || 0})</h3><div className="space-y-2">{data.theory_questions?.map((question, index) => <button type="button" key={question.id} onClick={() => setSelectedQuestion(index)} aria-current={selectedQuestion === index ? "step" : undefined} className={`flex w-full items-center justify-between gap-2 border p-2.5 text-left text-xs font-semibold ${selectedQuestion === index ? "border-blue-600 bg-blue-50 text-blue-900" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}><span className="truncate">Câu {index + 1}: {question.question_content}</span><span className={`shrink-0 px-1.5 py-0.5 text-[10px] ${answers[question.id]?.trim() ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-400"}`}>{answers[question.id]?.trim() ? "Đã ghi nhận" : "Chưa trả lời"}</span></button>)}</div>{data.instruction && <p className="border-t border-slate-100 pt-3 text-xs leading-6 text-slate-500">{data.instruction}</p>}</aside><article className="flex min-w-0 flex-col gap-4 border border-slate-200 bg-white p-5 md:col-span-8">{theoryQuestion ? <><div className="space-y-1"><span className="text-xs font-bold uppercase text-blue-700">Câu hỏi {selectedQuestion + 1} / {data.theory_questions!.length}</span><p className="text-sm font-bold leading-relaxed text-slate-900">{theoryQuestion.question_content}</p></div>{(theoryQuestion.media_url || theoryQuestion.media_asset_id) && <QuestionMedia key={theoryQuestion.id} url={theoryQuestion.media_url} assetId={theoryQuestion.media_asset_id} />}<div className="flex-1 space-y-2"><label className="text-xs font-semibold text-slate-600" htmlFor={`answer-${theoryQuestion.id}`}>Câu trả lời tự luận của bạn:</label><textarea id={`answer-${theoryQuestion.id}`} aria-label={theoryQuestion.question_content} rows={8} placeholder="Nhập lập luận và câu trả lời chuyên môn…" className={inputClass} value={answers[theoryQuestion.id] || ""} onChange={event => setAnswers(rows => ({...rows, [theoryQuestion.id]: event.target.value}))} /></div><div className="flex items-center justify-between border-t border-slate-100 pt-3"><Button variant="outline" className="rounded-none text-xs" disabled={selectedQuestion === 0} onClick={() => setSelectedQuestion(value => Math.max(0, value - 1))}>Câu trước</Button><Button className="rounded-none bg-[#0A3268] text-xs text-white hover:bg-blue-800" disabled={selectedQuestion >= (data.theory_questions?.length || 0) - 1} onClick={() => setSelectedQuestion(value => value + 1)}>Câu tiếp theo</Button></div></> : <p className="py-10 text-center text-xs text-slate-400">Không có câu hỏi lý thuyết.</p>}</article></div>}
+      {timedVideo && <TimedVideoStation ref={timedPlayer} data={data} sessionId={sessionId} ready={ready} busy={busy} onStart={startTimer} onComplete={() => void perform("next")} onReload={onChanged} onAnswers={setAnswers} />}
+      {data.station_type === "VIDEO_CHECKPOINT" && !timedVideo && <div className="space-y-3">{data.instruction && <p className="border border-slate-200 bg-white p-3 text-xs leading-6 text-slate-600">{data.instruction}</p>}<div className="relative flex aspect-video min-h-[420px] w-full items-center justify-center overflow-hidden border border-slate-300 bg-black shadow-md sm:min-h-0">
+        <video key={videoRetry} ref={video} src={data.video_url} playsInline className="size-full object-contain" onError={() => setVideoError(true)} onLoadedMetadata={event => setVideoDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={event => {setVideoTime(event.currentTarget.currentTime); if (checkpoint) return; const cp = data.checkpoints?.find(item => event.currentTarget.currentTime >= item.timestamp_seconds && !done.includes(item.id)); if (cp) {event.currentTarget.pause(); setCheckpoint(cp.id);}}} />
+        {(videoError || !data.video_url) && <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-900/95 p-6 text-center"><AlertCircle className="size-8 text-amber-400" aria-hidden="true" /><p role="alert" className="text-sm font-bold text-white">Chưa tải được video.</p><Button variant="outline" onClick={() => {setVideoError(false); setVideoRetry(value => value + 1);}}>Tải lại video</Button></div>}
+        <div className="absolute inset-x-0 bottom-0 space-y-2 bg-linear-to-t from-black/90 to-transparent p-4 text-white"><div className="relative"><input type="range" aria-label="Vị trí phát video" className="w-full accent-blue-500" min={0} max={videoDuration || 1} step={0.1} value={Math.min(videoTime, videoDuration || 1)} disabled={!videoDuration || Boolean(checkpoint)} onChange={event => {if (video.current) video.current.currentTime = Number(event.target.value);}} />{videoDuration > 0 && data.checkpoints?.map(cp => <span key={cp.id} title={`Checkpoint ${clock(cp.timestamp_seconds)}`} className={`pointer-events-none absolute top-1/2 size-2 -translate-y-1/2 border border-white ${done.includes(cp.id) ? "bg-emerald-500" : "bg-amber-400"}`} style={{left: `${Math.min(100, 100 * cp.timestamp_seconds / videoDuration)}%`}} />)}</div><div className="flex items-center justify-between gap-3 text-xs"><div className="flex items-center gap-3"><button type="button" aria-label={playing ? "Tạm dừng video" : "Phát video"} disabled={Boolean(checkpoint)} onClick={() => {if (!video.current) return; if (playing) video.current.pause(); else void video.current.play().catch(() => setVideoError(true));}}>{playing ? <Pause className="size-4" /> : <Play className="size-4" />}</button><button type="button" aria-label={muted ? "Bật âm thanh" : "Tắt âm thanh"} onClick={() => {if (video.current) {video.current.muted = !muted; setMuted(!muted);}}}>{muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}</button><span className="font-mono">{clock(videoTime)} / {videoDuration ? clock(videoDuration) : "—"}</span></div><button type="button" aria-label="Toàn màn hình" onClick={() => void video.current?.parentElement?.requestFullscreen?.().catch(() => {})}><Maximize2 className="size-4" /></button></div></div>
+        {currentCheckpoint && <div className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-slate-900/80 p-3 sm:p-6"><div className="my-auto w-full max-w-xl space-y-4 border border-amber-200 bg-white p-4 shadow-xl sm:p-6"><p className="text-xs font-bold uppercase text-amber-700">Câu hỏi tại checkpoint {clock(currentCheckpoint.timestamp_seconds)}</p><label className="block text-sm font-bold leading-6 text-slate-900" htmlFor={`answer-${currentCheckpoint.id}`}>Checkpoint {clock(currentCheckpoint.timestamp_seconds)}: {currentCheckpoint.question_content}</label><textarea rows={4} id={`answer-${currentCheckpoint.id}`} className={inputClass} value={answers[currentCheckpoint.id] || ""} onChange={event => setAnswers(rows => ({...rows, [currentCheckpoint.id]: event.target.value}))} /><Button className="h-auto whitespace-normal rounded-none bg-[#0A3268] px-4 py-2 text-xs text-white hover:bg-blue-800" disabled={!answers[currentCheckpoint.id]?.trim()} onClick={() => {setDone(rows => [...rows, currentCheckpoint.id]); setCheckpoint(null); void video.current?.play().catch(() => {});}}>Xác nhận đáp án và tiếp tục video</Button></div></div>}
+      </div></div>}
+      {data.station_type === "CLINICAL_3D" && data.clinical_3d && <div className="grid grid-cols-1 gap-4 lg:grid-cols-12"><div className="relative flex h-[65vh] min-h-[420px] flex-col overflow-hidden border border-slate-300 bg-slate-950 shadow-sm lg:col-span-8 lg:h-[calc(100vh-220px)] lg:min-h-[640px]">{data.clinical_3d.runtime_mode === "DECLARATIVE_TEMPLATE" && data.clinical_3d.template_config ? <TemplateStationPlayer config={data.clinical_3d.template_config as unknown as ExamTemplateConfig} onTelemetryChange={updateTelemetry} onReady={startTimer} /> : <SandboxedSimulationHost ref={sim} bundleUrl={data.clinical_3d.bundle_url} stationCode={data.clinical_3d.station_code} sessionId={sessionId} stationId={data.clinical_3d.id} timeLimitSeconds={data.time_limit_seconds} onSimulationReady={startTimer} onTelemetryUpdate={updateTelemetry} />}{!ready && !timerError && <div role="status" className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 border border-slate-200 bg-white/90 p-6 text-center"><Loader2 className="size-8 animate-spin text-[#0A3268]" aria-hidden="true" /><p className="text-sm font-semibold text-slate-800">Đang chuẩn bị không gian trạm thi…</p><p className="text-xs text-slate-500">Thời gian làm bài bắt đầu sau khi trạm sẵn sàng và máy chủ xác nhận.</p></div>}</div><aside className="flex min-w-0 flex-col border border-slate-200 bg-white lg:col-span-4 lg:max-h-[max(640px,calc(100vh-220px))]"><div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3"><span className="text-xs font-bold text-slate-900">Bệnh cảnh &amp; Biện luận lâm sàng</span></div><div className="flex-1 space-y-4 overflow-y-auto p-4">{(data.instruction || data.clinical_3d.instruction) && <div className="space-y-1.5 border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900"><h3 className="flex items-center gap-1.5 font-bold"><AlertCircle className="size-4 shrink-0" aria-hidden="true" />Thông tin bệnh nhân &amp; Chỉ dẫn trạm thi</h3><p className="whitespace-pre-wrap leading-relaxed">{data.instruction || data.clinical_3d.instruction}</p></div>}<h3 className="border-b border-slate-200 pb-1.5 text-xs font-bold uppercase tracking-wide text-slate-900">Danh sách câu hỏi lượng giá ({data.clinical_3d.reasoning_questions.length})</h3>{data.clinical_3d.reasoning_questions.map((question, index) => <div key={question.id} className="space-y-2 border border-slate-200 bg-slate-50/60 p-3"><label htmlFor={`answer-${question.id}`} className="block text-xs font-bold leading-relaxed text-slate-900"><span className="mr-1.5 text-blue-700">Câu {index + 1}:</span>{question.question_content}<span className="ml-1.5 text-[11px] font-semibold text-slate-500">({question.max_score}đ)</span></label><textarea id={`answer-${question.id}`} rows={4} placeholder="Nhập nhận định và lập luận chuyên môn…" className={inputClass} value={answers[question.id] || ""} onChange={event => setAnswers(rows => ({...rows, [question.id]: event.target.value}))} /></div>)}{data.clinical_3d.reasoning_questions.length === 0 && <p className="text-xs text-slate-500">Trạm này không có câu hỏi biện luận bổ sung.</p>}</div></aside></div>}
+    </fieldset>
+  </section>;
+}
+
+function QuestionMedia({url, assetId, portrait = false}: {url?: string; assetId?: string | null; portrait?: boolean}) {
+  const [source, setSource] = useState(url || ""); const [error, setError] = useState(false); const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (url || !assetId) return;
+    let active = true; const controller = new AbortController();
+    fetchQuestionMedia(assetId, controller.signal).then(value => {if (active) {setSource(value); setError(false);}}).catch(() => {if (active) setError(true);});
+    return () => {active = false; controller.abort();};
+  }, [url, assetId, retry]);
+  return error ? <div><p role="alert">{portrait ? "Chưa tải được ảnh bệnh nhân." : "Chưa tải được hình minh họa."}</p><Button variant="outline" onClick={() => {setError(false); setSource(url || ""); setRetry(value => value + 1);}}>Tải lại hình</Button></div> : source ? <Image src={source} alt={portrait ? "Ảnh bệnh nhân" : "Hình minh họa câu hỏi"} width={portrait ? 120 : 800} height={portrait ? 120 : 500} unoptimized className={portrait ? "size-28 border border-slate-200 bg-slate-50 object-contain" : "max-h-80 w-auto object-contain"} onError={() => setError(true)} /> : <p role="status">{portrait ? "Đang tải ảnh bệnh nhân…" : "Đang tải hình…"}</p>;
+}
+
+function Results({result}: {result: OsceEvaluationResult}) {
+  const legacy = !result.mixed_exam;
+  const passed = result.pass_status === "PASSED";
+  const tone = legacy ? passed ? "border-t-emerald-600" : "border-t-rose-600" : "border-t-[#0A3268]";
+  return <section className="w-full space-y-6">
+    <div className={`space-y-6 border border-t-4 border-slate-200 ${tone} bg-white p-6 shadow-sm`}>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="space-y-2"><span className={`border px-2.5 py-0.5 text-[11px] font-bold uppercase ${legacy ? passed ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700" : "border-blue-200 bg-blue-50 text-blue-800"}`}>{legacy ? passed ? "Đạt theo ngưỡng hiển thị cũ" : "Chưa đạt theo ngưỡng hiển thị cũ" : "Đã hoàn thành"}</span><h2 className="text-xl font-bold text-slate-900">Kết quả ôn luyện</h2>{result.exam && <p className="text-xs text-slate-500">{result.exam.title}</p>}</div>
+        <div className="flex shrink-0 items-center gap-6 border border-slate-200 bg-slate-50 p-4"><div className="text-center"><p className="text-xs font-medium text-slate-500">Tổng điểm</p><p className="text-2xl font-bold text-slate-900" data-testid="exam-total"><span className="sr-only">Tổng điểm: </span>{result.total_score} / {result.max_score}</p></div><div className="h-8 w-px bg-slate-200" /><div className="text-center"><p className="text-xs font-medium text-slate-500">Tỷ lệ</p><p className="text-2xl font-bold text-[#0A3268]">{result.max_score > 0 && Number.isFinite(result.percentage) ? `${result.percentage!.toFixed(1)}%` : "—"}</p></div></div>
+      </div>
+      <Link href={result.purpose === "PREVIEW" ? "/quan-tri/tram-osce" : "/chay-tram"} className="inline-flex items-center gap-2 bg-[#0A3268] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"><ArrowRight className="size-3.5" aria-hidden="true" />{result.purpose === "PREVIEW" ? "Về OSCE Studio" : "Về sảnh ôn luyện"}</Link>
+    </div>
+    <h3 className="text-sm font-bold text-slate-900">Chi tiết điểm số từng trạm thi ({result.station_results.length} trạm)</h3>
+    {result.station_results.map(station => <article key={station.station_index} className="space-y-4 border border-slate-200 bg-white p-5">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3"><div className="min-w-0 space-y-1"><p className="text-[11px] font-bold uppercase text-blue-700">Trạm {station.station_index} · {labels[station.station_type]}</p><h4 className="text-sm font-bold text-slate-900">{station.title}</h4>{station.attempt_status === "SKIPPED" && <p className="text-xs text-amber-800">Chưa thực hiện · Vẫn tính trong điểm tối đa của bài</p>}</div><p className="shrink-0 text-base font-bold text-slate-900">{station.score} <span className="text-xs font-normal text-slate-500">/ {station.max_score}đ</span></p></div>
+      {station.feedback && <div className="space-y-1 border border-blue-200 bg-blue-50/60 p-4 text-sm text-blue-900"><p className="font-bold">Nhận xét:</p><p className="whitespace-pre-wrap leading-relaxed">{station.feedback}</p></div>}
+      {Boolean(station.checkpoints?.length) && <div className="space-y-3"><p className="text-xs font-bold uppercase tracking-wide text-slate-700">Danh sách tiêu chí / câu hỏi lượng giá:</p>{station.checkpoints!.map((item, index) => <div key={index} className={`space-y-1.5 border p-4 text-sm ${item.is_correct ? "border-emerald-200 bg-emerald-50/30" : "border-slate-200 bg-slate-50/50"}`}><div className="flex items-start justify-between gap-3"><p className="font-bold text-slate-800">{item.timestamp && `[${item.timestamp}] `}{item.question}</p><p className="shrink-0 font-bold text-slate-700">+{item.score}đ</p></div><p className="whitespace-pre-wrap text-slate-600"><strong>Câu trả lời: </strong>{item.user_answer}</p>{item.correct_answer && <p className="whitespace-pre-wrap text-slate-600"><strong>Đáp án chấp nhận: </strong>{item.correct_answer}</p>}{item.explanation && <p className="whitespace-pre-wrap leading-relaxed text-slate-600"><strong>Nhận xét: </strong>{item.explanation}</p>}</div>)}</div>}
+    </article>)}
+  </section>;
 }

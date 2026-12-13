@@ -8,7 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { uploadStationPackage, StationUploadSuccess } from "../services/osce-station-admin.api";
 
 interface StationPackageUploaderProps {
-  stationBankId?: string;
+  specialtyCode?: string;
   onUploadSuccess?: (result: StationUploadSuccess) => void;
   onOpenPreview?: (
     previewUrl: string,
@@ -20,7 +20,7 @@ interface StationPackageUploaderProps {
 }
 
 export function StationPackageUploader({
-  stationBankId,
+  specialtyCode,
   onUploadSuccess,
   onOpenPreview,
 }: StationPackageUploaderProps) {
@@ -75,14 +75,15 @@ export function StationPackageUploader({
   };
 
   const handleUpload = async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || isUploading) return;
+    if (!specialtyCode) {setErrorMessage("Chọn chuyên ngành trước khi tải gói ZIP."); return;}
 
     setIsUploading(true);
     setUploadProgress(0);
     setErrorMessage(null);
 
     try {
-      const res = await uploadStationPackage(selectedFile, stationBankId, (pct) => {
+      const res = await uploadStationPackage(selectedFile, specialtyCode, (pct) => {
         setUploadProgress(pct);
       });
       setUploadResult(res);

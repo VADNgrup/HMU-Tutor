@@ -15,8 +15,8 @@ class VideoCheckpointItemIn(BaseModel):
     question_content: str = Field(min_length=1)
     question_type: QuestionType = QuestionType.SHORT_ANSWER
     accepted_answers: List[str] = Field(min_length=1)
-    score: float = Field(gt=0)
-    time_limit_seconds: Optional[int] = None
+    score: float = Field(gt=0, allow_inf_nan=False)
+    time_limit_seconds: Optional[int] = Field(default=None, gt=0)
     explanation: Optional[str] = None
 
     @field_validator("accepted_answers")
@@ -32,9 +32,10 @@ class VideoCheckpointStationCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     title: str = Field(min_length=1)
-    station_bank_id: PydanticObjectId
+    specialty_code: str = Field(min_length=1)
     time_limit: int = Field(gt=0)
     video_asset_id: PydanticObjectId
+    video_duration_seconds: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     instruction: Optional[str] = None
     checkpoints: List[VideoCheckpointItemIn] = Field(default_factory=list)
 
@@ -42,6 +43,9 @@ class VideoCheckpointStationCreate(BaseModel):
     @classmethod
     def validate_checkpoints_order(cls, items: List[VideoCheckpointItemIn]) -> List[VideoCheckpointItemIn]:
         timestamps = [cp.timestamp_seconds for cp in items]
+        ids = [cp.id for cp in items if cp.id]
+        if len(ids) != len(set(ids)):
+            raise ValueError("checkpoint ids must be unique")
         if timestamps != sorted(timestamps):
             raise ValueError("checkpoints must be sorted in ascending order of timestamp_seconds")
         return items
@@ -53,11 +57,12 @@ class VideoCheckpointStationPut(VideoCheckpointStationCreate):
 
 class VideoCheckpointStationDetailView(BaseModel):
     id: PydanticObjectId
-    station_bank_id: PydanticObjectId
+    specialty_code: Optional[str] = None
     status: RecordStatus
     title: str
     time_limit: int
     video_asset_id: PydanticObjectId
+    video_duration_seconds: Optional[float] = None
     instruction: Optional[str] = None
     checkpoints: List[VideoCheckpointItemIn]
     max_score: float
@@ -98,6 +103,7 @@ class VideoCheckpointStationExamView(BaseModel):
     time_limit: int
     video_asset_id: PydanticObjectId
     video_url: str
+    video_duration_seconds: Optional[float] = None
     instruction: Optional[str] = None
     checkpoints: List[VideoCheckpointItemExamView]
 

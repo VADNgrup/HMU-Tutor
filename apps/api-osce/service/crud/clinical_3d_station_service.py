@@ -1,9 +1,10 @@
 from datetime import datetime
+import re
 from typing import Any, Dict, Optional
 from beanie import PydanticObjectId
 from fastapi import HTTPException
 from core.minio_client import MinioClient
-from helpers import Clinical3DStationHelper, MediaAssetHelper, StationBankHelper
+from helpers import Clinical3DStationHelper, MediaAssetHelper
 from models.clinical_3d_station import Clinical3DStation
 from models.enums import AssetScope, RecordStatus, StationRuntimeMode, StationType
 from models.media_asset import MediaAsset
@@ -24,7 +25,6 @@ from schemas.clinical_3d_station import (
 class Clinical3DStationService:
     def __init__(self):
         self.helper = Clinical3DStationHelper()
-        self.bank_helper = StationBankHelper()
         self.media_helper = MediaAssetHelper()
 
     def max_score(self, station: Clinical3DStation) -> float:
@@ -114,7 +114,10 @@ class Clinical3DStationService:
         if not station:
             raise HTTPException(status_code=404, detail="Không tìm thấy trạm thi cần xóa")
 
-        has_attempts = await StationAttempt.find({"station_id": station_id}).count() > 0
+        references = [{"station_id": station_id, "station_type": StationType.CLINICAL_3D}]
+        if station.station_code:
+            references.append({"content_snapshot.assets.object_key": {"$regex": "^" + re.escape(f"stations/{station.station_code}/")}})
+        has_attempts = await StationAttempt.find({"$or": references}).count() > 0
         if has_attempts:
             station.status = RecordStatus.DELETED
             station.updated_at = datetime.utcnow()

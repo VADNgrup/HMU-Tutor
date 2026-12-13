@@ -12,7 +12,7 @@ class InterviewStationCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     title: str = Field(min_length=1)
-    station_bank_id: PydanticObjectId
+    specialty_code: str = Field(min_length=1)
     time_limit: int = Field(gt=0)
     patient_profile_id: PydanticObjectId
     instruction: Optional[str] = None

@@ -3,7 +3,7 @@ from typing import List, Optional
 
 import pymongo
 from beanie import Document, PydanticObjectId
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PositiveFloat
 
 from models.enums import QuestionType, RecordStatus
 
@@ -20,12 +20,13 @@ class VideoCheckpointItem(BaseModel):
 
 
 class VideoCheckpointStation(Document):
-    station_bank_id: PydanticObjectId
+    specialty_code: Optional[str] = None
     status: RecordStatus = RecordStatus.INACTIVE
 
     title: str
     time_limit: int
     video_asset_id: PydanticObjectId
+    video_duration_seconds: Optional[PositiveFloat] = Field(default=None, allow_inf_nan=False)
 
     instruction: Optional[str] = None
     checkpoints: List[VideoCheckpointItem] = Field(default_factory=list)
@@ -37,6 +38,6 @@ class VideoCheckpointStation(Document):
     class Settings:
         name = "OSCE_video_checkpoint_stations"
         indexes = [
-            pymongo.IndexModel([("station_bank_id", 1), ("status", 1)]),
+            pymongo.IndexModel([("specialty_code", 1), ("status", 1), ("updated_at", -1), ("_id", -1)]),
             pymongo.IndexModel([("video_asset_id", 1)]),
         ]

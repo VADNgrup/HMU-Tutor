@@ -2,22 +2,26 @@ import asyncio
 from passlib.context import CryptContext
 
 from core.database import close_mongo, connect_to_mongo
-from helpers import MediaAssetHelper, StationBankHelper, UserHelper, VideoCheckpointStationHelper
+from helpers import MediaAssetHelper, UserHelper, VideoCheckpointStationHelper
 from models.enums import MediaType, QuestionType, RecordStatus, StationType, UserRole
 from models.media_asset import MediaAsset
-from models.station_bank import StationBank
+from service.specialty_service import require_specialty
 from models.user import User
 from models.video_checkpoint_station import VideoCheckpointItem, VideoCheckpointStation
 
 hash_helper = CryptContext(schemes=["bcrypt"], deprecated="auto")
 user_helper = UserHelper()
 media_helper = MediaAssetHelper()
-bank_helper = StationBankHelper()
 station_helper = VideoCheckpointStationHelper()
 
 
-async def run_seed():
+async def run_seed(specialty_code):
     await connect_to_mongo()
+    await require_specialty(specialty_code)
+    if await VideoCheckpointStation.find_one({"specialty_code": specialty_code, "title": "Quy trinh can thiep thu thuat lam sang chuan", "status": {"$ne": RecordStatus.DELETED}}):
+        print("Demo station already exists; nothing changed.")
+        await close_mongo()
+        return
 
     student = await user_helper.get_by_username("student01")
     if not student:
@@ -65,19 +69,6 @@ async def run_seed():
         asset.object_key = "content/station-resources/video_demo.mp4"
         await asset.save()
 
-    bank = await StationBank.find_one({"title": "Ky nang Thu thuat Ngoai khoa", "type": StationType.VIDEO_CHECKPOINT})
-    if not bank:
-        bank = StationBank(
-            title="Ky nang Thu thuat Ngoai khoa",
-            specialty="Ngoai khoa",
-            subject="Thu thuat lam sang",
-            description="Ngan hang tram video danh gia ky nang thu thuat vo khuan va xu ly tai cho",
-            type=StationType.VIDEO_CHECKPOINT,
-            created_by=admin.id,
-        )
-        bank = await bank_helper.create(bank)
-
-    await VideoCheckpointStation.get_motor_collection().delete_many({"station_bank_id": bank.id})
     checkpoints_payload = [
         VideoCheckpointItem(
             timestamp_seconds=15,
@@ -109,7 +100,7 @@ async def run_seed():
     ]
 
     station = VideoCheckpointStation(
-        station_bank_id=bank.id,
+        specialty_code=specialty_code,
         status=RecordStatus.ACTIVE,
         title="Quy trinh can thiep thu thuat lam sang chuan",
         time_limit=300,
@@ -125,4 +116,7 @@ async def run_seed():
 
 
 if __name__ == "__main__":
-    asyncio.run(run_seed())
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--specialty-code", required=True)
+    asyncio.run(run_seed(parser.parse_args().specialty_code))

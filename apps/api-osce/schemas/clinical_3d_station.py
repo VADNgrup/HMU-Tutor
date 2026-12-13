@@ -208,10 +208,10 @@ class TemplateReasoningQuestionPayload(BaseModel):
 
 
 class TemplateStationUpsertRequest(BaseModel):
-    station_bank_id: str
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+    specialty_code: str = Field(min_length=1)
     station_code: Optional[str] = None
     title: str = Field(min_length=2)
-    specialty: str = "Nội khoa"
     time_limit: int = Field(default=300, ge=30, le=3600)
     instruction: Optional[str] = None
     template_config: TemplateConfig

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from pydantic import BaseModel
 
 from auth.current_user import require_role
-from models.enums import UserRole
+from models.enums import UserRole, StationType, RecordStatus
 from service.station_library_service import StationLibraryService
 
 router = APIRouter()
@@ -21,6 +21,24 @@ class LibraryAssetUpdateRequest(BaseModel):
     license: Optional[str] = None
     attribution: Optional[str] = None
     source_url: Optional[str] = None
+
+
+@router.get("/stations")
+async def list_station_catalog(
+    specialty_code: Optional[str] = None,
+    station_ids: Optional[list[PydanticObjectId]] = Query(None, max_length=50),
+    station_type: Optional[StationType] = None,
+    status: Optional[RecordStatus] = None,
+    q: str = "", page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+    user=Depends(admin_role),
+):
+    return await service.list_stations(specialty_code=specialty_code,
+        station_ids=station_ids, station_type=station_type, status_filter=status, q=q, page=page, page_size=page_size)
+
+
+@router.get("/stations/{station_type}/{station_id}/preview")
+async def preview_station_content(station_type: StationType, station_id: PydanticObjectId, user=Depends(admin_role)):
+    return await service.preview_content(station_type, station_id)
 
 
 @router.get("/assets")

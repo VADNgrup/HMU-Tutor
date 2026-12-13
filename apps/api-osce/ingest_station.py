@@ -4,14 +4,13 @@ import os
 import sys
 import tempfile
 
-from beanie import PydanticObjectId
 
 from core.database import close_mongo, connect_to_mongo
 from service.simulation_3d.ingestion.importer import StationIngestionImporter
 from service.simulation_3d.ingestion.validator import StationIngestionValidator
 
 
-async def run_ingestion(package_dir: str, package_zip: str | None, bank_id: str | None):
+async def run_ingestion(package_dir: str, package_zip: str | None, specialty_code: str):
     target_dir = package_dir
     temp_dir_obj = None
 
@@ -44,18 +43,11 @@ async def run_ingestion(package_dir: str, package_zip: str | None, bank_id: str 
     print("[*] Connecting to database...")
     await connect_to_mongo()
 
-    bank_oid = None
-    if bank_id:
-        try:
-            bank_oid = PydanticObjectId(bank_id)
-        except Exception:
-            print(f"[WARNING] Invalid bank_id: {bank_id}, fallback to auto bank")
-
     print("[*] Uploading assets to MinIO and syncing MongoDB...")
     importer = StationIngestionImporter()
     import_res = await importer.import_package(
         validation_result=val_res,
-        station_bank_id=bank_oid,
+        specialty_code=specialty_code,
     )
 
     await close_mongo()
@@ -86,7 +78,7 @@ def main():
     parser = argparse.ArgumentParser(description="HMU-Tutor OSCE 3D Station Ingestion Tool")
     parser.add_argument("--package-dir", type=str, default="", help="Path to station package folder")
     parser.add_argument("--package-zip", type=str, default="", help="Path to station package .zip file")
-    parser.add_argument("--bank-id", type=str, default="", help="Optional Station Bank ID")
+    parser.add_argument("--specialty-code", required=True, help="Canonical specialty code")
 
     args = parser.parse_args()
 
@@ -94,7 +86,7 @@ def main():
         parser.print_help()
         sys.exit(1)
 
-    asyncio.run(run_ingestion(args.package_dir, args.package_zip, args.bank_id or None))
+    asyncio.run(run_ingestion(args.package_dir, args.package_zip, args.specialty_code))
 
 
 if __name__ == "__main__":

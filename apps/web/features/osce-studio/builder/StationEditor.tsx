@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -21,10 +21,11 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Model3DCanvas } from "../canvas/Model3DCanvas";
 import { Canvas2DEditor } from "../canvas/Canvas2DEditor";
 import { captureGlbThumbnail } from "../canvas/glbThumbnail";
-import { CreateStationBankModal } from "./CreateStationBankModal";
+import { authoringFieldClass, Field, NumberInput, SpecialtySelect } from "./StationAuthoringFields";
 import { StationReasoningEditor } from "./StationReasoningEditor";
 import { TemplatePreviewModal, type TemplatePreviewDraft } from "./TemplatePreviewModal";
 import {
@@ -41,24 +42,12 @@ import type {
   Position3D,
   ReasoningQuestionDraft,
   SequenceStepItem,
-  StationBankItem,
+  SpecialtyItem,
   TemplateAnchorItem,
   TemplateInteractionType,
   TemplatePointItem,
   TemplateRegionItem,
 } from "../types/studio.types";
-
-const SPECIALTIES = [
-  "Nội khoa",
-  "Ngoại khoa",
-  "Hồi sức Cấp cứu",
-  "Tim mạch",
-  "Hô hấp",
-  "Chấn thương chỉnh hình",
-  "Nhi khoa",
-  "Sản phụ khoa",
-  "Điều dưỡng",
-];
 
 const INTERACTION_OPTIONS: { value: TemplateInteractionType; label: string }[] = [
   { value: "hotspot-sequence", label: "Chạm mốc giải phẫu theo thứ tự" },
@@ -75,20 +64,23 @@ const DEFAULT_PROMPTS: Record<TemplateInteractionType, string> = {
 };
 
 interface StationEditorProps {
-  banks: StationBankItem[];
+  specialties: SpecialtyItem[];
+  initialSpecialtyCode?: string;
+  onDirtyChange?: (dirty: boolean) => void;
   editingStationId?: string | null;
-  onBankCreated: (bank: StationBankItem) => void;
   onSaved: () => void;
   onCancelEdit?: () => void;
 }
 
 export function StationEditor({
-  banks,
+  specialties,
+  initialSpecialtyCode,
+  onDirtyChange,
   editingStationId = null,
-  onBankCreated,
   onSaved,
   onCancelEdit,
 }: StationEditorProps) {
+  const {confirm, confirmationDialog} = useConfirmDialog();
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -96,10 +88,11 @@ export function StationEditor({
   const [infoExpanded, setInfoExpanded] = useState(!editingStationId);
   const [reasoningExpanded, setReasoningExpanded] = useState(false);
 
-  const [stationBankId, setStationBankId] = useState("");
+  const [selectedSpecialtyCode, setSpecialtyCode] = useState(initialSpecialtyCode || "");
+  const specialtyCode = specialties.some(item => item.code === selectedSpecialtyCode) ? selectedSpecialtyCode : "";
   const [stationCode, setStationCode] = useState("");
   const [title, setTitle] = useState("");
-  const [specialty, setSpecialty] = useState("Tim mạch");
+  const specialty = specialties.find(item => item.code === specialtyCode)?.name || "";
   const [timeLimit, setTimeLimit] = useState(240);
   const [instruction, setInstruction] = useState("");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("INACTIVE");
@@ -140,7 +133,6 @@ export function StationEditor({
   const [libraryType, setLibraryType] = useState("ALL");
   const [emptyDropHover, setEmptyDropHover] = useState(false);
 
-  const [bankModalOpen, setBankModalOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const loadLibrary = useCallback(async () => {
@@ -162,11 +154,6 @@ export function StationEditor({
     loadLibrary();
   }, [loadLibrary]);
 
-  useEffect(() => {
-    if (!stationBankId && banks.length > 0 && !editingStationId) {
-      setStationBankId(banks[0]._id);
-    }
-  }, [banks, stationBankId, editingStationId]);
 
   useEffect(() => {
     if (!editingStationId) {
@@ -179,10 +166,9 @@ export function StationEditor({
     fetchTemplateStation(editingStationId)
       .then((detail) => {
         if (!active) return;
-        setStationBankId(detail.station_bank_id);
+        setSpecialtyCode(detail.specialty_code || "");
         setStationCode(detail.station_code);
         setTitle(detail.title);
-        setSpecialty(detail.specialty);
         setTimeLimit(detail.time_limit);
         setInstruction(detail.instruction || "");
         setStatus(detail.status === "ACTIVE" ? "ACTIVE" : "INACTIVE");
@@ -559,9 +545,18 @@ export function StationEditor({
   );
 
   const validateBeforeSave = (): string | null => {
-    if (!stationBankId) {
+    if (!Number.isInteger(timeLimit) || timeLimit < 30 || timeLimit > 3600) {
       setInfoExpanded(true);
-      return "Vui lòng chọn hoặc tạo ngân hàng đề thi.";
+      return "Nhập thời lượng là số nguyên từ 30 đến 3600 giây.";
+    }
+    if (!Number.isFinite(practiceMaxScore) || practiceMaxScore < 0 || reasoningQuestions.some(q => q.question_content.trim() && (!Number.isFinite(q.max_score) || q.max_score < 0 || q.max_score > 10))) {
+      setReasoningExpanded(true);
+      return "Nhập điểm hợp lệ cho phần thực hành và câu hỏi lập luận.";
+    }
+    if (interactionType === "audio-count" && (!Number.isInteger(expectedCount) || expectedCount < 1 || !Number.isInteger(countTolerance) || countTolerance < 0 || !Number.isInteger(durationSeconds) || durationSeconds < 5)) return "Nhập số nhịp, sai số và thời lượng âm thanh hợp lệ.";
+    if (!specialtyCode) {
+      setInfoExpanded(true);
+      return "Vui lòng chọn chuyên ngành.";
     }
     if (!title.trim() || title.trim().length < 2) {
       setInfoExpanded(true);
@@ -587,6 +582,14 @@ export function StationEditor({
     return null;
   };
 
+  const signature = JSON.stringify({specialtyCode, title, stationCode, timeLimit, instruction, status, previewDraft, reasoningQuestions});
+  const savedSignature = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (loadingDetail) {savedSignature.current = undefined; return;}
+    if (savedSignature.current === undefined) savedSignature.current = signature;
+    onDirtyChange?.(signature !== savedSignature.current);
+  }, [loadingDetail, signature, onDirtyChange]);
+
   const handleSave = async () => {
     const errMsg = validateBeforeSave();
     if (errMsg) {
@@ -597,10 +600,9 @@ export function StationEditor({
     setSaving(true);
     try {
       const payload = {
-        station_bank_id: stationBankId,
+        specialty_code: specialtyCode,
         station_code: stationCode.trim() || undefined,
         title: title.trim(),
-        specialty,
         time_limit: timeLimit,
         instruction: instruction.trim(),
         status,
@@ -633,25 +635,26 @@ export function StationEditor({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3">
+    <div className="space-y-4 [&_button]:rounded-none [&_input]:rounded-none [&_select]:rounded-none [&_textarea]:rounded-none">
+      {confirmationDialog}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-none border border-slate-200 bg-white px-4 py-4">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {editingStationId ? `Đang chỉnh sửa · ${stationCode}` : "Phòng thiết kế trạm trực quan"}
+            {editingStationId ? "Chỉnh sửa trạm trực quan" : "Phòng thiết kế trạm trực quan"}
           </p>
           <h2 className="text-base font-bold text-slate-900 truncate">
             {title.trim() || "Trạm thi mô phỏng mới"}
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {onCancelEdit && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onCancelEdit}
-              className="rounded-none text-xs cursor-pointer"
+              className="h-9 cursor-pointer"
             >
               Quay lại
             </Button>
@@ -661,7 +664,7 @@ export function StationEditor({
             variant="outline"
             size="sm"
             onClick={() => setPreviewOpen(true)}
-            className="rounded-none border-blue-200 text-[#0A3268] hover:bg-blue-50 gap-1.5 text-xs cursor-pointer"
+            className="h-9 border-blue-200 text-[#0A3268] hover:bg-blue-50 gap-1.5 cursor-pointer"
           >
             <Eye className="h-3.5 w-3.5" />
             Chạy thử ngay
@@ -669,9 +672,9 @@ export function StationEditor({
           <Button
             type="button"
             size="sm"
-            disabled={saving}
+            disabled={saving || uploadingFile}
             onClick={handleSave}
-            className="rounded-none bg-[#0A3268] text-white hover:bg-blue-900 gap-1.5 text-xs cursor-pointer"
+            className="h-9 bg-[#0A3268] text-white hover:bg-blue-900 gap-1.5 cursor-pointer"
           >
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -683,7 +686,7 @@ export function StationEditor({
         </div>
       </div>
 
-      <section className="border border-slate-200 bg-white">
+      <section className="overflow-hidden rounded-none border border-slate-200 bg-white">
         <button
           type="button"
           onClick={() => setInfoExpanded((v) => !v)}
@@ -711,113 +714,53 @@ export function StationEditor({
 
         {infoExpanded && (
           <div className="border-t border-slate-100 p-4 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Ngân hàng đề thi *</label>
-                <div className="flex gap-1.5">
-                  <select
-                    value={stationBankId}
-                    onChange={(e) => setStationBankId(e.target.value)}
-                    className="h-9 flex-1 min-w-0 border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:border-[#0A3268] focus:outline-none"
-                  >
-                    <option value="">-- Chọn ngân hàng đề --</option>
-                    {banks.map((b) => (
-                      <option key={b._id} value={b._id}>
-                        {b.title} ({b.specialty})
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setBankModalOpen(true)}
-                    className="h-9 rounded-none px-2.5 text-xs gap-1 shrink-0 cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Mới
-                  </Button>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Tên trạm thi *</label>
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_180px]">
+              <Field label="Tên trạm">
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Ví dụ: Đặt điện cực ECG 12 chuyển đạo"
-                  className="h-9 rounded-none text-xs"
+                  className={authoringFieldClass}
                 />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">
-                  Mã trạm (tự sinh nếu bỏ trống)
-                </label>
-                <Input
-                  value={stationCode}
-                  onChange={(e) => setStationCode(e.target.value.toUpperCase())}
-                  placeholder="OSCE-ECG-01"
-                  disabled={Boolean(editingStationId)}
-                  className="h-9 rounded-none font-mono text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Chuyên khoa</label>
-                <select
-                  value={specialty}
-                  onChange={(e) => setSpecialty(e.target.value)}
-                  className="h-9 w-full border border-slate-200 bg-white px-2.5 text-xs text-slate-800"
-                >
-                  {SPECIALTIES.map((sp) => (
-                    <option key={sp} value={sp}>
-                      {sp}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">
-                  Thời gian làm bài (giây)
-                </label>
-                <Input
-                  type="number"
+              </Field>
+              <Field label="Chuyên ngành"><SpecialtySelect specialties={specialties} value={specialtyCode} onChange={async value => {
+                if (editingStationId && value !== specialtyCode && !(await confirm({title: "Đổi chuyên ngành của trạm", description: "Các đề đang dùng trạm có thể cần kiểm tra lại sau khi đổi chuyên ngành. Tiếp tục?", confirmLabel: "Đổi chuyên ngành"}))) return;
+                setSpecialtyCode(value);
+              }} /></Field>
+              <Field label="Thời lượng (giây)">
+                <NumberInput
                   min={30}
                   max={3600}
+                  step={1}
                   value={timeLimit}
-                  onChange={(e) => setTimeLimit(Number(e.target.value) || 240)}
-                  className="h-9 rounded-none text-xs"
+                  onValueChange={setTimeLimit}
+                  className={authoringFieldClass}
                 />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Trạng thái phát hành</label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as "ACTIVE" | "INACTIVE")}
-                  className="h-9 w-full border border-slate-200 bg-white px-2.5 text-xs text-slate-800"
-                >
-                  <option value="INACTIVE">Tạm dừng (Bản nháp)</option>
-                  <option value="ACTIVE">Đang hoạt động</option>
-                </select>
-              </div>
+              </Field>
             </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">
-                Tình huống lâm sàng / Hướng dẫn cho học viên
-              </label>
-              <textarea
-                rows={2}
-                value={instruction}
-                onChange={(e) => setInstruction(e.target.value)}
-                placeholder="Mô tả ngắn gọn ca bệnh, bối cảnh và nhiệm vụ học viên cần thực hiện..."
-                className="w-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0A3268] focus:outline-none"
-              />
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+              <Field label="Tình huống lâm sàng / Hướng dẫn cho học viên">
+                <textarea
+                  rows={5}
+                  value={instruction}
+                  onChange={(e) => setInstruction(e.target.value)}
+                  placeholder="Mô tả ngắn gọn ca bệnh, bối cảnh và nhiệm vụ học viên cần thực hiện..."
+                  className={`${authoringFieldClass} [&:is(textarea)]:min-h-36`}
+                />
+              </Field>
+              <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-1">
+                <Field label="Trạng thái">
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as "ACTIVE" | "INACTIVE")}
+                    className="h-8 w-full min-w-0 rounded-none border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="INACTIVE">Tạm dừng</option>
+                    <option value="ACTIVE">Đang hoạt động</option>
+                  </select>
+                </Field>
+                <Field label="Mã trạm"><Input value={stationCode} onChange={e => setStationCode(e.target.value.toUpperCase())} placeholder="Tự sinh nếu bỏ trống" disabled={Boolean(editingStationId)} className={authoringFieldClass} /></Field>
+              </div>
             </div>
           </div>
         )}
@@ -1435,32 +1378,32 @@ export function StationEditor({
             <div className="space-y-3 pt-2 border-t border-slate-100">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700">Số nhịp đáp án chuẩn</label>
-                <Input
-                  type="number"
+                <NumberInput
                   min={1}
+                  step={1}
                   value={expectedCount}
-                  onChange={(e) => setExpectedCount(Number(e.target.value) || 0)}
+                  onValueChange={setExpectedCount}
                   className="h-8 rounded-none text-xs"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">Sai số cho phép (±)</label>
-                  <Input
-                    type="number"
+                  <NumberInput
                     min={0}
+                    step={1}
                     value={countTolerance}
-                    onChange={(e) => setCountTolerance(Number(e.target.value) || 0)}
+                    onValueChange={setCountTolerance}
                     className="h-8 rounded-none text-xs"
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">Thời lượng (giây)</label>
-                  <Input
-                    type="number"
+                  <NumberInput
                     min={5}
+                    step={1}
                     value={durationSeconds}
-                    onChange={(e) => setDurationSeconds(Number(e.target.value) || 30)}
+                    onValueChange={setDurationSeconds}
                     className="h-8 rounded-none text-xs"
                   />
                 </div>
@@ -1498,12 +1441,11 @@ export function StationEditor({
                 <label className="block text-xs font-semibold text-slate-700">
                   Điểm tối đa phần thực hành
                 </label>
-                <Input
-                  type="number"
+                <NumberInput
                   min={0}
                   step={0.5}
                   value={practiceMaxScore}
-                  onChange={(e) => setPracticeMaxScore(Number(e.target.value) || 0)}
+                  onValueChange={setPracticeMaxScore}
                   className="h-10 rounded-none text-xs"
                 />
               </div>
@@ -1530,15 +1472,6 @@ export function StationEditor({
           </div>
         )}
       </section>
-
-      <CreateStationBankModal
-        open={bankModalOpen}
-        onClose={() => setBankModalOpen(false)}
-        onCreated={(bank) => {
-          onBankCreated(bank);
-          setStationBankId(bank._id);
-        }}
-      />
 
       <TemplatePreviewModal
         open={previewOpen}

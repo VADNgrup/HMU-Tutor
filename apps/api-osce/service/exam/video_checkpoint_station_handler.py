@@ -21,6 +21,7 @@ from service.agent_service.theory_grader import TheoryGrader
 from service.crud.video_checkpoint_station_service import VideoCheckpointStationService
 from service.exam.station_type_handler import StationTypeHandler
 from service.media.media_service import MediaAssetService
+from service.exam.station_snapshot import resolve_asset
 
 
 class VideoCheckpointStationHandler(StationTypeHandler):
@@ -34,14 +35,6 @@ class VideoCheckpointStationHandler(StationTypeHandler):
         self.media_service = MediaAssetService()
         self.theory_grader = TheoryGrader()
 
-    async def sample_stations(
-        self, station_bank_ids: List[PydanticObjectId], count: int
-    ) -> List[VideoCheckpointStation]:
-        return await self.helper.sample_random(
-            {"station_bank_id": {"$in": station_bank_ids}, "status": RecordStatus.ACTIVE},
-            size=count,
-        )
-
     def attempt_snapshot(self, station: VideoCheckpointStation) -> Dict[str, Any]:
         return {"time_limit": station.time_limit}
 
@@ -52,7 +45,7 @@ class VideoCheckpointStationHandler(StationTypeHandler):
         return await self.helper.get_by_id(station_id)
 
     async def to_exam_view(self, station: VideoCheckpointStation) -> VideoCheckpointStationExamView:
-        asset = await self.media_helper.get_by_id(station.video_asset_id)
+        asset = await resolve_asset(station, station.video_asset_id, self.media_helper)
         video_url = ""
         if asset:
             try:
@@ -211,7 +204,7 @@ class VideoCheckpointStationHandler(StationTypeHandler):
 
         result.status = ResultStatus.GRADED
         result.graded_at = datetime.utcnow()
-        await result.save()
+        await self.result_helper.save_grade_once(result)
         return total_score
 
     async def to_result_view(

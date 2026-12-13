@@ -1,10 +1,52 @@
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Literal, Optional, Union
 
 import pymongo
 from beanie import Document, PydanticObjectId
+from pydantic import BaseModel, Field, FiniteFloat
 
 from models.enums import AttemptStatus, StationType
+from models.theory_station import TheoryStation
+from models.interview_station import InterviewStation
+from models.video_checkpoint_station import VideoCheckpointStation
+from models.clinical_3d_station import Clinical3DStation
+from models.patient_profile import PatientProfile
+from models.rubric import Rubric
+from models.media_asset import MediaAsset
+
+
+class TheorySnapshot(BaseModel):
+    station_type: Literal[StationType.THEORY] = StationType.THEORY
+    station: TheoryStation
+
+
+class InterviewSnapshot(BaseModel):
+    station_type: Literal[StationType.PATIENT_INTERVIEW] = StationType.PATIENT_INTERVIEW
+    station: InterviewStation
+    patient: PatientProfile
+    rubrics: list[Rubric]
+
+
+class VideoSnapshot(BaseModel):
+    station_type: Literal[StationType.VIDEO_CHECKPOINT] = StationType.VIDEO_CHECKPOINT
+    station: VideoCheckpointStation
+
+
+class ClinicalSnapshot(BaseModel):
+    station_type: Literal[StationType.CLINICAL_3D] = StationType.CLINICAL_3D
+    station: Clinical3DStation
+
+
+class StationContentSnapshot(BaseModel):
+    version: Literal[1, 2] = 2
+    station_type: StationType
+    source_station_id: PydanticObjectId
+    source_time_limit: int
+    specialty_code: str
+    content_hash: str
+    captured_at: datetime
+    assets: list[MediaAsset] = Field(default_factory=list)
+    payload: Annotated[Union[TheorySnapshot, InterviewSnapshot, VideoSnapshot, ClinicalSnapshot], Field(discriminator="station_type")]
 
 
 class StationAttempt(Document):
@@ -21,6 +63,13 @@ class StationAttempt(Document):
     activated_at: Optional[datetime] = None
     started_at: Optional[datetime] = None
     finished_at: Optional[datetime] = None
+    exam_position_id: Optional[str] = None
+    max_score_snapshot: Optional[FiniteFloat] = Field(default=None, gt=0)
+    content_snapshot: Optional[StationContentSnapshot] = None
+    allocation_token: Optional[str] = None
+    draft_payload: dict = Field(default_factory=dict)
+    submitted_payload: Optional[dict] = None
+    video_progress: Optional[dict] = None
 
     class Settings:
         name = "OSCE_station_attempts"

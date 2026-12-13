@@ -18,6 +18,7 @@ from service.agent_service.stt_agent import STTAgent
 from service.agent_service.tts_agent import TTSAgent
 from service.exam.interview_station_handler import InterviewStationHandler
 from service.media.media_service import MediaAssetService
+from service.exam.station_snapshot import resolve_patient
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,8 @@ class MessageService:
         session = await self.session_helper.get_by_id(session_id)
         if not session or session.user_id != user_id:
             raise HTTPException(status_code=404, detail="Session not found")
+        if session.initialization_state != "READY" or session.status != SessionStatus.IN_PROGRESS:
+            raise HTTPException(status_code=409, detail="Phiên không còn ở trạng thái thi.")
 
         attempt = await self.attempt_helper.get_active(session_id)
         if not attempt or attempt.station_type != StationType.PATIENT_INTERVIEW:
@@ -250,6 +253,7 @@ class MessageService:
     async def save_agent_reply(
         self, attempt_id: PydanticObjectId, sequence: int, text: str,
     ) -> Message:
+        await self.assert_active(attempt_id)
         return await self.message_helper.create(
             Message(
                 attempt_id=attempt_id,
@@ -265,11 +269,12 @@ class MessageService:
         message_type: MessageContentType = MessageContentType.TEXT,
         audio: Optional[MessageAudio] = None,
     ) -> Tuple[Message, AsyncIterator[str]]:
-        station = await self.station_handler.get_station(attempt.station_id)
+        attempt = await self.assert_active(attempt.id)
+        station = await self.station_handler.resolve_station(attempt)
         if not station:
             raise HTTPException(status_code=404, detail="Station content not found")
 
-        patient = await self.patient_helper.get_by_id(station.patient_profile_id)
+        patient = await resolve_patient(station, self.patient_helper)
         if not patient:
             raise HTTPException(status_code=404, detail="Patient profile not found")
 
@@ -295,8 +300,16 @@ class MessageService:
             dialog.append({"role": "assistant" if m.sender == MessageSender.PATIENT_AGENT else "user", "content": content})
         dialog.append({"role": "user", "content": text})
 
-        context = prompts.format_interview_context(patient, station, dialog)
         llm_messages = prompts.format_interview_messages(patient, station, dialog)
-        reply_stream = self.patient_agent.stream_reply(llm_messages, context=context)
+        reply_stream = self.patient_agent.stream_reply(llm_messages)
 
         return student_message, reply_stream
+
+    async def assert_active(self, attempt_id):
+        attempt = await self.attempt_helper.get_by_id(attempt_id)
+        if not attempt: raise HTTPException(status_code=404, detail="Không tìm thấy lượt trạm.")
+        session = await self.session_helper.get_by_id(attempt.session_id)
+        if not session: raise HTTPException(status_code=404, detail="Không tìm thấy phiên thi.")
+        active = await self.get_active_interview_attempt(session.id, session.user_id)
+        if active.id != attempt_id: raise HTTPException(status_code=409, detail="Trạm đã được chuyển hoặc nộp.")
+        return active

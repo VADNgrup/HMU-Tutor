@@ -4,6 +4,7 @@ import React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "./StationAuthoringFields";
 import type { ReasoningQuestionDraft } from "../types/studio.types";
 
 interface StationReasoningEditorProps {
@@ -104,15 +105,12 @@ export function StationReasoningEditor({
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-slate-700">Điểm tối đa</label>
-                  <Input
-                    type="number"
+                  <NumberInput
                     min={0}
                     max={10}
                     step={0.5}
                     value={q.max_score}
-                    onChange={(e) =>
-                      updateQuestion(idx, { max_score: Number(e.target.value) || 0 })
-                    }
+                    onValueChange={max_score => updateQuestion(idx, { max_score })}
                     className="rounded-none text-sm"
                   />
                 </div>

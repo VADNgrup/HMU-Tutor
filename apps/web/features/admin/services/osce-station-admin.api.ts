@@ -75,15 +75,15 @@ export interface StationAdminListResult {
 
 export function uploadStationPackage(
   file: File,
-  stationBankId?: string,
+  specialtyCode?: string,
   onProgress?: (progressPercent: number) => void
 ): Promise<StationUploadSuccess> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const formData = new FormData();
     formData.append("file", file);
-    if (stationBankId) {
-      formData.append("station_bank_id", stationBankId);
+    if (specialtyCode) {
+      formData.append("specialty_code", specialtyCode);
     }
 
     xhr.open("POST", `${OSCE_BASE_URL}/clinical-3d-stations/upload-package`);

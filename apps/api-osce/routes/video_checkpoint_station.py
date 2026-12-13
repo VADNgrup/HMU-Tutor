@@ -10,7 +10,7 @@ from service.crud.video_checkpoint_station_service import VideoCheckpointStation
 
 router = APIRouter()
 service = VideoCheckpointStationService()
-edit_role = require_role(UserRole.SYSTEM_ADMIN)
+edit_role = require_role(UserRole.SYSTEM_ADMIN, UserRole.TEACHER)
 
 
 @router.post("")
@@ -21,12 +21,12 @@ async def create_station(payload: VideoCheckpointStationCreate, user=Depends(edi
 @router.get("", dependencies=[Depends(edit_role)])
 async def list_stations(
     q: str = "",
-    station_bank_id: Optional[PydanticObjectId] = None,
+    specialty_code: Optional[str] = None,
     status: Optional[RecordStatus] = None,
     page: int = 1,
     page_size: int = 20,
 ):
-    return await service.list_stations(q, station_bank_id, status, page, page_size)
+    return await service.list_stations(q, specialty_code, status, page, page_size)
 
 
 @router.get("/{station_id}", dependencies=[Depends(edit_role)])

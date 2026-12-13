@@ -11,9 +11,9 @@ from models.station_attempt import StationAttempt
 class StationTypeHandler(ABC):
     station_type: StationType
 
-    @abstractmethod
-    async def sample_stations(self, station_bank_ids: List[PydanticObjectId], count: int) -> List[Any]:
-        ...
+    async def resolve_station(self, attempt: StationAttempt):
+        from service.exam.station_snapshot import resolve_station
+        return await resolve_station(attempt, self)
 
     @abstractmethod
     def attempt_snapshot(self, station: Any) -> Dict[str, Any]:

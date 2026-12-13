@@ -14,15 +14,15 @@ class Clinical3DStationHelper(BeanieBaseHelper[Clinical3DStation]):
     async def list_stations(
         self,
         search_text: str = "",
-        station_bank_id: Optional[PydanticObjectId] = None,
+        specialty_code: Optional[str] = None,
         status: Optional[RecordStatus] = None,
         page: int = 1,
         page_size: int = 20,
         sort: List = None,
     ) -> Dict[str, Any]:
         filter_dict: Dict[str, Any] = {}
-        if station_bank_id is not None:
-            filter_dict["station_bank_id"] = station_bank_id
+        if specialty_code is not None:
+            filter_dict["specialty_code"] = specialty_code
         if status is not None:
             filter_dict["status"] = status
 

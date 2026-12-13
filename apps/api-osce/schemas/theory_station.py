@@ -16,7 +16,7 @@ class TheoryQuestionIn(BaseModel):
     explanation: Optional[str] = None
     media_asset_id: Optional[PydanticObjectId] = None
     accepted_answers: List[str] = Field(min_length=1)
-    score: float = Field(gt=0)
+    score: float = Field(gt=0, allow_inf_nan=False)
 
     @field_validator("accepted_answers")
     @classmethod
@@ -31,7 +31,7 @@ class TheoryStationCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     title: str = Field(min_length=1)
-    station_bank_id: PydanticObjectId
+    specialty_code: str = Field(min_length=1)
     time_limit: int = Field(gt=0)
     theory_questions: List[TheoryQuestionIn] = Field(default_factory=list)
 

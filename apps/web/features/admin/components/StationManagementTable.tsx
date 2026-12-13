@@ -1,590 +1,157 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  Box,
-  Clock,
-  Eye,
-  Image as ImageIcon,
-  Layers,
-  LayoutGrid,
-  List,
-  MapPin,
-  PauseCircle,
-  Pencil,
-  PlayCircle,
-  RotateCw,
-  Search,
-  Stethoscope,
-  Trash2,
-  Volume2,
-} from "lucide-react";
-import { toast } from "sonner";
+import React, { useEffect, useState } from "react";
+import Image from "next/image";
+import { AlertCircle, Box, CheckCircle2, Clock3, Eye, FileText, Film, Gauge, Pause, Pencil, Play, Plus, RefreshCw, Search, Stethoscope, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  fetchAdminStations,
-  updateStationStatus,
-  fetchStationPreviewUrl,
-  StationAdminItem,
-  StationPreviewResponse,
-} from "../services/osce-station-admin.api";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { fetchStationCatalog, fetchMediaDetail, deleteSourceStation, setSourceStatus } from "@/features/osce-studio/services/studio.api";
+import { STATION_LABELS } from "@/features/osce-studio/types/studio.types";
+import type { CatalogPage, CatalogStation, SpecialtyItem } from "@/features/osce-studio/types/studio.types";
+import { durationText, Problem } from "@/features/osce-studio/builder/StationAuthoringFields";
+import { CatalogPagination, CatalogViewToggle, SpecialtyLabel, STUDIO_PAGE_SIZE, studioButtonClass, studioInputClass } from "@/features/osce-studio/builder/StudioCatalogControls";
 
-interface StationManagementTableProps {
-  onOpenPreview: (
-    previewUrl: string,
-    title: string,
-    code?: string,
-    previewData?: StationPreviewResponse,
-    stationId?: string
-  ) => void;
-  onOpenTemplatePreview?: (item: StationAdminItem) => void;
-  onEditStation?: (item: StationAdminItem) => void;
-  onDeleteStation?: (item: StationAdminItem) => void;
-  refreshTrigger?: number;
+export interface StationFilters {specialty_code?: string; station_type?: string; status?: string; q?: string; page?: number; view?: "grid" | "list"}
+interface Props {
+  specialties: SpecialtyItem[]; filters: StationFilters;
+  onFiltersChange: React.Dispatch<React.SetStateAction<StationFilters>>;
+  onView: (item: CatalogStation) => void; onEdit: (item: CatalogStation) => void;
+  onCreate: () => void; refreshTrigger?: number;
 }
+type ThumbnailCache = Map<string, Promise<string>>;
+const kindIcon = {THEORY: FileText, PATIENT_INTERVIEW: Stethoscope, VIDEO_CHECKPOINT: Film, CLINICAL_3D: Box};
 
-const INTERACTION_LABELS: Record<string, string> = {
-  "hotspot-sequence": "Chạm mốc giải phẫu",
-  sequence: "Sắp xếp quy trình",
-  "image-region": "Chọn vùng trên ảnh",
-  "audio-count": "Nghe và đếm nhịp",
-};
-
-function specialtyDotClass(specialty: string): string {
-  const key = (specialty || "").toLowerCase();
-  if (key.includes("tim")) return "bg-rose-500";
-  if (key.includes("hô hấp") || key.includes("phổi")) return "bg-sky-500";
-  if (key.includes("cấp cứu") || key.includes("hồi sức")) return "bg-amber-500";
-  if (key.includes("xương") || key.includes("chấn thương")) return "bg-emerald-600";
-  return "bg-[#0A3268]";
-}
-
-function interactionLabelFor(item: StationAdminItem): string {
-  if (item.runtime_mode === "DECLARATIVE_TEMPLATE") {
-    return INTERACTION_LABELS[item.interaction_type || ""] || "Thiết kế trực quan";
-  }
-  return "Gói mô phỏng 3D";
-}
-
-function mediaBadgeFor(item: StationAdminItem): string {
-  if (item.runtime_mode !== "DECLARATIVE_TEMPLATE") return "Mô phỏng 3D";
-  if (item.media_mode === "MODEL_3D") return "Mô hình 3D";
-  if (item.media_mode === "AUDIO_ONLY") return "Âm thanh";
-  return "Hình ảnh 2D";
-}
-
-export function StationManagementTable({
-  onOpenPreview,
-  onOpenTemplatePreview,
-  onEditStation,
-  onDeleteStation,
-  refreshTrigger = 0,
-}: StationManagementTableProps) {
-  const [stations, setStations] = useState<StationAdminItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [specialtyFilter, setSpecialtyFilter] = useState("ALL");
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
-
-  const loadStations = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetchAdminStations({ limit: 50 });
-      setStations(res.items || []);
-    } catch {
-      setStations([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+function StationThumbnail({item, cache, compact = false}: {item: CatalogStation; cache: ThumbnailCache; compact?: boolean}) {
+  const id = item.preview_asset_id;
+  const [media, setMedia] = useState<{id: string; url: string; failed?: boolean} | null>(null);
   useEffect(() => {
-    loadStations();
-  }, [loadStations, refreshTrigger]);
-
-  const handleToggleStatus = async (item: StationAdminItem) => {
-    const nextStatus = item.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
-    setUpdatingId(item.id);
-    try {
-      await updateStationStatus(item.id, nextStatus);
-      setStations((prev) =>
-        prev.map((s) => (s.id === item.id ? { ...s, status: nextStatus } : s))
-      );
-      toast.success(
-        nextStatus === "ACTIVE"
-          ? `Đã kích hoạt trạm ${item.station_code}.`
-          : `Đã tạm dừng trạm ${item.station_code}.`
-      );
-    } catch (e: any) {
-      toast.error(e.message || "Cập nhật trạng thái thất bại");
-    } finally {
-      setUpdatingId(null);
+    if (!id) return;
+    let live = true;
+    let pending = cache.get(id);
+    if (!pending) {
+      pending = fetchMediaDetail(id).then(asset => asset.preview_url);
+      cache.set(id, pending);
     }
-  };
+    pending.then(url => {if (live) setMedia({id, url});}).catch(() => {cache.delete(id);});
+    return () => {live = false;};
+  }, [id, cache]);
+  const Icon = kindIcon[item.station_type];
+  const url = media?.id === id && !media.failed ? media.url : "";
+  return <div className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-slate-200/80 bg-[#f4f6f2] ${compact ? "h-14 w-16" : "h-40 w-full"}`} data-testid="station-thumbnail">
+    {url ? <Image unoptimized fill sizes={compact ? "64px" : "(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"} src={url} alt={`Minh họa ${item.title}`} className="object-contain p-2" onError={() => setMedia(value => value ? {...value, failed: true} : value)} />
+      : <div className="flex flex-col items-center gap-2 px-3 text-center text-[#0A3268]">
+        <div className={compact ? "" : "flex size-12 items-center justify-center border border-slate-200 bg-white"}><Icon className={compact ? "size-5" : "size-6"} aria-hidden="true" /></div>
+        {!compact && <span className="text-[11px] font-medium text-slate-500">{item.summary.runtime_mode === "CUSTOM_BUNDLE" ? "Gói mô phỏng 3D" : STATION_LABELS[item.station_type]}</span>}
+      </div>}
+  </div>;
+}
 
-  const handlePreview = async (item: StationAdminItem) => {
-    if (item.runtime_mode === "DECLARATIVE_TEMPLATE") {
-      onOpenTemplatePreview?.(item);
-      return;
-    }
-    try {
-      const data = await fetchStationPreviewUrl(item.id);
-      onOpenPreview(data.preview_url, item.title, item.station_code, data, item.id);
-    } catch (e: any) {
-      toast.error(e.message || "Không thể xem trước trạm thi");
-    }
-  };
+function TypeBadge({item}: {item: CatalogStation}) {
+  return <span className="inline-flex max-w-full border border-slate-200 bg-white/95 px-2 py-0.5 text-[10px] font-semibold leading-4 text-[#0A3268]">{STATION_LABELS[item.station_type]}</span>;
+}
 
-  const specialtyCounts = stations.reduce<Record<string, number>>((acc, s) => {
-    if (s.specialty) {
-      acc[s.specialty] = (acc[s.specialty] || 0) + 1;
-    }
-    return acc;
-  }, {});
-  const specialties = Object.keys(specialtyCounts);
-  const activeCount = stations.filter((s) => s.status === "ACTIVE").length;
+function StatusBadge({item}: {item: CatalogStation}) {
+  return <span className={`inline-flex shrink-0 border px-2 py-0.5 text-[10px] font-semibold leading-4 ${item.status === "ACTIVE" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white/95 text-slate-600"}`}>{item.status === "ACTIVE" ? "Đang hoạt động" : "Tạm dừng"}</span>;
+}
 
-  const filteredStations = stations.filter((s) => {
-    const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      s.title.toLowerCase().includes(q) ||
-      s.station_code.toLowerCase().includes(q) ||
-      s.specialty.toLowerCase().includes(q);
-    const matchesStatus = statusFilter === "ALL" || s.status === statusFilter;
-    const matchesSpecialty = specialtyFilter === "ALL" || s.specialty === specialtyFilter;
-    return matchesSearch && matchesStatus && matchesSpecialty;
-  });
+function stationSummary(item: CatalogStation) {
+  if (item.station_type === "THEORY") return `${item.summary.question_count || 0} câu hỏi`;
+  if (item.station_type === "PATIENT_INTERVIEW") return `${item.summary.patient?.name || "Thiếu bệnh nhân"} · ${item.summary.rubric_count || 0} tiêu chí`;
+  if (item.station_type === "VIDEO_CHECKPOINT") return `${item.summary.checkpoint_count || 0} checkpoint`;
+  return item.summary.runtime_mode === "CUSTOM_BUNDLE" ? "Gói mô phỏng ZIP" : ({"hotspot-sequence": "Chạm mốc giải phẫu", sequence: "Sắp xếp quy trình", "image-region": "Chọn vùng ảnh", "audio-count": "Nghe và đếm nhịp"}[item.summary.interaction_type || ""] || "Thiết kế trực quan");
+}
 
-  return (
-    <div className="space-y-4">
-      <div className="border border-slate-200 bg-white p-4 space-y-3">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-1 flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[220px] max-w-sm">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                placeholder="Tìm theo tên trạm, mã trạm, chuyên khoa..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 rounded-none bg-white"
-              />
-            </div>
+function Readiness({item}: {item: CatalogStation}) {
+  const text = item.ready_for_exam ? "Sẵn sàng đưa vào đề" : item.issues.map(issue => issue.message_vi).join("; ") || "Chưa đủ cấu hình trạm.";
+  const Icon = item.ready_for_exam ? CheckCircle2 : AlertCircle;
+  return <div className={`flex min-h-5 min-w-0 items-center gap-1.5 text-[11px] leading-4 ${item.ready_for_exam ? "text-emerald-700" : "text-amber-800"}`}><Icon className="size-3.5 shrink-0" aria-hidden="true" /><p className="truncate" title={text}>{text}</p></div>;
+}
 
-            <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val || "ALL")}>
-              <SelectTrigger className="w-[170px] rounded-none bg-white">
-                <SelectValue placeholder="Trạng thái" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
-                <SelectItem value="ACTIVE">Đang hoạt động</SelectItem>
-                <SelectItem value="INACTIVE">Tạm dừng</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-block text-xs text-slate-500 mr-1">
-              Đang mở <strong className="text-slate-900">{activeCount}</strong>/{stations.length} trạm
-            </span>
-
-            <div className="inline-flex border border-slate-200 bg-slate-50 p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === "grid"
-                    ? "bg-[#0A3268] text-white"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-                title="Hiển thị dạng thư viện"
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                <span>Thư viện</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === "list"
-                    ? "bg-[#0A3268] text-white"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-                title="Hiển thị dạng danh sách"
-              >
-                <List className="h-3.5 w-3.5" />
-                <span>Danh sách</span>
-              </button>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={loadStations}
-              disabled={loading}
-              className="rounded-none gap-1.5 text-slate-600 bg-white cursor-pointer"
-            >
-              <RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              <span>Làm mới</span>
-            </Button>
-          </div>
-        </div>
-
-        {specialties.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setSpecialtyFilter("ALL")}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                specialtyFilter === "ALL"
-                  ? "border-[#0A3268] bg-[#0A3268] text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
-              }`}
-            >
-              <span>Tất cả</span>
-              <span
-                className={`text-[11px] ${
-                  specialtyFilter === "ALL" ? "text-blue-200" : "text-slate-400"
-                }`}
-              >
-                {stations.length}
-              </span>
-            </button>
-            {specialties.map((spec) => {
-              const active = specialtyFilter === spec;
-              return (
-                <button
-                  key={spec}
-                  type="button"
-                  onClick={() => setSpecialtyFilter(spec)}
-                  className={`inline-flex items-center gap-1.5 border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                    active
-                      ? "border-[#0A3268] bg-blue-50 text-[#0A3268]"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
-                  }`}
-                >
-                  <span className={`h-2 w-2 rounded-full ${specialtyDotClass(spec)}`} />
-                  <span>{spec}</span>
-                  <span className="text-[11px] text-slate-400">{specialtyCounts[spec]}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {loading ? (
-        <div className="flex items-center justify-center border border-slate-200 bg-white p-16 text-slate-500 text-sm">
-          Đang tải thư viện trạm thi...
-        </div>
-      ) : filteredStations.length === 0 ? (
-        <div className="flex flex-col items-center justify-center border border-slate-200 bg-white p-16 text-center">
-          <div className="h-12 w-12 bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
-            <Layers className="h-6 w-6" />
-          </div>
-          <p className="text-sm font-semibold text-slate-800">Không tìm thấy trạm thi phù hợp</p>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm">
-            Chuyển sang mục Tạo trạm mới để thiết kế trực quan hoặc tải gói mô phỏng 3D.
-          </p>
-        </div>
-      ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredStations.map((item) => {
-            const isActive = item.status === "ACTIVE";
-            const isTemplate = item.runtime_mode === "DECLARATIVE_TEMPLATE";
-            return (
-              <article
-                key={item.id}
-                className="group flex flex-col justify-between border border-slate-200 bg-white transition-all hover:border-[#0A3268]/50 hover:shadow-sm"
-              >
-                <div>
-                  <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                      <span className={`h-2 w-2 rounded-full ${specialtyDotClass(item.specialty)}`} />
-                      <span className="truncate max-w-[160px]">{item.specialty}</span>
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold text-slate-400">
-                      {item.station_code}
-                    </span>
-                  </div>
-
-                  <div className="relative mx-4 flex h-40 items-center justify-center overflow-hidden border border-slate-200/80 bg-[#f4f6f2]">
-                    {item.thumbnail_url ? (
-                      <img
-                        src={item.thumbnail_url}
-                        alt={item.title}
-                        className="h-full w-full object-contain p-2 transition-transform duration-200 group-hover:scale-[1.03]"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center gap-2 text-center px-4">
-                        <div className="flex h-12 w-12 items-center justify-center border border-slate-200 bg-white text-[#0A3268]">
-                          {item.media_mode === "AUDIO_ONLY" ? (
-                            <Volume2 className="h-6 w-6" />
-                          ) : item.media_mode === "IMAGE_2D" ? (
-                            <ImageIcon className="h-6 w-6" />
-                          ) : isTemplate ? (
-                            <Box className="h-6 w-6" />
-                          ) : (
-                            <Stethoscope className="h-6 w-6" />
-                          )}
-                        </div>
-                        <span className="text-[11px] font-medium text-slate-500">
-                          {interactionLabelFor(item)}
-                        </span>
-                      </div>
-                    )}
-
-                    <span className="absolute right-2 bottom-2 border border-slate-200 bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-[#0A3268]">
-                      {mediaBadgeFor(item)}
-                    </span>
-
-                    <span
-                      className={`absolute left-2 top-2 border px-2 py-0.5 text-[10px] font-semibold ${
-                        isActive
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                          : "border-slate-200 bg-white/95 text-slate-600"
-                      }`}
-                    >
-                      {isActive ? "Đang hoạt động" : "Tạm dừng"}
-                    </span>
-                  </div>
-
-                  <div className="px-4 pt-3.5 pb-3">
-                    <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2 min-h-[2.5rem]">
-                      {item.title}
-                    </h3>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
-                        {item.time_limit} giây
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                        {item.landmark_count} mục kiểm tra
-                      </span>
-                    </div>
-
-                    {item.landmarks && item.landmarks.length > 0 && (
-                      <div className="mt-2.5 flex flex-wrap gap-1">
-                        {item.landmarks.slice(0, 3).map((lm) => (
-                          <span
-                            key={lm}
-                            className="border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-600 truncate max-w-[130px]"
-                          >
-                            {lm}
-                          </span>
-                        ))}
-                        {item.landmarks.length > 3 && (
-                          <span className="text-[11px] text-slate-400 self-center">
-                            +{item.landmarks.length - 3}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-1.5 border-t border-slate-100 bg-slate-50/70 px-3 py-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePreview(item)}
-                      className="h-8 rounded-none gap-1.5 border-blue-200 bg-white px-2.5 text-xs font-medium text-[#0A3268] hover:bg-blue-50 cursor-pointer"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>Xem trước</span>
-                    </Button>
-
-                    {isTemplate && onEditStation && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onEditStation(item)}
-                        className="h-8 rounded-none gap-1 border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Sửa</span>
-                      </Button>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={updatingId === item.id}
-                      onClick={() => handleToggleStatus(item)}
-                      className="h-8 rounded-none gap-1 border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-                    >
-                      {isActive ? (
-                        <>
-                          <PauseCircle className="h-3.5 w-3.5 text-slate-500" />
-                          <span>Tạm dừng</span>
-                        </>
-                      ) : (
-                        <>
-                          <PlayCircle className="h-3.5 w-3.5 text-[#0A3268]" />
-                          <span>Kích hoạt</span>
-                        </>
-                      )}
-                    </Button>
-
-                    {onDeleteStation && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onDeleteStation(item)}
-                        className="h-8 w-8 rounded-none p-0 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                        title="Xóa trạm thi"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="border border-slate-200 bg-white overflow-hidden">
-          <div className="divide-y divide-slate-100">
-            {filteredStations.map((item) => {
-              const isActive = item.status === "ACTIVE";
-              const isTemplate = item.runtime_mode === "DECLARATIVE_TEMPLATE";
-              return (
-                <div
-                  key={item.id}
-                  className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden border border-slate-200 bg-[#f4f6f2]">
-                      {item.thumbnail_url ? (
-                        <img
-                          src={item.thumbnail_url}
-                          alt={item.title}
-                          className="h-full w-full object-contain p-1"
-                        />
-                      ) : (
-                        <Stethoscope className="h-5 w-5 text-[#0A3268]" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="text-sm font-bold text-slate-900">{item.title}</h4>
-                        <Badge
-                          variant="outline"
-                          className="rounded-none font-mono text-xs text-[#0A3268] bg-blue-50/60 border-blue-200"
-                        >
-                          {item.station_code}
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className={`rounded-none text-xs ${
-                            isActive
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                              : "border-slate-200 bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {isActive ? "Đang hoạt động" : "Tạm dừng"}
-                        </Badge>
-                        <Badge
-                          variant="secondary"
-                          className="rounded-none text-xs bg-slate-100 text-slate-700"
-                        >
-                          {interactionLabelFor(item)}
-                        </Badge>
-                      </div>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                        <span>
-                          Chuyên khoa: <strong className="text-slate-700">{item.specialty}</strong>
-                        </span>
-                        <span>
-                          Thời gian: <strong className="text-slate-700">{item.time_limit} giây</strong>
-                        </span>
-                        <span>
-                          Số mục: <strong className="text-slate-700">{item.landmark_count}</strong>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 self-end md:self-center shrink-0">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePreview(item)}
-                      className="rounded-none gap-1.5 text-[#0A3268] hover:bg-blue-50 border-blue-200 font-medium cursor-pointer"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>Xem trước</span>
-                    </Button>
-
-                    {isTemplate && onEditStation && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onEditStation(item)}
-                        className="rounded-none gap-1.5 text-slate-700 hover:bg-slate-100 border-slate-200 font-medium cursor-pointer"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Chỉnh sửa</span>
-                      </Button>
-                    )}
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={updatingId === item.id}
-                      onClick={() => handleToggleStatus(item)}
-                      className="rounded-none gap-1.5 border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-                    >
-                      {isActive ? (
-                        <>
-                          <PauseCircle className="h-3.5 w-3.5 text-slate-500" />
-                          <span>Tạm dừng</span>
-                        </>
-                      ) : (
-                        <>
-                          <PlayCircle className="h-3.5 w-3.5 text-[#0A3268]" />
-                          <span>Kích hoạt</span>
-                        </>
-                      )}
-                    </Button>
-
-                    {onDeleteStation && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onDeleteStation(item)}
-                        className="rounded-none text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-2 cursor-pointer"
-                        title="Xóa trạm thi"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+function StationActions({item, busy, onView, onEdit, onAction, compact = false}: {
+  item: CatalogStation; busy: string; onView: Props["onView"]; onEdit: Props["onEdit"];
+  onAction: (item: CatalogStation, remove: boolean) => Promise<void>; compact?: boolean;
+}) {
+  const isZip = item.summary.runtime_mode === "CUSTOM_BUNDLE";
+  const EditIcon = isZip ? Upload : Pencil;
+  const blocked = Boolean(busy);
+  return <div className={`flex flex-wrap items-center gap-1.5 ${compact ? "justify-end" : "w-full"}`}>
+    <Button variant="outline" aria-label="Xem nội dung" title="Xem nội dung" onClick={() => onView(item)} className={`${studioButtonClass} gap-1.5 text-[#0A3268] ${compact ? "w-8 px-0" : ""}`}><Eye className="size-3.5" aria-hidden="true" />{!compact && "Xem nội dung"}</Button>
+    <Button variant="outline" aria-label={isZip ? "Nhập lại ZIP" : "Sửa"} title={isZip ? "Nhập lại ZIP" : "Sửa"} onClick={() => onEdit(item)} className={`${studioButtonClass} gap-1.5 ${compact ? "w-8 px-0" : ""}`}><EditIcon className="size-3.5" aria-hidden="true" />{!compact && (isZip ? "Nhập lại ZIP" : "Sửa")}</Button>
+    <div className={`flex items-center gap-1 ${compact ? "" : "ml-auto"}`}>
+      <Button variant="outline" disabled={blocked} aria-label={item.status === "ACTIVE" ? "Tạm dừng" : "Kích hoạt"} title={item.status === "ACTIVE" ? "Tạm dừng" : "Kích hoạt"} onClick={() => void onAction(item, false)} className={`${studioButtonClass} gap-1.5 ${compact ? "w-8 px-0" : ""}`}>
+        {item.status === "ACTIVE" ? <Pause className="size-3.5" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}{!compact && (item.status === "ACTIVE" ? "Tạm dừng" : "Kích hoạt")}
+      </Button>
+      <Button variant="ghost" disabled={blocked} aria-label={`Xóa trạm ${item.title}`} title="Xóa trạm" onClick={() => void onAction(item, true)} className="size-8 rounded-none p-0 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="size-3.5" aria-hidden="true" /></Button>
     </div>
-  );
+  </div>;
+}
+
+export function StationManagementTable({specialties, filters, onFiltersChange, onView, onEdit, onCreate, refreshTrigger}: Props) {
+  const {confirm, confirmationDialog} = useConfirmDialog();
+  const [cache] = useState<ThumbnailCache>(() => new Map());
+  const [search, setSearch] = useState(filters.q || "");
+  const [result, setResult] = useState<{key: string; data?: CatalogPage; error?: unknown} | null>(null);
+  const [revision, setRevision] = useState(0); const [busy, setBusy] = useState("");
+  const [actionError, setActionError] = useState<unknown>(null);
+  const typedSearch = filters.q || "";
+  const page = filters.page || 1;
+  const requestKey = JSON.stringify({query: {q: search, page, page_size: STUDIO_PAGE_SIZE, specialty_code: filters.specialty_code, station_type: filters.station_type, status: filters.status}, refreshTrigger, revision});
+  const settled = result?.key === requestKey && search === typedSearch;
+  const data = settled ? result?.data : undefined;
+  const error = settled ? result?.error : undefined;
+  const loading = !settled;
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(typedSearch), 250);
+    return () => clearTimeout(timer);
+  }, [typedSearch]);
+  useEffect(() => {
+    if (search !== typedSearch) return;
+    let live = true;
+    const controller = new AbortController();
+    const query = JSON.parse(requestKey).query;
+    fetchStationCatalog(query, controller.signal).then(data => {
+      if (!live) return;
+      const lastPage = Math.max(1, Math.ceil(data.total / data.page_size));
+      if (query.page > lastPage) {onFiltersChange(current => ({...current, page: lastPage})); return;}
+      setResult({key: requestKey, data});
+    }).catch(error => {if (live) setResult({key: requestKey, error});});
+    return () => {live = false; controller.abort();};
+  }, [requestKey, search, typedSearch, onFiltersChange]);
+  function filter(patch: Partial<StationFilters>) {onFiltersChange(current => ({...current, ...patch, page: 1}));}
+  async function action(item: CatalogStation, remove: boolean) {
+    if (busy) return;
+    if (remove && !(await confirm({title: "Xác nhận xóa trạm", description: `Xóa trạm “${item.title}”? Dữ liệu lịch sử vẫn được giữ.`, confirmLabel: "Xóa trạm", destructive: true}))) return;
+    setBusy(`${item.station_type}:${item.station_id}`); setActionError(null);
+    try {if (remove) await deleteSourceStation(item); else await setSourceStatus(item, item.status !== "ACTIVE"); setRevision(value => value + 1);}
+    catch (error) {setActionError(error);} finally {setBusy("");}
+  }
+  const listView = filters.view === "list";
+  const activeFilters = Boolean(typedSearch || filters.station_type || filters.specialty_code || filters.status);
+  const actions = {busy, onView, onEdit, onAction: action};
+  return <section aria-label="Danh mục trạm OSCE" className="min-w-0 space-y-4">
+    {confirmationDialog}<Problem error={actionError} />
+    <div className="border border-slate-200 bg-white p-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))]">
+        <label className="col-span-2 min-w-0 space-y-1.5 text-xs font-medium text-slate-500 xl:col-span-1">Tìm trạm<div className="relative"><Search className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input aria-label="Tìm trạm" className={`${studioInputClass} pl-9`} placeholder="Tìm theo tên trạm" value={typedSearch} onChange={e => filter({q: e.target.value})} /></div></label>
+        <label className="min-w-0 space-y-1.5 text-xs font-medium text-slate-500">Chuyên ngành<select aria-label="Chuyên ngành" className={studioInputClass} value={filters.specialty_code || ""} onChange={e => filter({specialty_code: e.target.value})}><option value="">Tất cả chuyên ngành</option>{specialties.map(item => <option key={item.code} value={item.code}>{item.name} — {item.major_specialty}</option>)}</select></label>
+        <label className="min-w-0 space-y-1.5 text-xs font-medium text-slate-500">Loại trạm<select aria-label="Loại trạm" className={studioInputClass} value={filters.station_type || ""} onChange={e => filter({station_type: e.target.value})}><option value="">Tất cả loại</option>{Object.entries(STATION_LABELS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+        <label className="min-w-0 space-y-1.5 text-xs font-medium text-slate-500">Trạng thái<select aria-label="Trạng thái" className={studioInputClass} value={filters.status || ""} onChange={e => filter({status: e.target.value})}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Tạm dừng / Chưa kích hoạt</option></select></label>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+        <div className="flex items-center gap-3"><span className="text-sm text-slate-600">{loading ? "Đang tải…" : `${data?.total ?? 0} trạm`}</span>{activeFilters && <Button variant="ghost" className="h-8 rounded-none px-2 text-xs text-slate-500" onClick={() => onFiltersChange(current => ({page: 1, view: current.view}))}>Xóa bộ lọc</Button>}</div>
+        <div className="flex flex-wrap items-center gap-2"><CatalogViewToggle value={listView ? "list" : "grid"} onChange={view => onFiltersChange(current => ({...current, view}))} /><Button variant="outline" disabled={loading} onClick={() => {cache.clear(); setActionError(null); setRevision(value => value + 1);}} className={`${studioButtonClass} h-9 gap-1.5`}><RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />Làm mới</Button><Button className="h-9 gap-1.5 rounded-none bg-[#0A3268] px-3 text-xs font-semibold text-white hover:bg-blue-800" onClick={onCreate}><Plus className="size-4" aria-hidden="true" />Tạo trạm mới</Button></div>
+      </div>
+    </div>
+    {error ? <div className="space-y-3 border border-slate-200 bg-white p-4"><Problem error={error} /><Button variant="outline" className={studioButtonClass} onClick={() => setRevision(value => value + 1)}>Thử tải lại</Button></div>
+      : loading ? <p role="status" className="border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Đang tải danh sách trạm…</p>
+      : !data?.items.length ? <p className="border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">{activeFilters ? "Không có trạm phù hợp bộ lọc." : "Chưa có trạm. Chọn Tạo trạm mới để bắt đầu."}</p>
+      : listView ? <div className="overflow-x-auto border border-slate-200 bg-white"><table className="w-full min-w-[1050px] table-fixed text-sm" aria-label="Danh sách trạm"><colgroup><col className="w-[32%]" /><col className="w-[23%]" /><col className="w-[12%]" /><col className="w-[17%]" /><col className="w-[16%]" /></colgroup><thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-500"><tr><th className="px-4 py-3">Trạm thi</th><th className="px-4 py-3">Chuyên ngành</th><th className="px-3 py-3">Thời lượng / Điểm</th><th className="px-3 py-3">Trạng thái</th><th className="px-4 py-3 text-right">Thao tác</th></tr></thead><tbody className="divide-y divide-slate-100">{data.items.map(item => <tr key={`${item.station_type}:${item.station_id}`} data-testid="station-card" className="hover:bg-slate-50/60"><td className="px-4 py-3"><div className="flex items-center gap-3"><StationThumbnail item={item} cache={cache} compact /><div className="min-w-0 space-y-1"><p className="text-[10px] font-medium text-[#0A3268]">{STATION_LABELS[item.station_type]}</p><h3 className="truncate text-sm font-semibold leading-5 text-slate-900" title={item.title}>{item.title}</h3><p className="truncate text-xs text-slate-500" title={stationSummary(item)}>{stationSummary(item)}</p></div></div></td><td className="px-4 py-3"><SpecialtyLabel name={item.specialty_name} code={item.specialty_code} /></td><td className="px-3 py-3 text-xs tabular-nums"><p className="text-slate-700">{durationText(item.time_limit)}</p><p className="mt-1 text-slate-500">{item.max_score ?? "—"} điểm</p></td><td className="space-y-1.5 px-3 py-3"><StatusBadge item={item} /><Readiness item={item} /></td><td className="px-4 py-3"><StationActions item={item} {...actions} compact /></td></tr>)}</tbody></table></div>
+      : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.items.map(item => <article key={`${item.station_type}:${item.station_id}`} data-testid="station-card" className="flex min-w-0 flex-col border border-slate-200 bg-white transition-colors hover:border-[#0A3268]/50">
+        <div className="flex min-h-10 items-center px-4 pt-3 pb-2"><SpecialtyLabel name={item.specialty_name} code={item.specialty_code} /></div>
+        <div className="relative mx-4"><StationThumbnail item={item} cache={cache} /><div className="absolute top-2 left-2"><StatusBadge item={item} /></div><div className="absolute right-2 bottom-2 left-2 flex justify-end"><TypeBadge item={item} /></div></div>
+        <div className="flex flex-1 flex-col gap-2.5 px-4 pt-3.5 pb-3"><h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-slate-900" title={item.title}>{item.title}</h3><div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-slate-500"><span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5 text-slate-400" aria-hidden="true" />{durationText(item.time_limit)}</span><span className="inline-flex items-center gap-1.5"><Gauge className="size-3.5 text-slate-400" aria-hidden="true" />{item.max_score ?? "—"} điểm</span></div><p className="truncate text-xs text-slate-500" title={stationSummary(item)}>{stationSummary(item)}</p><div className="mt-auto"><Readiness item={item} /></div></div>
+        <div className="mt-auto flex min-h-14 items-center border-t border-slate-100 bg-slate-50/40 px-3 py-3"><StationActions item={item} {...actions} /></div>
+      </article>)}</div>}
+    {data && <CatalogPagination page={page} pageSize={data.page_size} total={data.total} noun="trạm" disabled={Boolean(busy)} onChange={page => onFiltersChange(current => ({...current, page}))} />}
+  </section>;
 }
