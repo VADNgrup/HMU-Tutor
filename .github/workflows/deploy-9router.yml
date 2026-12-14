@@ -85,6 +85,21 @@ jobs:
           tar -C "$RUNNER_TEMP/hmu-9router" -czf - . | ssh "${ssh_args[@]}" "$remote" "tar -xzf - -C '$incoming'"
           ssh "${ssh_args[@]}" "$remote" "bash '$incoming/deploy-9router.sh' '$DEPLOY_PATH' '$incoming'"
 
+      - name: Remove retired FreeLLMAPI container
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/hmu_9router" -p "${SSH_PORT:-22}" -o BatchMode=yes -o ConnectTimeout=15 \
+            -o "StrictHostKeyChecking=$SSH_HOST_KEY_POLICY" "$SSH_USER@$SSH_HOST" 'bash -se' <<'REMOTE'
+          set -euo pipefail
+          # Only remove the retired gateway, never other services or its volume.
+          ids=$(docker ps -aq --filter label=com.docker.compose.project=hmu-llm --filter label=com.docker.compose.service=freellmapi)
+          for id in $ids; do
+            docker stop --time 30 "$id"
+            docker rm "$id"
+          done
+          echo 'Retired FreeLLMAPI containers removed; persistent volume retained.'
+          REMOTE
+
       - name: Remove temporary configuration
         if: always()
         run: |

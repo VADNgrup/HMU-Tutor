@@ -4,9 +4,6 @@ on:
   push:
     branches: [deploy]
     paths-ignore:
-      - .github/workflows/deploy-freellmapi.yml
-      - .github/scripts/deploy-freellmapi.sh
-      - .github/deploy/freellmapi.compose.yml
       - .github/workflows/deploy-9router.yml
       - .github/scripts/deploy-9router.sh
       - .github/deploy/9router.compose.yml
