@@ -1,0 +1,89 @@
+name: Deploy FreeLLMAPI (trial)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hmu-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: environments
+    env:
+      DEPLOY_PATH: /home/ducanh/hmu/freellmapi
+      SSH_HOST: ${{ secrets.SERVER_HOST }}
+      SSH_USER: ${{ secrets.SERVER_USER }}
+      SSH_PORT: ${{ secrets.SERVER_PORT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare gateway configuration
+        env:
+          ENV_FREELLMAPI: ${{ secrets.ENV_FREELLMAPI }}
+        run: |
+          set -euo pipefail
+          for name in SSH_HOST SSH_USER ENV_FREELLMAPI; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing configuration: $name"
+              exit 1
+            fi
+          done
+          umask 077
+          bundle="$RUNNER_TEMP/hmu-freellmapi"
+          mkdir -p "$bundle"
+          printf '%s\n' "$ENV_FREELLMAPI" > "$bundle/freellmapi.env"
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          content = (Path(os.environ['RUNNER_TEMP']) / 'hmu-freellmapi/freellmapi.env').read_text()
+          keys = re.findall(r'^ENCRYPTION_KEY=([0-9a-fA-F]{64})\r?$', content, flags=re.MULTILINE)
+          assert len(keys) == 1, 'ENV_FREELLMAPI must contain one unquoted ENCRYPTION_KEY=<64 hex characters>'
+          PY
+          cp .github/deploy/freellmapi.compose.yml .github/scripts/deploy-freellmapi.sh "$bundle/"
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_PRIVATE_KEY" || { echo '::error::Missing SSH_PRIVATE_KEY'; exit 1; }
+          install -d -m 700 ~/.ssh
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/hmu_freellmapi
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            echo 'SSH_HOST_KEY_POLICY=yes' >> "$GITHUB_ENV"
+          else
+            touch ~/.ssh/known_hosts
+            echo 'SSH_HOST_KEY_POLICY=accept-new' >> "$GITHUB_ENV"
+          fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Transfer and deploy gateway only
+        run: |
+          set -euo pipefail
+          ssh_args=(-i "$HOME/.ssh/hmu_freellmapi" -p "${SSH_PORT:-22}" -o BatchMode=yes -o ConnectTimeout=15 -o "StrictHostKeyChecking=$SSH_HOST_KEY_POLICY")
+          remote="$SSH_USER@$SSH_HOST"
+          incoming="$DEPLOY_PATH/incoming-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ssh "${ssh_args[@]}" "$remote" "umask 077; mkdir -p '$incoming'"
+          tar -C "$RUNNER_TEMP/hmu-freellmapi" -czf - . | ssh "${ssh_args[@]}" "$remote" "tar -xzf - -C '$incoming'"
+          ssh "${ssh_args[@]}" "$remote" "bash '$incoming/deploy-freellmapi.sh' '$DEPLOY_PATH' '$incoming'"
+
+      - name: Remove temporary configuration
+        if: always()
+        run: |
+          if [ -f "$HOME/.ssh/hmu_freellmapi" ] && [ -n "${SSH_HOST_KEY_POLICY:-}" ]; then
+            incoming="$DEPLOY_PATH/incoming-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            ssh -i "$HOME/.ssh/hmu_freellmapi" -p "${SSH_PORT:-22}" -o BatchMode=yes -o ConnectTimeout=15 \
+              -o "StrictHostKeyChecking=$SSH_HOST_KEY_POLICY" "$SSH_USER@$SSH_HOST" \
+              "if [ -d '$incoming' ]; then rm -f -- '$incoming/freellmapi.env' '$incoming/freellmapi.compose.yml' '$incoming/deploy-freellmapi.sh'; rmdir -- '$incoming'; fi"
+          fi
+          rm -f -- "$HOME/.ssh/hmu_freellmapi" "$RUNNER_TEMP/hmu-freellmapi/freellmapi.env"
