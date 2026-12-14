@@ -1,6 +1,12 @@
-name: Deploy FreeLLMAPI (trial)
+name: Deploy FreeLLMAPI
 
 on:
+  push:
+    branches: [deploy]
+    paths:
+      - .github/workflows/deploy-freellmapi.yml
+      - .github/scripts/deploy-freellmapi.sh
+      - .github/deploy/freellmapi.compose.yml
   workflow_dispatch:
 
 permissions:
@@ -12,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/deploy'
+    if: github.ref == 'refs/heads/deploy'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: environments
