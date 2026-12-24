@@ -16,7 +16,7 @@ async def require_record_list_access(current_user: User = Depends(get_current_us
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     return current_user
 
-@router.post("/", response_model=MRAdminDetailResponse, status_code=201)
+@router.post("", response_model=MRAdminDetailResponse, status_code=201)
 async def create(request: MRCreateRequest, current_user: User = Depends(require_role(UserRole.TEACHER))):
     try:
         document = await service.create(request, str(current_user.id))
