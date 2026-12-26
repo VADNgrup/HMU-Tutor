@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -88,12 +87,13 @@ func NewOrchestratorAgent(
 const (
 	roadmapSystemPrompt = `Bạn là Tác tử Cố vấn Chương trình Đào tạo & Lộ trình Học tập AI của Đại học Y Hà Nội (HMU).
 Nhiệm vụ:
-1. Trả lời chính xác câu hỏi về chương trình học, học phần, chuyên đề, giáo trình và tiến độ hiện tại DỰA TRÊN DỮ LIỆU THỰC TẾ từ MongoDB được cung cấp.
-2. Khi đề xuất lộ trình học tập, BẮT BUỘC bám sát các chuyên đề đang mở ưu tiên (next_recommended) và các bước đề xuất (path_steps) trong hồ sơ để khớp 100% với tab Lộ trình học tập & Lộ trình tổng quan.
-3. Ở cuối câu trả lời, luôn thêm mục:
+1. Trả lời tự nhiên, mạch lạc như giảng viên/cố vấn y khoa về chương trình học, học phần, chuyên đề, giáo trình và tiến độ hiện tại DỰA TRÊN DỮ LIỆU THỰC TẾ được cung cấp.
+2. Khi đề xuất lộ trình học tập, BẮT BUỘC bám sát đúng các chuyên đề đang mở ưu tiên tiếp theo và các bước đề xuất trong hồ sơ để khớp 100% với tab Lộ trình học tập & Lộ trình tổng quan.
+3. TUYỆT ĐỐI KHÔNG nhắc tên biến lập trình hay giá trị kỹ thuật như "null", "mastered_count", "in_progress", "next_recommended", "path_steps", "total_topics" trong câu trả lời; hãy diễn đạt tự nhiên bằng tiếng Việt (ví dụ: "Hiện tại bạn chưa hoàn thành chuyên đề nào (0/45 chuyên đề)...").
+4. Ở cuối câu trả lời, luôn thêm mục:
 ---
 **Nguồn tham khảo & Đường dẫn:**
-- Gắn link Markdown bấm được tới các mục liên quan từ ngữ cảnh (ví dụ: [Lộ trình học tập cá nhân](/co-van?tab=learning_path), [Lộ trình tổng quan](/co-van?tab=curriculum_map), hoặc [Tên giáo trình](/tai-lieu?doc=...)).
+- Gắn 2–4 link Markdown gọn gàng, không lặp link trùng nhau (ví dụ: [Lộ trình học tập cá nhân](/co-van?tab=learning_path), [Lộ trình tổng quan](/co-van?tab=curriculum_map), hoặc [Tên giáo trình](/tai-lieu?doc=...)).
 - Giữ nguyên chính xác đường dẫn tương đối bắt đầu bằng dấu / (ví dụ /tai-lieu?doc=... hoặc /co-van?tab=...). TUYỆT ĐỐI KHÔNG tự thêm https://hmu.edu.vn, https://testyhoc.vn hay bất kỳ tên miền nào phía trước đường dẫn, không bịa đặt nguồn ngoài dữ liệu.`
 
 	clinicalKGSystemPrompt = `Bạn là Trợ lý Cố vấn Lâm sàng AI (Clinical Preceptor) của Đại học Y Hà Nội (HMU).
@@ -248,25 +248,76 @@ func (o *OrchestratorAgent) fetchCurriculumAndRoadmapContext(userID, question st
 	wg.Wait()
 
 	var sb strings.Builder
-	if roadmapRes != nil {
-		if b, err := json.Marshal(roadmapRes); err == nil {
-			sb.WriteString("\n[LỘ TRÌNH HỌC TẬP & HỒ SƠ NĂNG LỰC HIỆN TẠI (MONGODB)]:\n")
-			sb.Write(b)
-			sb.WriteString("\n")
+	if rm, ok := roadmapRes.(map[string]interface{}); ok {
+		sb.WriteString("\n[HỒ SƠ NĂNG LỰC & LỘ TRÌNH HỌC TẬP HIỆN TẠI CỦA HỌC VIÊN]:\n")
+		if hasProf, _ := rm["has_profile"].(bool); !hasProf {
+			sb.WriteString("- Trạng thái: Học viên chưa có hồ sơ năng lực (chưa làm bài đánh giá đầu vào).\n")
+		} else {
+			total, _ := rm["total_topics"].(int)
+			masteredCnt, _ := rm["mastered_count"].(int)
+			sb.WriteString(fmt.Sprintf("- Chuyên khoa: %s\n", specialty))
+			sb.WriteString(fmt.Sprintf("- Tiến độ hoàn thành chuẩn (Mức 3 trở lên): %d / %d chuyên đề\n", masteredCnt, total))
+
+			masteredList, _ := rm["mastered_topics"].([]string)
+			if len(masteredList) > 0 {
+				sb.WriteString("- Chuyên đề đã đạt chuẩn: " + strings.Join(masteredList, ", ") + "\n")
+			} else {
+				sb.WriteString("- Chuyên đề đã đạt chuẩn: Chưa có chuyên đề nào\n")
+			}
+
+			inProgList, _ := rm["in_progress"].([]string)
+			if len(inProgList) > 0 {
+				sb.WriteString("- Chuyên đề đang học dở: " + strings.Join(inProgList, ", ") + "\n")
+			} else {
+				sb.WriteString("- Chuyên đề đang học dở: Chưa có\n")
+			}
+
+			if nextList, ok := rm["next_recommended"].([]string); ok && len(nextList) > 0 {
+				sb.WriteString("- Chuyên đề ĐANG MỞ ƯU TIÊN nên học tiếp theo (khớp Lộ trình tổng quan):\n")
+				for i, item := range nextList {
+					sb.WriteString(fmt.Sprintf("  %d. %s\n", i+1, item))
+				}
+			}
+
+			if steps, ok := rm["path_steps"].([]map[string]interface{}); ok && len(steps) > 0 {
+				sb.WriteString("- Các bước ôn tập đang đề xuất trong Lộ trình học tập:\n")
+				for _, st := range steps {
+					title, _ := st["title"].(string)
+					topic, _ := st["topic"].(string)
+					desc, _ := st["description"].(string)
+					sb.WriteString(fmt.Sprintf("  + %s (%s): %s\n", title, topic, desc))
+				}
+			}
+			sb.WriteString("- Đường dẫn xem chi tiết: [Lộ trình học tập cá nhân](/co-van?tab=learning_path) | [Lộ trình tổng quan](/co-van?tab=curriculum_map)\n")
 		}
 	}
-	if currRes != nil {
-		if b, err := json.Marshal(currRes); err == nil {
-			sb.WriteString("\n[CHƯƠNG TRÌNH ĐÀO TẠO & DANH SÁCH HỌC PHẦN / CHUYÊN ĐỀ (MONGODB)]:\n")
-			sb.Write(b)
-			sb.WriteString("\n")
+
+	if cm, ok := currRes.(map[string]interface{}); ok {
+		if currs, ok := cm["curriculums"].([]map[string]interface{}); ok && len(currs) > 0 {
+			sb.WriteString("\n[CHƯƠNG TRÌNH ĐÀO TẠO & DANH SÁCH HỌC PHẦN / CHUYÊN ĐỀ]:\n")
+			for _, cur := range currs {
+				title, _ := cur["title"].(string)
+				sp, _ := cur["specialty_code"].(string)
+				sb.WriteString(fmt.Sprintf("- Chương trình: %s (Mã chuyên khoa: %s) | Đường dẫn: /co-van?tab=curriculum_map\n", title, sp))
+				if courses, ok := cur["courses"].([]map[string]interface{}); ok {
+					for idx, c := range courses {
+						cName, _ := c["course_name"].(string)
+						topics, _ := c["topics"].([]string)
+						sb.WriteString(fmt.Sprintf("  %d. %s: %s\n", idx+1, cName, strings.Join(topics, "; ")))
+					}
+				}
+			}
 		}
 	}
-	if textbookRes != nil {
-		if b, err := json.Marshal(textbookRes); err == nil {
-			sb.WriteString("\n[GIÁO TRÌNH & TÀI LIỆU TRONG KHO HỌC LIỆU HMU (MONGODB)]:\n")
-			sb.Write(b)
-			sb.WriteString("\n")
+
+	if tm, ok := textbookRes.(map[string]interface{}); ok {
+		if docs, ok := tm["documents"].([]map[string]interface{}); ok && len(docs) > 0 {
+			sb.WriteString("\n[GIÁO TRÌNH & TÀI LIỆU TRONG KHO HỌC LIỆU HMU]:\n")
+			for _, d := range docs {
+				title, _ := d["title"].(string)
+				link, _ := d["url"].(string)
+				sb.WriteString(fmt.Sprintf("- %s | Đường dẫn: %s\n", title, link))
+			}
 		}
 	}
 	return sb.String()

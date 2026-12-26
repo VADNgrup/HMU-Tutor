@@ -58,6 +58,8 @@ import {
   PanelLeftOpen,
   Bot,
   GraduationCap,
+  BookOpen,
+  ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -82,11 +84,53 @@ interface DisplayMessage {
   mcpFindings?: unknown;
 }
 
+function extractReferenceChips(footerLines: string[]) {
+  const chips: Array<{ label: string; href: string }> = [];
+  const seenHref = new Set<string>();
+  const plainLines: string[] = [];
+
+  for (const raw of footerLines) {
+    const t = raw.trim();
+    if (!t || t === "---" || t === "***" || /^\*{0,2}Nguồn tham khảo[^:]*:?\*{0,2}$/i.test(t)) {
+      continue;
+    }
+    const mdMatches = [...t.matchAll(/\[((?:[^\[\]]|\[[^\]]*\])+)\]\(\s*([^)\s]+)\s*\)/g)];
+    if (mdMatches.length > 0) {
+      for (const m of mdMatches) {
+        let href = m[2];
+        const internalOriginMatch = href.match(/^https?:\/\/[^/]+(\/(?:tai-lieu|co-van)\b.*)$/);
+        if (internalOriginMatch) href = internalOriginMatch[1];
+        if ((href.startsWith("/") || href.startsWith("http")) && !seenHref.has(href)) {
+          seenHref.add(href);
+          chips.push({ label: m[1].trim(), href });
+        }
+      }
+      continue;
+    }
+    const bareMatch = t.match(/(?:https?:\/\/[^/\s)\]]+)?(\/(?:tai-lieu|co-van)(?:\?[^\s)\]]*)?)/);
+    if (bareMatch) {
+      const href = bareMatch[1];
+      if (!seenHref.has(href)) {
+        seenHref.add(href);
+        chips.push({ label: formatInternalRouteLabel(href).replace(/\s*↗$/, ""), href });
+      }
+      continue;
+    }
+    plainLines.push(t.replace(/^[-*]\s+/, ""));
+  }
+  return { chips, plainLines };
+}
+
 function renderFormattedMessage(content: string) {
-  const lines = content.split("\n");
+  const allLines = content.split("\n");
+  const refIdx = allLines.findIndex((l) => /^\*{0,2}Nguồn tham khảo/i.test(l.trim()));
+  const bodyLines = refIdx >= 0 ? allLines.slice(0, refIdx) : allLines;
+  const footerLines = refIdx >= 0 ? allLines.slice(refIdx) : [];
+  const { chips: refChips, plainLines: refPlain } = extractReferenceChips(footerLines);
+
   return (
-    <div className="space-y-1.5 leading-relaxed text-sm">
-      {lines.map((line, idx) => {
+    <div className="space-y-1.5 leading-relaxed text-[13.5px] min-w-0 [overflow-wrap:anywhere]">
+      {bodyLines.map((line, idx) => {
         const trimmed = line.trim();
         if (!trimmed) {
           return <div key={idx} className="h-1" />;
@@ -99,10 +143,7 @@ function renderFormattedMessage(content: string) {
         if (trimmed.startsWith("###### ")) {
           const title = trimmed.replace(/^######\s+/, "");
           return (
-            <h6
-              key={idx}
-              className="font-bold text-slate-800 text-xs pt-1 pb-0.5"
-            >
+            <h6 key={idx} className="font-bold text-slate-800 text-xs pt-1 pb-0.5">
               {renderInlineMarkdown(title)}
             </h6>
           );
@@ -111,10 +152,7 @@ function renderFormattedMessage(content: string) {
         if (trimmed.startsWith("##### ")) {
           const title = trimmed.replace(/^#####\s+/, "");
           return (
-            <h5
-              key={idx}
-              className="font-bold text-slate-800 text-xs pt-1 pb-0.5"
-            >
+            <h5 key={idx} className="font-bold text-slate-800 text-xs pt-1 pb-0.5">
               {renderInlineMarkdown(title)}
             </h5>
           );
@@ -123,10 +161,7 @@ function renderFormattedMessage(content: string) {
         if (trimmed.startsWith("#### ")) {
           const title = trimmed.replace(/^####\s+/, "");
           return (
-            <h4
-              key={idx}
-              className="font-bold text-slate-900 text-sm pt-1.5 pb-0.5"
-            >
+            <h4 key={idx} className="font-bold text-slate-900 text-sm pt-1.5 pb-0.5">
               {renderInlineMarkdown(title)}
             </h4>
           );
@@ -135,10 +170,7 @@ function renderFormattedMessage(content: string) {
         if (trimmed.startsWith("### ")) {
           const title = trimmed.replace(/^###\s+/, "");
           return (
-            <h4
-              key={idx}
-              className="font-bold text-slate-900 text-sm pt-1.5 pb-0.5 border-b border-slate-100"
-            >
+            <h4 key={idx} className="font-bold text-slate-900 text-sm pt-1.5 pb-0.5 border-b border-slate-100">
               {renderInlineMarkdown(title)}
             </h4>
           );
@@ -147,10 +179,7 @@ function renderFormattedMessage(content: string) {
         if (trimmed.startsWith("## ")) {
           const title = trimmed.replace(/^##\s+/, "");
           return (
-            <h3
-              key={idx}
-              className="font-bold text-slate-900 text-base pt-2 pb-1 border-b border-slate-200"
-            >
+            <h3 key={idx} className="font-bold text-slate-900 text-sm sm:text-base pt-2 pb-1 border-b border-slate-200">
               {renderInlineMarkdown(title)}
             </h3>
           );
@@ -159,12 +188,24 @@ function renderFormattedMessage(content: string) {
         if (trimmed.startsWith("# ")) {
           const title = trimmed.replace(/^#\s+/, "");
           return (
-            <h2
-              key={idx}
-              className="font-extrabold text-slate-900 text-lg pt-2 pb-1"
-            >
+            <h2 key={idx} className="font-extrabold text-slate-900 text-base sm:text-lg pt-2 pb-1">
               {renderInlineMarkdown(title)}
             </h2>
+          );
+        }
+
+        const numMatch = trimmed.match(/^(\d+)\.\s+(.+)$/);
+        if (numMatch) {
+          const isNested = line.startsWith("  ") || line.startsWith("\t");
+          return (
+            <div key={idx} className={`flex items-start gap-2 min-w-0 ${isNested ? "pl-4" : ""}`}>
+              <span className="font-bold text-[#0A3268] tabular-nums shrink-0 min-w-[1.25rem]">
+                {numMatch[1]}.
+              </span>
+              <div className="flex-1 min-w-0 text-slate-800 leading-relaxed break-words [overflow-wrap:anywhere]">
+                {renderInlineMarkdown(numMatch[2])}
+              </div>
+            </div>
           );
         }
 
@@ -172,12 +213,9 @@ function renderFormattedMessage(content: string) {
           const bullet = trimmed.replace(/^[-*]\s+/, "");
           const isNested = line.startsWith("  ") || line.startsWith("\t");
           return (
-            <div
-              key={idx}
-              className={`flex items-start gap-2 ${isNested ? "pl-4" : "pl-1"}`}
-            >
-              <span className="text-[#0A3268] mt-1.5 text-[8px] shrink-0">●</span>
-              <div className="flex-1 text-slate-800 text-sm leading-relaxed">
+            <div key={idx} className={`flex items-start gap-2 min-w-0 ${isNested ? "pl-4" : "pl-1"}`}>
+              <span className="text-[#0A3268] mt-1.5 text-[7px] shrink-0">●</span>
+              <div className="flex-1 min-w-0 text-slate-800 leading-relaxed break-words [overflow-wrap:anywhere]">
                 {renderInlineMarkdown(bullet)}
               </div>
             </div>
@@ -185,20 +223,74 @@ function renderFormattedMessage(content: string) {
         }
 
         return (
-          <p key={idx} className="text-slate-800 text-sm leading-relaxed">
+          <p key={idx} className="text-slate-800 leading-relaxed min-w-0 break-words [overflow-wrap:anywhere]">
             {renderInlineMarkdown(line)}
           </p>
         );
       })}
+
+      {(refChips.length > 0 || refPlain.length > 0) && (
+        <div className="pt-2.5 mt-2.5 border-t border-slate-100 space-y-2 min-w-0">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <BookOpen className="h-3.5 w-3.5 text-[#0A3268] shrink-0" />
+            <span>Nguồn tham khảo &amp; Đường dẫn</span>
+          </div>
+          {refChips.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 min-w-0">
+              {refChips.map((chip, cIdx) => {
+                const isInternal = chip.href.startsWith("/");
+                const cls =
+                  "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-slate-50 hover:bg-blue-50 text-[#0A3268] border border-slate-200 hover:border-blue-300 rounded-lg transition-colors max-w-full min-w-0";
+                return isInternal ? (
+                  <Link key={cIdx} href={chip.href} className={cls} title={chip.label}>
+                    <span className="truncate">{chip.label}</span>
+                    <ArrowUpRight className="h-3 w-3 shrink-0 opacity-70" />
+                  </Link>
+                ) : (
+                  <a
+                    key={cIdx}
+                    href={chip.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cls}
+                    title={chip.label}
+                  >
+                    <span className="truncate">{chip.label}</span>
+                    <ArrowUpRight className="h-3 w-3 shrink-0 opacity-70" />
+                  </a>
+                );
+              })}
+            </div>
+          )}
+          {refPlain.map((pLine, pIdx) => (
+            <p key={pIdx} className="text-xs text-slate-600 leading-relaxed break-words [overflow-wrap:anywhere]">
+              {renderInlineMarkdown(pLine)}
+            </p>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
+function formatInternalRouteLabel(path: string): string {
+  if (path.startsWith("/co-van")) {
+    if (path.includes("curriculum_map") || path.includes("overview")) {
+      return "Xem Lộ trình tổng quan ↗";
+    }
+    if (path.includes("learning_path") || path.includes("learning-path")) {
+      return "Xem Lộ trình học tập ↗";
+    }
+    return "Mở Cố vấn học tập ↗";
+  }
+  return "Mở tài liệu ↗";
+}
+
 function renderInlineMarkdown(text: string) {
-  const parts = text.split(/(\[[^\]]+\]\(\s*[^)\s]+\s*\)|\bhttps?:\/\/[^\s)]+|\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  const parts = text.split(/(\[(?:[^\[\]]|\[[^\]]*\])+\]\(\s*[^)\s]+\s*\)|\(\s*(?:https?:\/\/[^/\s)]+)?\/(?:tai-lieu|co-van)(?:\?[^\s)]*)?\s*\)|(?:https?:\/\/[^/\s)\]]+)?\/(?:tai-lieu|co-van)(?:\?[^\s)\]]*)?|\bhttps?:\/\/[^\s)]+|\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, i) => {
     if (!part) return null;
-    const linkMatch = part.match(/^\[([^\]]+)\]\(\s*([^)\s]+)\s*\)$/);
+    const linkMatch = part.match(/^\[((?:[^\[\]]|\[[^\]]*\])+)\]\(\s*([^)\s]+)\s*\)$/);
     if (linkMatch) {
       const label = linkMatch[1];
       let href = linkMatch[2];
@@ -211,7 +303,7 @@ function renderInlineMarkdown(text: string) {
           <Link
             key={i}
             href={href}
-            className="text-[#0A3268] underline underline-offset-2 font-medium hover:text-blue-700"
+            className="text-[#0A3268] underline underline-offset-2 font-medium hover:text-blue-700 break-words [overflow-wrap:anywhere]"
           >
             {label}
           </Link>
@@ -224,7 +316,7 @@ function renderInlineMarkdown(text: string) {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#0A3268] underline underline-offset-2 font-medium hover:text-blue-700"
+            className="text-[#0A3268] underline underline-offset-2 font-medium hover:text-blue-700 break-words [overflow-wrap:anywhere]"
           >
             {label}
           </a>
@@ -232,6 +324,35 @@ function renderInlineMarkdown(text: string) {
       }
       return label;
     }
+
+    const wrappedInternal = part.match(/^\(\s*(?:https?:\/\/[^/\s)]+)?(\/(?:tai-lieu|co-van)(?:\?[^\s)]*)?)\s*\)$/);
+    if (wrappedInternal) {
+      const path = wrappedInternal[1];
+      return (
+        <Link
+          key={i}
+          href={path}
+          className="inline-flex items-center px-1.5 py-0.5 mx-0.5 text-xs font-medium bg-blue-50 text-[#0A3268] border border-blue-200 rounded hover:bg-blue-100 transition-colors"
+        >
+          {formatInternalRouteLabel(path)}
+        </Link>
+      );
+    }
+
+    const bareInternal = part.match(/^(?:https?:\/\/[^/\s)\]]+)?(\/(?:tai-lieu|co-van)(?:\?[^\s)\]]*)?)$/);
+    if (bareInternal) {
+      const path = bareInternal[1];
+      return (
+        <Link
+          key={i}
+          href={path}
+          className="inline-flex items-center px-1.5 py-0.5 mx-0.5 text-xs font-medium bg-blue-50 text-[#0A3268] border border-blue-200 rounded hover:bg-blue-100 transition-colors"
+        >
+          {formatInternalRouteLabel(path)}
+        </Link>
+      );
+    }
+
     if (part.startsWith("http://") || part.startsWith("https://")) {
       return (
         <a
@@ -592,7 +713,7 @@ export function AdvisorView() {
           mode: advisorMode,
         },
         {
-          onStatus: () => {},
+          onStatus: (status) => setStreamingStatus(status),
           onContext: (ctx) => {
             setMessages((prev) =>
               prev.map((msg) =>
@@ -999,7 +1120,7 @@ export function AdvisorView() {
             </div>
           </div>
 
-          <div className="flex-1 p-3.5 sm:p-4 overflow-y-auto space-y-4 bg-slate-50/50">
+          <div className="flex-1 p-3.5 sm:p-4 overflow-y-auto overflow-x-hidden space-y-4 bg-slate-50/50">
             {loadingHistory ? (
               <div className="h-full flex items-center justify-center">
                 <div className="flex items-center gap-1.5 py-1 px-1">
@@ -1018,7 +1139,7 @@ export function AdvisorView() {
                       </div>
                     )}
                     <div
-                      className={`flex items-start gap-2.5 ${
+                      className={`flex items-start gap-2.5 min-w-0 ${
                         m.sender === "user" ? "justify-end" : "justify-start"
                       }`}
                     >
@@ -1035,7 +1156,7 @@ export function AdvisorView() {
                       )}
 
                       <div
-                        className={`p-3.5 max-w-[85%] text-sm leading-relaxed space-y-2 shadow-xs ${
+                        className={`p-3.5 max-w-[90%] min-w-0 overflow-hidden break-words [overflow-wrap:anywhere] text-sm leading-relaxed space-y-2 shadow-xs ${
                           m.sender === "user"
                             ? "bg-[#0A3268] text-white font-normal rounded-2xl rounded-tr-xs"
                             : "bg-white text-slate-800 border border-slate-200/90 rounded-2xl rounded-tl-xs"
@@ -1066,7 +1187,7 @@ export function AdvisorView() {
                                 }
                                 if (uniqueSources.length === 0) return null;
                                 return (
-                                  <div className="pt-2 mt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
+                                  <div className="pt-2 mt-2 border-t border-slate-100 flex flex-wrap gap-1.5 min-w-0">
                                     {uniqueSources.slice(0, 4).map((ch, sIdx) => {
                                       const href =
                                         ch.source_url ||
@@ -1075,9 +1196,10 @@ export function AdvisorView() {
                                         <Link
                                           key={ch.chunk_id || sIdx}
                                           href={href}
-                                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-blue-50 text-[#0A3268] border border-blue-200/80 rounded hover:bg-blue-100 transition-colors max-w-full"
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-blue-50/80 text-[#0A3268] border border-blue-200/80 rounded-lg hover:bg-blue-100 transition-colors max-w-full min-w-0"
                                         >
                                           <span className="truncate">{ch.document_title}</span>
+                                          <ArrowUpRight className="h-3 w-3 shrink-0 opacity-70" />
                                         </Link>
                                       );
                                     })}
@@ -1086,10 +1208,13 @@ export function AdvisorView() {
                               })()}
                             </>
                           ) : (
-                            <div className="flex items-center gap-1.5 py-1 px-1">
-                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
-                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
-                              <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                            <div className="flex items-center gap-2 py-1 px-0.5 text-xs text-slate-500">
+                              <div className="flex items-center gap-1 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#0A3268]/60 animate-bounce [animation-delay:-0.3s]" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#0A3268]/60 animate-bounce [animation-delay:-0.15s]" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#0A3268]/60 animate-bounce" />
+                              </div>
+                              {streamingStatus && <span className="truncate">{streamingStatus}</span>}
                             </div>
                           )
                         ) : (
@@ -1100,6 +1225,25 @@ export function AdvisorView() {
                   </div>
                 );
               })
+            )}
+
+            {!loadingHistory && !isExecuting && messages.length === 1 && (
+              <div className="pt-1 pl-9 flex flex-wrap gap-1.5">
+                {[
+                  "Tiến độ hiện tại và bài nên học tiếp theo?",
+                  "Chương trình học & giáo trình hiện có?",
+                  "Động mạch nách có những nhánh bên nào?",
+                ].map((promptText) => (
+                  <button
+                    key={promptText}
+                    type="button"
+                    onClick={() => setInputMessage(promptText)}
+                    className="text-left text-xs px-2.5 py-1.5 bg-white hover:bg-blue-50 text-slate-700 hover:text-[#0A3268] border border-slate-200 hover:border-blue-300 rounded-lg transition-colors cursor-pointer"
+                  >
+                    {promptText}
+                  </button>
+                ))}
+              </div>
             )}
 
             <div ref={chatEndRef} />

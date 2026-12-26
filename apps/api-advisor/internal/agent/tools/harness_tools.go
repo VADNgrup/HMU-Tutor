@@ -69,7 +69,7 @@ func (t *CurriculumTool) Execute(ctx context.Context, args map[string]interface{
 	if strings.TrimSpace(specialty) != "" {
 		filter["specialty_code"] = specialty
 	}
-	var curriculums []map[string]interface{}
+	curriculums := []map[string]interface{}{}
 	if cur, err := t.mongo.Database.Collection("training_curriculums").Find(qCtx, filter); err == nil {
 		defer cur.Close(qCtx)
 		for cur.Next(qCtx) {
@@ -82,7 +82,7 @@ func (t *CurriculumTool) Execute(ctx context.Context, args map[string]interface{
 				title, _ = doc["name"].(string)
 			}
 			specCode, _ := doc["specialty_code"].(string)
-			var coursesOut []map[string]interface{}
+			coursesOut := []map[string]interface{}{}
 			if courses, ok := doc["courses"].(primitive.A); ok {
 				for _, c := range courses {
 					cm, ok := c.(bson.M)
@@ -93,7 +93,7 @@ func (t *CurriculumTool) Execute(ctx context.Context, args map[string]interface{
 					if cName == "" {
 						cName, _ = cm["title"].(string)
 					}
-					var topicsOut []string
+					topicsOut := []string{}
 					if tCodes, ok := cm["topic_codes"].(primitive.A); ok {
 						for _, tc := range tCodes {
 							code, _ := tc.(string)
@@ -208,7 +208,7 @@ func (t *LearnerRoadmapTool) Execute(ctx context.Context, args map[string]interf
 	}
 
 	// Extract recommended path_steps
-	var pathSteps []map[string]interface{}
+	pathSteps := []map[string]interface{}{}
 	if steps, ok := profile["path_steps"].(primitive.A); ok {
 		for _, st := range steps {
 			if sm, ok := st.(bson.M); ok {
@@ -245,7 +245,9 @@ func (t *LearnerRoadmapTool) Execute(ctx context.Context, args map[string]interf
 	}
 
 	// Compute sequential unlock & next recommended topic from training_curriculums
-	var mastered, inProgress, nextRecommended []string
+	mastered := []string{}
+	inProgress := []string{}
+	nextRecommended := []string{}
 	totalTopics := 0
 	currFilter := bson.M{}
 	if specialty != "" {
@@ -340,7 +342,7 @@ func (t *TextbookListTool) Execute(ctx context.Context, args map[string]interfac
 	}
 	defer cur.Close(qCtx)
 
-	var docs []map[string]interface{}
+	docs := []map[string]interface{}{}
 	for cur.Next(qCtx) {
 		var d bson.M
 		if cur.Decode(&d) != nil {
