@@ -7,7 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -52,6 +55,27 @@ func (e *Engine) resolveLLMConfig() (baseURL, apiKey, model string) {
 	return resolveLLMConfigFromMongo(e.mongo, "advisor_chat", e.openAIBaseURL, e.openAIAPIKey, e.modelName)
 }
 
+func isEndpointReachable(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	hostPort := u.Host
+	if _, _, err := net.SplitHostPort(hostPort); err != nil {
+		if u.Scheme == "https" {
+			hostPort = net.JoinHostPort(u.Hostname(), "443")
+		} else {
+			hostPort = net.JoinHostPort(u.Hostname(), "80")
+		}
+	}
+	conn, err := net.DialTimeout("tcp", hostPort, 800*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
 func resolveLLMConfigFromMongo(m *storage.MongoDB, fnName, fallbackBaseURL, fallbackAPIKey, fallbackModel string) (baseURL, apiKey, model string) {
 	baseURL = fallbackBaseURL
 	apiKey = fallbackAPIKey
@@ -83,25 +107,33 @@ func resolveLLMConfigFromMongo(m *storage.MongoDB, fnName, fallbackBaseURL, fall
 		fnCfg = doc.Config["default"]
 	}
 
+	cfgKey := apiKey
 	if fnCfg.APIKey != "" {
-		apiKey = fnCfg.APIKey
+		cfgKey = fnCfg.APIKey
 	} else if defCfg, hasDef := doc.Config["default"]; hasDef && defCfg.APIKey != "" {
-		apiKey = defCfg.APIKey
+		cfgKey = defCfg.APIKey
 	}
 
+	cfgModel := model
 	if fnCfg.ModelName != "" {
-		model = fnCfg.ModelName
+		cfgModel = fnCfg.ModelName
 	} else if defCfg, hasDef := doc.Config["default"]; hasDef && defCfg.ModelName != "" {
-		model = defCfg.ModelName
+		cfgModel = defCfg.ModelName
 	}
 
+	cfgBase := baseURL
 	if fnCfg.BaseURL != "" {
-		baseURL = strings.TrimRight(fnCfg.BaseURL, "/")
+		cfgBase = strings.TrimRight(fnCfg.BaseURL, "/")
 	} else if defCfg, hasDef := doc.Config["default"]; hasDef && defCfg.BaseURL != "" {
-		baseURL = strings.TrimRight(defCfg.BaseURL, "/")
+		cfgBase = strings.TrimRight(defCfg.BaseURL, "/")
 	}
 
-	return
+	if cfgBase != "" && cfgBase != strings.TrimRight(fallbackBaseURL, "/") && !isEndpointReachable(cfgBase) {
+		log.Printf("[LLM Config] Endpoint %s from web_setting is unreachable from this host; using fallback .env endpoint %s (%s)", cfgBase, fallbackBaseURL, fallbackModel)
+		return fallbackBaseURL, fallbackAPIKey, fallbackModel
+	}
+
+	return cfgBase, cfgKey, cfgModel
 }
 
 func (e *Engine) RunClinicalReasoning(req *ReasoningRequest) (*ReasoningResponse, error) {

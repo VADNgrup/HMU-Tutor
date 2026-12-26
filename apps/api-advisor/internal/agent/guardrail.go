@@ -50,6 +50,7 @@ func NewQuestionModerationAgent(baseURL, apiKey, model string) *QuestionModerati
 			"monteggia", "nyha", "brugada", "nhiễm trùng", "ung thư", "phác đồ",
 			"lộ trình", "ôn tập", "năng lực", "bài thi", "học tập", "hồ sơ", "yếu", "điểm",
 			"tiến độ", "cải thiện", "đánh giá", "mục tiêu", "level", "milestone",
+			"chương trình đào tạo", "chương trình học", "học phần", "chuyên đề", "giáo trình", "học liệu",
 		},
 	}
 }

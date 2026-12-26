@@ -243,6 +243,7 @@ export function ResourcesView() {
   const [markdownContent, setMarkdownContent] = useState("");
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
+  const [autoOpenedDocId, setAutoOpenedDocId] = useState<string | null>(null);
 
   useEffect(() => {
     const qParam = searchParams?.get("q");
@@ -360,18 +361,33 @@ export function ResourcesView() {
         selectedSpecialty === "Tất cả chuyên khoa" ||
         doc.specialty.includes(selectedSpecialty) ||
         selectedSpecialty.includes(doc.specialty);
-      const q = searchQuery.toLowerCase().trim();
+      const q = searchQuery.normalize("NFC").toLowerCase().trim();
+      const titleNorm = doc.title.normalize("NFC").toLowerCase();
+      const descNorm = doc.description.normalize("NFC").toLowerCase();
+      const pubNorm = doc.publisher.normalize("NFC").toLowerCase();
       const matchSearch =
         !q ||
-        doc.title.toLowerCase().includes(q) ||
-        doc.description.toLowerCase().includes(q) ||
-        doc.tags.some((t) => t.toLowerCase().includes(q)) ||
-        doc.publisher.toLowerCase().includes(q);
+        titleNorm.includes(q) ||
+        descNorm.includes(q) ||
+        doc.tags.some((t) => t.normalize("NFC").toLowerCase().includes(q)) ||
+        pubNorm.includes(q);
 
       const matchBookmark = !showOnlyBookmarked || bookmarkedIds.includes(doc.id);
       return matchCategory && matchSpecialty && matchSearch && matchBookmark;
     });
-  }, [documents, searchQuery, selectedCategory, selectedSpecialty]);
+  }, [documents, searchQuery, selectedCategory, selectedSpecialty, showOnlyBookmarked, bookmarkedIds]);
+
+  useEffect(() => {
+    const docParam = searchParams?.get("doc");
+    if (!docParam || isLoading || documents.length === 0 || autoOpenedDocId === docParam) {
+      return;
+    }
+    const found = documents.find((d) => d.id === docParam);
+    if (found) {
+      setAutoOpenedDocId(docParam);
+      handleOpenPreview(found);
+    }
+  }, [searchParams, documents, isLoading, autoOpenedDocId]);
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">

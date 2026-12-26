@@ -166,9 +166,13 @@ export interface GraphRelationItem {
 
 export interface DatabaseChunkCitation {
   chunk_id: string;
+  document_id?: string;
   document_title: string;
   section_title: string;
   page_number: number;
+  source_url?: string;
+  source_type?: string;
+  wikipage_id?: string;
   content: string;
   score: number;
 }

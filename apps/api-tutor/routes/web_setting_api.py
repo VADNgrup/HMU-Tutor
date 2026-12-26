@@ -61,6 +61,7 @@ async def test_llm_connection(payload: LLMTestConnectionRequest):
         ],
         "max_tokens": 30,
         "temperature": 0.1,
+        "stream": False,
     }
 
     start_time = time.time()
@@ -70,8 +71,25 @@ async def test_llm_connection(payload: LLMTestConnectionRequest):
             latency = int((time.time() - start_time) * 1000)
 
             if resp.status_code == 200:
-                data = resp.json()
-                content = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+                import json
+                try:
+                    data = resp.json()
+                    content = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+                except json.JSONDecodeError:
+                    # Một số proxy (như 9router/GitHub Copilot) có thể trả về nhiều JSON object theo từng dòng (NDJSON)
+                    content = ""
+                    for line in resp.text.splitlines():
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            chunk = json.loads(line)
+                            msg = chunk.get("choices", [{}])[0].get("message", {}).get("content", "")
+                            if msg:
+                                content = msg.strip()
+                                break
+                        except json.JSONDecodeError:
+                            continue
                 return LLMTestConnectionResponse(
                     success=True,
                     latency_ms=latency,

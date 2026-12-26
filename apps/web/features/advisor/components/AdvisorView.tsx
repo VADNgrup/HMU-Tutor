@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import {
   fetchMyLearningProfile,
@@ -193,8 +195,56 @@ function renderFormattedMessage(content: string) {
 }
 
 function renderInlineMarkdown(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  const parts = text.split(/(\[[^\]]+\]\(\s*[^)\s]+\s*\)|\bhttps?:\/\/[^\s)]+|\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, i) => {
+    if (!part) return null;
+    const linkMatch = part.match(/^\[([^\]]+)\]\(\s*([^)\s]+)\s*\)$/);
+    if (linkMatch) {
+      const label = linkMatch[1];
+      let href = linkMatch[2];
+      const internalOriginMatch = href.match(/^https?:\/\/[^/]+(\/(?:tai-lieu|co-van)\b.*)$/);
+      if (internalOriginMatch) {
+        href = internalOriginMatch[1];
+      }
+      if (href.startsWith("/")) {
+        return (
+          <Link
+            key={i}
+            href={href}
+            className="text-[#0A3268] underline underline-offset-2 font-medium hover:text-blue-700"
+          >
+            {label}
+          </Link>
+        );
+      }
+      if (href.startsWith("http://") || href.startsWith("https://")) {
+        return (
+          <a
+            key={i}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#0A3268] underline underline-offset-2 font-medium hover:text-blue-700"
+          >
+            {label}
+          </a>
+        );
+      }
+      return label;
+    }
+    if (part.startsWith("http://") || part.startsWith("https://")) {
+      return (
+        <a
+          key={i}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#0A3268] underline underline-offset-2 break-all hover:text-blue-700"
+        >
+          {part}
+        </a>
+      );
+    }
     if (part.startsWith("**") && part.endsWith("**")) {
       const boldText = part.slice(2, -2);
       return (
@@ -239,8 +289,24 @@ export function AdvisorView() {
   const [profileError, setProfileError] = useState("");
   const [pathError, setPathError] = useState("");
   const [nameError, setNameError] = useState("");
+  const searchParams = useSearchParams();
   const [rightPanelTab, setRightPanelTab] = useState<"competency" | "learning_path" | "curriculum_map">("competency");
   const [hasSubmittedTest, setHasSubmittedTest] = useState(false);
+
+  useEffect(() => {
+    const tabParam = searchParams?.get("tab");
+    if (!tabParam) return;
+    if (tabParam === "learning_path" || tabParam === "learning-path") {
+      setRightPanelTab("learning_path");
+      setMobileTab("learning");
+    } else if (tabParam === "curriculum_map" || tabParam === "overview") {
+      setRightPanelTab("curriculum_map");
+      setMobileTab("learning");
+    } else if (tabParam === "competency") {
+      setRightPanelTab("competency");
+      setMobileTab("learning");
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -986,7 +1052,39 @@ export function AdvisorView() {
                         )}
                         {m.sender === "ai" ? (
                           m.text ? (
-                            renderFormattedMessage(m.text)
+                            <>
+                              {renderFormattedMessage(m.text)}
+                              {Array.isArray(m.databaseChunks) && m.databaseChunks.length > 0 && (() => {
+                                const uniqueSources: DatabaseChunkCitation[] = [];
+                                const seenUrl = new Set<string>();
+                                for (const ch of m.databaseChunks) {
+                                  const key = ch.source_url || ch.document_title;
+                                  if (key && !seenUrl.has(key)) {
+                                    seenUrl.add(key);
+                                    uniqueSources.push(ch);
+                                  }
+                                }
+                                if (uniqueSources.length === 0) return null;
+                                return (
+                                  <div className="pt-2 mt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
+                                    {uniqueSources.slice(0, 4).map((ch, sIdx) => {
+                                      const href =
+                                        ch.source_url ||
+                                        `/tai-lieu?q=${encodeURIComponent(ch.document_title || "")}`;
+                                      return (
+                                        <Link
+                                          key={ch.chunk_id || sIdx}
+                                          href={href}
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-blue-50 text-[#0A3268] border border-blue-200/80 rounded hover:bg-blue-100 transition-colors max-w-full"
+                                        >
+                                          <span className="truncate">{ch.document_title}</span>
+                                        </Link>
+                                      );
+                                    })}
+                                  </div>
+                                );
+                              })()}
+                            </>
                           ) : (
                             <div className="flex items-center gap-1.5 py-1 px-1">
                               <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />

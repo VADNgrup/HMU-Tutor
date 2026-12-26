@@ -14,6 +14,7 @@ type RouteIntent string
 const (
 	IntentKnowledge    RouteIntent = "KNOWLEDGE"
 	IntentLearningPath RouteIntent = "LEARNING_PATH"
+	IntentCurriculum   RouteIntent = "CURRICULUM"
 )
 
 type RouterDecision struct {
@@ -69,7 +70,7 @@ func (r *TutorRouter) fallbackRuleClassify(question string) RouterDecision {
 	learningKeywords := []string{
 		"yếu", "điểm", "lộ trình", "tiến độ", "ôn tập", "kết quả",
 		"bài thi", "năng lực", "khuyên", "cải thiện", "đánh giá",
-		"mục tiêu", "level", "milestone", "hồ sơ", "chưa đạt",
+		"mục tiêu", "level", "milestone", "hồ sơ", "chưa đạt", "học gì tiếp",
 	}
 	for _, kw := range learningKeywords {
 		if strings.Contains(lower, kw) {
@@ -79,6 +80,22 @@ func (r *TutorRouter) fallbackRuleClassify(question string) RouterDecision {
 				NeedsWebSearch: false,
 				Confidence:     0.85,
 				Reasoning:      "matched learning path keyword",
+			}
+		}
+	}
+
+	curriculumKeywords := []string{
+		"chương trình học", "chương trình đào tạo", "học phần", "chuyên đề",
+		"giáo trình", "sách giáo khoa", "tài liệu", "kho học liệu", "môn học",
+	}
+	for _, kw := range curriculumKeywords {
+		if strings.Contains(lower, kw) {
+			return RouterDecision{
+				Intent:         IntentCurriculum,
+				Entities:       []string{kw},
+				NeedsWebSearch: false,
+				Confidence:     0.85,
+				Reasoning:      "matched curriculum/textbook keyword",
 			}
 		}
 	}
@@ -94,18 +111,20 @@ func (r *TutorRouter) fallbackRuleClassify(question string) RouterDecision {
 
 func (r *TutorRouter) classifyViaLLM(question string, historySummary string) (RouterDecision, error) {
 	systemPrompt := `Bạn là Bộ điều phối ý định và phân loại thực thể cho Cố vấn Y khoa Đại học Y Hà Nội (HMU).
-Nhiệm vụ: Phân loại câu hỏi của người học vào đúng 1 trong 2 nhóm ý định nghiệp vụ duy nhất:
+Nhiệm vụ: Phân loại câu hỏi của người học vào đúng 1 trong 3 nhóm ý định nghiệp vụ:
 
-1. "LEARNING_PATH": Câu hỏi xoay quanh hồ sơ, năng lực cá nhân của học viên:
-   - Điểm số bài thi, chuyên đề yếu, lỗ hổng kiến thức, level năng lực IRT.
+1. "LEARNING_PATH": Câu hỏi xoay quanh hồ sơ, năng lực cá nhân và lộ trình học tập của học viên:
+   - Điểm số bài thi, chuyên đề yếu, lỗ hổng kiến thức, tiến độ học hiện tại, level năng lực.
    - Hỏi nên học bài gì tiếp theo, gợi ý lộ trình ôn thi, phương pháp cải thiện kỹ năng.
 
-2. "KNOWLEDGE": Câu hỏi về tri thức y khoa, cơ chế sinh bệnh, triệu chứng, giải phẫu, phác đồ điều trị, dược lý, cận lâm sàng, biện luận chẩn đoán ca bệnh.
+2. "CURRICULUM": Câu hỏi về chương trình đào tạo, danh sách học phần, chuyên đề, khung năng lực, giáo trình, sách/tài liệu có trong hệ thống HMU.
 
-Đồng thời trích xuất danh sách thực thể y khoa/học viên chính (entities) và cờ needs_web_search (true nếu câu hỏi nhắc tới các hướng dẫn mới, y văn quốc tế mới, hoặc hội chứng hiếm cần tra cứu ngoài).
+3. "KNOWLEDGE": Câu hỏi về tri thức y khoa, cơ chế sinh bệnh, triệu chứng, giải phẫu, phác đồ điều trị, dược lý, cận lâm sàng, biện luận chẩn đoán ca bệnh.
+
+Đồng thời trích xuất danh sách thực thể chính (entities). Luôn đặt needs_web_search = false (chỉ dùng nguồn nội bộ KG/DB).
 
 Bắt buộc trả về đúng định dạng JSON:
-{"intent": "KNOWLEDGE" | "LEARNING_PATH", "entities": ["tên_thực_thể"], "needs_web_search": false, "confidence": 0.95, "reasoning": "ngắn gọn"}`
+{"intent": "KNOWLEDGE" | "LEARNING_PATH" | "CURRICULUM", "entities": ["tên_thực_thể"], "needs_web_search": false, "confidence": 0.95, "reasoning": "ngắn gọn"}`
 
 	userPrompt := question
 	if historySummary != "" {
@@ -169,7 +188,7 @@ Bắt buộc trả về đúng định dạng JSON:
 		return RouterDecision{}, err
 	}
 
-	if result.Intent != IntentKnowledge && result.Intent != IntentLearningPath {
+	if result.Intent != IntentKnowledge && result.Intent != IntentLearningPath && result.Intent != IntentCurriculum {
 		result.Intent = IntentKnowledge
 	}
 

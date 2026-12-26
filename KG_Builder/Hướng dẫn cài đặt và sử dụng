@@ -1,0 +1,76 @@
+
+I. Làm việc với MiniIO:
+1/Cài đặt Minio:
+
+Invoke-WebRequest "https://dl.min.io/aistor/minio/release/windows-amd64/minio.exe" -OutFile "D:\MinIO\minio.exe"
+$env:MINIO_ROOT_USER = "admin"
+$env:MINIO_ROOT_PASSWORD = "Abcd@1234"
+
+2/Chạy Minio:
+
+D:\MinIO\minio.exe server D:\MinIO\data --license D:\MinIO\minio.license --console-address ":9001"
+
+3/Cài đặt MC:
+
+Invoke-WebRequest "https://dl.min.io/aistor/mc/release/windows-amd64/mc.exe" -OutFile "D:\MinIO\mc.exe"
+
+4/Dùng MC
+a/Tạo alias cho local:
+D:\MinIO\mc.exe alias set local http://localhost:9000 admin Abcd@1234
+
+b/Tạo các thư mục trên Minio:
+D:\MinIO\mc.exe mb local/senova
+D:\MinIO\mc.exe mb local/moodle
+D:\MinIO\mc.exe mb local/ai-documents
+D:\MinIO\mc.exe mb local/vmedtas
+
+c/Copy file lên Minio:
+D:\MinIO\mc.exe cp ".\ABC.pdf" local/vmedtas/
+
+
+----------------------------
+II. Làm việc với Neo4j:
+
+
+
+
+Chạy thử:
+python -m kg_builder.cli serve --host 0.0.0.0 --port 8080
+
+Dùng Postman:
+curl -X POST http://kg-builder:8080/api/v1/build \
+  -H "Content-Type: application/json" \
+  -d '{
+    "minio_key": "local/vmedtas/abc.pdf",
+    "title": "Bệnh học Nội khoa Tập 1",
+    "specialty": "Nội khoa",
+    "year": 2024,
+    "async_mode": true
+  }'
+# → {"doc_id":"...","status":"queued"}
+
+
+
+python -m kg_builder.cli ask "Phác đồ điều trị ung thư gan"
+
+
+
+
+1/ Khởi động MinIO (PowerShell):
+
+$env:MINIO_ROOT_USER="admin"
+$env:MINIO_ROOT_PASSWORD="Abcd@1234"
+D:\MinIO\minio.exe server D:\MinIO\data --license D:\MinIO\minio.license --console-address ":9001"
+
+2/ Khởi động Ollama:
+
+ollama run gemma4:latest --think
+
+3/ Khởi động Neo4J:
+
+
+4/ Khởi động Ollama:
+
+
+
+
